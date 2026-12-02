@@ -1,0 +1,458 @@
+import type { AppState, Staff } from './types'
+
+/* ────────────────────────────────────────────────────────────
+ * 직책별 권한 — 문서(화면) × 직책 × [열람/작성/수정/삭제/서명]
+ *  · 작성(write)  : 새 문서를 처음 만드는 권한 ([작성하기])
+ *  · 수정(edit)   : 이미 저장된 기록을 고치는 권한 ([수정]) — 본인 것/타인 것 분리
+ *  · 삭제(del)    : 저장된 기록을 지우는 권한
+ *  · 서명(sign)   : 서명란에 자기 서명을 넣는 권한
+ * 최초 배정은 최소 권한 원칙이며, 대표(원장)와 권한을 받은 시설장이
+ * 8-11 권한 설정에서 문서별·직책별로 켜고 끈다(기관마다 담당이 다르기 때문).
+ * ──────────────────────────────────────────────────────────── */
+
+export const ROLES = ['대표', '시설장', '사회복지사', '간호조무사', '물리치료사', '요양보호사', '조리원', '운전원'] as const
+export type Role = (typeof ROLES)[number]
+
+/** 화면에 보이는 직책 이름 — 저장값은 '대표'로 두고 표시만 원장을 함께 쓴다 */
+export function roleLabel(role: string): string {
+  return role === '대표' ? '대표(원장)' : role
+}
+
+/* ───────── 복수 직책(겸직) ───────── */
+
+/** 직원이 가진 직책 배열 — 예전 저장본의 단일 role도 [role]로 받아 준다. */
+export function rolesOfStaff(s?: Staff | null): string[] {
+  if (!s) return ['요양보호사']
+  const legacy = (s as unknown as { role?: string }).role
+  const raw = Array.isArray(s.roles) && s.roles.length ? s.roles : legacy ? [legacy] : []
+  const valid = raw.filter((r) => (ROLES as readonly string[]).includes(r))
+  return valid.length ? valid : ['요양보호사']
+}
+
+/** 직책 배열을 화면 문구로 — ['대표','간호조무사'] → '대표(원장)·간호조무사' */
+export function rolesText(roles: string[]): string {
+  return roles.map(roleLabel).join('·')
+}
+
+/** 직원 한 명의 직책 문구 */
+export function rolesTextOf(s?: Staff | null): string {
+  return s ? rolesText(rolesOfStaff(s)) : ''
+}
+
+/**
+ * 이름 뒤에 붙일 직책 — 이름이 직책으로 시작하면(요양보호사1 등) 빈 값.
+ * 예: 이상훈 → '대표(원장)·간호조무사', 요양보호사1 → ''
+ */
+export function rolesSuffixOf(s?: Staff | null): string {
+  if (!s) return ''
+  const list = rolesOfStaff(s)
+  const flat = (v: string) => v.replace(/\s/g, '')
+  /* 이름이 첫 직책으로 시작하면(요양보호사1 등) 그 직책은 이름에서 이미 읽히므로 뺀다 */
+  const rest = list.filter((r, i) => !(i === 0 && flat(s.name).startsWith(flat(roleLabel(r)))))
+  return rest.length ? rolesText(rest) : ''
+}
+
+/**
+ * 이름과 직책을 한 줄로 — 예: '이상훈 · 대표(원장)·간호조무사', '요양보호사1'
+ */
+export function staffLabel(s?: Staff | null): string {
+  if (!s) return ''
+  const tail = rolesSuffixOf(s)
+  return tail ? `${s.name} · ${tail}` : s.name
+}
+
+/** 그 직원이 그 직책을 가졌는가(겸직 포함) */
+export function hasRole(s: Staff | undefined | null, role: string): boolean {
+  return rolesOfStaff(s).includes(role)
+}
+
+export interface Perm {
+  /** 열람 — 메뉴를 열어 내용을 본다 */
+  view: boolean
+  /** 작성 — 새 문서를 처음 만든다 */
+  write: boolean
+  /** 수정 — 본인이 쓴 기록을 고친다 */
+  editOwn: boolean
+  /** 수정 — 다른 사람이 쓴 기록까지 고친다 */
+  editAny: boolean
+  /** 삭제 — 저장된 기록을 지운다 (예전 저장본 호환을 위해 선택값) */
+  del?: boolean
+  /** 서명 — 서명란에 자기 서명을 넣는다 (예전 저장본 호환을 위해 선택값) */
+  sign?: boolean
+}
+
+export type PermMatrix = Record<string, Record<string, Perm>>
+
+export interface DocDef {
+  key: string
+  no: string
+  label: string
+  group: string
+}
+
+/** 권한을 나눠 관리하는 서류(화면) 목록 — 8-11 권한 설정의 행 */
+export const DOCS: DocDef[] = [
+  { key: 'binder', no: '1-0', label: '수급자 개인 편철', group: '수급자' },
+  { key: 'basic', no: '1-1', label: '수급자 정보·계약서', group: '수급자' },
+  { key: 'm-1-2', no: '1-3', label: '기초평가 전체 현황', group: '수급자' },
+  { key: 'assess', no: '1-3', label: '기초평가·욕구사정', group: '수급자' },
+  { key: 'plan', no: '1-3-1', label: '급여제공계획', group: '수급자' },
+  { key: 'result', no: '1-3-2', label: '급여제공결과평가', group: '수급자' },
+  { key: 'counsel', no: '1-4', label: '상담일지', group: '수급자' },
+  { key: 'm-1-5', no: '1-5', label: '외출·외박 관리', group: '수급자' },
+  { key: 'm-1-6', no: '1-6', label: '가정통신문', group: '수급자' },
+  { key: 'm-1-7', no: '1-7', label: '연간 건강현황', group: '수급자' },
+  { key: 'admit', no: '1-13', label: '입·퇴소·계약종료', group: '수급자' },
+  { key: 'care', no: '2-1', label: '요양급여제공 기록', group: '요양급여' },
+  { key: 'm-2-1-2', no: '2-1-2', label: '바이탈·체중 기록', group: '요양급여' },
+  { key: 'm-2-3', no: '2-3', label: '목욕일정·제공현황', group: '요양급여' },
+  { key: 'nurse', no: '3-1', label: '간호급여 제공기록', group: '간호' },
+  { key: 'm-3-2', no: '3-2', label: '욕창·체위변경 관리', group: '간호' },
+  { key: 'm-3-3', no: '3-3', label: '욕창발생 위험 평가', group: '간호' },
+  { key: 'm-3-9', no: '3-9', label: '투약관리', group: '간호' },
+  { key: 'therRec', no: '4-1', label: '물리(작업)치료 제공기록', group: '치료' },
+  { key: 'therEval', no: '4-2', label: '물리(작업)치료 평가·일정', group: '치료' },
+  { key: 'progRec', no: '5-1', label: '프로그램 제공기록', group: '프로그램' },
+  { key: 'progPlan', no: '5-2', label: '프로그램 일정관리', group: '프로그램' },
+  { key: 'menu', no: '6-1', label: '주간식단표', group: '식단·위생' },
+  { key: 'm-6-2', no: '6-2', label: '일일점검', group: '식단·위생' },
+  { key: 'm-6-3', no: '6-3', label: '정기점검', group: '식단·위생' },
+  { key: 'm-6-3-1', no: '6-3-1', label: '감염병 관리', group: '식단·위생' },
+  { key: 'facility', no: '6-4', label: '시설운영일지', group: '식단·위생' },
+  { key: 'm-6-5', no: '6-5', label: '고충·인권·학대예방', group: '식단·위생' },
+  { key: 'm-6-6', no: '6-6', label: '재해재난·비상연락망', group: '식단·위생' },
+  { key: 'staff', no: '8-1', label: '직원 정보·전자서명', group: '직원' },
+  { key: 'shift', no: '8-2', label: '근무일정표', group: '직원' },
+  { key: 'm-8-3', no: '8-3', label: '연간 일정계획', group: '직원' },
+  { key: 'm-8-4', no: '8-4', label: '출퇴근 관리', group: '직원' },
+  { key: 'edu', no: '8-6', label: '교육일지', group: '직원' },
+  { key: 'm-8-5', no: '8-5', label: '회의록(운영위원회)', group: '직원' },
+  { key: 'm-8-8', no: '8-8', label: '건강검진·근골격계', group: '직원' },
+  { key: 'payroll', no: '11-1', label: '직원 급여관리(급여대장·계약·요율)', group: '급여' },
+  { key: 'payslip', no: '11-6', label: '급여명세서·간이지급명세서', group: '급여' },
+  { key: 'm-7-10', no: '7-10', label: '본인부담금 계산', group: '본인부담금' },
+  { key: 'm-9-1', no: '9-1', label: '기관정보·직인', group: '기관' },
+  { key: 'm-12-1', no: '12-1', label: '재무회계 대시보드', group: '재무회계' },
+  { key: 'm-12-4', no: '12-4', label: '세입·세출 결의서', group: '재무회계' },
+  { key: 'm-12-11', no: '12-11', label: '희망이음·W4C 전송', group: '재무회계' },
+  { key: 'm-10-4', no: '10-4', label: '공지사항·자료실', group: '부가서비스' },
+  { key: 'm-10-7', no: '10-7', label: '면회예약', group: '부가서비스' },
+  { key: 'evalItems', no: '10-10', label: '평가항목·증빙 출력', group: '평가' },
+  { key: 'evalPrep', no: '10-11', label: '평가 매뉴얼(40지표)', group: '평가' },
+  { key: 'sign', no: '10-12', label: '전자서명·보호자 서명', group: '전자서명' },
+  { key: 'perms', no: '8-11', label: '직책별 권한 설정', group: '권한' },
+]
+
+export const DOC_MAP: Record<string, DocDef> = Object.fromEntries(DOCS.map((d) => [d.key, d]))
+
+const NONE: Perm = { view: false, write: false, editOwn: false, editAny: false, del: false, sign: false }
+const RO: Perm = { view: true, write: false, editOwn: false, editAny: false, del: false, sign: false }
+/** 본인 작성 + 본인 수정 + 자기 서명 — 일반 직원의 기본값 */
+const RW: Perm = { view: true, write: true, editOwn: true, editAny: false, del: false, sign: true }
+/** 작성만 — 저장하면 그 뒤로는 고칠 수 없다(수정은 시설장·대표가 승인) */
+const WO: Perm = { view: true, write: true, editOwn: false, editAny: false, del: false, sign: true }
+/** 조회 + 서명만 */
+const ROS: Perm = { view: true, write: false, editOwn: false, editAny: false, del: false, sign: true }
+const ALL: Perm = { view: true, write: true, editOwn: true, editAny: true, del: true, sign: true }
+
+/** 재무·권한처럼 직책을 가리는 문서 — 일반 직원에게는 열지 않는다 */
+const RESTRICTED = ['perms', 'm-12-1', 'm-12-4', 'm-12-11', 'm-9-1', 'payroll']
+
+/** 모든 문서를 조회만 할 수 있는 바탕값(타 직책 문서 = 조회만) */
+function baseView(): Record<string, Perm> {
+  const m: Record<string, Perm> = {}
+  for (const d of DOCS) m[d.key] = RESTRICTED.includes(d.key) ? NONE : { ...RO }
+  return m
+}
+
+/** 직책별 최소 기본 권한 */
+const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
+  /* 대표(원장) — 전체 시스템·전 문서 작성·수정·삭제·서명·권한 설정 */
+  대표: Object.fromEntries(DOCS.map((d) => [d.key, { ...ALL }])),
+  /* 시설장 — 수정 권한까지 통과(대표가 주거나 뺄 수 있음). 삭제는 대표가 부여 */
+  시설장: Object.fromEntries(
+    DOCS.map((d) => [
+      d.key,
+      d.key === 'perms'
+        ? { view: true, write: true, editOwn: true, editAny: true, del: false, sign: false }
+        : /* 급여대장·급여계약은 대표가 관리하고 시설장은 열람만 한다 */
+          d.key === 'payroll'
+          ? { view: true, write: false, editOwn: false, editAny: false, del: false, sign: false }
+          : { view: true, write: true, editOwn: true, editAny: true, del: false, sign: true },
+    ]),
+  ),
+  사회복지사: {
+    ...baseView(),
+    basic: RW,
+    'm-1-2': RW,
+    assess: RW,
+    plan: RW,
+    result: RW,
+    counsel: RW,
+    'm-1-5': RW,
+    'm-1-6': RW,
+    'm-1-7': RW,
+    admit: RW,
+    'm-6-5': RW,
+    'm-6-6': RW,
+    'm-8-5': RW,
+    'm-7-10': RW,
+    progRec: RW,
+    progPlan: RW,
+    sign: RW,
+    facility: RW,
+  },
+  간호조무사: {
+    ...baseView(),
+    nurse: RW,
+    'm-2-1-2': RW,
+    'm-3-2': RW,
+    'm-3-3': RW,
+    'm-3-9': RW,
+    'm-2-2': RW,
+    'm-2-3': RW,
+    'm-6-3-1': RW,
+    'm-6-2': RW,
+    'm-6-6': RW,
+    care: RO,
+    'm-8-5': RO,
+    sign: RW,
+  },
+  물리치료사: {
+    ...baseView(),
+    therRec: RW,
+    therEval: RW,
+    care: RO,
+    nurse: RO,
+    sign: RW,
+  },
+  요양보호사: {
+    ...baseView(),
+    'm-1-5': RW,
+    care: RW,
+    'm-2-2': RW,
+    'm-2-3': RW,
+    'm-6-2': RW,
+    'm-3-9': RO,
+    nurse: RO,
+    sign: RW,
+  },
+  조리원: {
+    ...baseView(),
+    menu: RW,
+    'm-6-2': RO,
+    'm-6-3': RO,
+    'm-6-3-1': RW,
+    facility: RO,
+    sign: ROS,
+  },
+  운전원: {
+    ...baseView(),
+    'm-1-5': RW,
+    sign: ROS,
+  },
+}
+
+/** 최초 권한 매트릭스(모든 문서 × 모든 직책) */
+export function defaultMatrix(): PermMatrix {
+  const m: PermMatrix = {}
+  for (const d of DOCS) {
+    m[d.key] = {}
+    for (const role of ROLES) {
+      m[d.key][role] = { ...(ROLE_DEFAULTS[role]?.[d.key] ?? NONE) }
+    }
+  }
+  return m
+}
+
+/** 저장본에 없는 문서·직책·권한 칸을 최소 권한 기본값으로 채운다(새 화면·새 권한 추가 시). */
+export function ensureMatrix(m: PermMatrix | undefined): PermMatrix {
+  const base = defaultMatrix()
+  const out: PermMatrix = {}
+  for (const d of DOCS) {
+    const row: Record<string, Perm> = {}
+    for (const role of ROLES) {
+      const cur = m?.[d.key]?.[role]
+      row[role] = cur ? { ...base[d.key][role], ...cur } : { ...base[d.key][role] }
+    }
+    out[d.key] = row
+  }
+  return out
+}
+
+export function permFor(matrix: PermMatrix | undefined, docKey: string, role: string): Perm {
+  const p = matrix?.[docKey]?.[role]
+  if (p) return { ...NONE, ...p }
+  // 정의되지 않은 화면은 과거처럼 열어 둔다(시제품의 나머지 공통 메뉴)
+  return { view: true, write: true, editOwn: true, editAny: false, del: false, sign: true }
+}
+
+/**
+ * 복수 직책의 권한 합집합(OR) — 한 사람이 여러 직책을 겸직하면
+ * 가진 직책 중 하나라도 가진 권한을 그대로 갖는다.
+ * 예: 대표 + 간호조무사 → 대표의 전체 권한과 간호기록 작성·서명 권한을 모두 가진다.
+ */
+export function permForRoles(matrix: PermMatrix | undefined, docKey: string, roles: string[]): Perm {
+  let out: Perm = { ...NONE }
+  for (const r of roles) {
+    const p = permFor(matrix, docKey, r)
+    out = {
+      view: out.view || p.view,
+      write: out.write || p.write,
+      editOwn: out.editOwn || p.editOwn,
+      editAny: out.editAny || p.editAny,
+      del: out.del === true || p.del === true,
+      sign: out.sign === true || p.sign === true,
+    }
+  }
+  return out
+}
+
+export function rolesOf(state: AppState, userId?: string): string[] {
+  const u = state.staff.find((s) => s.id === (userId ?? state.session?.userId))
+  return rolesOfStaff(u)
+}
+
+/** 접속 직원의 직책 문구 */
+export function myRolesText(state: AppState): string {
+  return rolesText(rolesOf(state))
+}
+
+export function meOf(state: AppState): Staff | undefined {
+  return state.staff.find((s) => s.id === state.session?.userId) ?? state.staff[0]
+}
+
+/* 화면 키 → 권한 문서 키 (없으면 자기 자신) */
+const SCREEN_ALIAS: Record<string, string> = {
+  home: '',
+  'm-1-1-1': '',
+  'm-1-3': 'assess',
+  'm-1-4': 'counsel',
+  'm-1-6': 'm-1-6',
+  'm-1-7': 'm-1-7',
+  'm-2-1-1': 'care',
+  'm-2-1-3': 'care',
+  'm-2-1-4': 'menu',
+  'm-3-1-1': 'nurse',
+  'm-3-1-2': 'm-2-1-2',
+  'm-3-1-3': 'nurse',
+  'm-3-1-4': 'nurse',
+  'm-3-2': 'm-3-2',
+  'm-3-3': 'm-3-3',
+  'm-3-9': 'm-3-9',
+  'm-6-4': 'facility',
+  'm-8-1': 'staff',
+  'm-8-2': 'shift',
+  'm-8-3': 'm-8-3',
+  'm-8-4': 'm-8-4',
+  'm-8-6': 'edu',
+  'm-8-8': 'm-8-8',
+  'm-11-1': 'payroll',
+  'm-11-2': 'payroll',
+  'm-11-3': 'payroll',
+  'm-11-4': 'payroll',
+  'm-11-5': 'payroll',
+  'm-11-6': 'payslip',
+}
+
+export function docKeyOfScreen(screen: string): string {
+  if (screen in SCREEN_ALIAS) return SCREEN_ALIAS[screen]
+  return screen
+}
+
+export interface Access {
+  /** 가진 직책(복수) */
+  roles: Role[]
+  /** 화면 문구 — '대표(원장)·간호조무사' */
+  roleText: string
+  me?: Staff
+  perm: Perm
+  canView: boolean
+  /** 새 문서 작성 */
+  canWrite: boolean
+  /** 저장된 문서 수정 */
+  canEdit: boolean
+  canDelete: boolean
+  canSign: boolean
+  /** 내가 쓴(담당) 문서인가 */
+  mine: boolean
+}
+
+/**
+ * 현재 로그인 직원이 그 문서를 열람/작성/수정/삭제/서명할 수 있는지.
+ * 직책이 여러 개면 가진 직책의 권한을 합쳐서(OR) 판단한다.
+ * authorId 는 그 문서의 작성자·담당자 id.
+ */
+export function access(state: AppState, screen: string, authorId?: string): Access {
+  const key = docKeyOfScreen(screen)
+  const roles = rolesOf(state)
+  const perm = key ? permForRoles(state.permMatrix, key, roles) : ALL
+  const me = meOf(state)
+  const mine = !authorId || authorId === me?.id
+  return {
+    roles: roles as Role[],
+    roleText: rolesText(roles),
+    me,
+    perm,
+    canView: perm.view,
+    canWrite: perm.view && perm.write,
+    canEdit: perm.view && (perm.editAny || (perm.editOwn && mine)),
+    /* 삭제는 삭제 권한 + (타인 것까지면 타인수정 권한, 아니면 본인 것만) */
+    canDelete: perm.view && perm.del === true && (perm.editAny || mine),
+    canSign: perm.view && perm.sign === true,
+    mine,
+  }
+}
+
+/**
+ * 문서 하나에 지금 눌러야 할 동작([작성하기] vs [수정])을 정한다.
+ * 저장된 내용이 없으면 작성, 있으면 수정 — 작성만 허용된 직책은 저장 뒤 잠긴다.
+ */
+export function docAction(state: AppState, screen: string, hasData: boolean, authorId?: string) {
+  const a = access(state, screen, authorId)
+  const canWrite = hasData ? false : a.canWrite
+  const canEdit = hasData ? a.canEdit : false
+  const writeOnlyLocked = hasData && !a.canEdit && a.perm.write
+  return {
+    ...a,
+    hasData,
+    canWrite,
+    canEdit,
+    canAct: canWrite || canEdit,
+    writeOnlyLocked,
+    /** 화면에 그대로 보여줄 잠금 사유 */
+    lockReason: writeOnlyLocked
+      ? `${a.roleText}은(는) 이 문서를 새로 작성할 수 있지만, 저장한 기록의 수정은 허용되지 않습니다. 수정은 시설장·대표가 합니다.`
+      : !a.perm.view
+        ? `${a.roleText}은(는) 이 문서를 열람할 권한이 없습니다.`
+        : `${a.roleText}은(는) 이 문서를 ${hasData ? '수정' : '작성'}할 권한이 없습니다. 8-11 권한 설정에서 대표가 조정합니다.`,
+  }
+}
+
+/** 권한 설정(8-11)을 만질 수 있는 사람 — 대표와, 대표가 권한을 준 시설장 */
+/** 지금 로그인한 사람 — 직책 판정용 */
+export function currentStaff(state: AppState): Staff | undefined {
+  return state.staff.find((s) => s.id === state.session?.userId)
+}
+
+/**
+ * 로그인한 계정이 대표(원장) 직책인가.
+ * 대표는 요양원의 관리 책임자이므로, 권한 매트릭스를 잘못 건드려도 직원·권한 관리 기능은 열려 있어야 한다.
+ */
+export function isCeoLogin(state: AppState): boolean {
+  return hasRole(currentStaff(state), '대표')
+}
+
+export function canManagePerms(state: AppState): boolean {
+  /* 대표(원장)는 8-1 초대·승인·잠금과 8-11 권한 매트릭스를 항상 쓸 수 있다 */
+  if (isCeoLogin(state)) return true
+  const a = access(state, 'perms')
+  return a.perm.write && !!(a.perm.editOwn || a.perm.editAny)
+}
+
+/** 다른 사람의 권한까지 바꿀 수 있는가 (대표 또는 타인수정 권한을 받은 관리자) */
+export function canEditAnyPerms(state: AppState): boolean {
+  if (isCeoLogin(state)) return true
+  const a = access(state, 'perms')
+  return a.perm.editAny
+}

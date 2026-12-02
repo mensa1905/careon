@@ -1,0 +1,505 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-800 font-sans antialiased;
+    font-size: 14.5px;
+    letter-spacing: -0.012em;
+    /* 한글은 단어 중간에서 끊지 않는다 — 좁은 칸에서 글자가 세로로 흘러내리지 않게 */
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-ink-900;
+    letter-spacing: -0.028em;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: #d3dce8;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: #b6c3d4;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font-family: inherit;
+    letter-spacing: inherit;
+  }
+
+  textarea {
+    line-height: 1.75;
+  }
+
+  :focus-visible {
+    outline: 2px solid #12b689;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* ── 케어온(CareOn) 브랜드 타일 ── 네이버 그린 → 딥 포레스트 그라데이션 위에 흰 마크 */
+  .careon-tile {
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background-image: linear-gradient(140deg, #03c75a 0%, #0b9a61 52%, #0b6b52 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.08),
+      0 1px 2px rgba(2, 48, 32, 0.24),
+      0 6px 14px -8px rgba(2, 80, 50, 0.5);
+  }
+  .careon-tile > svg {
+    width: 56%;
+    height: 56%;
+  }
+
+  .card {
+    @apply overflow-hidden rounded-xl border border-ink-300 bg-white shadow-card;
+  }
+
+  .card-head {
+    @apply flex flex-wrap items-center justify-between gap-2 border-b border-ink-300 bg-ink-50 px-4 py-2.5;
+  }
+
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-bold
+      transition active:translate-y-[0.5px] disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .btn-primary {
+    @apply btn bg-brand-500 text-white shadow-sm hover:bg-brand-600;
+  }
+  .btn-accent {
+    @apply btn bg-accent-600 text-white shadow-sm hover:bg-accent-700;
+  }
+  .btn-ghost {
+    @apply btn border border-ink-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-ink-50;
+  }
+  .btn-soft {
+    @apply btn bg-brand-50 text-brand-700 hover:bg-brand-100;
+  }
+  .btn-ai {
+    @apply btn border border-violet-200 bg-violet-50 text-violet-700 hover:border-violet-300 hover:bg-violet-100;
+  }
+  .btn-danger {
+    @apply btn border border-danger-200 bg-danger-50 text-danger-700 hover:bg-danger-100;
+  }
+  .btn-xs {
+    @apply rounded-lg px-2.5 py-1 text-[12px] font-semibold;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-ink-300 bg-white px-2.5 py-2 text-[13.5px] text-ink-900 placeholder:text-ink-400
+      transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200;
+  }
+  .field-sm {
+    @apply w-full rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-[13px] text-ink-800 placeholder:text-ink-400
+      transition focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100;
+  }
+  .field-cell {
+    @apply w-full rounded border border-transparent bg-transparent px-1.5 py-1.5 text-[13px] text-ink-900
+      transition hover:border-ink-300 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-300;
+  }
+
+  .label {
+    @apply mb-1.5 block text-[12.5px] font-bold text-ink-600;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md border px-2 py-[2px] text-[11px] font-bold leading-[16px];
+  }
+
+  .tab {
+    @apply relative whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-semibold text-ink-600 transition hover:bg-white hover:text-ink-900;
+  }
+  .tab-active {
+    @apply bg-brand-50 text-brand-700 ring-1 ring-brand-200;
+  }
+
+  .th {
+    @apply whitespace-nowrap border-b border-ink-300 bg-ink-50 px-2.5 py-2 text-left text-[11.5px] font-bold text-ink-700;
+  }
+  .td {
+    @apply border-b border-ink-200 px-2.5 py-2 text-[13px] text-ink-700;
+  }
+
+  .row-hover {
+    @apply transition hover:bg-brand-50/40;
+  }
+
+  .section-title {
+    @apply text-[15px] font-bold text-ink-900;
+  }
+  .section-sub {
+    @apply mt-0.5 text-[12.5px] leading-relaxed text-ink-500;
+  }
+
+  .soft-line {
+    @apply border-ink-100;
+  }
+
+  /* 주간 매트릭스 셀 */
+  .mcell {
+    @apply flex h-8 select-none items-center justify-center rounded-lg border border-transparent text-[14px] font-bold transition;
+  }
+  .mcell-on {
+    @apply border-ink-200/70 bg-white text-brand-600 hover:border-brand-300 hover:bg-brand-50/60;
+  }
+  .mcell-off {
+    @apply border-danger-200 bg-danger-50 text-danger-600;
+  }
+  .mcell-idle {
+    @apply bg-white text-transparent hover:border-ink-200 hover:bg-ink-50;
+  }
+
+  /* 서식형 격자 표 — 칸칸이 뚜렷하게 */
+  .grid-table {
+    @apply w-full border-collapse text-left;
+  }
+  .grid-table thead th {
+    @apply border-r border-ink-300 bg-ink-100 px-2 py-2 text-left text-[11px] font-extrabold leading-tight text-ink-700 last:border-r-0;
+  }
+  .grid-table tbody td {
+    @apply border-r border-t border-ink-300 px-2 py-1.5 align-middle last:border-r-0;
+  }
+  .grid-table tbody tr:nth-child(even) td {
+    @apply bg-ink-50/50;
+  }
+  .grid-table tbody tr:hover td {
+    @apply bg-brand-50/50;
+  }
+
+  .rail-row {
+    @apply flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition;
+  }
+
+  .kbd {
+    @apply rounded-md border border-ink-200 bg-white px-1.5 py-0.5 font-num text-[11px] font-bold text-ink-500;
+  }
+}
+
+@layer utilities {
+  .scroll-x {
+    overflow-x: auto;
+  }
+  .animate-in {
+    /* fill-mode를 붙이지 않는다 — 애니메이션이 끝난 뒤 transform이 남으면
+       그 조상이 fixed(모달·서랍)의 기준 상자가 되어, 스크롤한 화면에서 창이 화면 밖으로 밀린다. */
+    animation: fadeUp 0.22s ease-out;
+  }
+  .animate-pop {
+    animation: pop 0.16s ease-out both;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ───────── 2-1 요양급여제공 기록 — 주간 매트릭스 ─────────
+ * 요일 칸 안에 선택 버튼(제공/미제공/미기록 · 식사·섭취량 · 스테퍼)이 직접 들어간다.
+ * 그래서 요일 칸은 버튼 3개가 한 줄에 들어가는 150px을 잡고, 표는 그만큼 넓어져
+ * 바깥 래퍼(overflow-x: auto)에서 가로로 민다. 왼쪽 구분·항목명 열은 sticky로 고정.
+ * · 데스크톱: 구분 50px + 항목명 186px + 요일 150px×7 = 1286px
+ * · 모바일  : 구분 열은 섹션 머리줄로 옮기고, 항목명 100px + 요일 146px×7
+ * ──────────────────────────────────────────────────────────── */
+.care-matrix {
+  table-layout: fixed;
+  min-width: 1286px;
+}
+.care-matrix .c-sec {
+  width: 50px;
+}
+.care-matrix .c-svc {
+  width: 186px;
+  left: 50px;
+}
+.care-matrix .c-day,
+.care-matrix .c-day-h {
+  width: 150px;
+}
+.care-matrix .c-day {
+  padding: 3px;
+}
+
+/* 서비스명은 단어 중간에서 끊지 않는다 */
+.care-matrix .c-svc {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 640px) {
+  .care-matrix {
+    min-width: 1122px;
+  }
+  /* 왼쪽 구분 열은 모바일에서 섹션 머리줄(위)로 대신한다 */
+  .care-matrix .c-sec {
+    display: none;
+  }
+  .care-matrix .c-svc {
+    width: 100px;
+    left: 0;
+    padding: 4px 6px;
+    font-size: 10.5px;
+    line-height: 1.28;
+    /* 옆으로 밀 때 서비스명 열이 위에 떠 있는 느낌 */
+    box-shadow: 4px 0 6px -4px rgba(16, 20, 28, 0.18);
+  }
+  .care-matrix .c-day,
+  .care-matrix .c-day-h {
+    width: 146px;
+  }
+  .care-matrix .c-day {
+    padding: 2px;
+  }
+  .care-matrix .c-day-h {
+    padding: 3px 1px 4px;
+  }
+  .care-matrix .mcell {
+    height: 30px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  /* 작성자 칸: 8-2 근무자 버튼이 조회 모드에서도 그대로 보이고, 한 번 누르면 지정된다 */
+  .care-matrix .c-writer {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  .care-matrix .c-writer [data-pickgrp] button {
+    font-size: 10px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+
+/* ───────── 3-1 간호기록 — 주간 매트릭스 ─────────
+ * 2-1과 같은 방식: 요일 칸 안에 선택 버튼을 직접 두고, 왼쪽 두 열은 sticky로 고정.
+ * · 데스크톱: 구분 24px + 항목명 150px + 요일 150px×7 = 1224px
+ * · 모바일  : 구분 20px + 항목명 96px + 요일 146px×7
+ * ──────────────────────────────────────────────────────────── */
+.nurse-matrix {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  min-width: 1224px;
+}
+.nurse-matrix .n-sec {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  width: 24px;
+}
+.nurse-matrix .n-svc {
+  position: sticky;
+  left: 24px;
+  z-index: 10;
+  width: 150px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.nurse-matrix .n-day {
+  width: 150px;
+  padding: 3px;
+}
+.nurse-matrix thead .n-sec,
+.nurse-matrix thead .n-svc {
+  top: 0;
+  z-index: 30;
+}
+
+@media (max-width: 640px) {
+  .nurse-matrix {
+    min-width: 1138px;
+  }
+  .nurse-matrix .n-sec {
+    width: 20px;
+  }
+  .nurse-matrix .n-svc {
+    left: 20px;
+    width: 96px;
+    padding: 4px 6px;
+    font-size: 10.5px;
+    line-height: 1.28;
+    box-shadow: 4px 0 6px -4px rgba(16, 20, 28, 0.18);
+  }
+  .nurse-matrix .n-day {
+    width: 146px;
+    padding: 2px;
+  }
+}
+
+/* ───────── 조회 모드(수정 전) — 입력칸을 서식지 위의 글자처럼 ───────── */
+[data-ro] .care-matrix .unit-empty {
+  visibility: hidden;
+}
+[data-ro] :is(input, textarea)[readonly] {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  color: #212428 !important;
+  opacity: 1;
+  -webkit-text-fill-color: #212428;
+  box-shadow: none !important;
+  cursor: pointer;
+  resize: none;
+}
+[data-ro] :is(input, textarea)[readonly]::placeholder {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+}
+[data-ro] :is(input, textarea)[readonly]:focus {
+  outline: none !important;
+}
+[data-ro] :is(input, select, textarea):disabled {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  color: #212428 !important;
+  opacity: 1;
+  -webkit-text-fill-color: #212428;
+  box-shadow: none !important;
+  cursor: default;
+  resize: none;
+  appearance: none;
+}
+[data-ro] :is(input, textarea):disabled::placeholder {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+}
+[data-ro] :is(input, select, textarea):disabled:focus {
+  outline: none !important;
+  ring: 0;
+}
+[data-ro] button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+[data-ro] button:disabled:hover {
+  filter: none;
+  transform: none;
+}
+
+/* ───────── 문서 미리보기(화면) ───────── */
+.doc-preview-wrap {
+  max-height: 62vh;
+  overflow: auto;
+  border-radius: 12px;
+  background: #e9edf3;
+  padding: 12px;
+}
+.doc-preview-paper {
+  width: 794px;
+  min-height: 320px;
+  margin: 0 auto;
+  background: #fff;
+  padding: 30px 26px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+}
+@media (max-width: 640px) {
+  .doc-preview-paper {
+    padding: 18px 14px;
+  }
+}
+
+/* ───────── 인쇄 ───────── */
+.print-layer {
+  display: none;
+}
+
+@page wide {
+  size: A4 landscape;
+  margin: 10mm 9mm;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .print-wide {
+    page: wide;
+  }
+  /* 가로 기록지가 한 장에 들어오도록 여백을 조인다 */
+  .print-wide td,
+  .print-wide th {
+    padding: 0 !important;
+    line-height: 1.3 !important;
+  }
+  .print-wide table {
+    font-size: 7.5pt !important;
+  }
+  .print-wide > div:first-child {
+    margin-bottom: 5px !important;
+    padding-bottom: 3px !important;
+  }
+  .print-wide > div:first-child h1 {
+    margin-top: 2px !important;
+    font-size: 14px !important;
+  }
+  #root {
+    display: none !important;
+  }
+  .print-layer {
+    display: block !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-page {
+    page-break-after: always;
+  }
+  @page {
+    size: A4;
+    margin: 16mm 14mm;
+  }
+}

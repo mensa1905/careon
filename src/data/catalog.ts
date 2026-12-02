@@ -1,0 +1,1108 @@
+import type { ScreenKey } from '../lib/types'
+
+/* ───────────────────────── 메뉴 구조 (케어포 번호 그대로) ───────────────────────── */
+
+export interface NavItem {
+  key: ScreenKey
+  no: string
+  label: string
+  desc: string
+  resident: boolean
+  /** 좌측 메뉴에는 감추고 화면·탭으로만 여는 항목(통합된 하위 화면) */
+  hidden?: boolean
+  /** 일하는 순서 — ① 계획·설정 → ② 실행·기록 → ③ 결과·리포트 → ④ 서명·마무리
+   *  'aux'는 핵심 흐름 밖의 부수·전환 관리(대기 수급자·입퇴소) — 맨 아래에 둔다. */
+  section?: 'plan' | 'run' | 'report' | 'sign' | 'aux'
+}
+
+export interface NavGroup {
+  id: string
+  label: string
+  full: string
+  items: NavItem[]
+}
+
+/** 단계 이름 — 사이드바에 ① 계획 … 처럼 머리줄로 보인다 */
+export const SECTION_LABEL: Record<'plan' | 'run' | 'report' | 'sign' | 'aux', string> = {
+  plan: '① 계획 · 설정',
+  run: '② 실행 · 기록',
+  report: '③ 결과 · 리포트',
+  sign: '④ 서명 · 마무리',
+  aux: '부수 · 전환 관리',
+}
+
+/* ────────────────────────────────────────────────────────────
+ * 2026-12-02 메뉴 대개편 — 케어포 순서 그대로라 뒤죽박죽이던 것을
+ * 「계획 → 실행 → 결과 보고 → 서명」 한 줄기로 다시 세웠다.
+ *  · 삭제예정 찌꺼기(2-2 집중배설관찰, 8-7 자원봉사자 활동일지)와 그 리포트(2-8)를 없앴다.
+ *  · 1-2 전체 현황 → 1-3 기초평가 탭, 5-3·5-4·5-6 → 5-2 프로그램 계획·일정 탭으로 합쳤다.
+ *  · 화면 키(ScreenKey)는 그대로라 go(...)·10-11 지표 링크는 끊기지 않는다.
+ * ──────────────────────────────────────────────────────────── */
+
+export const NAV: NavGroup[] = [
+  {
+    id: '1',
+    label: '1.수급자관리',
+    full: '수급자관리',
+    items: [
+      /* ① 계획·기초 — 핵심 흐름: 개인 편철 → 수급자 정보 → 기초평가 → 급여제공계획 */
+      { key: 'binder', no: '1-0', label: '수급자 개인 편철', desc: '어르신 1인 서류철 — 편철 목차·완비율·일괄 출력', resident: true, section: 'plan' },
+      { key: 'basic', no: '1-1', label: '수급자 정보관리', desc: '인정등급·인정번호·주요질환·보호자·제공문서', resident: true, section: 'plan' },
+      { key: 'assess', no: '1-3', label: '기초평가 관리', desc: '낙상·욕창·인지·욕구사정 11영역 + [전체 현황] 탭', resident: true, section: 'plan' },
+      { key: 'plan', no: '1-3-1', label: '급여제공계획(동의 서명)', desc: '필요영역·세부목표·제공내용·주기 수립 + 보호자 동의', resident: true, section: 'plan' },
+      /* ② 실행·기록 — 상담 → 외출 → 가정통신문 → 연간 현황 */
+      { key: 'counsel', no: '1-4', label: '상담일지/면담일지', desc: '상담구분·상담내용·조치내용·급여제공반영', resident: true, section: 'run' },
+      { key: 'm-1-5', no: '1-5', label: '외출, 외박 관리', desc: '외출·외박·병원 입퇴원 기록', resident: true, section: 'run' },
+      { key: 'm-1-6', no: '1-6', label: '가정통신문', desc: '월별 가정통신문 작성·발송', resident: false, section: 'run' },
+      { key: 'm-1-7', no: '1-7', label: '수급자 연간 현황(건강검진·예방접종·인권)', desc: '건강검진·예방접종·노인인권 교육 연간 현황', resident: false, section: 'run' },
+      /* ③ 결과·리포트 — 결과평가 → 현황·외출·월별·호전·연계 리포트 */
+      { key: 'result', no: '1-3-2', label: '급여제공결과평가', desc: '반기 1회 항목별 평가·체크사항·계획 반영', resident: true, section: 'report' },
+      { key: 'm-1-8', no: '1-8', label: '수급자 현황 리포트', desc: '현원·등급·성별·연령 집계', resident: false, section: 'report' },
+      { key: 'm-1-9', no: '1-9', label: '수급자 외출, 외박 리포트', desc: '외출·외박 리스트 출력', resident: false, section: 'report' },
+      { key: 'm-1-10', no: '1-10', label: '수급자 월별 통계 리포트', desc: '월별 입·퇴소·현원 통계', resident: false, section: 'report' },
+      { key: 'm-1-11', no: '1-11', label: '수급자 호전현황(관절, 욕창)', desc: '관절·욕창 호전 추이', resident: true, section: 'report' },
+      { key: 'm-1-12', no: '1-12', label: '연계기록지 제공(발송) 리포트', desc: '연계기록지 제공·발송 내역', resident: false, section: 'report' },
+      /* 부수·전환 관리 — 핵심 흐름 밖이라 맨 아래. 대기 → 입소 확정, 퇴소·계약종료 */
+      { key: 'm-1-1-1', no: '1-1-1', label: '대기 수급자 관리', desc: '입소 대기자 등록·입소 확정 전환', resident: false, section: 'aux' },
+      { key: 'admit', no: '1-13', label: '입·퇴소 및 계약종료 관리', desc: '입소·퇴소·계약갱신·계약종료 처리와 정산·물품 반환 확인', resident: true, section: 'aux' },
+      /* 1-2 전체 기초평가 현황은 1-3의 [전체 현황] 탭으로 합쳤다(키는 유지) */
+      { key: 'm-1-2', no: '1-3', label: '전체 기초평가 현황', desc: '1-3 기초평가 관리 [전체 현황] 탭', resident: false, hidden: true },
+    ],
+  },
+  {
+    id: '2',
+    label: '2.요양급여 기록',
+    full: '요양급여 기록',
+    items: [
+      /* ① 계획 — 식사 선호도 → 목욕 일정 */
+      { key: 'm-2-1-4', no: '2-1-4', label: '식사(간식) 선호도 조사 및 반영', desc: '선호도 조사 → 다음 주 식단에 반영', resident: true, section: 'plan' },
+      { key: 'm-2-3', no: '2-3', label: '목욕일정 및 제공현황', desc: '수급자별 목욕 요일(계획)과 제공 기록', resident: true, section: 'plan' },
+      /* ② 실행·기록 — 요양급여 기록 → 신체제재 */
+      { key: 'care', no: '2-1', label: '요양급여제공 기록', desc: '월~일 × 서비스 주간 표 · 주간/월간 기록지 · [식사 도움][특이사항] 탭 통합', resident: true, section: 'run' },
+      { key: 'm-2-4', no: '2-4', label: '신체제재 기록', desc: '억제대 사용 사유·시간·보호자 동의', resident: true, section: 'run' },
+      /* ③ 결과·리포트 */
+      { key: 'm-2-5', no: '2-5', label: '요양/식사(조치사항)/화장실 리포트', desc: '요양·식사 조치·화장실 기록 리포트', resident: false, section: 'report' },
+      { key: 'm-2-6', no: '2-6', label: '목욕도움 리포트', desc: '목욕 제공 리포트', resident: false, section: 'report' },
+      { key: 'm-2-7', no: '2-7', label: '체위변경 대상자 관리 리포트', desc: '욕창위험 18점 이하 대상자', resident: false, section: 'report' },
+      { key: 'm-2-9', no: '2-9', label: '급여제공 리포트', desc: '급여 제공 종합 리포트', resident: false, section: 'report' },
+      { key: 'm-2-10', no: '2-10', label: '급여제공 서비스 집계', desc: '서비스별 제공 건수 집계', resident: false, section: 'report' },
+      /* 2026-12-01 통합 — 2-1-1 식사도움·2-1-3 특이사항은 2-1 안의 탭으로, 2-1-2 바이탈·투약은 3-1 탭으로 */
+      { key: 'm-2-1-1', no: '2-1-1', label: '통합식사도움기록', desc: '2-1 [식사 도움] 탭으로 통합(자동 집계)', resident: true, hidden: true },
+      { key: 'm-2-1-2', no: '2-1-2', label: '간호급여 제공기록(바이탈,투약)', desc: '3-1 [활력·투약] 탭으로 통합', resident: true, hidden: true },
+      { key: 'm-2-1-3', no: '2-1-3', label: '요양급여 특이사항 관리', desc: '2-1 [특이사항] 탭으로 통합', resident: true, hidden: true },
+    ],
+  },
+  {
+    id: '3',
+    label: '3.간호급여 기록',
+    full: '간호급여 기록',
+    items: [
+      { key: 'nurse', no: '3-1', label: '간호급여 제공기록(간호,투약,진료)', desc: '간호일지·활력·투약·체중·구강·응급 · 건강관리 기록지', resident: true, section: 'run' },
+      { key: 'm-3-2', no: '3-2', label: '욕창예방 관리', desc: '체위변경·욕창방지 도구·제공자', resident: true, section: 'run' },
+      { key: 'm-3-3', no: '3-3', label: '욕창예방, 욕창간호 기록조회', desc: '욕창 예방·간호 기록 조회', resident: false, section: 'report' },
+      { key: 'm-3-4', no: '3-4', label: '욕창발생 위험 수급자 평가현황', desc: '욕창 위험 수급자 현황', resident: false, section: 'report' },
+      { key: 'm-3-5', no: '3-5', label: '배설관리/비위관/도뇨관 관리 리포트', desc: '관 관리 리포트', resident: false, section: 'report' },
+      { key: 'm-3-6', no: '3-6', label: '통합 간호제공 리포트', desc: '간호 제공 통합 리포트', resident: false, section: 'report' },
+      { key: 'm-3-7', no: '3-7', label: '욕창간호 제공 리포트', desc: '욕창 간호 제공 리포트', resident: false, section: 'report' },
+      { key: 'm-3-8', no: '3-8', label: '병의원/계약의사 진료내역 리포트', desc: '진료 내역 리포트', resident: false, section: 'report' },
+      { key: 'm-3-9', no: '3-9', label: '투약관리(투약제공 리포트)', desc: '기관 전체 처방·체크·이행률·대장', resident: false, section: 'report' },
+      { key: 'm-3-1-1', no: '3-1-1', label: '통합 간호관리 기록', desc: '3-1 간호일지로 통합', resident: true, hidden: true },
+      { key: 'm-3-1-2', no: '3-1-2', label: '수급자 체중 관리', desc: '3-1 [체중·구강·응급] 탭으로 통합(자동 집계)', resident: true, hidden: true },
+      { key: 'm-3-1-3', no: '3-1-3', label: '구강상태 점검관리', desc: '3-1 [체중·구강·응급] 탭으로 통합', resident: true, hidden: true },
+      { key: 'm-3-1-4', no: '3-1-4', label: '응급상황 기록(필요시)', desc: '3-1 [진료·응급] 탭으로 통합', resident: true, hidden: true },
+    ],
+  },
+  {
+    id: '4',
+    label: '4.물리(작업)치료 기록',
+    full: '물리(작업)치료 기록',
+    items: [
+      { key: 'therEval', no: '4-2', label: '물리(작업)치료 일정(계획)', desc: '평가 → 치료방법 → 주간 일정 수립', resident: true, section: 'plan' },
+      { key: 'therRec', no: '4-1', label: '물리(작업)치료 제공기록', desc: '일정별 제공 여부·시간·내용', resident: true, section: 'run' },
+      { key: 'm-4-3', no: '4-3', label: '물리(작업)치료 제공 리포트', desc: '제공 리포트', resident: false, section: 'report' },
+      { key: 'm-4-4', no: '4-4', label: '물리(작업)치료 일정 리포트', desc: '일정 리포트', resident: false, section: 'report' },
+    ],
+  },
+  {
+    id: '5',
+    label: '5.프로그램',
+    full: '프로그램',
+    items: [
+      /* ① 계획 — 일정·계획·그룹/정보를 한 화면의 탭으로 */
+      { key: 'progPlan', no: '5-2', label: '프로그램 계획·일정', desc: '주·월 일정 + [프로그램 계획][프로그램·그룹][강사·교류] 탭 통합', resident: false, section: 'plan' },
+      /* ② 실행·기록 — 제공기록 → 강사·가족교류 */
+      { key: 'progRec', no: '5-1', label: '프로그램 제공기록', desc: '회차별 일지·참여 수급자(요양기록지와 연동)', resident: false, section: 'run' },
+      { key: 'm-5-1-1', no: '5-1-1', label: '외부강사/자원봉사자 관리', desc: '강사·봉사자 등록·활동', resident: false, section: 'run' },
+      { key: 'm-5-1-2', no: '5-1-2', label: '가족 및 지역사회 교류', desc: '가족·지역사회 교류 기록', resident: false, section: 'run' },
+      /* ③ 결과·리포트 */
+      { key: 'm-5-7', no: '5-7', label: '수급자 참여프로그램 리포트', desc: '수급자별 참여 리포트', resident: false, section: 'report' },
+      { key: 'm-5-8', no: '5-8', label: '프로그램 제공기록 리포트(운영기록지)', desc: '운영기록지 출력', resident: false, section: 'report' },
+      { key: 'm-5-9', no: '5-9', label: '프로그램 수급자 그룹 설정 이력 리포트', desc: '그룹 설정 이력', resident: false, section: 'report' },
+      { key: 'm-5-10', no: '5-10', label: '수급자 프로그램 일정 리포트', desc: '수급자별 일정 리포트', resident: false, section: 'report' },
+      /* 5-2 계획·일정의 탭으로 합친 화면들(키는 유지) */
+      { key: 'm-5-6', no: '5-2', label: '프로그램 계획', desc: '5-2 [프로그램 계획] 탭', resident: false, hidden: true },
+      { key: 'm-5-3', no: '5-2', label: '수급자별 프로그램 그룹 설정', desc: '5-2 [프로그램·그룹] 탭', resident: false, hidden: true },
+      { key: 'm-5-4', no: '5-2', label: '프로그램 정보관리', desc: '5-2 [프로그램·그룹] 탭', resident: false, hidden: true },
+    ],
+  },
+  {
+    id: '6',
+    label: '6.식단·위생/점검',
+    full: '식단·위생/점검',
+    items: [
+      { key: 'menu', no: '6-1', label: '주간식단표', desc: '일~토 × 아침·점심·저녁·간식', resident: false, section: 'plan' },
+      { key: 'm-6-2', no: '6-2', label: '일일점검', desc: '야간보호·간호비품·급식운영·위생점검', resident: false, section: 'run' },
+      { key: 'm-6-3', no: '6-3', label: '정기점검', desc: '소방·전기·가스·소독 정기점검', resident: false, section: 'run' },
+      { key: 'm-6-3-1', no: '6-3-1', label: '감염병 관리', desc: '감염병 예방·관리 기록', resident: false, section: 'run' },
+      { key: 'm-6-5', no: '6-5', label: '고충처리·노인인권·학대예방', desc: '고충 접수·조사·조치, 인권침해·학대의심 신고', resident: false, section: 'run' },
+      { key: 'm-6-6', no: '6-6', label: '재해재난·비상연락망', desc: '화재·정전·폭설 등 훈련·발생·점검과 비상연락망', resident: false, section: 'run' },
+      { key: 'facility', no: '6-4', label: '시설운영일지(집계·결과)', desc: '식단·프로그램·근무·목욕 자동 집계', resident: false, section: 'report' },
+    ],
+  },
+  {
+    id: '7',
+    label: '7.본인 부담금관리',
+    full: '본인 부담금관리',
+    items: [
+      { key: 'm-7-10', no: '7-10', label: '본인부담금 간편계산기', desc: '본인부담금 미리 계산', resident: false, section: 'plan' },
+      { key: 'm-7-1', no: '7-1', label: '본인부담금 청구관리', desc: '월별 청구 내역', resident: true, section: 'run' },
+      { key: 'm-7-2', no: '7-2', label: '본인부담금 입금관리', desc: '입금 확인·매칭', resident: true, section: 'run' },
+      { key: 'm-7-4', no: '7-4', label: '본인부담금 자동이체 (CMS)', desc: 'CMS 신청·해지', resident: true, section: 'run' },
+      { key: 'm-7-5', no: '7-5', label: '본인부담금 간편결제', desc: '간편결제 내역', resident: true, section: 'run' },
+      { key: 'm-7-3', no: '7-3', label: '본인부담금 미납관리', desc: '미납 현황·독촉', resident: true, section: 'run' },
+      { key: 'm-7-6', no: '7-6', label: '본인부담금 청구대장 리포트', desc: '청구대장 출력', resident: false, section: 'report' },
+      { key: 'm-7-7', no: '7-7', label: '본인부담금 입금대장 리포트', desc: '입금대장 출력', resident: false, section: 'report' },
+      { key: 'm-7-8', no: '7-8', label: '본인부담금 수납대장 리포트', desc: '수납대장 출력', resident: false, section: 'report' },
+      { key: 'm-7-9', no: '7-9', label: '본인부담금 수납,환불내역', desc: '수납·환불 내역', resident: true, section: 'report' },
+      { key: 'm-7-2-1', no: '7-2-1', label: '의료비공제(연말정산)', desc: '의료비 공제 자료', resident: true, section: 'report' },
+    ],
+  },
+  {
+    id: '8',
+    label: '8.직원관리',
+    full: '직원관리',
+    items: [
+      { key: 'staff', no: '8-1', label: '직원 정보관리', desc: '직원·초대·복수 직책·근무형태·전자서명', resident: false, section: 'plan' },
+      { key: 'perms', no: '8-11', label: '직책별 권한 설정(대표)', desc: '문서×직책 조회/작성/본인수정/타인수정', resident: false, section: 'plan' },
+      { key: 'm-8-3', no: '8-3', label: '연간 일정계획(필요시)', desc: '연간 일정 계획', resident: false, section: 'plan' },
+      { key: 'shift', no: '8-2', label: '근무일정표', desc: '격일당직 패턴 일괄등록·공단인정시간', resident: false, section: 'plan' },
+      { key: 'm-8-4', no: '8-4', label: '출퇴근 및 근무관리', desc: '출퇴근 기록·근무 확인', resident: false, section: 'run' },
+      { key: 'm-8-5', no: '8-5', label: '회의록(운영위원회,보호자)', desc: '운영위원회·보호자 회의록', resident: false, section: 'run' },
+      { key: 'edu', no: '8-6', label: '교육일지(인권,재난,구강,직무,임종)', desc: '5종 교육 주기·서명', resident: false, section: 'run' },
+      { key: 'm-8-6-1', no: '8-6-1', label: '요양보호사 보수교육', desc: '보수교육 이수 관리', resident: false, section: 'run' },
+      { key: 'm-8-8', no: '8-8', label: '연간관리현황(건강검진,근골격계)', desc: '직원 건강검진·근골격계', resident: false, section: 'run' },
+      { key: 'm-8-9', no: '8-9', label: '질향상노력', desc: '질향상·인권지킴이 점검', resident: false, section: 'run' },
+      { key: 'm-8-10', no: '8-10', label: '직원 현황 리포트', desc: '직원 현황 출력', resident: false, section: 'report' },
+      { key: 'm-8-12', no: '8-13', label: '연차,유급휴일 대장', desc: '연차·유급휴일 대장', resident: false, section: 'report' },
+      { key: 'm-8-11', no: '8-12', label: '급여제공 리포트', desc: '직원별 급여제공 리포트', resident: false, section: 'report' },
+    ],
+  },
+  {
+    id: '9',
+    label: '9.기초설정 및 운영관리',
+    full: '기초설정 및 운영관리',
+    items: [
+      { key: 'm-9-1', no: '9-1', label: '시설정보설정', desc: '기관 정보·대표자·시설장·직인', resident: false, section: 'plan' },
+      { key: 'm-9-1-1', no: '9-1-1', label: '기초작업 및 기초설정', desc: '기초 코드·항목 설정', resident: false, section: 'plan' },
+      { key: 'm-9-2', no: '9-2', label: '건물 및 생활실 설정', desc: '생활실·침실 구성·정원', resident: false, section: 'plan' },
+      { key: 'm-9-3', no: '9-3', label: '요양급여 수가설정', desc: '급여 수가·비급여 항목', resident: false, section: 'plan' },
+      { key: 'm-9-4', no: '9-4', label: '이용요금 결제 및 연장', desc: '이용요금·연장', resident: false, section: 'run' },
+      { key: 'm-9-5', no: '9-5', label: '운영관리 (CCTV/차량/비품/고충/특별침실)', desc: 'CCTV·차량·비품·고충', resident: false, section: 'run' },
+      { key: 'm-9-6', no: '9-6', label: '연간 부담금현황', desc: '연간 부담금 현황', resident: false, section: 'report' },
+    ],
+  },
+  {
+    id: '10',
+    label: '10.부가서비스',
+    full: '부가서비스',
+    items: [
+      { key: 'm-10-5', no: '10-5', label: '홈페이지 서비스', desc: '기관 홈페이지 연동 설정', resident: false, section: 'plan' },
+      { key: 'm-10-6', no: '10-6', label: '보호자 앱 관리', desc: '보호자 앱 초대·권한 설정', resident: false, section: 'plan' },
+      { key: 'm-10-8', no: '10-8', label: '야간점검 태그 관리', desc: '야간점검 태그 설정', resident: false, section: 'plan' },
+      { key: 'm-10-1', no: '10-1', label: '문자메시지 발송', desc: '문자·알림톡 발송', resident: false, section: 'run' },
+      { key: 'm-10-2', no: '10-2', label: '급여제공내역 안내 발송', desc: '급여제공내역 안내', resident: false, section: 'run' },
+      { key: 'm-10-2-1', no: '10-2-1', label: '수가변경안내 발송', desc: '수가 변경 안내', resident: false, section: 'run' },
+      { key: 'm-10-7', no: '10-7', label: '면회예약 관리', desc: '면회 예약·현황', resident: false, section: 'run' },
+      { key: 'm-10-4', no: '10-4', label: '기관 공지사항, 자료실', desc: '공지·자료실 게시', resident: false, section: 'run' },
+      { key: 'm-10-3', no: '10-3', label: '보호자 급여기록 열람내역', desc: '보호자 열람 기록', resident: false, section: 'report' },
+      { key: 'm-10-9', no: '10-9', label: '안내발송내역(문자, 이메일)', desc: '발송 내역', resident: false, section: 'report' },
+      { key: 'evalItems', no: '10-10', label: '평가항목 및 사전 준비자료 출력', desc: '평가번호·확인내용·작성메뉴·출력', resident: false, section: 'report' },
+      /* 상단·좌측 '평가 매뉴얼' 버튼과 겹쳐 좌측 목록에서는 감춘다(키·링크는 유지) */
+      { key: 'evalPrep', no: '10-11', label: '평가 매뉴얼 (기관 유형별)', desc: '40·45·36·26·25·19지표 기준·배점·증빙 + 실시간 판정', resident: false, hidden: true },
+      { key: 'sign', no: '10-12', label: '전자서명 · 보호자 서명', desc: '직원 서명·보호자 발송/회수·증빙', resident: false, section: 'sign' },
+    ],
+  },
+  {
+    id: '11',
+    label: '11.직원 급여관리',
+    full: '직원 급여관리',
+    items: [
+      { key: 'm-11-3', no: '11-3', label: '직원 급여계약 설정', desc: '급여 계약 정보', resident: false, section: 'plan' },
+      { key: 'm-11-4', no: '11-4', label: '급여기초 설정(수당/공제)', desc: '수당·공제 항목 설정', resident: false, section: 'plan' },
+      { key: 'm-11-1', no: '11-1', label: '월별 급여대장', desc: '월별 급여 산정·대장', resident: false, section: 'run' },
+      { key: 'm-11-2', no: '11-2', label: '퇴직적립금 관리', desc: '퇴직적립금 적립·지급', resident: false, section: 'run' },
+      { key: 'm-11-5', no: '11-5', label: '인건비 지출비율 참고자료', desc: '인건비 비율 참고자료', resident: false, section: 'report' },
+      { key: 'm-11-6', no: '11-6', label: '직원 급여대장 리포트(간이지급명세서)', desc: '간이지급명세서 출력', resident: false, section: 'report' },
+    ],
+  },
+  {
+    id: '12',
+    label: '12.실버케어존 재무회계',
+    full: '실버케어존 재무회계',
+    items: [
+      { key: 'm-12-1', no: '12-1', label: '재무회계 대시보드', desc: '예산·집행·전표·전송 현황', resident: false },
+      { key: 'm-12-2', no: '12-2', label: '예산편성(본예산)', desc: '세입·세출 계정별 본예산 편성', resident: false },
+      { key: 'm-12-3', no: '12-3', label: '추경예산', desc: '추가경정 예산 편성·사유', resident: false },
+      { key: 'm-12-4', no: '12-4', label: '세입·세출 결의서', desc: '수입·지출 결의서 작성·승인', resident: false },
+      { key: 'm-12-5', no: '12-5', label: '전표·승인 관리', desc: '미결전표·승인 상태', resident: false },
+      { key: 'm-12-6', no: '12-6', label: '현금출납부', desc: '일자별 수입·지출·잔액', resident: false },
+      { key: 'm-12-7', no: '12-7', label: '통장·카드 대사', desc: '통장·보조금카드 거래 대사', resident: false },
+      { key: 'm-12-8', no: '12-8', label: '계정과목별 원장', desc: '총계정원장·계정별 잔액', resident: false },
+      { key: 'm-12-9', no: '12-9', label: '후원금 관리', desc: '후원금 수입·지출·영수증', resident: false },
+      { key: 'm-12-10', no: '12-10', label: '4대보험·급여 연계', desc: '보수월액·보험료·급여대장 연계', resident: false },
+      { key: 'm-12-11', no: '12-11', label: '희망이음·W4C 전송', desc: '예산·결산·결의서 전송 관리', resident: false },
+      { key: 'm-12-12', no: '12-12', label: '세입세출 결산·장부', desc: '결산서·장부 출력', resident: false },
+    ],
+  },
+]
+
+export const ALL_ITEMS: NavItem[] = NAV.flatMap((g) => g.items)
+
+export function navOf(key: ScreenKey): { group: NavGroup; item: NavItem } {
+  for (const g of NAV) {
+    const item = g.items.find((i) => i.key === key)
+    if (item) return { group: g, item }
+  }
+  return { group: NAV[0], item: NAV[0].items[0] }
+}
+
+/* ───────────────────────── 기초평가 항목 ───────────────────────── */
+
+export interface ScaleOption {
+  label: string
+  score: number
+}
+export interface ScaleItem {
+  id: string
+  label: string
+  options: ScaleOption[]
+}
+
+export const FALL_ITEMS: ScaleItem[] = [
+  {
+    id: 'age',
+    label: '연령',
+    options: [
+      { label: '65세 미만', score: 0 },
+      { label: '65~74세', score: 1 },
+      { label: '75~84세', score: 2 },
+      { label: '85세 이상', score: 3 },
+    ],
+  },
+  {
+    id: 'mental',
+    label: '정신상태',
+    options: [
+      { label: '명료', score: 0 },
+      { label: '경도 혼동', score: 1 },
+      { label: '혼동·섬망', score: 2 },
+    ],
+  },
+  {
+    id: 'bowel',
+    label: '배변상태',
+    options: [
+      { label: '정상', score: 0 },
+      { label: '가끔 실금', score: 1 },
+      { label: '자주 실금·도뇨', score: 2 },
+    ],
+  },
+  {
+    id: 'history',
+    label: '낙상경험',
+    options: [
+      { label: '없음', score: 0 },
+      { label: '1회', score: 1 },
+      { label: '2회 이상', score: 2 },
+    ],
+  },
+  {
+    id: 'activity',
+    label: '활동상태',
+    options: [
+      { label: '보행 가능', score: 0 },
+      { label: '부축 필요', score: 1 },
+      { label: '와상·휠체어', score: 2 },
+    ],
+  },
+  {
+    id: 'gait',
+    label: '걸음걸이',
+    options: [
+      { label: '정상', score: 0 },
+      { label: '불안정', score: 1 },
+      { label: '매우 불안정', score: 2 },
+    ],
+  },
+  {
+    id: 'drug',
+    label: '약물복용',
+    options: [
+      { label: '없음', score: 0 },
+      { label: '1~2종', score: 1 },
+      { label: '3종 이상', score: 2 },
+    ],
+  },
+]
+
+export const BRADEN_ITEMS: ScaleItem[] = [
+  {
+    id: 'sense',
+    label: '감각 인지',
+    options: [
+      { label: '완전 손상', score: 1 },
+      { label: '매우 제한', score: 2 },
+      { label: '약간 제한', score: 3 },
+      { label: '손상 없음', score: 4 },
+    ],
+  },
+  {
+    id: 'moist',
+    label: '습기',
+    options: [
+      { label: '항상 축축', score: 1 },
+      { label: '자주 축축', score: 2 },
+      { label: '가끔 축축', score: 3 },
+      { label: '거의 없음', score: 4 },
+    ],
+  },
+  {
+    id: 'activ',
+    label: '활동',
+    options: [
+      { label: '와상', score: 1 },
+      { label: '의자 생활', score: 2 },
+      { label: '가끔 보행', score: 3 },
+      { label: '자주 보행', score: 4 },
+    ],
+  },
+  {
+    id: 'move',
+    label: '움직임',
+    options: [
+      { label: '전혀 없음', score: 1 },
+      { label: '매우 제한', score: 2 },
+      { label: '약간 제한', score: 3 },
+      { label: '완전 자유', score: 4 },
+    ],
+  },
+  {
+    id: 'nutri',
+    label: '영양',
+    options: [
+      { label: '매우 부족', score: 1 },
+      { label: '불충분', score: 2 },
+      { label: '적절', score: 3 },
+      { label: '우수', score: 4 },
+    ],
+  },
+  {
+    id: 'friction',
+    label: '마찰·전단',
+    options: [
+      { label: '문제 있음', score: 1 },
+      { label: '잠재적 문제', score: 2 },
+      { label: '문제 없음', score: 3 },
+    ],
+  },
+]
+
+export const COG_ITEMS: ScaleItem[] = [
+  {
+    id: 'time',
+    label: '시간 지남력',
+    options: [
+      { label: '0점', score: 0 },
+      { label: '1점', score: 1 },
+      { label: '2점', score: 2 },
+      { label: '3점', score: 3 },
+    ],
+  },
+  {
+    id: 'place',
+    label: '장소 지남력',
+    options: [
+      { label: '0점', score: 0 },
+      { label: '1점', score: 1 },
+      { label: '2점', score: 2 },
+      { label: '3점', score: 3 },
+    ],
+  },
+  {
+    id: 'reg',
+    label: '기억 등록',
+    options: [
+      { label: '0점', score: 0 },
+      { label: '1점', score: 1 },
+      { label: '2점', score: 2 },
+      { label: '3점', score: 3 },
+    ],
+  },
+  {
+    id: 'recall',
+    label: '기억 회상',
+    options: [
+      { label: '0점', score: 0 },
+      { label: '1점', score: 1 },
+      { label: '2점', score: 2 },
+      { label: '3점', score: 3 },
+    ],
+  },
+  {
+    id: 'attention',
+    label: '주의 집중',
+    options: [
+      { label: '0점', score: 0 },
+      { label: '1점', score: 1 },
+      { label: '2점', score: 2 },
+      { label: '3점', score: 3 },
+      { label: '4점', score: 4 },
+      { label: '5점', score: 5 },
+    ],
+  },
+  {
+    id: 'language',
+    label: '언어 기능',
+    options: [
+      { label: '0점', score: 0 },
+      { label: '1점', score: 1 },
+      { label: '2점', score: 2 },
+      { label: '3점', score: 3 },
+      { label: '4점', score: 4 },
+      { label: '5점', score: 5 },
+      { label: '6점', score: 6 },
+    ],
+  },
+  {
+    id: 'space',
+    label: '시공간 구성',
+    options: [
+      { label: '0점', score: 0 },
+      { label: '1점', score: 1 },
+      { label: '2점', score: 2 },
+      { label: '3점', score: 3 },
+      { label: '4점', score: 4 },
+    ],
+  },
+  {
+    id: 'judge',
+    label: '판단력',
+    options: [
+      { label: '0점', score: 0 },
+      { label: '1점', score: 1 },
+      { label: '2점', score: 2 },
+      { label: '3점', score: 3 },
+    ],
+  },
+]
+
+/* ───────────────────────── 욕구사정 11개 영역 ───────────────────────── */
+
+export interface NeedSection {
+  id: string
+  label: string
+  hint: string
+  items: string[]
+}
+
+export const NEED_SECTIONS: NeedSection[] = [
+  {
+    id: 'nutrition',
+    label: '영양상태',
+    hint: '식사형태·저작·연하·식사량·체중 변화',
+    items: ['저작곤란', '연하곤란', '식사량 감소', '편식', '체중 감소', '식사 도움 필요', '경관영양', '특별식이 필요'],
+  },
+  {
+    id: 'oral',
+    label: '구강상태',
+    hint: '틀니·치아·구강건조·구강 위생',
+    items: ['틀니 착용', '치아 상실', '구강건조', '칫솔질 도움 필요', '구강 통증', '잇몸 출혈'],
+  },
+  {
+    id: 'disease',
+    label: '질병상태',
+    hint: '주요 질환·투약·최근 진료',
+    items: ['고혈압', '당뇨', '치매', '뇌졸중', '관절염', '욕창', '신부전', '만성 폐질환'],
+  },
+  {
+    id: 'body',
+    label: '신체상태',
+    hint: '거동·낙상·압력손상·통증·배설',
+    items: ['거동 제한', '낙상 위험', '압력 손상 위험', '통증', '부종', '실금', '변비'],
+  },
+  {
+    id: 'cognition',
+    label: '인지상태',
+    hint: '기억·지남력·판단력·정서',
+    items: ['기억력 저하', '지남력 저하', '판단력 저하', '반복 질문', '배회', '우울 정서'],
+  },
+  {
+    id: 'comm',
+    label: '의사소통',
+    hint: '청력·시력·표현·발음',
+    items: ['청력 저하', '시력 저하', '표현 어려움', '발음 곤란', '의사표현 도움 필요'],
+  },
+  {
+    id: 'family',
+    label: '가족 및 환경',
+    hint: '보호자·면회·생활실 적응',
+    items: ['가족 면회 저조', '보호자 의견 조율 필요', '퇴소 희망', '생활실 적응 어려움'],
+  },
+  {
+    id: 'resource',
+    label: '자원이용',
+    hint: '의료 연계·지역사회 서비스·복지용구',
+    items: ['의료기관 연계', '지역사회 서비스', '복지용구 사용', '병원 동행 필요'],
+  },
+  {
+    id: 'rehab',
+    label: '재활상태',
+    hint: '관절운동·보행·ADL',
+    items: ['관절 운동 필요', '보행 훈련 필요', '일상동작 훈련 필요', '작업치료 필요'],
+  },
+  {
+    id: 'wish',
+    label: '주관적 욕구',
+    hint: '본인·보호자가 말한 바람',
+    items: ['외출 욕구', '프로그램 참여 욕구', '종교 활동', '가족 만남 욕구'],
+  },
+  {
+    id: 'summary',
+    label: '총평',
+    hint: '종합 소견과 급여 방향',
+    items: [],
+  },
+]
+
+/* ───────────────────────── 요양급여 제공기록지 행(별지 제16호서식) ───────────────────────── */
+
+export type CareSection = '신체활동 지원' | '인지관리 및 의사소통' | '건강 및 간호관리' | '기능회복훈련'
+
+export const CARE_SECTIONS: { key: string; label: CareSection; note: string }[] = [
+  { key: 'body', label: '신체활동 지원', note: '세면·구강청결·머리감기·몸단장·옷 갈아입기 도움 · 목욕 · 식사 · 체위변경 · 화장실이용 · 이동 · 산책' },
+  { key: 'cog', label: '인지관리 및 의사소통', note: '인지관리지원 · 의사소통도움(말벗·격려)' },
+  { key: 'health', label: '건강 및 간호관리', note: '혈압·체온 · 건강관리 · 간호관리 · 응급서비스' },
+  { key: 'func', label: '기능회복훈련', note: '신체·인지기능향상 프로그램 · 일상생활동작훈련 · 인지·정신기능훈련 · 물리(작업)치료' },
+]
+
+export interface CareRow {
+  key: string
+  label: string
+  section: CareSection
+  /** mark: ✓/● 토글 · text: 자유 입력 · count: 회수 · special: 전용 편집기 */
+  kind: 'mark' | 'text' | 'count' | 'special'
+  unit?: string
+  placeholder?: string
+}
+
+export const CARE_ROWS: CareRow[] = [
+  { key: 'body', label: '세면, 구강청결, 머리감기, 몸단장, 옷 갈아입기 도움 등', section: '신체활동 지원', kind: 'mark' },
+  { key: 'bath', label: '목   욕', section: '신체활동 지원', kind: 'mark' },
+  { key: 'meal', label: '식사 종류 / 섭취량', section: '신체활동 지원', kind: 'special' },
+  { key: 'position', label: '체위변경 (2시간마다)', section: '신체활동 지원', kind: 'mark' },
+  { key: 'toilet', label: '화장실이용하기 (기저귀 교환)', section: '신체활동 지원', kind: 'count', unit: '회' },
+  { key: 'move', label: '이동도움 및 신체기능유지·증진', section: '신체활동 지원', kind: 'mark' },
+  { key: 'walk', label: '산책(외출) 동행', section: '신체활동 지원', kind: 'special' },
+  { key: 'cog', label: '인지관리지원', section: '인지관리 및 의사소통', kind: 'mark' },
+  { key: 'talk', label: '의사소통도움 등 말벗, 격려', section: '인지관리 및 의사소통', kind: 'mark' },
+  { key: 'vitals', label: '혈압 / 체온', section: '건강 및 간호관리', kind: 'special' },
+  { key: 'healthMin', label: '건강관리', section: '건강 및 간호관리', kind: 'count', unit: '분' },
+  { key: 'nurseMin', label: '간호관리', section: '건강 및 간호관리', kind: 'count', unit: '분' },
+  { key: 'emergency', label: '기타 (응급서비스)', section: '건강 및 간호관리', kind: 'mark' },
+  { key: 'program', label: '신체·인지기능향상 프로그램', section: '기능회복훈련', kind: 'text', placeholder: '프로그램명' },
+  { key: 'adl', label: '신체기능, 기본동작, 일상생활동작훈련', section: '기능회복훈련', kind: 'mark' },
+  { key: 'cogTrain', label: '인지·정신기능훈련', section: '기능회복훈련', kind: 'mark' },
+  { key: 'therapy', label: '물리(작업)치료', section: '기능회복훈련', kind: 'mark' },
+]
+
+/** 식사 종류·섭취량 (기록지 상단 식이형태 및 섭취량) */
+export const MEAL_KINDS = ['1 일반식', '2 죽', '3 유동식(튜브양공급식)', '4 보충식']
+export const INTAKE_LEVELS = ['1', '1/2 이상', '1/2 미만']
+/** 산책(외출) 동행 구분 */
+export const WALK_KINDS = ['산책', '외출']
+
+/* ───────────────────────── 간호기록지(수급자 건강관리 기록) 행 ───────────────────────── */
+
+export type NurseGroup = '건강관리' | '피부' | '배설' | '호흡' | '통증' | '안전'
+
+export interface NurseRow {
+  key: string
+  label: string
+  group: NurseGroup
+  kind: 'text' | 'cycle'
+  options?: string[]
+  unit?: string
+  placeholder?: string
+}
+
+export const NURSE_GROUPS: NurseGroup[] = ['건강관리', '피부', '배설', '호흡', '통증', '안전']
+
+export const NURSE_ROWS: NurseRow[] = [
+  { key: 'bp', label: '혈압', group: '건강관리', kind: 'text', unit: 'mmHg', placeholder: '120/80' },
+  { key: 'pulse', label: '맥박', group: '건강관리', kind: 'text', unit: '회/분' },
+  { key: 'temp', label: '체온', group: '건강관리', kind: 'text', unit: '℃' },
+  { key: 'breath', label: '호흡', group: '건강관리', kind: 'text', unit: '회/분' },
+  { key: 'weight', label: '체중', group: '건강관리', kind: 'text', unit: 'kg' },
+  { key: 'sugarPre', label: '당뇨(식전)', group: '건강관리', kind: 'text', unit: 'mg/dl' },
+  { key: 'sugarPost', label: '당뇨(식후)', group: '건강관리', kind: 'text', unit: 'mg/dl' },
+  { key: 'position', label: '체위변경 관리', group: '피부', kind: 'cycle', options: ['변경 확인', '해당 없음'] },
+  { key: 'antiTool', label: '욕창방지 도구', group: '피부', kind: 'cycle', options: ['에어매트', '쿠션', '에어매트·쿠션', '기타'] },
+  { key: 'pressure', label: '욕창 여부', group: '피부', kind: 'cycle', options: ['유', '무'] },
+  { key: 'woundSite', label: '외상 처치 부위', group: '피부', kind: 'text', placeholder: '부위' },
+  { key: 'woundCare', label: '외상 처치 방법', group: '피부', kind: 'cycle', options: ['소독', '연고 도포', '멸균거즈 처치', '습윤밴드 처치', '기타'] },
+  { key: 'foleyUse', label: '유치도뇨관 유무', group: '배설', kind: 'cycle', options: ['유', '무'] },
+  { key: 'foleyCare', label: '유치도뇨관 관리', group: '배설', kind: 'cycle', options: ['소독', '교체'] },
+  { key: 'urine', label: '소   변', group: '배설', kind: 'text', unit: '회' },
+  { key: 'stool', label: '대   변', group: '배설', kind: 'text', unit: '회' },
+  { key: 'bowel', label: '배변양상', group: '배설', kind: 'cycle', options: ['양호', '변비', '설사/묽은 변', '기타'] },
+  { key: 'suction', label: '흡인 실시', group: '호흡', kind: 'text', unit: '회' },
+  { key: 'oxygen', label: '산소공급', group: '호흡', kind: 'cycle', options: ['유', '무'] },
+  { key: 'oxygenL', label: '산소량', group: '호흡', kind: 'text', unit: 'L' },
+  { key: 'painSite', label: '통증 부위', group: '통증', kind: 'text', placeholder: '부위' },
+  { key: 'painCare', label: '통증 처치방법', group: '통증', kind: 'cycle', options: ['온찜질', '냉찜질', '파스부착·도포', '기타'] },
+  { key: 'restraint', label: '억제대 사용', group: '안전', kind: 'cycle', options: ['유', '무'] },
+  { key: 'otherRestraint', label: '기타 신체제재', group: '안전', kind: 'text', placeholder: '내용' },
+]
+
+/** 기록지 머리말 수급자 상태 항목 */
+export const CARE_CONDITIONS = [
+  '와상',
+  '준와상',
+  '자립',
+  '치매',
+  '중풍',
+  '고혈압',
+  '당뇨',
+  '관절염',
+  '기관지절개관',
+  '틀니(부분/전체)',
+  '비위관(L-tube)',
+  '고정소변배출관(유치도뇨관)',
+  '방광루',
+  '요루',
+  '장루',
+  '기저귀',
+  '욕창',
+]
+
+/* ───────────────────────── 직원 권한 ───────────────────────── */
+
+export const PERM_TREE: { group: string; items: string[] }[] = [
+  { group: '수급자관리', items: ['수급자 정보', '기초평가', '상담일지', '급여제공계획', '결과평가'] },
+  { group: '요양급여', items: ['제공기록', '식사·간식 기록'] },
+  { group: '간호급여', items: ['간호일지', '투약관리', '비위관·도뇨관'] },
+  { group: '치료·프로그램', items: ['물리(작업)치료', '프로그램 기록'] },
+  { group: '직원·근무', items: ['직원 정보관리', '근무일정표', '교육일지'] },
+  { group: '평가·출력', items: ['평가항목', '양식 출력'] },
+  { group: '부가서비스', items: ['문자발송', '보호자 앱'] },
+]
+
+export const ALL_PERMS = PERM_TREE.flatMap((g) => g.items)
+
+export const ROLE_PRESETS: { role: string; perms: string[] }[] = [
+  {
+    role: '시설장',
+    perms: [...ALL_PERMS],
+  },
+  {
+    role: '시설장',
+    perms: ALL_PERMS.filter((p) => p !== '직원 정보관리' || true),
+  },
+  {
+    role: '간호조무사',
+    perms: ['수급자 정보', '기초평가', '간호일지', '투약관리', '비위관·도뇨관', '제공기록', '평가항목', '양식 출력'],
+  },
+  {
+    role: '요양보호사',
+    perms: ['수급자 정보', '제공기록', '식사·간식 기록', '상담일지', '프로그램 기록'],
+  },
+  {
+    role: '사회복지사',
+    perms: ['수급자 정보', '기초평가', '상담일지', '급여제공계획', '결과평가', '프로그램 기록', '평가항목'],
+  },
+  {
+    role: '물리치료사',
+    perms: ['수급자 정보', '물리(작업)치료', '양식 출력'],
+  },
+  {
+    role: '조리원',
+    perms: ['식사·간식 기록'],
+  },
+  {
+    role: '운전원',
+    perms: ['수급자 정보'],
+  },
+]
+
+export const STAFF_ROLES = ['대표', '시설장', '사회복지사', '간호조무사', '물리치료사', '요양보호사', '조리원', '운전원']
+
+/* ───────────────────────── 교육 ───────────────────────── */
+
+export const EDU_TYPES = [
+  { kind: '노인인권 및 학대예방', freq: '분기 1회', cycle: '분기' },
+  { kind: '재난상황 대응훈련', freq: '연 1회', cycle: '연' },
+  { kind: '구강건강 교육', freq: '반기 1회', cycle: '반기' },
+  { kind: '직무스트레스 해소', freq: '연 1회', cycle: '연' },
+  { kind: '임종돌봄 교육', freq: '연 1회', cycle: '연' },
+  /* 법정 의무교육 — 미실시면 평가·행정점검에서 감점 */
+  { kind: '개인정보보호 교육', freq: '연 1회', cycle: '연' },
+  { kind: '성희롱 예방교육', freq: '연 1회', cycle: '연' },
+  { kind: '아동학대 신고의무자 교육', freq: '연 1회', cycle: '연' },
+  { kind: '장애인학대 신고의무자 교육', freq: '연 1회', cycle: '연' },
+  { kind: '감염병 예방교육', freq: '연 1회', cycle: '연' },
+]
+
+/* ───────────────────────── 프로그램 ───────────────────────── */
+
+export const PROGRAMS: { id: string; name: string; type: string; minutes: number; place: string; lead: string; prep: string }[] = [
+  { id: 'p1', name: '인지 자극 회상요법', type: '인지', minutes: 40, place: '프로그램실', lead: '직7', prep: '회상 사진카드' },
+  { id: 'p2', name: '실버 체조', type: '신체', minutes: 30, place: '중앙홀', lead: '직4', prep: '의자·체조밴드' },
+  { id: 'p3', name: '음악 활동(노래교실)', type: '정서', minutes: 40, place: '프로그램실', lead: '직5', prep: '가사판' },
+  { id: 'p4', name: '미술 활동(색칠공부)', type: '정서', minutes: 40, place: '프로그램실', lead: '직6', prep: '도안·색연필' },
+  { id: 'p5', name: '공예 활동(클레이)', type: '인지', minutes: 50, place: '프로그램실', lead: '직7', prep: '클레이' },
+  { id: 'p6', name: '가족 교류 프로그램', type: '사회', minutes: 60, place: '중앙홀', lead: '직2', prep: '다과' },
+  { id: 'p7', name: '기능회복훈련(보행)', type: '기능회복', minutes: 30, place: '복도', lead: '직6', prep: '보행보조기' },
+  { id: 'p8', name: '원예 활동', type: '정서', minutes: 40, place: '야외정원', lead: '직4', prep: '화분·모종' },
+]
+
+/* ───────────────────────── 평가항목 (10-10) ───────────────────────── */
+
+export type EvalSource =
+  | 'needs'
+  | 'plan'
+  | 'result'
+  | 'counsel'
+  | 'program'
+  | 'programPlan'
+  | 'edu'
+  | 'eduHealth'
+  | 'insurance'
+  | 'pressure'
+  | 'tube'
+  | 'nurse'
+  | 'meal'
+  | 'bath'
+  | 'basic'
+  | 'menu'
+  | 'thera'
+  | 'none'
+
+export interface EvalRow {
+  tab: '수급자' | '직원' | '기관운영'
+  no: string
+  title: string
+  check: string
+  period: string
+  menu: string
+  menuKey?: ScreenKey
+  output: string
+  source: EvalSource
+}
+
+export const EVAL_ROWS: EvalRow[] = [
+  // 수급자
+  {
+    tab: '수급자',
+    no: '13',
+    title: '참여 강화',
+    check: '수급자별 프로그램 참여 기록과 그룹 편성 확인',
+    period: '분기 1회',
+    menu: '5-1',
+    menuKey: 'progRec',
+    output: '참여프로그램 리포트',
+    source: 'program',
+  },
+  {
+    tab: '수급자',
+    no: '14',
+    title: '가족·지역사회 교류',
+    check: '가족 면회·교류 프로그램 운영 기록',
+    period: '분기 1회',
+    menu: '5-1',
+    menuKey: 'progRec',
+    output: '프로그램 운영기록지',
+    source: 'program',
+  },
+  {
+    tab: '수급자',
+    no: '23',
+    title: '통합적 사정',
+    check: '욕구사정 11개 영역과 판단근거 작성',
+    period: '연 1회',
+    menu: '1-3',
+    menuKey: 'assess',
+    output: '욕구사정 기록지',
+    source: 'needs',
+  },
+  {
+    tab: '수급자',
+    no: '24',
+    title: '급여제공계획',
+    check: '사정 후 30일 내 계획 수립·통보·동의',
+    period: '연 1회',
+    menu: '1-3',
+    menuKey: 'plan',
+    output: '급여제공계획서',
+    source: 'plan',
+  },
+  {
+    tab: '수급자',
+    no: '27',
+    title: '욕창 관리',
+    check: '욕창 위험도 평가·예방·간호 기록',
+    period: '월 1회',
+    menu: '3-1',
+    menuKey: 'nurse',
+    output: '체위변경·욕창예방 기록지',
+    source: 'pressure',
+  },
+  {
+    tab: '수급자',
+    no: '28',
+    title: '투약 관리',
+    check: '투약 관리대장·확인 서명',
+    period: '월 1회',
+    menu: '3-1',
+    menuKey: 'nurse',
+    output: '투약제공 리포트',
+    source: 'nurse',
+  },
+  {
+    tab: '수급자',
+    no: '33',
+    title: '급여제공 결과평가',
+    check: '반기 1회 평가와 계획 반영',
+    period: '반기 1회',
+    menu: '1-3',
+    menuKey: 'result',
+    output: '결과평가서',
+    source: 'result',
+  },
+  {
+    tab: '수급자',
+    no: '39',
+    title: '식사(간식) 제공',
+    check: '식사량·식사형태·선호도 반영 기록',
+    period: '월 1회',
+    menu: '2-1',
+    menuKey: 'care',
+    output: '통합식사도움기록',
+    source: 'meal',
+  },
+  // 직원
+  {
+    tab: '직원',
+    no: '4',
+    title: '직원 교육',
+    check: '인권·재난·구강·직무·임종 교육일지와 서명목록',
+    period: '분기 1회',
+    menu: '8-6',
+    menuKey: 'edu',
+    output: '교육 기록지·서명목록',
+    source: 'edu',
+  },
+  {
+    tab: '직원',
+    no: '5',
+    title: '직원 건강관리',
+    check: '건강검진·근골격계 유소견자 관리',
+    period: '연 1회',
+    menu: '8-6',
+    menuKey: 'edu',
+    output: '근골격계 증상조사표',
+    source: 'eduHealth',
+  },
+  {
+    tab: '직원',
+    no: '6',
+    title: '직원 권익 향상',
+    check: '근로계약·4대보험 가입 증명',
+    period: '연 1회',
+    menu: '8-1',
+    menuKey: 'staff',
+    output: '4대보험 가입증명원',
+    source: 'insurance',
+  },
+  // 기관운영
+  {
+    tab: '기관운영',
+    no: '1',
+    title: '운영규정',
+    check: '운영규정·개정 이력·게시',
+    period: '연 1회',
+    menu: '9-1',
+    output: '운영규정집',
+    source: 'none',
+  },
+  {
+    tab: '기관운영',
+    no: '2',
+    title: '사업계획',
+    check: '연간 사업계획 수립·운영위원회 보고',
+    period: '연 1회',
+    menu: '8-3',
+    output: '사업계획서',
+    source: 'none',
+  },
+  {
+    tab: '기관운영',
+    no: '3',
+    title: '운영위원회',
+    check: '분기 1회 회의록과 위원 서명',
+    period: '분기 1회',
+    menu: '8-5',
+    output: '회의록(서명 포함)',
+    source: 'none',
+  },
+  {
+    tab: '기관운영',
+    no: '9',
+    title: '환경 위생',
+    check: '일상소독·위생점검 일지',
+    period: '반기 1회',
+    menu: '6-2',
+    output: '위생점검일지',
+    source: 'none',
+  },
+  {
+    tab: '기관운영',
+    no: '10',
+    title: '낙상 환경 점검',
+    check: '조명·미끄럼·손잡이 등 환경 점검',
+    period: '반기 1회',
+    menu: '6-2',
+    output: '낙상환경 점검표',
+    source: 'none',
+  },
+  {
+    tab: '기관운영',
+    no: '11',
+    title: '재난 대응',
+    check: '재난 대응훈련 실시·평가',
+    period: '연 1회',
+    menu: '8-6',
+    menuKey: 'edu',
+    output: '재난훈련 기록지',
+    source: 'edu',
+  },
+  {
+    tab: '기관운영',
+    no: '17',
+    title: '노인인권 보호',
+    check: '인권 교육·학대 예방 점검',
+    period: '분기 1회',
+    menu: '8-6',
+    menuKey: 'edu',
+    output: '인권교육 기록지',
+    source: 'edu',
+  },
+  {
+    tab: '기관운영',
+    no: '20',
+    title: '응급상황 대응',
+    check: '응급 발생 시 기록·이송 절차',
+    period: '필요시',
+    menu: '3-1',
+    menuKey: 'nurse',
+    output: '응급상황 기록지',
+    source: 'nurse',
+  },
+  {
+    tab: '기관운영',
+    no: '25',
+    title: '구강 관리',
+    check: '월 1회 구강 상태 점검',
+    period: '반기 1회',
+    menu: '3-1',
+    menuKey: 'nurse',
+    output: '구강점검 기록지',
+    source: 'nurse',
+  },
+  {
+    tab: '기관운영',
+    no: '26',
+    title: '목욕 제공',
+    check: '목욕 일정·제공 기록',
+    period: '월 1회',
+    menu: '2-3',
+    menuKey: 'care',
+    output: '목욕도움 리포트',
+    source: 'bath',
+  },
+  {
+    tab: '기관운영',
+    no: '30',
+    title: '프로그램 계획',
+    check: '월간 프로그램 계획 수립',
+    period: '월 1회',
+    menu: '5-2',
+    menuKey: 'progPlan',
+    output: '프로그램 운영일정',
+    source: 'programPlan',
+  },
+  {
+    tab: '기관운영',
+    no: '31',
+    title: '프로그램 제공',
+    check: '계획 대비 제공 기록·일지',
+    period: '월 1회',
+    menu: '5-1',
+    menuKey: 'progRec',
+    output: '프로그램 운영기록지',
+    source: 'program',
+  },
+  {
+    tab: '기관운영',
+    no: '34',
+    title: '간호·의료 제공',
+    check: '간호일지·진료·투약 연계',
+    period: '월 1회',
+    menu: '3-1',
+    menuKey: 'nurse',
+    output: '간호 기록지(월별)',
+    source: 'nurse',
+  },
+  {
+    tab: '기관운영',
+    no: '35',
+    title: '체중 관리',
+    check: '월 1회 체중 측정과 5% 변동 관리',
+    period: '월 1회',
+    menu: '3-1',
+    menuKey: 'nurse',
+    output: '체중관리 기록지',
+    source: 'nurse',
+  },
+  {
+    tab: '기관운영',
+    no: '39',
+    title: '식사 제공',
+    check: '식단표·식사 제공 결과',
+    period: '월 1회',
+    menu: '6-1',
+    menuKey: 'menu',
+    output: '주간·월간 식단표',
+    source: 'menu',
+  },
+  {
+    tab: '기관운영',
+    no: '40',
+    title: '만족도 조사',
+    check: '수급자·보호자 만족도 조사와 반영',
+    period: '연 1회',
+    menu: '1-4',
+    menuKey: 'counsel',
+    output: '만족도 조사 결과',
+    source: 'counsel',
+  },
+]

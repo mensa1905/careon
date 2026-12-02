@@ -1,0 +1,589 @@
+import { useMemo, useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { StoreProvider, useStore } from './lib/store'
+import { navOf } from './data/catalog'
+import { cn } from './lib/cn'
+import { Badge, Icon, Toast } from './components/ui'
+import { ResidentRail } from './components/ResidentRail'
+import { Sidebar } from './components/Sidebar'
+import { CareOnTile } from './components/CareOnLogo'
+import { fmtKoFull, nowStamp } from './lib/date'
+import { PAGES } from './pages'
+import { RecordsPage } from './pages/RecordsPage'
+import { GuardianSignPage } from './pages/GuardianSign'
+import { ALL_ITEMS } from './data/catalog'
+import { computeEvalStatus, summarize, activeEvalItems } from './lib/evalStatus'
+import { access, DOC_MAP, rolesOf, rolesTextOf, staffLabel } from './lib/permissions'
+import { LoginPage } from './pages/Login'
+import { JoinPage } from './pages/Join'
+import { ApplyPage } from './pages/Apply'
+import { HqShell } from './pages/Hq'
+import { OrgSwitcher } from './components/OrgSwitcher'
+import { activeOrgOf } from './lib/orgs'
+import { featureOn, groupOn } from './lib/service'
+import { useBackClose } from './lib/historyNav'
+import { getSignTarget, parseSignTarget, setSignTarget } from './lib/signSlot'
+import type { ScreenKey } from './lib/types'
+import { EvalViewer } from './pages/EvalViewer'
+import { EVAL_VIEW_EVENT, evalViewHashOn, readEvalView } from './lib/evalView'
+
+const VISIBLE_COUNT = ALL_ITEMS.filter((i) => !i.hidden).length
+
+/* ───────── 상단 얇은 헤더: 로고·시설명·현황·계정 ───────── */
+function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail: () => void }) {
+  const { state, lastSaved, reset, railOpen, setRailOpen, today, setFlash, go, screen } = useStore()
+  const admitted = state.residents.filter((r) => r.status !== '퇴소').length
+  const out = state.residents.filter((r) => r.status === '외출중').length
+  const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
+  const org = activeOrgOf(state)
+  const evalMenuOn = featureOn(state, 'evalPrep')
+  return (
+    <header className="z-30 flex h-[50px] shrink-0 items-center gap-2 border-b border-ink-200 bg-white px-2.5 sm:gap-3 sm:px-4">
+      <button
+        onClick={onOpenMenu}
+        title="메뉴 열기"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-ink-200 bg-white text-ink-600 transition hover:bg-ink-50 lg:hidden"
+      >
+        <Icon.menu className="h-4 w-4" />
+      </button>
+
+      {/* 기관명(로고) 영역 — 누르면 언제든 첫 화면(일일 현황)으로 */}
+      <button
+        onClick={() => go('home')}
+        title={`${org?.name ?? '케어온'} · 첫 화면(일일 현황)으로`}
+        aria-label={`${org?.name ?? '케어온'} 홈으로`}
+        className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg py-1 pl-0.5 pr-2 text-left transition hover:bg-brand-50/70 active:translate-y-[0.5px]"
+      >
+        <CareOnTile size={32} className="transition group-hover:shadow-md group-hover:brightness-105" />
+        <span className="leading-tight">
+          <span className="flex items-center gap-1.5 text-[14.5px] font-bold tracking-tight text-ink-900 transition group-hover:text-brand-800">
+            <span className="hidden max-w-[86px] truncate sm:inline sm:max-w-none">{org?.name ?? '아름다운요양원'}</span>
+            <span className="hidden rounded-md bg-brand-50 px-1.5 py-[1px] text-[10.5px] font-extrabold tracking-wide text-brand-700 transition group-hover:bg-brand-100 sm:inline-block">
+              CareOn
+            </span>
+          </span>
+          <span className="hidden text-[10.5px] font-medium text-ink-400 transition group-hover:text-ink-500 sm:block">
+            장기요양 통합 기록·평가 플랫폼 · 시제품
+          </span>
+        </span>
+      </button>
+
+      {/* 지금 기관기호(사업체) — 2개 이상이면 눌러서 전환한다 */}
+      <OrgSwitcher />
+
+      <span className="mx-1 hidden h-6 w-px bg-ink-200 lg:block" />
+
+      <div className="hidden items-center gap-2 text-[12px] text-ink-500 lg:flex">
+        <span className="font-semibold text-ink-700">{fmtKoFull(today)}</span>
+        <span className="text-ink-300">|</span>
+        <span>
+          입소 <b className="num text-ink-800">{admitted}</b>명
+        </span>
+        {out ? <Badge tone="warn">외출 {out}</Badge> : null}
+      </div>
+
+      <div className="ml-auto flex items-center gap-1.5">
+        {evalMenuOn ? (
+        <button
+          onClick={() => go('evalPrep')}
+          title={`평가 매뉴얼 — ${prep.total}지표 중 충족 ${prep.done} · 부족 ${prep.short} · 주의 ${prep.warn}`}
+          className={cn(
+            'hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-bold transition sm:flex',
+            screen === 'evalPrep'
+              ? 'border-manual-800 bg-manual-800 text-white shadow-sm'
+              : 'border-manual-700 bg-manual-700 text-white hover:bg-manual-800',
+          )}
+        >
+          <Icon.doc className="h-3.5 w-3.5 text-manual-100" />
+          <span className="hidden md:inline">평가 매뉴얼</span>
+          <span
+            className={cn(
+              'num rounded px-1 py-[1px] text-[10.5px] font-extrabold',
+              'bg-manual-100 text-manual-900',
+            )}
+          >
+            {prep.pct}%
+          </span>
+          {prep.short ? (
+            <span className="num hidden rounded bg-warn-300 px-1 py-[1px] text-[10px] font-extrabold text-manual-900 sm:inline">
+              {prep.short}
+            </span>
+          ) : null}
+        </button>
+        ) : null}
+        <span className="hidden items-center gap-1.5 rounded-lg bg-ink-50 px-2.5 py-1 text-[11.5px] font-medium text-ink-500 md:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-brand-400" />
+          자동 저장 {lastSaved ? lastSaved.slice(11) : '—'}
+        </span>
+        <button
+          onClick={onOpenRail}
+          title="수급자 패널"
+          className={cn(
+            'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition',
+            railOpen ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500 hover:bg-ink-50',
+          )}
+        >
+          <Icon.user className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">수급자</span>
+        </button>
+        <button
+          onClick={() => {
+            if (confirm('입력한 내용을 모두 지우고 초기 더미 데이터로 되돌릴까요?')) reset()
+            else setFlash('')
+          }}
+          title="초기화"
+          className="hidden h-8 w-8 place-items-center rounded-lg border border-ink-200 bg-white text-ink-400 transition hover:border-ink-300 hover:text-ink-700 sm:grid"
+        >
+          <Icon.reset className="h-4 w-4" />
+        </button>
+        {state.hq?.remote ? (
+          <span className="flex items-center gap-1.5 rounded-lg border border-hq-300 bg-hq-50 px-2.5 py-1 text-[11.5px] font-bold text-hq-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+            본사 운영자 · 원격 지원
+          </span>
+        ) : (
+          <UserSwitcher />
+        )}
+      </div>
+    </header>
+  )
+}
+
+/* ───────── 원격 지원 중 띠 — 회원사 화면 위에 본사 운영자가 들어와 있음을 알린다 ───────── */
+function RemoteBanner() {
+  const { state, update, setFlash } = useStore()
+  const remote = state.hq?.remote
+  if (!remote) return null
+  const member = state.hq?.members.find((m) => m.id === remote.memberId)
+  const started = new Date(remote.startedAt.replace(' ', 'T')).getTime()
+  const mins = Math.max(0, Math.round((Date.now() - started) / 60000))
+
+  const back = () => {
+    update((d) => {
+      const prev = d.hq.remote?.prevSession
+      d.hq.audit.unshift({
+        id: `au${Date.now()}`,
+        at: nowStamp(),
+        actor: d.hq.session?.name ?? '본사 운영자',
+        memberId: remote.memberId,
+        memberName: member?.name,
+        action: '원격 종료',
+        detail: `${member?.name ?? '회원사'} 원격 지원을 종료했습니다. (${mins}분)`,
+      })
+      d.session = prev?.at ? prev : { userId: d.session?.userId ?? '직1' }
+      d.hq.remote = null
+    })
+    setFlash('원격 지원을 종료하고 본사 어드민으로 복귀했습니다.')
+  }
+
+  return (
+    <div className="z-40 flex flex-wrap items-center gap-x-2 gap-y-1 bg-hq-900 px-3 py-1.5 text-[11.5px] text-white sm:px-4">
+      <span className="flex items-center gap-1.5 font-bold">
+        <span aria-hidden="true">🛠️</span>
+        원격 지원 중: {member?.name ?? remote.memberId}
+        {member && !member.primary ? <span className="rounded bg-white/15 px-1.5 py-[1px] text-[9.5px] font-semibold text-hq-100">가상 회원사 · 데모 데이터</span> : null}
+      </span>
+      <span className="hidden text-[10.5px] text-hq-300 sm:inline">본사 운영자 · 감사로그 기록됨 · {mins}분 경과</span>
+      <button
+        onClick={back}
+        className="ml-auto shrink-0 rounded-md border border-brand-300 bg-brand-400 px-2 py-1 text-[11px] font-extrabold text-hq-900 transition hover:bg-brand-300"
+      >
+        본사 어드민으로 복귀
+      </button>
+    </div>
+  )
+}
+
+/* ───────── 본사 공지 띠 — HQ-6 서비스 제어에서 켜면 회원사 첫 화면 위에 뜬다 ───────── */
+function ServiceBanner() {
+  const { state } = useStore()
+  const [closed, setClosed] = useState(false)
+  const b = state.hq?.service?.banner
+  if (!b?.on || !b.text.trim() || closed) return null
+  return (
+    <div className="z-40 flex items-center gap-2 border-b border-hq-200 bg-hq-50 px-3 py-1.5 text-[11.5px] text-hq-900 sm:px-4">
+      <span className="rounded bg-hq-800 px-1.5 py-[1px] text-[9.5px] font-extrabold text-white">본사 공지</span>
+      <span className="min-w-0 flex-1 truncate font-semibold">{b.text}</span>
+      <button onClick={() => setClosed(true)} className="shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-bold text-hq-700 hover:bg-hq-100">
+        닫기
+      </button>
+    </div>
+  )
+}
+
+/* ───────── 본사가 끈 메뉴 — 회원사 화면에서는 열리지 않고 안내만 보인다 ───────── */
+function ServiceOff({ label, feature }: { label: string; feature?: boolean }) {
+  const { go } = useStore()
+  return (
+    <div className="mx-auto mt-10 max-w-[520px] rounded-xl border border-ink-200 bg-white p-6 text-center shadow-card">
+      <Icon.alert className="mx-auto h-8 w-8 text-ink-300" />
+      <h2 className="mt-2 text-[16px] font-bold text-ink-900">{feature ? '지금 사용하지 않는 기능입니다' : '지금 사용하지 않는 메뉴입니다'}</h2>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
+        운영사 케어온이 이 회원사 요금제에서 <b className="text-ink-800">{label}</b> 메뉴를 잠시 닫았습니다. 필요하시면 아래
+        <b className="text-ink-800"> 9-1 시설정보 → 본사 지원·문의</b>로 요청해 주세요. 본사에서 켜면 이 화면이 바로 열립니다.
+      </p>
+      <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
+        일일 현황으로
+      </button>
+    </div>
+  )
+}
+
+/* ───────── 로그인 직원(직책) 전환 — 권한 테스트용 ───────── */
+function UserSwitcher() {
+  const { state, update, setFlash } = useStore()
+  const me = state.staff.find((s) => s.id === state.session?.userId) ?? state.staff[0]
+  const roles = rolesOf(state)
+
+  const logout = () => {
+    update((d) => {
+      d.session = { userId: d.session?.userId ?? '직1' }
+    })
+    setFlash('로그아웃했습니다. 휴대폰 번호로 다시 로그인하세요.')
+  }
+  return (
+    <>
+    <label
+      className="ml-1 flex cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white py-1 pl-1 pr-2 transition hover:border-brand-300"
+      title="접속 직원·직책을 바꿔 권한을 테스트합니다"
+    >
+      <span className={cn('hidden h-6 w-6 place-items-center rounded-md text-[11px] font-bold sm:grid', roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600')}>
+        {roles.includes('대표') ? '대' : '직'}
+      </span>
+      <select
+        value={me?.id ?? ''}
+        onChange={(e) => {
+          const s = state.staff.find((x) => x.id === e.target.value)
+          if (!s || s.locked) {
+            setFlash(`${s?.name ?? '그'} 계정은 퇴사 또는 잠금 처리된 계정입니다.`)
+            return
+          }
+          update((d) => {
+            d.session = { userId: e.target.value, at: new Date().toISOString(), phone: s.phone }
+          })
+        }}
+        className="max-w-[86px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-ink-700 outline-none sm:max-w-[116px]"
+        aria-label="접속 직원·직책 전환"
+        title="접속 직원·직책 전환 (같은 휴대폰 로그인으로 다시 들어갑니다)"
+      >
+        {state.staff.map((s) => (
+          <option key={s.id} value={s.id} disabled={!!s.locked}>
+            {staffLabel(s)}
+            {s.locked ? ' (잠금)' : ''}
+          </option>
+        ))}
+      </select>
+      {/* 복수 직책 배지 — 겸직이면 두 직책을 한눈에 보여 준다 */}
+      <span
+        className={cn(
+          'hidden max-w-[190px] items-center gap-1 truncate rounded-md px-1.5 py-[2px] text-[10.5px] font-bold sm:inline-flex',
+          roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600',
+        )}
+        title={`${me?.name ?? ''} · ${rolesTextOf(me)}`}
+      >
+        {rolesTextOf(me)}
+      </span>
+      <button
+        onClick={logout}
+        title="로그아웃 — 휴대폰 번호로 다시 로그인"
+        aria-label="로그아웃"
+        className="grid h-5 w-5 place-items-center rounded text-ink-400 transition hover:bg-ink-100 hover:text-danger-600"
+      >
+        <Icon.close className="h-3 w-3" />
+      </button>
+    </label>
+    </>
+  )
+}
+
+/* ───────── 권한 없는 화면 ───────── */
+function NoAccess() {
+  const { state, screen, go } = useStore()
+  const doc = DOC_MAP[screen]
+  const roleText = staffLabel(state.staff.find((s) => s.id === state.session?.userId))
+  return (
+    <div className="mx-auto mt-10 max-w-[520px] rounded-xl border border-ink-200 bg-white p-6 text-center shadow-card">
+      <Icon.alert className="mx-auto h-8 w-8 text-warn-500" />
+      <h2 className="mt-2 text-[16px] font-bold text-ink-900">접근 권한이 없습니다</h2>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
+        현재 직책 <b className="text-ink-800">{roleText}</b>에는 {doc ? `[${doc.no} ${doc.label}]` : '이 화면'} 조회 권한이 없습니다.
+        권한은 대표(원장)와 시설장이 8-11 권한 설정에서 부여합니다. 지금 로그인: {state.staff.find((s) => s.id === state.session?.userId)?.name}
+      </p>
+      <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
+        일일 현황으로
+      </button>
+    </div>
+  )
+}
+
+/* ───────── 열린 화면 탭 ───────── */
+function TabBar() {
+  const { tabs, screen, go, closeTab } = useStore()
+  return (
+    <div className="flex h-[38px] shrink-0 items-center gap-1 overflow-x-auto border-b border-ink-200 bg-ink-50 px-2 sm:px-4">
+      {tabs.map((t) => {
+        const { item } = t === 'home' ? { item: { no: '홈', label: '일일 현황' } } : navOf(t)
+        const on = t === screen
+        return (
+          <div
+            key={t}
+            className={cn(
+              'group flex shrink-0 items-center gap-1.5 rounded-t-lg border border-b-0 px-2.5 py-1.5 text-[12px] transition',
+              on ? 'border-ink-300 bg-white font-bold text-brand-700 shadow-[inset_0_2px_0_0_#03C75A]' : 'border-transparent text-ink-500 hover:bg-white/70 hover:text-ink-800',
+            )}
+          >
+            <button onClick={() => go(t)} className="flex items-center gap-1.5">
+              <span className={cn('num text-[10.5px] font-bold', on ? 'rounded bg-brand-50 px-1 text-brand-700' : 'text-ink-400')}>{item.no}</span>
+              <span className="max-w-[150px] truncate">{item.label}</span>
+            </button>
+            {tabs.length > 1 ? (
+              <button
+                onClick={() => closeTab(t)}
+                className="rounded p-0.5 text-ink-300 transition hover:bg-ink-100 hover:text-ink-700"
+                title="탭 닫기"
+              >
+                <Icon.close className="h-3 w-3" />
+              </button>
+            ) : null}
+          </div>
+        )
+      })}
+      <div className="ml-auto hidden shrink-0 items-center gap-1 pr-1 text-[11px] text-ink-400 md:flex">
+        <span className="kbd">전체 {VISIBLE_COUNT}개 화면</span>
+        <span>좌측 메뉴에서 대분류를 펼쳐 화면을 엽니다</span>
+      </div>
+    </div>
+  )
+}
+
+/* 2026-12-01 문서 통합 — 정리한 옛 메뉴로 들어오면 통합 화면의 해당 탭으로 보낸다 */
+const MERGED_TAB: Record<string, { to: ScreenKey; tab: string }> = {
+  'm-2-1-1': { to: 'care', tab: 'meal' }, // 2-1-1 통합식사도움기록 → 2-1 [식사 도움]
+  'm-2-1-3': { to: 'care', tab: 'special' }, // 2-1-3 요양급여 특이사항 → 2-1 [특이사항]
+  'm-2-1-2': { to: 'nurse', tab: 'vital' }, // 2-1-2 바이탈·투약 → 3-1 [활력·투약]
+  'm-3-1-1': { to: 'nurse', tab: 'log' }, // 3-1-1 통합 간호관리 → 3-1 간호일지
+  'm-3-1-2': { to: 'nurse', tab: 'extra' }, // 3-1-2 체중 관리 → 3-1 [체중·구강·응급]
+  'm-3-1-3': { to: 'nurse', tab: 'extra' }, // 3-1-3 구강 점검 → 3-1 [체중·구강·응급]
+  'm-3-1-4': { to: 'nurse', tab: 'extra' }, // 3-1-4 응급상황 → 3-1 [체중·구강·응급]
+}
+
+function Shell() {
+  const { railOpen, setRailOpen, printNode, flash, screen, state, go, setRid, setTabHint } = useStore()
+  const allowed = screen === 'home' || access(state, screen).canView
+  /* 본사 서비스 제어 — 이 화면이 속한 대분류(또는 기능)가 꺼져 있으면 열지 않는다 */
+  const nav = screen === 'home' ? null : navOf(screen)
+  const blockedGroup = nav && !groupOn(state, nav.group.id) ? nav.group.full : undefined
+  const blockedFeature = screen === 'evalPrep' && !featureOn(state, 'evalPrep')
+
+  /* PC 결재란의 QR(#doc/…)로 휴대폰에서 들어온 경우 — 그 문서가 있는 화면·어르신으로 이동 */
+  useEffect(() => {
+    const t = getSignTarget()
+    if (!t) return
+    if (t.rid) setRid(t.rid)
+    go(t.screen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  /* 통합으로 정리한 옛 메뉴 — 그 화면이 열리면 통합 화면의 탭으로 즉시 옮긴다 */
+  useEffect(() => {
+    const m = MERGED_TAB[screen]
+    if (!m) return
+    setTabHint(m.tab)
+    go(m.to)
+  }, [screen, go, setTabHint])
+
+  const [drawer, setDrawer] = useState(false)
+  const [menuDrawer, setMenuDrawer] = useState(false)
+  /* 모바일 서랍도 뒤로가기 한 번으로 닫힌다 */
+  useBackClose(menuDrawer, () => setMenuDrawer(false))
+  useBackClose(drawer, () => setDrawer(false))
+  const Page = PAGES[screen]
+
+  const openRail = () => {
+    if (window.innerWidth < 1024) setDrawer(true)
+    else setRailOpen(!railOpen)
+  }
+
+  return (
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-ink-50">
+      {state.hq?.remote ? <RemoteBanner /> : null}
+      <Header onOpenMenu={() => setMenuDrawer(true)} onOpenRail={openRail} />
+      <ServiceBanner />
+
+      <div className="flex min-h-0 flex-1">
+        <div className="hidden lg:block">
+          <Sidebar />
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TabBar />
+          <div className="flex min-h-0 flex-1">
+            <main className="min-w-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-[1560px] px-3 py-4 sm:px-5 sm:py-5">
+                {blockedGroup ? (
+                  <ServiceOff label={blockedGroup} />
+                ) : blockedFeature ? (
+                  <ServiceOff label="10-11 평가 매뉴얼" feature />
+                ) : !allowed ? (
+                  <NoAccess />
+                ) : Page ? (
+                  <Page />
+                ) : (
+                  <RecordsPage screen={screen} />
+                )}
+              </div>
+            </main>
+            {railOpen && screen !== 'm-1-2' && !screen.startsWith('m-11-') ? (
+              <aside className="hidden w-[268px] shrink-0 border-l border-ink-200 bg-white lg:block">
+                <ResidentRail />
+              </aside>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {menuDrawer ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-ink-900/40" onClick={() => setMenuDrawer(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-[244px] max-w-[84vw] flex-col bg-white shadow-lift">
+            <Sidebar className="w-full" onNavigate={() => setMenuDrawer(false)} onClose={() => setMenuDrawer(false)} />
+          </div>
+        </div>
+      ) : null}
+
+      {drawer ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-ink-900/40" onClick={() => setDrawer(false)} />
+          <div className="absolute inset-y-0 right-0 flex w-[286px] max-w-[86vw] flex-col bg-white shadow-lift">
+            <div className="flex items-center justify-between border-b border-ink-100 px-3 py-2">
+              <span className="text-[12.5px] font-bold text-ink-800">수급자 선택</span>
+              <button onClick={() => setDrawer(false)} className="rounded-lg p-1 text-ink-400 hover:bg-ink-50">
+                <Icon.close className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1">
+              <ResidentRail />
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <Toast msg={flash} />
+      {createPortal(
+        <div className="print-layer" aria-hidden="true">
+          {printNode}
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
+}
+
+export default function App() {
+  const [signCode, setSignCode] = useState(() => readSignCode())
+  const [joinCode, setJoinCode] = useState(() => readJoinCode())
+  const [applyOpen, setApplyOpen] = useState(() => readApply())
+  const [hqEntry, setHqEntry] = useState(() => readHqEntry())
+  /* 평가자 열람 모드 — 인증 세션과 별개로 열려 있다(로그아웃해도 유지) */
+  const [evalOpen, setEvalOpen] = useState(() => !!readEvalView() || evalViewHashOn())
+  useEffect(() => {
+    const onHash = () => {
+      setSignCode(readSignCode())
+      setJoinCode(readJoinCode())
+      setApplyOpen(readApply())
+      setHqEntry(readHqEntry())
+      setSignTarget(parseSignTarget(window.location.hash))
+      setEvalOpen(!!readEvalView() || evalViewHashOn())
+    }
+    const onView = () => setEvalOpen(!!readEvalView() || evalViewHashOn())
+    onHash()
+    window.addEventListener('hashchange', onHash)
+    window.addEventListener(EVAL_VIEW_EVENT, onView)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+      window.removeEventListener(EVAL_VIEW_EVENT, onView)
+    }
+  }, [])
+
+  return (
+    <StoreProvider>
+      {signCode ? (
+        <GuardianSignPage code={signCode} />
+      ) : joinCode ? (
+        <JoinPage code={joinCode} />
+      ) : applyOpen ? (
+        <ApplyPage />
+      ) : (
+        <Root hqEntry={hqEntry} evalOpen={evalOpen} onEvalEnd={() => setEvalOpen(false)} />
+      )}
+    </StoreProvider>
+  )
+}
+
+function readApply() {
+  return window.location.hash === '#apply' || window.location.hash === '#join-org'
+}
+
+/** 본사 운영자 전용 입구 — #hq 로 들어오면 요양원 로그인과 섞이지 않게 본사 로그인만 연다 */
+function readHqEntry() {
+  return window.location.hash === '#hq'
+}
+
+/* 로그인 전에는 로그인 화면만, 잠긴 계정은 즉시 차단한다.
+ * 본사 운영자 로그인(hq.session)은 요양원 로그인과 별개로 먼저 판단한다. */
+function Root({ hqEntry, evalOpen, onEvalEnd }: { hqEntry?: boolean; evalOpen?: boolean; onEvalEnd?: () => void }) {
+  const { state } = useStore()
+  /* 열람 모드는 로그인·본사 화면보다 먼저 — 로그아웃 상태에서도 이 화면만 남는다 */
+  if (evalOpen) return <EvalViewer onEnd={onEvalEnd ?? (() => undefined)} />
+  const me = state.staff.find((s) => s.id === state.session?.userId)
+  const hqSession = state.hq?.session
+  const remote = state.hq?.remote
+  /* #hq — 본사 운영자 전용 입구(요양원 직원 로그인과 완전히 분리) */
+  if (hqEntry && !hqSession) return <LoginPage hqMode />
+  if (hqSession && !remote) return <HqShell />
+  if (remote) {
+    if (!state.session?.at || !me) return <HqShell />
+    /* 원격 지원 중에는 회원사 대표 계정으로 요양원 화면을 그대로 연다 */
+    return <Shell />
+  }
+  if (me && me.locked) return <LockedAccount name={me.name} />
+  if (!state.session?.at || !me) return <LoginPage />
+  return <Shell />
+}
+
+/* 퇴사·잠금 계정 — 어떤 화면도 열어 주지 않고 로그인으로 돌려보낸다 */
+function LockedAccount({ name }: { name: string }) {
+  const { update, setFlash } = useStore()
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-ink-50 px-4">
+      <div className="w-full max-w-[420px] rounded-2xl border border-danger-200 bg-white p-6 text-center shadow-card">
+        <Icon.alert className="mx-auto h-9 w-9 text-danger-500" />
+        <h2 className="mt-2 text-[16px] font-bold text-ink-900">퇴사 또는 잠금 처리된 계정입니다</h2>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
+          <b className="text-ink-800">{name}</b> 계정은 대표(원장)가 잠금 처리했습니다. 기록 열람·작성이 모두 막힙니다.
+          재직 확인이 필요하면 대표에게 잠금 해제를 요청하세요.
+        </p>
+        <button
+          onClick={() => {
+            update((d) => {
+              d.session = { userId: d.session?.userId ?? '' }
+            })
+            setFlash('로그인 화면으로 돌아왔습니다.')
+          }}
+          className="mt-3 rounded-lg bg-brand-500 px-3.5 py-2 text-[12.5px] font-bold text-white hover:bg-brand-600"
+        >
+          로그인 화면으로
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function readSignCode() {
+  const m = window.location.hash.match(/^#sign\/(.+)$/)
+  return m ? decodeURIComponent(m[1]) : ''
+}
+
+/** 직원 초대 링크(#join/코드) — 그 화면에서 바로 가입 신청을 쓴다 */
+function readJoinCode() {
+  const m = window.location.hash.match(/^#join\/([A-Za-z0-9-]+)$/)
+  return m ? decodeURIComponent(m[1]) : ''
+}

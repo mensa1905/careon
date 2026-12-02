@@ -1,0 +1,525 @@
+import { useEffect, useState } from 'react'
+import { useStore } from '../lib/store'
+import { PageHead } from '../components/PageHead'
+import { Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick } from '../components/ui'
+import { ALL_PERMS, PERM_TREE, ROLE_PRESETS } from '../data/catalog'
+import { DocToolbar } from '../components/DocMode'
+import { FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
+import { SigImage, SignModal, signDocLink } from '../components/Signature'
+import { DOCS, ROLES, access, canEditAnyPerms, canManagePerms, isCeoLogin, permForRoles, roleLabel, rolesSuffixOf, rolesText, rolesTextOf, staffLabel } from '../lib/permissions'
+import type { Staff } from '../lib/types'
+import { cn } from '../lib/cn'
+import { shiftMetaOf, planOfStaff, isCook } from '../lib/workhours'
+import { InvitePanel, StaffAccountPanel } from '../components/Accounts'
+
+/** 근무형태 — 기관에서 쓰는 이름을 그대로 고를 수 있게 둔다(퐁당당은 3일 순환 근무) */
+export const WORK_TYPES = ['주간', '퐁당당', '오후', '야간', '교대', '격일', '시간제']
+
+/**
+ * 8-1 직원 정보관리
+ *  · 직책은 복수(겸직) — 체크하는 즉시 저장본에 반영되어 상단 배지·메뉴 권한이 함께 바뀐다.
+ *  · 권한은 가진 직책의 합집합(OR)으로 계산한다.
+ */
+export function StaffPage() {
+  const { state, update, setFlash, beginEdit, go } = useStore()
+  const [sid, setSid] = useState(state.staff[0]?.id ?? '직1')
+  const source = state.staff.find((s) => s.id === sid) ?? state.staff[0]
+  const [draft, setDraft] = useState<Staff>(source)
+  const [permOpen, setPermOpen] = useState(false)
+  const [permDraft, setPermDraft] = useState<string[]>(source.permissions)
+  const gate = useEditGate()
+  const editing = gate.editing
+  useResetEditOn(sid, editing, gate.cancel)
+  const [sigOpen, setSigOpen] = useState(false)
+  const [sigData, setSigData] = useState('')
+  /* 8-1 안에서 명부·초대·계정 잠금을 탭으로 오간다(대표님 어드민 메뉴를 없앤 자리) */
+  const [tab, setTab] = useState<'list' | 'invite' | 'lock'>('list')
+  const pending = (state.joinReqs ?? []).filter((r) => r.status === '대기')
+  const decided = (state.joinReqs ?? []).filter((r) => r.status !== '대기').slice(-6).reverse()
+  const lockedCount = state.staff.filter((x) => x.locked).length
+  /* 초대·가입 승인·계정 잠금은 대표(원장) 또는 그 권한을 받은 시설장만 */
+  const canManage = canManagePerms(state) || canEditAnyPerms(state)
+
+  const saveSignature = (dataUrl: string, meta: { signedAt: string; device: string }) => {
+    if (!dataUrl) return
+    update((d) => {
+      d.signatures[`staff:${sid}`] = {
+        key: `staff:${sid}`,
+        kind: 'staff',
+        signerId: sid,
+        signerName: draft.name,
+        dataUrl,
+        signedAt: meta.signedAt,
+        device: meta.device,
+      }
+      const it = d.staff.find((x) => x.id === sid)
+      if (it) it.signDone = true
+    })
+    /* 서명은 수정 모드의 취소 대상이 아니다 — 취소 기준점을 지금 상태로 다시 잡는다 */
+    window.setTimeout(() => beginEdit(), 0)
+    setSigOpen(false)
+    setSigData('')
+    setFlash(`${draft.name} 전자서명을 휴대폰에서 등록했습니다. (${meta.device})`)
+  }
+
+  useEffect(() => {
+    const s = state.staff.find((x) => x.id === sid)
+    if (s) {
+      setDraft(s)
+      setPermDraft(s.permissions)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sid])
+
+  /* 직책 체크는 누르는 즉시 저장본에 반영한다 — 상단 배지·8-11 권한·메뉴가 바로 바뀐다 */
+  const toggleRole = (r: string) => {
+    if (!editing) return
+    const cur = draft.roles ?? []
+    const next = cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]
+    if (!next.length) {
+      setFlash('직책은 최소 한 개가 필요합니다.')
+      return
+    }
+    setDraft({ ...draft, roles: next })
+    update((d) => {
+      const it = d.staff.find((x) => x.id === sid)
+      if (it) it.roles = next
+    })
+    setFlash(`${draft.name} 직책을 ${rolesText(next)}(으)로 바꿨습니다. 권한도 함께 바뀝니다.`)
+  }
+
+  const save = () => {
+    update((d) => {
+      const i = d.staff.findIndex((s) => s.id === sid)
+      if (i >= 0) d.staff[i] = draft
+    })
+    gate.save()
+    setFlash('직원 정보를 저장했습니다.')
+  }
+
+  const cancel = () => {
+    gate.cancel()
+    setDraft(source)
+    setPermDraft(source.permissions)
+  }
+
+  const missingPerm = draft.permissions.length === 0
+
+  /* 이 직책들을 합친 실제 권한 — 겸직이면 두 직책의 권한이 더해진다 */
+  const union = (() => {
+    let view = 0
+    let write = 0
+    let edit = 0
+    let del = 0
+    let sign = 0
+    for (const d of DOCS) {
+      const p = permForRoles(state.permMatrix, d.key, draft.roles ?? [])
+      if (p.view) view++
+      if (p.write) write++
+      if (p.editOwn || p.editAny) edit++
+      if (p.del) del++
+      if (p.sign) sign++
+    }
+    return { view, write, edit, del, sign }
+  })()
+
+  return (
+    <>
+      <PageHead
+        no="8-1"
+        title="직원 정보관리"
+        desc="직원의 인적사항과 직책(겸직 포함)·근무형태·전자서명을 관리합니다. 직책을 여러 개 체크하면 그 직책들의 권한을 합쳐서 적용합니다."
+        actions={
+          <>
+            <Badge tone="gray">재직 {state.staff.filter((x) => !x.locked).length}명</Badge>
+            {pending.length ? <Badge tone="warn">가입 승인 대기 {pending.length}</Badge> : null}
+            {lockedCount ? <Badge tone="danger">잠금 {lockedCount}</Badge> : null}
+            {canManage ? (
+              <Btn size="sm" onClick={() => setTab('invite')} title="초대 코드 발급 · 가입 신청 승인">
+                <Icon.plus className="h-3.5 w-3.5" /> 직원 초대
+              </Btn>
+            ) : null}
+            <Btn size="sm" onClick={() => go('perms')} title="8-11 직책별 권한 설정">
+              <Icon.grid className="h-3.5 w-3.5" /> 권한 설정
+            </Btn>
+          </>
+        }
+      />
+
+      {isCeoLogin(state) ? (
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50/50 px-3 py-1.5 text-[11.5px] text-ink-600">
+          <span className="rounded bg-brand-600 px-1.5 py-[1px] text-[10px] font-extrabold text-white">대표(원장) 모드</span>
+          직원 초대·가입 승인·퇴사자 잠금과 <b className="text-ink-800">8-11 권한 매트릭스</b>가 이 계정에 모두 열려 있습니다 — 별도
+          ‘대표님 어드민’ 메뉴 없이 이 화면과 8-11에서 그대로 처리합니다.
+        </div>
+      ) : null}
+
+      {/* 8-1 상단 탭 — 명부 / 초대·가입 승인 / 계정 잠금 */}
+      <div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-ink-100 p-1">
+        {(
+          [
+            ['list', '직원 명부 · 인적사항', 0],
+            ['invite', '직원 초대 · 가입 승인', pending.length],
+            ['lock', '계정 잠금(퇴사 처리)', lockedCount],
+          ] as ['list' | 'invite' | 'lock', string, number][]
+        ).map(([k, label, n]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            disabled={k !== 'list' && !canManage}
+            title={k !== 'list' && !canManage ? '대표(원장) 또는 권한을 받은 시설장만 쓸 수 있습니다' : undefined}
+            className={cn('tab flex items-center gap-1.5', tab === k && 'tab-active', k !== 'list' && !canManage && 'opacity-50')}
+          >
+            {label}
+            {n ? <span className="num rounded bg-warn-300 px-1.5 py-[1px] text-[10.5px] font-extrabold text-manual-900">{n}</span> : null}
+          </button>
+        ))}
+        <button
+          onClick={() => go('perms')}
+          className="ml-auto flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-bold text-ink-600 hover:bg-white hover:text-brand-700"
+          title="8-11 직책별 권한 설정 — 문서×직책 권한 매트릭스"
+        >
+          <Icon.grid className="h-3.5 w-3.5" /> 8-11 권한 설정
+        </button>
+      </div>
+
+      {tab !== 'list' && !canManage ? (
+        <Banner tone="warn">
+          직원 초대·가입 승인·계정 잠금은 <b>대표(원장)</b> 또는 그 권한을 받은 시설장만 할 수 있습니다. 지금 로그인은{' '}
+          {rolesTextOf(state.staff.find((x) => x.id === state.session?.userId))}입니다. 권한은 대표가 8-11 권한 설정에서 줍니다.
+        </Banner>
+      ) : tab === 'invite' ? (
+        <InvitePanel pending={pending} decided={decided} />
+      ) : tab === 'lock' ? (
+        <StaffAccountPanel />
+      ) : (
+      <>
+      <DocToolbar
+        editing={editing}
+        hasData
+        onEdit={() => gate.begin()}
+        onSave={save}
+        onCancel={cancel}
+        editable={access(state, 'staff').canWrite}
+        lockReason={`직원 정보는 대표·시설장만 작성할 수 있습니다 (현재 ${access(state, 'staff').roleText}).`}
+        meta={<span>{staffLabel(draft)}</span>}
+        extra={
+          editing ? (
+            <Btn size="sm" onClick={() => setPermOpen(true)}>
+              <Icon.user className="h-3.5 w-3.5" /> 권한 설정
+            </Btn>
+          ) : null
+        }
+      />
+
+      <div className="grid gap-3 xl:grid-cols-[268px_minmax(0,1fr)]">
+        <Card>
+          <CardHead title="직원 목록" sub={`${state.staff.length}명`} icon={<Icon.user />} />
+          <div className="p-2">
+            {state.staff.map((s, i) => (
+              <button
+                key={s.id}
+                onClick={() => setSid(s.id)}
+                className={cn(
+                  'mb-1 flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition',
+                  s.id === sid
+                    ? 'border-brand-400 border-l-[4px] border-l-brand-500 bg-brand-50 shadow-[inset_0_0_0_1px_rgba(5,148,112,0.25)]'
+                    : 'border-transparent hover:border-ink-200 hover:bg-ink-50',
+                )}
+              >
+                <span className={cn('grid h-8 w-8 place-items-center rounded-full text-[12px] font-bold', s.id === sid ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-600')}>
+                  {i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className={cn('text-[13px] font-bold', s.id === sid ? 'text-brand-900' : 'text-ink-900')}>{s.name}</span>
+                    <span className="text-[11px] text-ink-400">{rolesSuffixOf(s)}</span>
+                    {s.id === sid ? <span className="rounded bg-brand-500 px-1 py-0 text-[9.5px] font-bold text-white">선택</span> : null}
+                  </span>
+                  <span className="text-[11px] text-ink-400">
+                    {s.workType} · 입사 {s.hireDate}
+                  </span>
+                </span>
+                {s.locked ? <Badge tone="danger" className="px-1.5 py-0 text-[9.5px]">잠금</Badge> : null}
+                {!s.signDone ? <Badge tone="warn" className="px-1.5 py-0 text-[9.5px]">서명 전</Badge> : null}
+              </button>
+            ))}
+          </div>
+        </Card>
+
+        <div className="space-y-3">
+          {missingPerm ? (
+            <Banner tone="warn">프로그램 권한이 비어 있습니다. 권한을 지정해야 저장할 수 있습니다.</Banner>
+          ) : null}
+
+          <Card>
+            <CardHead
+              title="인적사항"
+              sub={staffLabel(draft)}
+              icon={<Icon.user />}
+              right={<Badge tone="brand">{draft.contract}</Badge>}
+            />
+            <FormGate editing={editing} className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="성명" required>
+                <Inp value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
+              </Field>
+              <Field label="근무형태" required hint="8-2 근무일정표·출퇴근 관리에 함께 표시됩니다">
+                <Pick
+                  value={draft.workType}
+                  ariaLabel="근무형태"
+                  size="sm"
+                  onPick={(v) => setDraft({ ...draft, workType: v })}
+                  options={Array.from(new Set([draft.workType || '주간', ...WORK_TYPES])).map((w) => ({ value: w, label: w }))}
+                />
+              </Field>
+              <Field
+                label="근무시간 기준"
+                hint="근무표·출퇴근 인정시간에 그대로 적용됩니다"
+                className="sm:col-span-2"
+              >
+                {(() => {
+                  const sym = draft.workType === '퐁당당' ? '◉' : '○'
+                  const plan = planOfStaff(draft, sym)
+                  const m = shiftMetaOf(draft, sym)
+                  return (
+                    <span className="num text-[12.5px] font-semibold text-ink-800">
+                      {sym} {isCook(draft) ? '주간(조리원)' : m.label} {m.time} · 휴게 {m.breakText} · 인정 {plan?.hours ?? m.hours}h
+                    </span>
+                  )
+                })()}
+              </Field>
+              <Field label="생년월일">
+                {editing ? <Inp type="date" value={draft.birth} onChange={(v) => setDraft({ ...draft, birth: v })} /> : <span className="num text-[13px] font-semibold text-ink-800">{draft.birth}</span>}
+              </Field>
+              <Field label="입사일" required>
+                {editing ? <Inp type="date" value={draft.hireDate} onChange={(v) => setDraft({ ...draft, hireDate: v })} /> : <span className="num text-[13px] font-semibold text-ink-800">{draft.hireDate}</span>}
+              </Field>
+              <Field label="휴대폰 (로그인 번호)" hint="이 번호로 로그인하면 직책 권한이 바로 적용됩니다">
+                <Inp value={draft.phone} onChange={(v) => setDraft({ ...draft, phone: v })} placeholder="010-0000-0001" />
+              </Field>
+              <Field label="아이디">
+                <Inp value={draft.loginId} onChange={(v) => setDraft({ ...draft, loginId: v })} />
+              </Field>
+              <Field label="근로계약">
+                <Pick
+                  value={draft.contract}
+                  ariaLabel="근로계약"
+                  size="sm"
+                  onPick={(v) => setDraft({ ...draft, contract: v as Staff['contract'] })}
+                  options={[{ value: '근로계약 완료', label: '완료' }, { value: '미작성', label: '미작성', tone: 'off' }]}
+                />
+              </Field>
+              <Field label="4대보험">
+                <Pick
+                  value={draft.insurance}
+                  ariaLabel="4대보험"
+                  size="sm"
+                  onPick={(v) => setDraft({ ...draft, insurance: v as Staff['insurance'] })}
+                  options={[{ value: '4대보험 가입', label: '가입' }, { value: '미가입', label: '미가입', tone: 'off' }]}
+                />
+              </Field>
+
+              <div className="sm:col-span-2 lg:col-span-4">
+                <Field label={`직책 (복수 선택 · ${(draft.roles ?? []).length}개)`} hint="겸직이면 두 개 이상 체크하세요. 체크한 직책의 권한을 합쳐 적용합니다.">
+                  <div className="flex flex-wrap gap-1.5">
+                    {ROLES.map((r) => {
+                      const on = (draft.roles ?? []).includes(r)
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          disabled={!editing}
+                          onClick={() => toggleRole(r)}
+                          aria-pressed={on}
+                          data-role-chip={r}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12.5px] font-bold transition',
+                            on ? 'border-brand-400 bg-brand-50 text-brand-800' : 'border-ink-200 bg-white text-ink-400',
+                            editing ? 'hover:border-brand-300' : 'cursor-default',
+                          )}
+                        >
+                          <span className={cn('grid h-4 w-4 place-items-center rounded border', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300 bg-white')}>
+                            {on ? '✓' : ''}
+                          </span>
+                          {roleLabel(r)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-2 rounded-lg bg-ink-50 px-2.5 py-1.5 text-[11.5px] text-ink-600">
+                    합쳐진 직책 <b className="text-ink-900">{rolesText(draft.roles ?? [])}</b> — 권한은 이 직책들의 합집합(OR)입니다.
+                    <span className="ml-1 text-ink-400">열람 {union.view} · 작성 {union.write} · 수정 {union.edit} · 삭제 {union.del} · 서명 {union.sign}개 문서</span>
+                  </div>
+                </Field>
+              </div>
+
+              <Field label="메모" className="sm:col-span-2 lg:col-span-4">
+                <Inp value={draft.memo} onChange={(v) => setDraft({ ...draft, memo: v })} placeholder="담당 구역·업무" />
+              </Field>
+            </FormGate>
+          </Card>
+
+          <Card>
+            <CardHead
+              title="프로그램 권한"
+              sub={`${draft.permissions.length}/${ALL_PERMS.length}개 메뉴`}
+              icon={<Icon.grid />}
+              right={
+                editing ? (
+                  <Btn size="sm" onClick={() => setPermOpen(true)}>
+                    권한 설정
+                  </Btn>
+                ) : (
+                  <Badge tone="gray">수정에서 변경</Badge>
+                )
+              }
+            />
+            <div className="space-y-2 p-5">
+              <div className="flex flex-wrap gap-1.5">
+                {draft.permissions.length ? (
+                  draft.permissions.map((p) => (
+                    <Badge key={p} tone="brand">
+                      {p}
+                    </Badge>
+                  ))
+                ) : (
+                  <Badge tone="danger">권한 없음</Badge>
+                )}
+              </div>
+              <div className="grid gap-2 pt-2 sm:grid-cols-2">
+                <div className="rounded-xl border border-ink-100 p-3">
+                  <div className="mb-1.5 flex items-center justify-between text-[12px] font-semibold text-ink-600">
+                    <span>전자서명</span>
+                    <Badge tone={draft.signDone ? 'brand' : 'warn'}>{draft.signDone ? '등록됨' : '미등록'}</Badge>
+                  </div>
+                  <div className="mb-1.5">
+                    <SigImage dataUrl={state.signatures[`staff:${sid}`]?.dataUrl} height={38} label="전자서명" />
+                  </div>
+                  <Btn size="sm" disabled={!editing} onClick={() => setSigOpen(true)}>
+                    {state.signatures[`staff:${sid}`] ? '다시 서명' : '서명 등록'}
+                  </Btn>
+                  <div className="mt-1.5 text-[11px] text-ink-500">
+                    결재란(<b className="text-ink-700">[담당자 | 원장/시설장]</b>)의 [서명하기]를 누르면 <b className="text-ink-700">여기 등록한 본인 서명이 바로 날인</b>됩니다. 아직 등록 전이면 휴대폰 서명 창이 열리고(PC는 QR 안내), 그 서명이 최초 서명으로 저장됩니다.
+                    <span className="num ml-1 text-ink-400">{draft.phone}</span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">
+                    본인 휴대폰에서만 손가락으로 서명합니다. 서명 일시·기기(모바일 터치)가 10-12 전자서명 증빙에 남습니다.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-ink-100 p-3">
+                  <div className="mb-1.5 text-[12px] font-semibold text-ink-600">처리권한</div>
+                  <div className="flex flex-wrap gap-1">
+                    {['수급자 삭제', '직원 삭제', '근무관리', '출력·다운로드'].map((p) => (
+                      <Badge key={p} tone="gray">
+                        {p}
+                      </Badge>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-ink-400">대표만 부여할 수 있습니다.</p>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      </>
+      )}
+
+      <Modal
+        open={permOpen}
+        onClose={() => setPermOpen(false)}
+        size="lg"
+        title="프로그램 권한 설정"
+        sub="직책 프리셋을 고르면 기본 메뉴가 한 번에 선택되고, 메뉴 단위로 더 켜고 끌 수 있습니다."
+        footer={
+          <>
+            <Btn onClick={() => setPermOpen(false)}>취소</Btn>
+            <Btn
+              variant="primary"
+              onClick={() => {
+                setDraft({ ...draft, permissions: permDraft })
+                setPermOpen(false)
+                setFlash('권한을 적용했습니다. 저장을 눌러 반영하세요.')
+              }}
+            >
+              적용
+            </Btn>
+          </>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-[188px_minmax(0,1fr)]">
+          <div className="rounded-xl border border-ink-100 p-2">
+            <div className="mb-1 px-1 text-[11px] font-bold uppercase tracking-wider text-ink-400">직책 프리셋</div>
+            {ROLE_PRESETS.map((p) => (
+              <button
+                key={p.role}
+                onClick={() => setPermDraft(p.perms)}
+                className={cn(
+                  'mb-0.5 flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] transition',
+                  permDraft.length === p.perms.length && p.perms.every((x) => permDraft.includes(x))
+                    ? 'bg-brand-50 font-bold text-brand-800'
+                    : 'text-ink-600 hover:bg-ink-50',
+                )}
+              >
+                {p.role}
+                <span className="num text-[10.5px] text-ink-400">{p.perms.length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="space-y-2">
+            {PERM_TREE.map((g) => (
+              <div key={g.group} className="rounded-xl border border-ink-100 p-2.5">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="text-[12px] font-bold text-ink-700">{g.group}</span>
+                  <button
+                    onClick={() =>
+                      setPermDraft((prev) =>
+                        g.items.every((i) => prev.includes(i)) ? prev.filter((p) => !g.items.includes(p)) : Array.from(new Set([...prev, ...g.items])),
+                      )
+                    }
+                    className="text-[10.5px] font-semibold text-brand-700 hover:underline"
+                  >
+                    전체
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {g.items.map((item) => {
+                    const on = permDraft.includes(item)
+                    return (
+                      <button
+                        key={item}
+                        onClick={() => setPermDraft((prev) => (on ? prev.filter((p) => p !== item) : [...prev, item]))}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-lg border px-2 py-[3px] text-[11.5px] font-semibold transition',
+                          on ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-400 hover:text-ink-700',
+                        )}
+                      >
+                        {on ? <Icon.check className="h-3 w-3" /> : null}
+                        {item}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+            <div className="rounded-xl bg-ink-50 px-3 py-2 text-[11.5px] text-ink-500">
+              선택 {permDraft.length}개 · 권한은 저장 후 적용되며, 2-1 작성자 후보와 로그인 메뉴에 반영됩니다.
+            </div>
+          </div>
+        </div>
+      </Modal>
+      <SignModal
+        open={sigOpen}
+        onClose={() => setSigOpen(false)}
+        title="직원 전자서명"
+        sub={`${staffLabel(draft)} · 8-1 등록 서명은 서류 결재란·10-12 증빙에 함께 쓰입니다.`}
+        link={signDocLink('staff', 'staff-8-1', `staff/staff:${sid}`)}
+        signerName={draft.name}
+        signerRole={rolesText(draft.roles)}
+        doneLabel="서명 등록"
+        onComplete={saveSignature}
+      />
+    </>
+  )
+}

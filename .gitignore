@@ -1,0 +1,14 @@
+node_modules
+dist
+shots
+*.local
+.DS_Store
+
+push_api.py
+deploy_care.py
+tmp/
+shots-admin/
+screenshots/
+exports/
+qa/
+tool-results/

@@ -1,0 +1,924 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { AppState, ScreenKey, ShiftSymbol, Staff } from './types'
+import { buildSeed } from '../data/seed'
+import { mergeDemoRecords } from '../data/recordsDemo'
+import { nowStamp, todayISO, isoOf } from './date'
+import { defaultMatrix, ensureMatrix } from './permissions'
+import { DEFAULT_PASSWORD, hashPw } from './accounts'
+import { seedBilling, seedCms } from '../data/billing'
+import { seedRequiredPostings } from '../data/board'
+import { normalizeMembers, seedHq, seedService } from '../data/hq'
+import { ensureOrgs, orgCodeText, orgTypeShort, switchOrgData } from './orgs'
+import { OPERATOR_NOTICES } from '../data/operatorNotices'
+import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
+
+const STORAGE_KEY = 'areumdaun-care-v26'
+const LEGACY_V25 = 'areumdaun-care-v25'
+const LEGACY_V24 = 'areumdaun-care-v24'
+const LEGACY_V23 = 'areumdaun-care-v23'
+const LEGACY_V22 = 'areumdaun-care-v22'
+const LEGACY_V21 = 'areumdaun-care-v21'
+const LEGACY_V20 = 'areumdaun-care-v20'
+const LEGACY_V19 = 'areumdaun-care-v19'
+const LEGACY_V18 = 'areumdaun-care-v18'
+const LEGACY_V17 = 'areumdaun-care-v17'
+const LEGACY_V16 = 'areumdaun-care-v16'
+const LEGACY_V15 = 'areumdaun-care-v15'
+const LEGACY_V14 = 'areumdaun-care-v14'
+const LEGACY_V13 = 'areumdaun-care-v13'
+const LEGACY_V12 = 'areumdaun-care-v12'
+const LEGACY_KEY = 'areumdaun-care-v11'
+const LEGACY_V10 = 'areumdaun-care-v10'
+const LEGACY_V9 = 'areumdaun-care-v9'
+const LEGACY_V8 = 'areumdaun-care-v8'
+
+interface StoreValue {
+  state: AppState
+  update: (fn: (draft: AppState) => void) => void
+  reset: () => void
+  lastSaved: string
+  flash: string
+  setFlash: (msg: string) => void
+  screen: ScreenKey
+  go: (key: ScreenKey) => void
+  tabs: ScreenKey[]
+  closeTab: (key: ScreenKey) => void
+  rid: string
+  setRid: (id: string) => void
+  /** 다른 화면에서 특정 어르신·연도·영역으로 이동할 때 남기는 표식 */
+  focus: FocusIntent | null
+  focusOn: (i: Omit<FocusIntent, 'at'>) => void
+  clearFocus: () => void
+  railOpen: boolean
+  setRailOpen: (v: boolean) => void
+  printNode: ReactNode | null
+  printDoc: (node: ReactNode) => void
+  beginEdit: () => void
+  cancelEdit: () => void
+  today: string
+  search: string
+  setSearch: (v: string) => void
+  /** 통합 화면의 탭으로 바로 열기 — 'm-2-1-1'처럼 정리된 메뉴를 누르면 그 탭을 연다 */
+  tabHint: string | null
+  setTabHint: (v: string | null) => void
+  /** 기관기호(사업체) 전환 — 수급자·기록·평가지표가 그 사업체 기준으로 바뀐다 */
+  switchOrg: (orgId: string) => void
+}
+
+const Ctx = createContext<StoreValue | null>(null)
+
+/** 화면 간 이동 요청 — 1-2 현황에서 1-3의 특정 어르신·영역으로 넘어갈 때 쓴다 */
+export interface FocusIntent {
+  screen: ScreenKey
+  rid: string
+  /** 기초평가 연도(회차) */
+  year?: number
+  /** 스크롤·강조할 영역 id — 'scale' | 'body' | 'plan' | 'result' … */
+  section?: string
+  /** 도착하면 바로 수정 모드로 */
+  edit?: boolean
+  at: number
+}
+
+function usable(parsed: AppState | null): parsed is AppState {
+  return !!(
+    parsed &&
+    Array.isArray(parsed.residents) &&
+    parsed.records &&
+    parsed.care &&
+    parsed.careStatus &&
+    parsed.nurseWeek
+  )
+}
+
+/**
+ * v8 저장본을 v9로 올린다 — 사용자가 입력한 내용은 그대로 두고
+ * 홈(일일 현황)에 필요한 기관공지·면회예약·오늘 상담·주말 프로그램만 보강한다.
+ */
+export function migrateV8(parsed: AppState): AppState {
+  const seed = buildSeed()
+  const next: AppState = { ...parsed, v: 9 }
+  next.records = { ...(parsed.records ?? {}) }
+  for (const [key, rows] of Object.entries(seed.records)) {
+    if (!next.records[key]?.length) next.records[key] = rows
+  }
+  if (!next.programScheds.some((s) => s.id === 'ps12')) next.programScheds = [...next.programScheds, ...seed.programScheds.filter((s) => s.id === 'ps12' || s.id === 'ps13')]
+  for (const [key, log] of Object.entries(seed.programLogs)) {
+    if (!next.programLogs[key]) next.programLogs[key] = log
+  }
+  const todayCase = seed.counsel.find((c) => c.id === 'c4')
+  if (todayCase && !next.counsel.some((c) => c.date === todayCase.date && c.rid === todayCase.rid)) {
+    next.counsel = [...next.counsel, todayCase]
+  }
+  return next
+}
+
+/**
+ * v9 저장본을 v10으로 올린다 — 평가 준비(현장 확인 점검·보관함·출력 기록·평가 예정일) 자리만 만든다.
+ */
+export function migrateV9(parsed: AppState): AppState {
+  const old = parsed as AppState &
+    Partial<Pick<AppState, 'evalChecks' | 'evalFiles' | 'evalPrints' | 'evalTarget'>>
+  return {
+    ...parsed,
+    v: 10,
+    evalChecks: old.evalChecks ?? {},
+    evalFiles: old.evalFiles ?? {},
+    evalPrints: old.evalPrints ?? [],
+    evalTarget: old.evalTarget ?? '2026-12-31',
+  }
+}
+
+/**
+ * v10 저장본을 v11로 올린다 — 전자서명 증빙·보호자 서명 요청 자리만 만든다.
+ */
+export function migrateV10(parsed: AppState): AppState {
+  const old = parsed as AppState & Partial<Pick<AppState, 'signatures' | 'signRequests'>>
+  return {
+    ...parsed,
+    v: 11,
+    signatures: old.signatures ?? {},
+    signRequests: old.signRequests ?? [],
+  }
+}
+
+/**
+ * v11 저장본을 v12로 올린다 — 로그인 직원(직책 테스트)과 권한 매트릭스를 붙인다.
+ */
+export function migrateV11(parsed: AppState): AppState {
+  const old = parsed as AppState & Partial<Pick<AppState, 'session' | 'permMatrix'>>
+  /* 직책 구조 개편(대표·시설장·물리치료사) 전 저장본도 새 직책으로 맞춘다 */
+  const ROLE_BY_ID: Record<string, string> = {
+    직1: '대표',
+    직2: '시설장',
+    직3: '간호조무사',
+    직4: '요양보호사',
+    직5: '요양보호사',
+    직6: '요양보호사',
+    직7: '사회복지사',
+    직8: '조리원',
+    직9: '물리치료사',
+  }
+  const staff = parsed.staff.map((s) => ({ ...s, roles: ROLE_BY_ID[s.id] ? [ROLE_BY_ID[s.id]] : legacyRoles(s) }))
+  return {
+    ...parsed,
+    v: 12,
+    staff,
+    session: old.session ?? { userId: '직1' },
+    permMatrix: old.permMatrix && Object.keys(old.permMatrix).length ? old.permMatrix : defaultMatrix(),
+  }
+}
+
+/** 예전 단일 role 문자열을 직책 배열로 — 저장본 호환용 */
+function legacyRoles(s: Staff): string[] {
+  const legacy = (s as unknown as { role?: string }).role
+  if (Array.isArray(s.roles) && s.roles.length) return s.roles
+  return legacy ? [legacy] : ['요양보호사']
+}
+
+/** 직원 저장본을 새 구조(복수 직책 roles · 근무형태 workType)로 맞춘다 — 값은 건드리지 않는다. */
+export function normalizeStaff(parsed: AppState): AppState {
+  const staff = (parsed.staff ?? []).map((s) => ({
+    ...s,
+    roles: legacyRoles(s),
+    workType: s.workType || '주간',
+  }))
+  return { ...parsed, staff }
+}
+
+/** 저장본의 직책 구조를 최신(복수 직책)으로 맞춘다 — 반복 실행해도 안전. */
+export function alignStaffRoles(input: AppState): AppState {
+  /* 저장본 버전은 건드리지 않는다 — 마이그레이션 단계 판단에 쓴다 */
+  const version = input.v ?? 15
+  /* v14에서 새로 생긴 자리가 없는 예전 저장본도 안전하게 열리도록 보탠다 */
+  input = migrateV13({ ...input, v: 13 } as AppState)
+  const parsed: AppState = normalizeStaff(JSON.parse(JSON.stringify(input)))
+  const seed = buildSeed()
+  return {
+    ...parsed,
+    v: version,
+    staff: parsed.staff,
+    shifts: parsed.shifts ?? seed.shifts,
+    session: parsed.session ?? { userId: '직1' },
+    permMatrix: ensureMatrix(parsed.permMatrix),
+    ...(() => {
+      /* 기본 저장본은 한 번만 만들어 쓴다(4차에서 새로 생긴 자리까지 함께 채움) */
+      return {
+        records: addNewMenuSamples(parsed.records, seed.records),
+        letters: parsed.letters ?? seed.letters,
+        attendance: parsed.attendance ?? seed.attendance,
+        annuals: parsed.annuals ?? seed.annuals,
+      }
+    })(),
+  }
+}
+
+/**
+ * v17 저장본을 v18로 올린다 — 직원 명부를 7명(겸직 포함)으로 재세팅하고
+ * 근무형태(workType)·복수 직책(roles)을 붙인다.
+ *  · 예전 명부에만 있던 직8·직9가 남긴 기록 참조는 살아 있는 직원(직7·직1)으로 옮긴다.
+ *  · 8-2 근무일정표도 새 명부(요양보호사1 주간, 요양보호사2·3·4 퐁당당 교대)로 다시 깐다.
+ */
+export function migrateV17(parsed: AppState): AppState {
+  const seed = buildSeed()
+  const raw = JSON.stringify(parsed).replace(/직9/g, '직1').replace(/직8/g, '직7')
+  const p = normalizeStaff(JSON.parse(raw) as AppState)
+  const staff: Staff[] = seed.staff.map((s) => ({ ...s, roles: [...s.roles] }))
+  const shifts: AppState['shifts'] = {}
+  for (const s of staff) shifts[s.id] = { ...(seed.shifts[s.id] ?? {}) }
+  const prev = p.session
+  const sessionId = prev?.userId ?? '직1'
+  /* 로그인 시각(at)·번호는 그대로 둔다 — 재세팅 때문에 다시 로그인하게 만들지 않는다 */
+  return {
+    ...p,
+    v: 18,
+    staff,
+    shifts,
+    session: {
+      userId: staff.some((x) => x.id === sessionId) ? sessionId : '직1',
+      at: prev?.at,
+      phone: staff.find((x) => x.id === sessionId)?.phone ?? prev?.phone,
+    },
+  }
+}
+
+/**
+ * v13 저장본을 v14로 올린다 — 입·퇴소(1-13)·고충·인권(6-5)·재난·비상연락망(6-6)·연간계획(8-3) 자리를 만든다.
+ */
+export function migrateV13(parsed: AppState): AppState {
+  const seed = buildSeed()
+  const old = parsed as AppState & Partial<Pick<AppState, 'admissions' | 'rightsCases' | 'disasters' | 'emergencyContacts' | 'annualPlan'>>
+  return {
+    ...parsed,
+    v: 14,
+    admissions: old.admissions ?? seed.admissions,
+    rightsCases: old.rightsCases ?? seed.rightsCases,
+    disasters: old.disasters ?? seed.disasters,
+    emergencyContacts: old.emergencyContacts ?? seed.emergencyContacts,
+    annualPlan: old.annualPlan ?? seed.annualPlan,
+    records: addNewMenuSamples(parsed.records, seed.records),
+  }
+}
+
+/**
+ * v12 저장본을 v13으로 올린다 — 표준약관·급여변경 사유서·회의록·월간 점검표·
+ * 투약 처방·기관정보·직인 자리를 만든다(사용자가 고친 나머지 값은 그대로 둔다).
+ */
+export function migrateV12(parsed: AppState): AppState {
+  const seed = buildSeed()
+  return {
+    ...parsed,
+    v: 13,
+    contracts: parsed.contracts && Object.keys(parsed.contracts).length ? parsed.contracts : seed.contracts,
+    changeReqs: parsed.changeReqs ?? seed.changeReqs,
+    minutes: parsed.minutes ?? seed.minutes,
+    checklists: parsed.checklists ?? seed.checklists,
+    meds: parsed.meds ?? seed.meds,
+    medChecks: parsed.medChecks ?? seed.medChecks,
+    orgInfo: parsed.orgInfo ?? seed.orgInfo,
+    seals: parsed.seals ?? seed.seals,
+    records: addNewMenuSamples(parsed.records, seed.records),
+  }
+}
+
+/**
+ * v14 저장본을 v15로 올린다 — 사용자가 입력한 값은 그대로 두고,
+ * 평가 준비가 100%로 보이도록 비어 있는 데모 샘플(보관함·자가 점검·회의록·
+ * 건강검진·소독·투약·체중·상담·교육)만 보탠다.
+ */
+export function migrateV14(parsed: AppState): AppState {
+  const seed = buildSeed()
+  const next: AppState = { ...parsed, v: 15 }
+  const records: AppState['records'] = { ...(parsed.records ?? {}) }
+  for (const [key, rows] of Object.entries(seed.records)) {
+    const cur = records[key]
+    if (!cur?.length) {
+      records[key] = rows
+      continue
+    }
+    /* 같은 id가 없을 때만 데모 행을 보탠다 — 사용자가 고친 행은 건드리지 않는다 */
+    const ids = new Set(cur.map((r) => r.id))
+    const add = rows.filter((r) => r.id && !ids.has(r.id))
+    if (add.length) records[key] = [...cur, ...add]
+  }
+  next.records = records
+  next.evalFiles = { ...seed.evalFiles, ...(parsed.evalFiles ?? {}) }
+  next.evalChecks = { ...seed.evalChecks, ...(parsed.evalChecks ?? {}) }
+
+  /* 배열형 데모 기록은 id 기준으로 중복 없이 보탠다 */
+  const mergeById = <T extends { id: string }>(cur: T[] | undefined, add: T[]): T[] => {
+    const list = cur ?? []
+    const ids = new Set(list.map((x) => x.id))
+    return [...list, ...add.filter((x) => !ids.has(x.id))]
+  }
+  next.counsel = mergeById(parsed.counsel, seed.counsel)
+  next.educations = mergeById(parsed.educations, seed.educations)
+  next.disasters = parsed.disasters ?? seed.disasters
+
+  /* 체중 기록(3-1 간호일지)이 비어 있는 어르신만 보탠다 */
+  const nurse = { ...(parsed.nurse ?? {}) }
+  const weightKeys = new Set(
+    Object.entries(nurse)
+      .filter(([, day]) => day.vitals?.some((v) => !!v.weight))
+      .map(([k]) => k.split('|')[0]),
+  )
+  for (const [key, day] of Object.entries(seed.nurse)) {
+    if (!weightKeys.has(day.rid) && !nurse[key]) nurse[key] = day
+  }
+  next.nurse = nurse
+  return next
+}
+
+/**
+ * v15 저장본을 v16으로 올린다 — 비어 있던 메뉴(리포트·설정·급여 등)에
+ * 기본 샘플을 보태고, 사용자가 이미 입력한 기록은 그대로 둔다.
+ */
+export function migrateV15(parsed: AppState): AppState {
+  const next: AppState = { ...parsed, v: 16 }
+  next.records = mergeDemoRecords(parsed.records ?? {}, next)
+
+  /* 6-4 시설운영일지 — 오늘 일지가 비어 있으면 샘플을 보태 둔다 */
+  const today = todayISO()
+  if (!next.facility?.[today]) {
+    next.facility = {
+      ...(next.facility ?? {}),
+      [today]: {
+        date: today,
+        work: '주간 인수인계 후 오전 활력징후 측정, 오후 프로그램 진행 지원, 저녁 식사 후 야간 인계.',
+        note: '특이사항 없음. 어르신 컨디션 양호.',
+        author: '직1',
+      },
+    }
+  }
+
+  /* 1-6 가정통신문 — 어르신별 맞춤 기록 자리가 없던 저장본에 샘플을 보탠다 */
+  const demoLetters = buildSeed().letters ?? []
+  next.letters = (next.letters ?? []).map((l) => {
+    if (l.personal && Object.keys(l.personal).length) return l
+    const d = demoLetters.find((x) => x.id === l.id)
+    return d?.personal ? { ...l, personal: d.personal } : { ...l, personal: {} }
+  })
+  return next
+}
+
+/**
+ * v16 저장본을 v17로 올린다 — 휴대폰 로그인·서류별 서명 기록(docSigns)과
+ * 권한 6칸(열람·작성·본인수정·타인수정·삭제·서명) 자리를 만든다.
+ */
+export function migrateV16(parsed: AppState): AppState {
+  const old = parsed as AppState & Partial<Pick<AppState, 'docSigns' | 'session'>>
+  return {
+    ...parsed,
+    v: 17,
+    docSigns: old.docSigns ?? {},
+    session: old.session ?? { userId: '직1' },
+    permMatrix: ensureMatrix(parsed.permMatrix),
+  }
+}
+
+/** 새로 생긴 메뉴(1-5·8-8)의 예시 기록이 비어 있으면 저장본에 보태 준다. */
+function addNewMenuSamples(cur: AppState['records'], seed: AppState['records']): AppState['records'] {
+  const out = { ...(cur ?? {}) }
+  ;['m-1-5', 'm-8-8'].forEach((k) => {
+    if (!out[k]?.length && seed[k]?.length) out[k] = seed[k]
+  })
+  return out
+}
+
+/**
+ * v18 저장본을 v19로 올린다 — 8-2 퐁당당 순환을 '24시간 근무(◉) → 휴무(―) → 휴무(―)'로 바로잡는다.
+ *  · 사용자가 직접 고친 적이 없는 기본 더미(예전 ● → ◐ → ― 패턴 그대로)만 새 패턴으로 다시 깐다.
+ *  · 한 칸이라도 다른 값이 있으면 그 직원의 근무표는 그대로 둔다(현장 편집을 덮어쓰지 않는다).
+ */
+export function migrateV18(parsed: AppState): AppState {
+  const seed = buildSeed()
+  const PONG = ['직4', '직5', '직6']
+  const today = todayISO()
+  const months: [number, number][] = [
+    [2026, 11],
+    [Number(today.slice(0, 4)), Number(today.slice(5, 7))],
+  ]
+  /** 예전 기본 더미 값 — 달마다 1일부터 3일 주기로 ● → ◐ → ― */
+  const legacyValue = (idx: number, day: number): ShiftSymbol => {
+    const phase = (day - 1) % 3
+    return phase === idx ? '●' : phase === (idx + 2) % 3 ? '◐' : '―'
+  }
+  const shifts: AppState['shifts'] = { ...(parsed.shifts ?? {}) }
+  PONG.forEach((id) => {
+    const idx = PONG.indexOf(id)
+    const cur = shifts[id]
+    if (!cur || !Object.keys(cur).length) {
+      shifts[id] = { ...(seed.shifts[id] ?? {}) }
+      return
+    }
+    let seen = 0
+    const untouched = months.every(([y, m]) => {
+      const last = new Date(y, m, 0).getDate()
+      for (let d = 1; d <= last; d++) {
+        const date = isoOf(y, m, d)
+        if (!(date in cur)) continue
+        seen++
+        if ((cur[date] ?? '―') !== legacyValue(idx, d)) return false
+      }
+      return true
+    })
+    if (untouched && seen) shifts[id] = { ...(seed.shifts[id] ?? {}) }
+  })
+  /* 예전 문구 그대로인 직원 메모만 새 순환 설명으로 바꾼다(직접 적은 메모는 그대로 둔다) */
+  const OLD_MEMO = '퐁당당 교대 — 야간·전일야간 순환'
+  const staff = (parsed.staff ?? []).map((s) =>
+    PONG.includes(s.id) && s.memo === OLD_MEMO
+      ? { ...s, memo: seed.staff.find((x) => x.id === s.id)?.memo ?? s.memo }
+      : s,
+  )
+  return { ...parsed, v: 19, shifts, staff }
+}
+
+/**
+ * v19 저장본을 v20으로 올린다 — 근무·휴게시간 기준(2026-12-01 확정)을 직원 메모에 반영한다.
+ *  · 주간 09:00~18:00 · 휴게 1h / 조리원 07:00~16:00 · 휴게 1h / 퐁당당 09:00~익일 09:00 · 휴게 7h · 인정 17h
+ *  · 인정시간 계산은 화면이 기준값(lib/workhours.ts)으로 다시 계산하므로 저장본 값은 건드리지 않는다.
+ *  · 기본 더미 문구 그대로인 메모만 새 문구로 바꾸고, 직접 적은 메모는 그대로 둔다.
+ */
+export function migrateV19(parsed: AppState): AppState {
+  const seed = buildSeed()
+  /* v19 기본 더미의 메모 문구 — 이 문장 그대로인 직원만 새 문구로 바꾼다 */
+  const OLD_MEMOS: Record<string, string> = {
+    직1: '시설장 — 전 문서 열람·작성·본인/타인 수정·서명. 삭제와 권한 설정은 대표가 부여한다.',
+    직2: '대표(원장)·간호조무사 겸직 — 대표의 전체 권한과 간호기록 작성·서명 권한을 함께 가진다.',
+    직3: '주간 요양보호사 — 제공기록·식사·프로그램 기록 담당',
+    직4: '퐁당당 교대 — 24시간 근무 → 휴무 → 휴무(48시간 휴무)',
+    직5: '퐁당당 교대 — 24시간 근무 → 휴무 → 휴무(48시간 휴무)',
+    직6: '퐁당당 교대 — 24시간 근무 → 휴무 → 휴무(48시간 휴무)',
+    직7: '조리원 — 식단·조리·위생 점검',
+  }
+  const staff = (parsed.staff ?? []).map((s) => {
+    const seeded = seed.staff.find((x) => x.id === s.id)
+    if (!seeded || s.memo !== OLD_MEMOS[s.id]) return s
+    return { ...s, memo: seeded.memo }
+  })
+  return { ...parsed, v: 20, staff }
+}
+
+/**
+ * v20 저장본을 v21로 올린다 — 대표 어드민(초대 코드·가입 신청)과 계정 잠금 자리를 만든다.
+ *  · 예전 직원에게는 시제품 기본 비밀번호(0000)의 해시를 붙여 아이디 로그인을 열어 준다.
+ *  · 잠금은 기본 '해제' — 이미 쓰던 직원을 갑자기 막지 않는다.
+ */
+export function migrateV20(parsed: AppState): AppState {
+  const old = parsed as AppState & Partial<Pick<AppState, 'invites' | 'joinReqs'>>
+  return {
+    ...parsed,
+    v: 21,
+    invites: old.invites ?? [],
+    joinReqs: old.joinReqs ?? [],
+    staff: (parsed.staff ?? []).map((s) => ({
+      ...s,
+      pwHash: s.pwHash ?? hashPw(DEFAULT_PASSWORD),
+      locked: s.locked === true,
+    })),
+  }
+}
+
+/**
+ * v21 저장본을 v22로 올린다 — 11 직원 급여관리(급여계약·요율·조정·퇴직적립금)와
+ * 1-7 입소 전 건강검진·인권보호지침 자리를 만든다. 기존 입력값은 그대로 둔다.
+ */
+export function migrateV21(parsed: AppState): AppState {
+  const seed = buildSeed()
+  return {
+    ...parsed,
+    v: 22,
+    payroll: parsed.payroll ?? seed.payroll,
+    preadm: parsed.preadm ?? seed.preadm,
+  }
+}
+
+/*
+ * v22 저장본을 v23으로 올린다 — 7 본인부담금 월별 청구·수납 원장과 CMS 신청 자리를 만든다.
+ * 기존 입력값(청구액·수납 상태)은 그대로 두고, 비어 있을 때만 기본 원장을 채운다.
+ */
+export function migrateV22(parsed: AppState): AppState {
+  /* 10-4 게시 4종이 비어 있던 저장본에는 기본 게시물만 보탠다(직접 쓴 공지는 그대로) */
+  const records = { ...(parsed.records ?? {}) }
+  /* 5-3 그룹 편성이 예전 4명 샘플 그대로면 5-1 일지의 A·B·C 그룹과 맞춰 다시 깐다 */
+  const oldGroups = records['m-5-3'] ?? []
+  if (oldGroups.some((r) => r.id === 'dm-53-4' && r.values?.name === '어7')) {
+    const alive = (parsed.residents ?? []).filter((r) => r.status !== '퇴소')
+    records['m-5-3'] = alive.map((r, i) => ({
+      id: `dm-53-${i + 1}`,
+      values: {
+        group: i < 3 ? 'A그룹' : i < 6 ? 'B그룹' : 'C그룹',
+        name: r.name,
+        date: todayISO(),
+        memo: i < 3 ? '인지기능 유지 대상' : i < 6 ? '일상생활동작 훈련 대상' : '와상·기능회복 대상',
+      },
+    }))
+  }
+  const posts = records['m-10-4'] ?? []
+  const ids = new Set(posts.map((r) => r.id))
+  const add = seedRequiredPostings(todayISO(), '직1').filter((r) => !ids.has(r.id))
+  records['m-10-4'] = [...add, ...posts]
+  return {
+    ...parsed,
+    v: 23,
+    records,
+    billing: parsed.billing ?? seedBilling(parsed.residents ?? [], parsed.contracts ?? {}),
+    cms: parsed.cms ?? seedCms(parsed.residents ?? [], parsed.contracts ?? {}),
+  }
+}
+
+/*
+ * v23 저장본을 v24로 올린다 — 운영사(본사) 슈퍼어드민(회원사·원격 지원·배포·문의·감사로그)과
+ * 본사가 배포하는 알림 목록을 붙인다. 기존 알림은 코드 기본값으로 채운다.
+ */
+export function migrateV23(parsed: AppState): AppState {
+  return {
+    ...parsed,
+    v: 24,
+    notices: parsed.notices?.length ? parsed.notices : OPERATOR_NOTICES.map((n) => ({ ...n, readBy: [] })),
+    hq: parsed.hq ? { ...parsed.hq, members: normalizeMembers(parsed.hq.members) } : seedHq(),
+  }
+}
+
+/*
+ * v24 저장본을 v25로 올린다 — 10-11 평가 매뉴얼이 기관 유형별 세트로 바뀌면서
+ * 문서·활동 기록(운영규정·사업계획·생애말기돌봄·만족도조사 등) 자리를 보탠다.
+ * 사용자가 고친 값은 그대로 두고, 비어 있는 경우에만 샘플을 채운다.
+ */
+export function migrateV24(parsed: AppState): AppState {
+  const seed = buildSeed()
+  const records: AppState['records'] = { ...(parsed.records ?? {}) }
+  if (!records['eval-activity']?.length) records['eval-activity'] = seed.records['eval-activity'] ?? []
+  return { ...parsed, v: 25, records }
+}
+
+/*
+ * v25 저장본을 v26으로 올린다 — 기관기호(사업체) 전환과 본사 서비스 제어 자리를 만든다.
+ *  · 지금 기록은 지금 사업체(activeOrg)의 몫으로 저장하고, 나머지 사업체는 시연용 기록을 만든다.
+ *  · 회원사 가입 정보의 사업체 목록(orgs)이 비어 있으면 시드 값으로 채운다.
+ */
+export function migrateV25(parsed: AppState): AppState {
+  const withService: AppState = {
+    ...parsed,
+    v: 26,
+    hq: { ...parsed.hq, service: parsed.hq?.service ?? seedService() },
+  }
+  return ensureOrgs(withService)
+}
+
+function load(): AppState {
+  const finalize = (p: AppState): AppState => {
+    let next = alignStaffRoles(p)
+    if ((next.v ?? 0) < 16) next = migrateV15(next)
+    if ((next.v ?? 0) < 17) next = migrateV16(next)
+    if ((next.v ?? 0) < 18) next = migrateV17(next)
+    if ((next.v ?? 0) < 19) next = migrateV18(next)
+    if ((next.v ?? 0) < 20) next = migrateV19(next)
+    if ((next.v ?? 0) < 21) next = migrateV20(next)
+    if ((next.v ?? 0) < 22) next = migrateV21(next)
+    if ((next.v ?? 0) < 23) next = migrateV22(next)
+    if ((next.v ?? 0) < 24) next = migrateV23(next)
+    if ((next.v ?? 0) < 25) next = migrateV24(next)
+    if ((next.v ?? 0) < 26) next = migrateV25(next)
+    /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
+    if (next.hq?.members) next = { ...next, hq: { ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() } }
+    next = ensureOrgs(next)
+    return normalizeStaff(next)
+  }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as AppState
+      if (parsed && parsed.v === 26 && usable(parsed)) return finalize(parsed)
+    }
+    const v25 = localStorage.getItem(LEGACY_V25)
+    if (v25) {
+      const parsed = JSON.parse(v25) as AppState
+      if (parsed && parsed.v === 25 && usable(parsed)) return finalize(migrateV25(parsed))
+    }
+    const v24 = localStorage.getItem(LEGACY_V24)
+    if (v24) {
+      const parsed = JSON.parse(v24) as AppState
+      if (parsed && parsed.v === 24 && usable(parsed)) return finalize(migrateV24(parsed))
+    }
+    const v23 = localStorage.getItem(LEGACY_V23)
+    if (v23) {
+      const parsed = JSON.parse(v23) as AppState
+      if (parsed && parsed.v === 23 && usable(parsed)) return finalize(migrateV23(parsed))
+    }
+    const v22 = localStorage.getItem(LEGACY_V22)
+    if (v22) {
+      const parsed = JSON.parse(v22) as AppState
+      if (parsed && parsed.v === 22 && usable(parsed)) return finalize(migrateV22(parsed))
+    }
+    const v21 = localStorage.getItem(LEGACY_V21)
+    if (v21) {
+      const parsed = JSON.parse(v21) as AppState
+      if (parsed && parsed.v === 21 && usable(parsed)) return finalize(migrateV21(parsed))
+    }
+    const v20 = localStorage.getItem(LEGACY_V20)
+    if (v20) {
+      const parsed = JSON.parse(v20) as AppState
+      if (parsed && parsed.v === 20 && usable(parsed)) return finalize(migrateV20(parsed))
+    }
+    const v19 = localStorage.getItem(LEGACY_V19)
+    if (v19) {
+      const parsed = JSON.parse(v19) as AppState
+      if (parsed && parsed.v === 19 && usable(parsed)) return finalize(parsed)
+    }
+    const v18 = localStorage.getItem(LEGACY_V18)
+    if (v18) {
+      const parsed = JSON.parse(v18) as AppState
+      if (parsed && parsed.v === 18 && usable(parsed)) return finalize(parsed)
+    }
+    const v17 = localStorage.getItem(LEGACY_V17)
+    if (v17) {
+      const parsed = JSON.parse(v17) as AppState
+      if (parsed && parsed.v === 17 && usable(parsed)) return finalize(parsed)
+    }
+    const v16 = localStorage.getItem(LEGACY_V16)
+    if (v16) {
+      const parsed = JSON.parse(v16) as AppState
+      if (parsed && parsed.v === 16 && usable(parsed)) return finalize(migrateV16(parsed))
+    }
+    const v15 = localStorage.getItem(LEGACY_V15)
+    if (v15) {
+      const parsed = JSON.parse(v15) as AppState
+      if (parsed && parsed.v === 15 && usable(parsed)) return finalize(migrateV15(parsed))
+    }
+    const v14 = localStorage.getItem(LEGACY_V14)
+    if (v14) {
+      const parsed = JSON.parse(v14) as AppState
+      if (parsed && parsed.v === 14 && usable(parsed)) return finalize(migrateV14(alignStaffRoles(parsed)))
+    }
+    const v13 = localStorage.getItem(LEGACY_V13)
+    if (v13) {
+      const parsed = JSON.parse(v13) as AppState
+      if (parsed && parsed.v === 13 && usable(parsed)) return alignStaffRoles(migrateV13(parsed))
+    }
+    const v12 = localStorage.getItem(LEGACY_V12)
+    if (v12) {
+      const parsed = JSON.parse(v12) as AppState
+      if (parsed && parsed.v === 12 && usable(parsed)) return alignStaffRoles(migrateV12(parsed))
+    }
+    const legacy = localStorage.getItem(LEGACY_KEY)
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as AppState
+      if (parsed && parsed.v === 11 && usable(parsed)) return alignStaffRoles(migrateV12(migrateV11(parsed)))
+    }
+    const v10 = localStorage.getItem(LEGACY_V10)
+    if (v10) {
+      const parsed = JSON.parse(v10) as AppState
+      if (parsed && parsed.v === 10 && usable(parsed)) return alignStaffRoles(migrateV12(migrateV11(migrateV10(parsed))))
+    }
+    const v9 = localStorage.getItem(LEGACY_V9)
+    if (v9) {
+      const parsed = JSON.parse(v9) as AppState
+      if (parsed && parsed.v === 9 && usable(parsed)) return alignStaffRoles(migrateV12(migrateV11(migrateV10(migrateV9(parsed)))))
+    }
+    const v8 = localStorage.getItem(LEGACY_V8)
+    if (v8) {
+      const parsed = JSON.parse(v8) as AppState
+      if (parsed && parsed.v === 8 && usable(parsed)) return alignStaffRoles(migrateV12(migrateV11(migrateV10(migrateV9(migrateV8(parsed))))))
+    }
+  } catch {
+    /* 손상된 저장값은 새로 만든다 */
+  }
+  return ensureOrgs(buildSeed())
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AppState>(() => load())
+  const [screen, setScreen] = useState<ScreenKey>('home')
+  const [tabs, setTabs] = useState<ScreenKey[]>(['home'])
+  const [rid, setRid] = useState('어2')
+  const [focus, setFocus] = useState<FocusIntent | null>(null)
+  const [railOpen, setRailOpen] = useState(true)
+  const [lastSaved, setLastSaved] = useState('')
+  const [flash, setFlash] = useState('')
+  const [printNode, setPrintNode] = useState<ReactNode | null>(null)
+  const [search, setSearch] = useState('')
+  const [tabHint, setTabHint] = useState<string | null>(null)
+  const timer = useRef<number | null>(null)
+  const snapshot = useRef<string | null>(null)
+  const today = useMemo(() => todayISO(), [])
+
+  /* ── 브라우저 뒤로가기 연동 ────────────────────────────────
+   * 화면 이동은 history에 쌓고, popstate 복원은 '적용만' 한다(다시 쌓지 않음).
+   * ──────────────────────────────────────────────────────── */
+  const screenRef = useRef<ScreenKey>(screen)
+  useEffect(() => {
+    screenRef.current = screen
+  }, [screen])
+  const restoreScreen = useCallback((key: ScreenKey) => {
+    if (key === screenRef.current) return
+    screenRef.current = key
+    setScreen(key)
+    setTabs((prev) => (prev.includes(key) ? prev : [...prev, key]))
+  }, [])
+  useEffect(() => {
+    initHistoryNav({ getScreen: () => screenRef.current, applyScreen: restoreScreen })
+  }, [restoreScreen])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      setLastSaved(nowStamp())
+    } catch {
+      /* 용량 초과 등은 무시 */
+    }
+  }, [state])
+
+  /* 로그인한 사람이 바뀌면 첫 화면(일일 현황)으로 — 앞사람이 보던 화면·탭이 남지 않게 */
+  const sessionUser = state.session?.userId ?? ''
+  const prevUser = useRef(sessionUser)
+  useEffect(() => {
+    if (prevUser.current === sessionUser) return
+    prevUser.current = sessionUser
+    screenRef.current = 'home'
+    setScreen('home')
+    setTabs(['home'])
+    replaceScreen('home')
+  }, [sessionUser])
+
+  useEffect(() => {
+    if (!flash) return
+    if (timer.current) window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setFlash(''), 2800)
+  }, [flash])
+
+  const update = useCallback((fn: (draft: AppState) => void) => {
+    setState((prev) => {
+      const draft: AppState = JSON.parse(JSON.stringify(prev))
+      fn(draft)
+      draft.settings.lastSaved = nowStamp()
+      /* 원격 지원 중의 저장·수정은 감사로그에 남긴다 — 같은 화면은 1분에 한 줄로 묶는다 */
+      const remote = draft.hq?.remote
+      if (remote) {
+        const started = new Date(remote.startedAt.replace(' ', 'T')).getTime()
+        /* 첫 화면(홈)은 기록 화면이 아니므로 수정 기록을 남기지 않는다 */
+        if (Date.now() - started > 3000 && screenRef.current !== 'home') {
+          const screen = screenRef.current
+          const last = draft.hq?.audit?.[draft.hq.audit.length - 1]
+          const same = last && last.action === '원격 수정' && last.screen === screen && Date.now() - new Date(last.at.replace(' ', 'T')).getTime() < 60000
+          if (!same) {
+            const member = draft.hq?.members.find((m) => m.id === remote.memberId)
+            draft.hq?.audit.push({
+              id: `au${Date.now()}`,
+              at: nowStamp(),
+              actor: draft.hq?.session?.name ?? '본사 운영자',
+              memberId: remote.memberId,
+              memberName: member?.name,
+              action: '원격 수정',
+              detail: `${screen} 화면에서 기록을 저장·수정했습니다.`,
+              screen,
+            })
+            if (draft.hq && draft.hq.audit.length > 500) draft.hq.audit = draft.hq.audit.slice(-500)
+          }
+        }
+      }
+      return draft
+    })
+  }, [])
+
+  /** 수정 모드 진입 시점의 저장본을 떠 둔다 — [취소]는 이 시점으로 되돌린다. */
+  const beginEdit = useCallback(() => {
+    setState((prev) => {
+      snapshot.current = JSON.stringify(prev)
+      return prev
+    })
+  }, [])
+
+  const cancelEdit = useCallback(() => {
+    const raw = snapshot.current
+    snapshot.current = null
+    if (!raw) return
+    try {
+      setState(JSON.parse(raw) as AppState)
+    } catch {
+      /* 손상된 스냅샷은 무시한다 */
+    }
+  }, [])
+
+  /** 기관기호 전환 — 지금 기록은 지금 사업체에 저장하고 옮겨 갈 사업체 기록을 연다 */
+  const switchOrg = useCallback(
+    (orgId: string) => {
+      const target = state.orgs?.find((o) => o.id === orgId)
+      if (!target) return
+      const snap = state.orgData?.[orgId]
+      const first = (snap?.residents ?? state.residents).find((r) => r.status !== '퇴소')?.id
+      setState((prev) => {
+        const draft: AppState = JSON.parse(JSON.stringify(prev))
+        if (!switchOrgData(draft, orgId)) return prev
+        draft.settings.lastSaved = nowStamp()
+        return draft
+      })
+      if (first) setRid(first)
+      setFlash(`${target.name} · ${orgTypeShort(target.type)} · ${orgCodeText(target.code)} 기관기호로 전환했습니다. 수급자·기록·평가지표가 이 사업체 기준으로 열립니다.`)
+    },
+    [state],
+  )
+
+  const reset = useCallback(() => {
+    const fresh = ensureOrgs(buildSeed())
+    setState(fresh)
+    setRid('어2')
+    screenRef.current = 'home'
+    setScreen('home')
+    setTabs(['home'])
+    replaceScreen('home')
+    setFlash('초기 더미 데이터로 되돌렸습니다.')
+  }, [])
+
+  const go = useCallback((key: ScreenKey) => {
+    if (key !== screenRef.current) {
+      screenRef.current = key
+      setScreen(key)
+      setTabs((prev) => (prev.includes(key) ? prev : [...prev, key]))
+      pushScreen(key)
+    } else {
+      setScreen(key)
+      setTabs((prev) => (prev.includes(key) ? prev : [...prev, key]))
+    }
+  }, [])
+
+  const closeTab = useCallback((key: ScreenKey) => {    setTabs((prev) => {
+      if (prev.length <= 1) return prev
+      const next = prev.filter((t) => t !== key)
+      if (key === screenRef.current) {
+        const to = next[next.length - 1] ?? 'home'
+        screenRef.current = to
+        setScreen(to)
+        /* 탭을 닫아 옮겨간 화면은 '되돌아갈 곳'이 아니라 현재 위치다 */
+        replaceScreen(to)
+      }
+      return next
+    })
+  }, [])
+
+  const printDoc = useCallback((node: ReactNode) => {
+    setPrintNode(node)
+    window.setTimeout(() => window.print(), 120)
+  }, [])
+
+  const focusOn = useCallback(
+    (i: Omit<FocusIntent, 'at'>) => {
+      setRid(i.rid)
+      setFocus({ ...i, at: Date.now() })
+      go(i.screen)
+    },
+    [go],
+  )
+  const clearFocus = useCallback(() => setFocus(null), [])
+
+  const value: StoreValue = {
+    state,
+    update,
+    reset,
+    lastSaved,
+    flash,
+    setFlash,
+    screen,
+    go,
+    tabs,
+    closeTab,
+    rid,
+    setRid,
+    focus,
+    focusOn,
+    clearFocus,
+    railOpen,
+    setRailOpen,
+    printNode,
+    printDoc,
+    beginEdit,
+    cancelEdit,
+    today,
+    search,
+    setSearch,
+    tabHint,
+    setTabHint,
+    switchOrg,
+  }
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+export function useStore(): StoreValue {
+  const ctx = useContext(Ctx)
+  if (!ctx) throw new Error('StoreProvider missing')
+  return ctx
+}
+
+export function useResident() {
+  const { state, rid } = useStore()
+  return state.residents.find((r) => r.id === rid) ?? state.residents[0]
+}
+
+export function useAssessment(residentId: string, year = 2026) {
+  const { state } = useStore()
+  const rounds = state.assessments[residentId] ?? []
+  return rounds.find((a) => a.year === year) ?? rounds[0]
+}

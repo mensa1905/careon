@@ -1,0 +1,159 @@
+import type { AppState } from './types'
+import { activeOrgOf } from './orgs'
+
+/* ────────────────────────────────────────────────────────────
+ * 10-11 평가 열람 모드 — 대표(원장)가 켜 둔 '공단 평가자용' 화면
+ *
+ *  · 인증 세션(state.session)과 분리된 독립 열람 세션이다.
+ *    → 대표가 로그아웃해도, 다른 기기에서 다시 로그인해도 이 화면은 그대로 남는다.
+ *  · 열람 시간은 그날 18:00까지. 시간이 지나면 저절로 닫힌다.
+ *  · 열람 세션은 브라우저 저장소(localStorage)의 별도 키에 둔다.
+ *    (시제품은 자료 자체가 브라우저에만 있어 다른 기기에서는 그 기기의 자료가 보인다)
+ * ──────────────────────────────────────────────────────────── */
+
+/** 3년 단위 평가 대상 기간 */
+export interface EvalTerm {
+  from: string
+  to: string
+}
+
+export const DEFAULT_EVAL_TERM: EvalTerm = { from: '2024-01-01', to: '2026-12-31' }
+
+/** 저장본에 기간이 없으면 3년 기본값(2024~2026)으로 본다 */
+export function evalTermOf(state: AppState): EvalTerm {
+  const t = state.evalTerm
+  if (t?.from && t?.to && t.from <= t.to) return t
+  return DEFAULT_EVAL_TERM
+}
+
+export const termText = (t: EvalTerm) => `${t.from.replace(/-/g, '.')} ~ ${t.to.replace(/-/g, '.')}`
+
+/** 3년 기간 — 시작 연도만 주면 그해 1월 1일 ~ 3년 뒤 12월 31일 */
+export const termOfYears = (startYear: number): EvalTerm => ({
+  from: `${startYear}-01-01`,
+  to: `${startYear + 2}-12-31`,
+})
+
+/** 기간 안에 든 날짜인가 */
+export function inTerm(date: string | undefined, t: EvalTerm): boolean {
+  return !!date && date >= t.from && date <= t.to
+}
+
+/* ───────── 열람 세션 ───────── */
+
+const KEY = 'areumdaun-care-evalview-v1'
+/** 세션과 화면이 바뀌었음을 앱에 알리는 이벤트 */
+export const EVAL_VIEW_EVENT = 'areumdaun-evalview'
+
+export interface EvalViewSession {
+  /** 열람 세션 번호 — #eval-view/<id> */
+  id: string
+  orgId: string
+  orgName: string
+  from: string
+  to: string
+  /** 시작한 대표(원장) 이름 */
+  startedBy: string
+  startedAt: string
+  /** 열람 마감 — 'YYYY-MM-DD HH:mm' (그날 18:00) */
+  until: string
+  /** 시작과 함께 로그아웃했는지 */
+  autoLogout: boolean
+}
+
+const emit = () => {
+  try {
+    window.dispatchEvent(new Event(EVAL_VIEW_EVENT))
+  } catch {
+    /* window 없는 환경은 없다 */
+  }
+}
+
+/** 그날 18:00 — 이미 18시가 지났으면 다음 날 18:00 */
+export function evalViewEndOfDay(now = new Date()): Date {
+  const end = new Date(now)
+  end.setHours(18, 0, 0, 0)
+  if (now.getTime() >= end.getTime()) end.setDate(end.getDate() + 1)
+  return end
+}
+
+/** '12월 2일 18:00' — 시작 창 안내용 */
+export function evalViewUntilLabel(now = new Date()): string {
+  const d = evalViewEndOfDay(now)
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 18:00`
+}
+
+const stamp = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(
+    d.getHours(),
+  ).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
+/** 지금 살아 있는 열람 세션 — 마감이 지났으면 지우고 null */
+export function readEvalView(now = new Date()): EvalViewSession | null {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return null
+    const s = JSON.parse(raw) as EvalViewSession
+    if (!s?.id || !s?.until) return null
+    if (new Date(s.until.replace(' ', 'T')).getTime() <= now.getTime()) {
+      localStorage.removeItem(KEY)
+      return null
+    }
+    return s
+  } catch {
+    return null
+  }
+}
+
+/** 이 브라우저에 남은 마감이 지난 세션까지 포함해 읽는다 — 만료 안내용 */
+export function readEvalViewRaw(): EvalViewSession | null {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return null
+    const s = JSON.parse(raw) as EvalViewSession
+    return s?.id ? s : null
+  } catch {
+    return null
+  }
+}
+
+export function startEvalView(state: AppState, startedBy: string, autoLogout: boolean): EvalViewSession {
+  const t = evalTermOf(state)
+  const now = new Date()
+  const s: EvalViewSession = {
+    id: Math.random().toString(36).slice(2, 10),
+    orgId: state.activeOrg ?? '',
+    orgName: activeOrgOf(state)?.name ?? '아름다운요양원',
+    from: t.from,
+    to: t.to,
+    startedBy,
+    startedAt: stamp(now),
+    until: stamp(evalViewEndOfDay(now)),
+    autoLogout,
+  }
+  localStorage.setItem(KEY, JSON.stringify(s))
+  emit()
+  return s
+}
+
+export function finishEvalView() {
+  localStorage.removeItem(KEY)
+  emit()
+}
+
+/** 남은 시간 문구 — '2시간 15분 남음' */
+export function remainingText(until: string, now = new Date()): string {
+  const end = new Date(until.replace(' ', 'T')).getTime()
+  const mins = Math.max(0, Math.round((end - now.getTime()) / 60000))
+  if (mins <= 0) return '열람 시간이 끝났습니다'
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return h ? `${h}시간 ${m}분 남음` : `${m}분 남음`
+}
+
+export const evalViewHash = (id: string) => `#eval-view/${id}`
+
+/** 주소에 열람 모드로 들어왔는가 — '#eval-view' 또는 '#eval-view/<id>' */
+export function evalViewHashOn(): boolean {
+  return /^#eval-view(\/|$)/.test(window.location.hash)
+}

@@ -1,0 +1,23 @@
+import { chromium } from '/workspace/tools/qa/node_modules/playwright-core/index.mjs'
+import { spawn } from 'node:child_process'
+const server = spawn('python3', ['-m','http.server','8095','--bind','127.0.0.1','--directory','/workspace/work/areumdaun-care/docs'], {stdio:'ignore'})
+await new Promise(r=>setTimeout(r,1000))
+const b = await chromium.launch({executablePath:'/workspace/.cache/ms-playwright/chromium-1148/chrome-linux/chrome',args:['--no-sandbox']})
+const p = await b.newPage({viewport:{width:1366,height:940}})
+const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{if(m.type()==='error')errs.push(m.text())})
+await p.addInitScript(()=>{window.print=()=>{}})
+await p.goto('http://127.0.0.1:8095/',{waitUntil:'networkidle'}); await p.waitForTimeout(500)
+console.log('HEADER:', (await p.locator('header').innerText()).replace(/\n/g,' | '))
+await p.locator('nav button').filter({hasText:/^10/}).first().click(); await p.waitForTimeout(300)
+const s = p.locator('input[placeholder*="메뉴 검색"]:visible'); await s.fill('10-11'); await p.waitForTimeout(250)
+await p.locator('nav button:visible').filter({hasText:/^10-11/}).first().click(); await p.waitForTimeout(600)
+const txt = await p.locator('main').innerText()
+console.log('TITLE:', txt.slice(0,120).replace(/\n/g,' | '))
+console.log('HAS MANUAL:', txt.includes('평가 매뉴얼 보기'), '기준:', txt.includes('평가 기준'), '증빙:', txt.includes('필수 증빙 서류'))
+await p.screenshot({path:'screenshots/50-eval-manual.png'})
+// expand another card
+await p.locator('main section button').nth(1).click(); await p.waitForTimeout(300)
+console.log('EXPANDED:', (await p.locator('main').innerText()).includes('배점 · 주기 · 확인방법'))
+const over = await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)
+console.log('overflow', over, 'errors', errs.length)
+await b.close(); server.kill(); process.exit(0)

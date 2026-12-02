@@ -1,0 +1,22 @@
+import { chromium } from '/workspace/tools/qa/node_modules/playwright-core/index.mjs'
+import { spawn } from 'node:child_process'
+const server = spawn('python3', ['-m','http.server','8096','--bind','127.0.0.1','--directory','/workspace/work/areumdaun-care/docs'], {stdio:'ignore'})
+await new Promise(r=>setTimeout(r,1000))
+const b = await chromium.launch({executablePath:'/workspace/.cache/ms-playwright/chromium-1148/chrome-linux/chrome',args:['--no-sandbox']})
+const p = await b.newPage({viewport:{width:1366,height:900}})
+const errs=[]; p.on('pageerror',e=>errs.push(String(e))); p.on('console',m=>{if(m.type()==='error')errs.push(m.text())})
+await p.addInitScript(()=>{window.print=()=>{}})
+await p.goto('http://127.0.0.1:8096/',{waitUntil:'networkidle'}); await p.waitForTimeout(500)
+const open = async(q)=>{const s=p.locator('input[placeholder*="메뉴 검색"]:visible'); await s.first().fill(q); await p.waitForTimeout(250); await p.locator('nav button:visible').filter({hasText:new RegExp('^'+q.replace(/-/g,'\\-'))}).first().click(); await p.waitForTimeout(500)}
+await open('12-1')
+console.log('FIN:', (await p.locator('main').innerText()).slice(0,420).replace(/\n/g,' | '))
+await p.getByRole('button',{name:/예산 집행 현황/}).click(); await p.waitForTimeout(500)
+await p.emulateMedia({media:'print'}); await p.waitForTimeout(300)
+await p.screenshot({path:'screenshots/41-print-budget.png', fullPage:true})
+await p.emulateMedia({media:'screen'})
+await p.screenshot({path:'screenshots/40-finance.png'})
+await open('12-4')
+console.log('12-4:', (await p.locator('main').innerText()).slice(0,180).replace(/\n/g,' | '))
+const over = await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)
+console.log('overflow', over, 'errors', errs.length, errs.slice(0,2))
+await b.close(); server.kill(); process.exit(0)
