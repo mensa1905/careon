@@ -390,6 +390,15 @@ export interface CareResult {
 
 export type CareMark = '✓' | '●' | ''
 
+/** 첨부 서류 1건 — PDF 또는 스캔 이미지를 브라우저 저장소에 넣는다 */
+export interface NurseFile {
+  name: string
+  type: string
+  size: number
+  dataUrl: string
+  at: string
+}
+
 /**
  * 요양급여 제공기록지(별지 제16호서식) 하루 기록 — 수급자·일자별
  * `marks`: 행 key → ✓/● (또는 선택 라벨) / `texts`: 행 key → 회수·분·혈압 등 / `notes`: 영역 key → 특이사항
@@ -778,6 +787,23 @@ export interface AnnualPlan {
   /** 연간 운영 목표 */
   goal: string
   author: string
+  /** 평가 점검 일정 — 8-3에 탑재한 구글 캘린더 일정(월간·분기·반기·연간 점검·교육·안전점검) */
+  events?: PlanEvent[]
+}
+
+/** 연간 일정계획에 담는 일정 1건 */
+export interface PlanEvent {
+  id: string
+  /** YYYY-MM-DD */
+  date: string
+  /** 시작~종료 시각 'HH:mm' (없으면 종일) */
+  start?: string
+  end?: string
+  /** 구분 — 월간·분기·반기·연간 점검 / 교육 / 안전점검 등 */
+  kind: string
+  title: string
+  /** 본문(지표별 확인 내용) */
+  detail?: string
 }
 
 /* ───────── 기관 정보·직인·도장 (9-1) ───────── */
@@ -1307,6 +1333,7 @@ export type OrgSnapshot = Pick<
   | 'cms'
   | 'preadm'
   | 'records'
+  | 'nurseFiles'
 >;
 
 /** 기관기호별 기록 묶음의 필드 이름 — 저장·복원할 때 그대로 쓴다 */
@@ -1316,7 +1343,7 @@ export const ORG_KEYS = [
   'programs', 'programScheds', 'programLogs', 'menus', 'dietNotes', 'facility', 'letters', 'annuals',
   'contracts', 'changeReqs', 'minutes', 'admissions', 'rightsCases', 'disasters', 'emergencyContacts',
   'checklists', 'meds', 'medChecks', 'evalChecks', 'evalFiles', 'evalPrints', 'evalTarget',
-  'billing', 'cms', 'preadm', 'records',
+  'billing', 'cms', 'preadm', 'records', 'nurseFiles',
 ] as const satisfies readonly (keyof AppState)[];
 
 export interface AppState {
@@ -1329,7 +1356,7 @@ export interface AppState {
   plans: Record<string, CarePlan>
   results: Record<string, CareResult>
   /** `${rid}|${date}` */
-  /** 1-1-2 공단 인정서 파일(PDF·스캔)과 표준이용계획 핵심 내용 — rid 별 1건 */
+  /** 1-1-2 ① 공단 인정서 파일(PDF·스캔)·급여종류·표준이용계획 핵심 내용 — rid 별 1건 */
   certDocs?: Record<
     string,
     {
@@ -1342,6 +1369,10 @@ export interface AppState {
       summary?: string
     }
   >
+  /** 1-1-2 ② 표준장기요양이용계획서 파일 — 인정서와 따로 붙인다(rid 별 1건) */
+  planDocs?: Record<string, NurseFile>
+  /** 3-2·3-3 첨부 서류(PDF·스캔) — `${rid}|${key}` */
+  nurseFiles?: Record<string, NurseFile>
   care: Record<string, CareDay>
   /** rid -> 기록지 머리말 수급자 상태 */
   careStatus: Record<string, CareStatus>

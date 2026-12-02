@@ -160,7 +160,7 @@ export function DisasterPage() {
   return (
     <>
       <PageHead
-        no="6-6"
+        no="7-4"
         title="재해재난·비상연락망"
         desc="화재·지진·태풍·폭설·정전·단수·가스·감염병 대비 훈련과 점검을 기록하고, 내부·외부 비상연락망을 관리합니다."
         actions={

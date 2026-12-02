@@ -127,7 +127,7 @@ export function PressurePage() {
   return (
     <>
       <PageHead
-        no="3-2"
+        no="12-8"
         title="욕창예방 관리"
         desc="2시간 간격 체위변경을 주간 격자에 기록하고, 욕창 부위·단계·예방도구를 관리합니다. 3-1 건강관리 기록지와 같은 주차를 씁니다."
         actions={

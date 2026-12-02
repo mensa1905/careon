@@ -64,7 +64,7 @@ export const BINDER_STEPS: StepMeta[] = [
     no: '1-1-2',
     title: '표준장기요양이용계획서·인정서',
     sub: '1-1 인정정보 · 표준 이용계획 연동',
-    desc: '공단이 내려 준 인정서(등급·인정번호·인정기간)와 표준장기요양이용계획서의 급여종류·수가·제공일정을 한 장으로 확인합니다.',
+    desc: '공단이 내려 준 ① 장기요양인정서(등급·인정번호·인정기간)와 ② 표준장기요양이용계획서(급여종류·수가·제공일정)를 각각 따로 보관하고 확인합니다.',
     screen: 'basic',
     link: '1-1',
   },
@@ -1694,16 +1694,17 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
     </PrintPage>
   )
 
-  /* 1-1-2 표준장기요양이용계획서·인정서 */
+  /* 1-1-2 표준장기요양이용계획서·인정서 — ① 인정서 / ② 이용계획서 두 칸 */
   const certDoc = (
-    <PrintPage title="표준장기요양이용계획서 · 인정서" sub={`1-1-2 · ${head}`} sign={false}>
-      <PrintSection title="장기요양인정서">
+    <PrintPage title="장기요양인정서 · 표준장기요양이용계획서" sub={`1-1-2 · ${head}`} sign={false}>
+      <PrintSection title="① 장기요양인정서">
         <PrintTable
           head={['인정번호', '인정등급', '인정기간', '인정일', '신청 구분']}
           rows={[[r.certNo, r.grade, `${r.certFrom} ~ ${r.certTo}`, r.certFrom, '시설급여(노인요양시설)']]}
         />
+        <div className="mt-1 text-[9px] text-neutral-600">첨부: {state.certDocs?.[r.id]?.name ?? '인정서 스캔본·PDF 없음'}</div>
       </PrintSection>
-      <PrintSection title="표준장기요양이용계획서">
+      <PrintSection title="② 표준장기요양이용계획서">
         <PrintTable
           head={['급여종류', '일일수가', '월 급여일수', '본인부담률', '비급여(월)']}
           rows={[
@@ -1728,6 +1729,9 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
               ],
             ]}
           />
+        </div>
+        <div className="mt-1 text-[9px] text-neutral-600">
+          핵심 내용: {state.certDocs?.[r.id]?.summary || '—'} · 첨부: {state.planDocs?.[r.id]?.name ?? '이용계획서 스캔본·PDF 없음'}
         </div>
       </PrintSection>
       <PrintSection title="급여 이용 안내">

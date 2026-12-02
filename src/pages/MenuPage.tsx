@@ -134,7 +134,7 @@ export function MenuPage() {
   return (
     <>
       <PageHead
-        no="6-1"
+        no="4-1"
         title="주간식단표"
         desc="일~토 × 아침·점심·저녁·간식을 한 표에서 작성합니다. 기능별 식이와 원산지는 주 단위로 함께 관리합니다."
         actions={

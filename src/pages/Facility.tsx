@@ -103,7 +103,7 @@ export function FacilityPage() {
   return (
     <>
       <PageHead
-        no="6-4"
+        no="7-5"
         title="시설운영일지"
         signScope={date}
         desc="수급자 현황·식단·프로그램·외출·근무·목욕이 한 장에 자동으로 모입니다. 사람이 쓰는 칸은 시설업무와 특이사항뿐입니다."

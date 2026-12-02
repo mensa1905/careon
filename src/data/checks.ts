@@ -31,7 +31,7 @@ export interface CheckSet {
 export const CHECK_SETS: Record<string, CheckSet> = {
   'm-6-2': {
     screen: 'm-6-2',
-    no: '6-2',
+    no: '4-2',
     title: '일일점검',
     sub: '야간보호·간호비품·급식운영·위생·시설안전·인계사항을 매일 한 장으로 점검합니다.',
     cycle: '매일 1회 · 야간 근무자 인계 전',
@@ -96,7 +96,7 @@ export const CHECK_SETS: Record<string, CheckSet> = {
   },
   'm-6-3': {
     screen: 'm-6-3',
-    no: '6-3',
+    no: '7-1',
     title: '정기점검',
     sub: '소방·전기·가스·급수·승강기·방역을 월 1회 이상 점검하고 점검기관과 결과를 남깁니다.',
     cycle: '월 1회 · 외부 점검기관 방문 시',
@@ -157,7 +157,7 @@ export const CHECK_SETS: Record<string, CheckSet> = {
   },
   'm-6-3-1': {
     screen: 'm-6-3-1',
-    no: '6-3-1',
+    no: '7-2',
     title: '감염병 관리',
     sub: '호흡기·접촉 감염 예방 활동을 주 1회 점검합니다. 유행 시기에는 매일 기록합니다.',
     cycle: '주 1회 · 감염병 유행 시 매일',

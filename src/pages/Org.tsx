@@ -128,7 +128,7 @@ export function OrgPage() {
   return (
     <>
       <PageHead
-        no="9-1"
+        no="10-1"
         title="기관정보 관리"
         desc="기관 기본정보와 인쇄 서식에 날인할 직인·도장을 등록하고, 본사(운영사) 원격 지원 동의·문의를 이 화면에서 관리합니다."
         actions={

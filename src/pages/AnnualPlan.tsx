@@ -7,7 +7,9 @@ import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
 import { PrintPage, PrintTable } from '../components/PrintDocs'
 import { polish } from '../lib/ai'
 import { access } from '../lib/permissions'
+import { cn } from '../lib/cn'
 import { todayISO } from '../lib/date'
+import { EVAL_SCHEDULE } from '../data/evalSchedule'
 
 /* ────────────────────────────────────────────────────────────
  * 8-3 연간 일정계획
@@ -32,6 +34,10 @@ export function AnnualPlanPage() {
   const { state, update, setFlash, printDoc } = useStore()
   const plan = state.annualPlan ?? { months: {}, goal: '', author: '직2' }
   const [year, setYear] = useState(todayISO().slice(0, 4))
+  const [evYear, setEvYear] = useState<'전체' | '2026' | '2027'>('전체')
+  /* 8-3 초기 일정 — 저장본에 없으면 캘린더에서 옮긴 원본을 그대로 보여 준다 */
+  const events = plan.events?.length ? plan.events : EVAL_SCHEDULE
+  const shownEvents = events.filter((e) => evYear === '전체' || e.date.startsWith(evYear))
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(plan)
   const [ai, setAi] = useState(false)
@@ -108,6 +114,12 @@ export function AnnualPlanPage() {
         <div className="mt-2 text-[9px] leading-relaxed">
           교육·회의·점검·프로그램·상담 수치는 이 시제품에 저장된 기록에서 자동으로 집계한 값입니다. 월별 중점 계획은 8-3에서 직접 적습니다.
         </div>
+        <div className="mt-2 text-[10px] font-bold">평가 점검 일정</div>
+        <PrintTable
+          head={['날짜', '시간', '구분', '일정']}
+          widths={['14%', '12%', '14%', '60%']}
+          rows={events.map((e) => [e.date, e.start ? `${e.start}~${e.end ?? ''}` : '종일', e.kind, e.title])}
+        />
       </PrintPage>,
     )
 
@@ -140,6 +152,9 @@ export function AnnualPlanPage() {
         desc="월별 중점 계획을 세우고, 교육·회의·점검·프로그램·상담 실적을 자동으로 모아 연간 일정계획표로 출력합니다."
         actions={
           <>
+            <Btn onClick={printDocPlan}>
+              <Icon.print className="h-4 w-4" /> 계획표 인쇄
+            </Btn>
             <Btn onClick={() => setPreview(docs())}>
               <Icon.doc className="h-4 w-4" /> 계획표 미리보기
             </Btn>
@@ -217,6 +232,61 @@ export function AnnualPlanPage() {
               </div>
             )
           })}
+        </div>
+      </Card>
+
+      <Card className="mt-3">
+        <CardHead
+          title="평가 점검 일정(구글 캘린더)"
+          sub="2026~2027 월간·분기·반기·연간 지표 점검과 보수교육·안전점검 — 캘린더에서 옮겨 온 초기 일정입니다."
+          icon={<Icon.grid />}
+          right={
+            <div className="flex items-center gap-1">
+              {(['전체', '2026', '2027'] as const).map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  onClick={() => setEvYear(y)}
+                  className={cn(
+                    'num rounded-lg border px-2 py-[3px] text-[11px] font-bold transition',
+                    evYear === y ? 'border-ink-700 bg-ink-700 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-ink-400',
+                  )}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+          }
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-[11.5px]">
+            <thead>
+              <tr className="bg-ink-50">
+                <th className="w-[96px] border border-ink-200 px-2 py-1.5 text-left">날짜</th>
+                <th className="w-[92px] border border-ink-200 px-2 py-1.5 text-left">시간</th>
+                <th className="w-[88px] border border-ink-200 px-2 py-1.5 text-left">구분</th>
+                <th className="border border-ink-200 px-2 py-1.5 text-left">일정</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shownEvents.map((e) => (
+                <tr key={e.id}>
+                  <td className="num border border-ink-200 px-2 py-1 whitespace-nowrap">{e.date}</td>
+                  <td className="num border border-ink-200 px-2 py-1 whitespace-nowrap text-ink-500">{e.start ? `${e.start}~${e.end ?? ''}` : '종일'}</td>
+                  <td className="border border-ink-200 px-2 py-1"><Badge tone={e.kind === '안전점검' ? 'warn' : e.kind === '교육' ? 'violet' : e.kind === '월간 점검' ? 'blue' : 'brand'}>{e.kind}</Badge></td>
+                  <td className="border border-ink-200 px-2 py-1">
+                    <div className="font-semibold text-ink-800">{e.title}</div>
+                    {e.detail ? (
+                      <details className="mt-0.5">
+                        <summary className="cursor-pointer text-[10.5px] text-ink-400">지표별 확인 내용</summary>
+                        <div className="mt-1 whitespace-pre-line rounded bg-ink-50 px-2 py-1 text-[10.5px] leading-relaxed text-ink-600">{e.detail}</div>
+                      </details>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </Card>
 

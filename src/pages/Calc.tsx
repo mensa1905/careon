@@ -75,7 +75,7 @@ export function CalcPage() {
   return (
     <>
       <PageHead
-        no="7-10"
+        no="9-1"
         title="본인부담금 간편계산기"
         desc="등급별 수가와 급여일수, 본인부담률(감경 포함), 비급여를 넣으면 월 납부액과 공단부담금을 바로 계산합니다."
         actions={

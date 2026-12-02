@@ -193,7 +193,7 @@ export function TherapyRecPage() {
   return (
     <>
       <PageHead
-        no="4-1"
+        no="5-2"
         title="물리(작업)치료 제공기록"
         signScope={`${rid}|${rangeKey}`}
         desc="4-2에서 만든 일정에 따라 제공 여부·실시 구분·시간·특이사항을 기록합니다. 일정이 있어야 행이 생깁니다."

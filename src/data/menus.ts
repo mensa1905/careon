@@ -84,10 +84,40 @@ const BY_GROUP: Record<string, MenuSpec> = {
     columns: [C('date', '일자'), C('account', '계정'), C('memo', '적요'), C('amount', '금액'), C('author', '작성자')],
     fields: [F('date', '일자', 'date'), F('account', '계정'), F('memo', '적요', 'area'), F('amount', '금액', 'number'), 작성자],
   },
+  kitchen: {
+    columns: [C('date', '일자'), C('temp', '조리실 온도'), C('check', '점검 내용'), C('result', '결과'), C('author', '점검자')],
+    fields: [F('date', '일자', 'date'), F('temp', '조리실 온도(℃)'), F('check', '점검 내용', 'area'), F('result', '결과', 'select', ['양호', '보완 필요', '조치 완료']), F('author', '점검자')],
+  },
 }
 
 /** 메뉴별 세부 골격 — 케어포 화면에서 확인한 표 열·입력 항목을 따른다 */
 const BY_KEY: Record<string, MenuSpec> = {
+  /* 4-4 조리실 관리일지 — 온도·검수·위생·소독을 하루 1건으로 */
+  'kitchen-log': {
+    columns: [
+      C('date', '일자'),
+      C('room', '조리실 온도(℃)'),
+      C('fridge', '냉장고(℃)'),
+      C('freezer', '냉동고(℃)'),
+      C('inspect', '식재료 검수'),
+      C('hygiene', '조리인 위생'),
+      C('clean', '소독·청소'),
+      C('memo', '특이사항'),
+      C('author', '점검자'),
+    ],
+    fields: [
+      F('date', '일자', 'date'),
+      F('room', '조리실 온도(℃)'),
+      F('fridge', '냉장고 온도(℃)'),
+      F('freezer', '냉동고 온도(℃)'),
+      F('inspect', '식재료 검수', 'select', ['적합', '부적합(반품)']),
+      F('hygiene', '조리인 위생(복장·손위생)', 'select', ['양호', '보완 필요']),
+      F('clean', '소독·청소', 'select', ['실시', '미실시']),
+      F('memo', '특이사항', 'area'),
+      작성자,
+    ],
+    note: '조리실 온도·냉장·냉동고 온도와 식재료 검수, 조리인 위생, 소독·청소를 하루 1건으로 남깁니다.',
+  },
   'm-1-1-1': {
     columns: [C('name', '대기 수급자'), C('grade', '등급'), C('apply', '신청일'), C('note', '비고'), C('state', '상태')],
     fields: [F('name', '수급자명'), F('grade', '인정등급', 'select', ['1등급', '2등급', '3등급', '4등급', '5등급', '인지지원등급']), F('apply', '신청일', 'date'), F('note', '비고', 'area'), F('state', '상태', 'select', ['대기', '입소 확정', '취소'])],

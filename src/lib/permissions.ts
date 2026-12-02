@@ -107,20 +107,32 @@ export const DOCS: DocDef[] = [
   { key: 'm-2-1-2', no: '2-1-2', label: '바이탈·체중 기록', group: '요양급여' },
   { key: 'm-2-3', no: '2-3', label: '목욕일정·제공현황', group: '요양급여' },
   { key: 'nurse', no: '3-1', label: '간호급여 제공기록', group: '간호' },
-  { key: 'm-3-2', no: '3-2', label: '욕창·체위변경 관리', group: '간호' },
-  { key: 'm-3-3', no: '3-3', label: '욕창발생 위험 평가', group: '간호' },
-  { key: 'm-3-9', no: '3-9', label: '투약관리', group: '간호' },
-  { key: 'therRec', no: '4-1', label: '물리(작업)치료 제공기록', group: '치료' },
-  { key: 'therEval', no: '4-2', label: '물리(작업)치료 평가·일정', group: '치료' },
-  { key: 'progRec', no: '5-1', label: '프로그램 제공기록', group: '프로그램' },
-  { key: 'progPlan', no: '5-2', label: '프로그램 일정관리', group: '프로그램' },
-  { key: 'menu', no: '6-1', label: '주간식단표', group: '식단·위생' },
-  { key: 'm-6-2', no: '6-2', label: '일일점검', group: '식단·위생' },
-  { key: 'm-6-3', no: '6-3', label: '정기점검', group: '식단·위생' },
-  { key: 'm-6-3-1', no: '6-3-1', label: '감염병 관리', group: '식단·위생' },
-  { key: 'facility', no: '6-4', label: '시설운영일지', group: '식단·위생' },
-  { key: 'm-6-5', no: '6-5', label: '고충·인권·학대예방', group: '식단·위생' },
-  { key: 'm-6-6', no: '6-6', label: '재해재난·비상연락망', group: '식단·위생' },
+  { key: 'nurse-contagion', no: '3-2', label: '감염병 건강진단', group: '간호' },
+  { key: 'nurse-meddocs', no: '3-3', label: '진단서·혈액검사 등 의료서류', group: '간호' },
+  { key: 'nurse-assess', no: '3-4', label: '간호통합사정', group: '간호' },
+  { key: 'nurse-fall', no: '3-4-1', label: '낙상위험도 평가(Huhn)', group: '간호' },
+  { key: 'nurse-braden', no: '3-4-2', label: '욕창위험도 평가(Braden)', group: '간호' },
+  { key: 'nurse-cog', no: '3-4-3', label: '인지기능상태검사(K-MMSE)', group: '간호' },
+  { key: 'nurse-need', no: '3-4-4', label: '수급자간호사정', group: '간호' },
+  { key: 'nurse-visit', no: '3-5', label: '간호 및 의료서비스(진료기록)', group: '간호' },
+  { key: 'nurse-pressure', no: '3-6', label: '욕창고위험군 관찰·처치', group: '간호' },
+  { key: 'nurse-foley', no: '3-7', label: '유치도뇨관 관리기록', group: '간호' },
+  { key: 'm-3-2', no: '12-8', label: '욕창예방 관리(체위변경)', group: '기타' },
+  { key: 'm-3-3', no: '12-9', label: '욕창발생 위험 평가', group: '기타' },
+  { key: 'm-3-9', no: '12-15', label: '투약관리', group: '기타' },
+  { key: 'therRec', no: '5-2', label: '물리(작업)치료 제공기록', group: '치료' },
+  { key: 'therEval', no: '5-1', label: '물리(작업)치료 평가·일정', group: '치료' },
+  { key: 'progRec', no: '6-2', label: '프로그램 제공기록', group: '프로그램' },
+  { key: 'progPlan', no: '6-1', label: '프로그램 일정관리', group: '프로그램' },
+  { key: 'menu', no: '4-1', label: '주간식단표', group: '조리실' },
+  { key: 'm-6-2', no: '4-2', label: '일일점검(급식운영·위생)', group: '조리실' },
+  { key: 'm-2-1-4', no: '4-3', label: '식사(간식) 선호도 조사', group: '조리실' },
+  { key: 'kitchen-log', no: '4-4', label: '조리실 관리일지', group: '조리실' },
+  { key: 'm-6-3', no: '7-1', label: '정기점검', group: '안전·시설' },
+  { key: 'm-6-3-1', no: '7-2', label: '감염병 관리', group: '안전·시설' },
+  { key: 'facility', no: '7-5', label: '시설운영일지', group: '안전·시설' },
+  { key: 'm-6-5', no: '7-3', label: '고충·인권·학대예방', group: '안전·시설' },
+  { key: 'm-6-6', no: '7-4', label: '재해재난·비상연락망', group: '안전·시설' },
   { key: 'staff', no: '8-1', label: '직원 정보·전자서명', group: '직원' },
   { key: 'shift', no: '8-2', label: '근무일정표', group: '직원' },
   { key: 'm-8-3', no: '8-3', label: '연간 일정계획', group: '직원' },
@@ -130,7 +142,7 @@ export const DOCS: DocDef[] = [
   { key: 'm-8-8', no: '8-8', label: '건강검진·근골격계', group: '직원' },
   { key: 'payroll', no: '11-1', label: '직원 급여관리(급여대장·계약·요율)', group: '급여' },
   { key: 'payslip', no: '11-6', label: '급여명세서·간이지급명세서', group: '급여' },
-  { key: 'm-7-10', no: '7-10', label: '본인부담금 계산', group: '본인부담금' },
+  { key: 'm-7-10', no: '9-1', label: '본인부담금 계산', group: '본인부담금' },
   { key: 'm-9-1', no: '9-1', label: '기관정보·직인', group: '기관' },
   { key: 'm-12-1', no: '12-1', label: '재무회계 대시보드', group: '재무회계' },
   { key: 'm-12-4', no: '12-4', label: '세입·세출 결의서', group: '재무회계' },
@@ -164,6 +176,36 @@ function baseView(): Record<string, Perm> {
   for (const d of DOCS) m[d.key] = RESTRICTED.includes(d.key) ? NONE : { ...RO }
   return m
 }
+
+/**
+ * 그 직책의 기본 업무 칸만 열고 나머지는 전부 잠군다.
+ *  · 현장 직책(요양보호사·간호조무사·조리원)은 자기 대분류 외에는 메뉴에서도 감춘다.
+ *  · 대표가 8-11 권한 설정에서 필요하면 하나씩 열어 준다.
+ */
+function only(keys: string[], perm: Perm = RW): Record<string, Perm> {
+  const m: Record<string, Perm> = {}
+  for (const d of DOCS) m[d.key] = keys.includes(d.key) ? { ...perm } : { ...NONE }
+  return m
+}
+
+/** 2. 요양급여 기록 — 요양보호사 기본 */
+export const CARE_ONLY_KEYS = ['care']
+/** 3. 간호급여 기록 — 간호조무사 기본 */
+export const NURSE_ONLY_KEYS = [
+  'nurse',
+  'nurse-contagion',
+  'nurse-meddocs',
+  'nurse-assess',
+  'nurse-fall',
+  'nurse-braden',
+  'nurse-cog',
+  'nurse-need',
+  'nurse-visit',
+  'nurse-pressure',
+  'nurse-foley',
+]
+/** 4. 조리실 관리 기록 — 조리원 기본 */
+export const KITCHEN_ONLY_KEYS = ['menu', 'm-6-2', 'm-2-1-4', 'kitchen-log']
 
 /** 직책별 최소 기본 권한 */
 const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
@@ -202,22 +244,7 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
     sign: RW,
     facility: RW,
   },
-  간호조무사: {
-    ...baseView(),
-    nurse: RW,
-    'm-2-1-2': RW,
-    'm-3-2': RW,
-    'm-3-3': RW,
-    'm-3-9': RW,
-    'm-2-2': RW,
-    'm-2-3': RW,
-    'm-6-3-1': RW,
-    'm-6-2': RW,
-    'm-6-6': RW,
-    care: RO,
-    'm-8-5': RO,
-    sign: RW,
-  },
+  간호조무사: only(NURSE_ONLY_KEYS),
   물리치료사: {
     ...baseView(),
     therRec: RW,
@@ -226,26 +253,8 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
     nurse: RO,
     sign: RW,
   },
-  요양보호사: {
-    ...baseView(),
-    'm-1-5': RW,
-    care: RW,
-    'm-2-2': RW,
-    'm-2-3': RW,
-    'm-6-2': RW,
-    'm-3-9': RO,
-    nurse: RO,
-    sign: RW,
-  },
-  조리원: {
-    ...baseView(),
-    menu: RW,
-    'm-6-2': RO,
-    'm-6-3': RO,
-    'm-6-3-1': RW,
-    facility: RO,
-    sign: ROS,
-  },
+  요양보호사: only(CARE_ONLY_KEYS),
+  조리원: only(KITCHEN_ONLY_KEYS, ROS),
   운전원: {
     ...baseView(),
     'm-1-5': RW,
@@ -280,10 +289,15 @@ export function ensureMatrix(m: PermMatrix | undefined): PermMatrix {
   return out
 }
 
+/** 자기 대분류만 쓰는 현장 직책 — 목록에 없는 화면은 기본적으로 잠근다 */
+const LIMITED_ROLES = ['요양보호사', '간호조무사', '조리원']
+
 export function permFor(matrix: PermMatrix | undefined, docKey: string, role: string): Perm {
   const p = matrix?.[docKey]?.[role]
   if (p) return { ...NONE, ...p }
-  // 정의되지 않은 화면은 과거처럼 열어 둔다(시제품의 나머지 공통 메뉴)
+  /* 현장 직책은 권한표에 없는 화면도 열지 않는다 — 「자기 대분류만」 기본값 */
+  if (LIMITED_ROLES.includes(role)) return { ...NONE }
+  // 그 밖의 직책은 정의되지 않은 화면을 과거처럼 열어 둔다(시제품의 나머지 공통 메뉴)
   return { view: true, write: true, editOwn: true, editAny: false, del: false, sign: true }
 }
 
@@ -325,7 +339,6 @@ export function meOf(state: AppState): Staff | undefined {
 /* 화면 키 → 권한 문서 키 (없으면 자기 자신) */
 const SCREEN_ALIAS: Record<string, string> = {
   home: '',
-  'm-1-1-1': '',
   'm-1-3': 'assess',
   'm-1-4': 'counsel',
   'm-1-6': 'm-1-6',

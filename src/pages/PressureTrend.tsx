@@ -144,7 +144,7 @@ export function PressureTrendPage() {
   return (
     <>
       <PageHead
-        no="3-3"
+        no="12-9"
         title="욕창예방 · 욕창간호 기록조회"
         desc="수급자별 욕창 단계 변화와 체위변경 이행률을 최근 8주 추이로 확인합니다. 입력·수정은 3-2 욕창예방 관리에서 합니다."
         actions={

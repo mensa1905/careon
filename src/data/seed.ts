@@ -23,6 +23,8 @@ import type {
   SignatureEvidence,
   Staff,
 } from '../lib/types'
+import { EVAL_SCHEDULE } from './evalSchedule'
+
 import { DOC_SPECS } from './consentDocs'
 import { CHECK_SETS } from './checks'
 import { feeOfGrade } from './fees'
@@ -1146,6 +1148,8 @@ function seedAnnualPlan(today: string): AnnualPlan {
     },
     goal: `${y}년에는 기록의 적시성과 개별 급여의 질을 높이고, 안전·인권 중심 운영을 유지한다. (가상 계획)`,
     author: '직2',
+    /* 8-3 초기 일정 — 사용자의 구글 캘린더에서 옮긴 평가 점검·교육·안전점검 27건 */
+    events: EVAL_SCHEDULE.map((e) => ({ ...e })),
   }
 }
 
@@ -2181,7 +2185,7 @@ export function buildSeed(): AppState {
   })
 
   const state: AppState = {
-    v: 26,
+    v: 27,
     residents,
     staff: STAFF,
     assessments,

@@ -4,7 +4,7 @@ import type { AppState, ScreenKey, ShiftSymbol, Staff } from './types'
 import { buildSeed } from '../data/seed'
 import { mergeDemoRecords } from '../data/recordsDemo'
 import { nowStamp, todayISO, isoOf } from './date'
-import { defaultMatrix, ensureMatrix } from './permissions'
+import { DOCS, defaultMatrix, ensureMatrix } from './permissions'
 import { DEFAULT_PASSWORD, hashPw } from './accounts'
 import { seedBilling, seedCms } from '../data/billing'
 import { seedRequiredPostings } from '../data/board'
@@ -14,7 +14,8 @@ import { OPERATOR_NOTICES } from '../data/operatorNotices'
 import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
 import { ensureDocs } from '../data/consentDocs'
 
-const STORAGE_KEY = 'areumdaun-care-v26'
+const STORAGE_KEY = 'areumdaun-care-v27'
+const LEGACY_V26 = 'areumdaun-care-v26'
 const LEGACY_V25 = 'areumdaun-care-v25'
 const LEGACY_V24 = 'areumdaun-care-v24'
 const LEGACY_V23 = 'areumdaun-care-v23'
@@ -580,6 +581,29 @@ export function migrateV25(parsed: AppState): AppState {
   return ensureOrgs(withService)
 }
 
+/*
+ * v26 저장본을 v27로 올린다 — 3번 간호 원본 서식(3-2~3-7)·4번 조리실·첨부 저장 자리를 만들고,
+ * 현장 직책(요양보호사·간호조무사·조리원)의 기본 권한을 「자기 대분류만」으로 다시 잠근다.
+ *  · 대표·시설장·그 밖의 직책이 8-11에서 조정해 둔 값은 건드리지 않는다.
+ */
+export function migrateV26(parsed: AppState): AppState {
+  const seed = buildSeed()
+  const base = defaultMatrix()
+  const m = ensureMatrix(parsed.permMatrix)
+  for (const role of ['요양보호사', '간호조무사', '조리원']) {
+    for (const d of DOCS) m[d.key][role] = { ...base[d.key][role] }
+  }
+  const plan = parsed.annualPlan ?? seed.annualPlan
+  return {
+    ...parsed,
+    v: 27,
+    permMatrix: m,
+    nurseFiles: parsed.nurseFiles ?? {},
+    planDocs: parsed.planDocs ?? {},
+    annualPlan: { ...plan, events: plan.events?.length ? plan.events : seed.annualPlan.events },
+  }
+}
+
 function load(): AppState {
   const finalize = (p: AppState): AppState => {
     let next = alignStaffRoles(p)
@@ -594,6 +618,7 @@ function load(): AppState {
     if ((next.v ?? 0) < 24) next = migrateV23(next)
     if ((next.v ?? 0) < 25) next = migrateV24(next)
     if ((next.v ?? 0) < 26) next = migrateV25(next)
+    if ((next.v ?? 0) < 27) next = migrateV26(next)
     /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
     if (next.hq?.members) next = { ...next, hq: { ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() } }
     next = ensureOrgs(next)
@@ -611,7 +636,12 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 26 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 27 && usable(parsed)) return finalize(parsed)
+    }
+    const v26 = localStorage.getItem(LEGACY_V26)
+    if (v26) {
+      const parsed = JSON.parse(v26) as AppState
+      if (parsed && parsed.v === 26 && usable(parsed)) return finalize(migrateV26(parsed))
     }
     const v25 = localStorage.getItem(LEGACY_V25)
     if (v25) {

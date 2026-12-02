@@ -12,7 +12,7 @@ import { PageHead } from '../components/PageHead'
 import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
 import { evidenceDocsFor } from '../lib/evidenceDocs'
 import { EvalRegisterModal } from '../components/EvalRegisterModal'
-import { EVAL_VIEW_EVENT, evalTermOf, evalViewHash, evalViewUntilLabel, startEvalView, termOfYears, termText, type EvalTerm } from '../lib/evalView'
+import { EVAL_VIEW_EVENT, evalTermOf, evalViewHash, evalViewUntilLabel, startEvalView, termText } from '../lib/evalView'
 import { hasRole, meOf } from '../lib/permissions'
 
 type Filter = 'short' | 'field' | 'all'
@@ -214,7 +214,6 @@ export function EvalPrepPage() {
   const isRep = hasRole(me, '대표')
   const [startOpen, setStartOpen] = useState(false)
   const [autoLogout, setAutoLogout] = useState(true)
-  const [termEdit, setTermEdit] = useState(false)
 
   const today = todayISO()
   const set = activeEvalSet(state)
@@ -306,16 +305,6 @@ export function EvalPrepPage() {
     )
     setPrintMenu(false)
     setFlash(kind === '증빙 묶음' ? '확인표와 증빙 목록을 출력하고 출력 기록에 남겼습니다.' : '확인표를 출력하고 출력 기록에 남겼습니다.')
-  }
-
-  /** 평가 대상 기간 — 시작일이 끝일보다 뒤면 서로 맞바꿔 저장한다 */
-  const setTermPart = (k: 'from' | 'to', v: string) => {
-    if (!v) return
-    update((d) => {
-      const t = evalTermOf(d)
-      const next: EvalTerm = k === 'from' ? { from: v, to: t.to } : { from: t.from, to: v }
-      d.evalTerm = next.from <= next.to ? next : { from: next.to, to: next.from }
-    })
   }
 
   const beginView = () => {
@@ -426,59 +415,8 @@ export function EvalPrepPage() {
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-2">
           <span className="text-[12px] font-bold text-ink-800">평가 대상 기간</span>
           <span className="num rounded-md bg-ink-100 px-2 py-[3px] text-[11.5px] font-bold text-ink-700">{termText(term)}</span>
-          <span className="text-[11px] text-ink-400">3년 단위</span>
-          <div className="flex items-center gap-1">
-            {[2023, 2024, 2025].map((y) => {
-              const t = termOfYears(y)
-              const on = term.from === t.from && term.to === t.to
-              return (
-                <button
-                  key={y}
-                  type="button"
-                  onClick={() => {
-                    update((d) => {
-                      d.evalTerm = t
-                    })
-                  }}
-                  className={cn(
-                    'num rounded-lg border px-2 py-[3px] text-[11px] font-bold transition',
-                    on ? 'border-ink-700 bg-ink-700 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-ink-400',
-                  )}
-                >
-                  {y}~{y + 2}
-                </button>
-              )
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={() => setTermEdit((v) => !v)}
-            className="rounded-lg border border-ink-200 px-2 py-1 text-[11px] font-semibold text-ink-600 hover:border-ink-400"
-          >
-            {termEdit ? '기간 접기' : '직접 입력'}
-          </button>
-          {termEdit ? (
-            <>
-              <label className="flex items-center gap-1 text-[11px] text-ink-500">
-                시작
-                <input
-                  type="date"
-                  value={term.from}
-                  onChange={(e) => setTermPart('from', e.target.value)}
-                  className="num rounded-lg border border-ink-200 px-1.5 py-1 text-[11.5px] text-ink-700 focus:border-ink-500 focus:outline-none"
-                />
-              </label>
-              <label className="flex items-center gap-1 text-[11px] text-ink-500">
-                끝
-                <input
-                  type="date"
-                  value={term.to}
-                  onChange={(e) => setTermPart('to', e.target.value)}
-                  className="num rounded-lg border border-ink-200 px-1.5 py-1 text-[11.5px] text-ink-700 focus:border-ink-500 focus:outline-none"
-                />
-              </label>
-            </>
-          ) : null}
+          <span className="rounded-md bg-brand-50 px-2 py-[3px] text-[10.5px] font-bold text-brand-700 ring-1 ring-brand-200">고정 기간 · 2년</span>
+          <span className="text-[11px] text-ink-400">평가 기간은 2026-01-01 ~ 2027-12-31 로 고정되어 있습니다.</span>
           </div>
           {isRep ? (
             <button

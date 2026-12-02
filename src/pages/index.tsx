@@ -45,6 +45,7 @@ import { PayrollPage } from './Payroll'
 import { BillingPage } from './Billing'
 import { ProgramOpsPage } from './ProgramOps'
 import { BoardPage } from './Board'
+import { ContagionPage, FoleyPage, MedDocsPage, NurseAssessPage, PressureWatchPage, VisitPage } from './NurseForms'
 
 const Checklist62 = () => <ChecklistPage screen="m-6-2" />
 const Checklist63 = () => <ChecklistPage screen="m-6-3" />
@@ -84,6 +85,12 @@ const Pay113 = () => <PayrollPage screen="m-11-3" />
 const Pay114 = () => <PayrollPage screen="m-11-4" />
 const Pay115 = () => <PayrollPage screen="m-11-5" />
 const Pay116 = () => <PayrollPage screen="m-11-6" />
+
+/* 3-4 간호통합사정 — 네 사정을 한 화면의 탭으로 열고, 하부 메뉴는 그 탭부터 연다 */
+const NurseAssess1 = () => <NurseAssessPage part="fall" />
+const NurseAssess2 = () => <NurseAssessPage part="braden" />
+const NurseAssess3 = () => <NurseAssessPage part="cog" />
+const NurseAssess4 = () => <NurseAssessPage part="need" />
 
 export const PAGES: Record<ScreenKey, ComponentType> = {
   home: HomePage,
@@ -161,4 +168,15 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   evalPrep: EvalPrepPage,
   sign: SignCenterPage,
   perms: PermSettingsPage,
+  /* 3-2 ~ 3-7 간호 원본 서식 */
+  'nurse-contagion': ContagionPage,
+  'nurse-meddocs': MedDocsPage,
+  'nurse-assess': NurseAssessPage,
+  'nurse-fall': NurseAssess1,
+  'nurse-braden': NurseAssess2,
+  'nurse-cog': NurseAssess3,
+  'nurse-need': NurseAssess4,
+  'nurse-visit': VisitPage,
+  'nurse-pressure': PressureWatchPage,
+  'nurse-foley': FoleyPage,
 }

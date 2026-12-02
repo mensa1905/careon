@@ -5,7 +5,7 @@ import { addDays, fmtKo, startOfWeek, weekDates } from './date'
  * 서식 교차점검 — 서로 다른 서식에 같은 날 같은 어르신으로 적힌 값이
  * 어긋나거나 한쪽만 비어 있는 경우를 찾아낸다(순수 함수, 화면 없음).
  *
- *  ① 욕창        : 3-1 간호기록지 <욕창 여부>      ↔ 3-2 욕창예방 관리 <단계·부위>
+ *  ① 욕창        : 3-1 간호기록지 <욕창 여부>      ↔ 12-8 욕창예방 관리 <단계·부위>
  *  ② 체위변경    : 3-1 <체위변경 관리>             ↔ 2-1 요양급여 <체위변경 (2시간마다)>
  *  ③ 체위변경 회차: 3-2 시각별 체위변경 체크        ↔ 2-1 <체위변경> 제공/미제공
  *
@@ -17,11 +17,11 @@ import { addDays, fmtKo, startOfWeek, weekDates } from './date'
 export type CrossLevel = 'high' | 'low'
 
 export type CrossKind =
-  | 'pressure-stage' // 3-1 욕창 유 · 3-2 단계 미등록
-  | 'pressure-conflict' // 3-2 단계 있음 · 3-1 욕창 무
+  | 'pressure-stage' // 3-1 욕창 유 · 12-8 단계 미등록
+  | 'pressure-conflict' // 12-8 단계 있음 · 3-1 욕창 무
   | 'position-conflict' // 제공 ↔ 해당 없음(또는 미제공 ↔ 변경 확인)
   | 'position-missing' // 한쪽만 기록
-  | 'pos32-conflict' // 3-2 체위변경 체크 ↔ 2-1 미제공
+  | 'pos32-conflict' // 12-8 체위변경 체크 ↔ 2-1 미제공
 
 export interface CrossIssue {
   /** 같은 불일치를 화면마다 같은 키로 알아보기 위한 id */
@@ -50,7 +50,7 @@ export interface CrossRange {
   to: string
 }
 
-/** 3-2 체위변경 시각(08~22시 2시간 간격) */
+/** 12-8 체위변경 시각(08~22시 2시간 간격) */
 const POS_TIMES = ['08', '10', '12', '14', '16', '18', '20', '22']
 
 /** '없음'과 빈 값은 '욕창 관리 기록 없음'으로 본다 */
@@ -84,7 +84,7 @@ export function pressureOf(state: AppState, rid: string, date: string) {
   }
 }
 
-/** 그 날짜의 3-2 체위변경 체크 횟수 */
+/** 그 날짜의 12-8 체위변경 체크 횟수 */
 export function posChecksOn(state: AppState, rid: string, date: string) {
   const week = nurseWeekOf(state, rid, date)
   if (!week) return 0
@@ -143,8 +143,8 @@ export function crossCheckResident(state: AppState, rid: string, range: CrossRan
         name,
         date,
         item: '욕창',
-        detail: `3-1 간호기록지에 욕창 '유'(${dstr(yoo)})로 적혀 있는데 3-2 욕창예방 관리에는 발생 부위·단계가 비어 있습니다.`,
-        fix: '3-2 욕창예방 관리에서 부위와 단계를 등록하면 3-1·2-1에 최신 단계가 함께 표시됩니다.',
+        detail: `3-1 간호기록지에 욕창 '유'(${dstr(yoo)})로 적혀 있는데 12-8 욕창예방 관리에는 발생 부위·단계가 비어 있습니다.`,
+        fix: '12-8 욕창예방 관리에서 부위와 단계를 등록하면 3-1·2-1에 최신 단계가 함께 표시됩니다.',
         screen: 'm-3-2',
         alt: { screen: 'nurse', label: '3-1에서 보기' },
       })
@@ -159,8 +159,8 @@ export function crossCheckResident(state: AppState, rid: string, range: CrossRan
         name,
         date,
         item: '욕창',
-        detail: `3-2 욕창예방 관리 단계가 '${pressureStageText(stage)}'${site ? ` (${site})` : ''}인데 3-1 간호기록지 욕창 여부는 '무'(${dstr(mu)})로 적혀 있습니다.`,
-        fix: '3-1 욕창 여부를 유로 고치거나, 3-2 단계를 실제 상태로 바로잡아 주세요.',
+        detail: `12-8 욕창예방 관리 단계가 '${pressureStageText(stage)}'${site ? ` (${site})` : ''}인데 3-1 간호기록지 욕창 여부는 '무'(${dstr(mu)})로 적혀 있습니다.`,
+        fix: '3-1 욕창 여부를 유로 고치거나, 12-8 단계를 실제 상태로 바로잡아 주세요.',
         screen: 'nurse',
         alt: { screen: 'm-3-2', label: '3-2에서 보기' },
       })
@@ -240,7 +240,7 @@ export function crossCheckResident(state: AppState, rid: string, range: CrossRan
           name,
           date,
           item: '체위변경',
-          detail: `3-2 욕창예방 관리에 그날 체위변경 체크가 ${checks}회 있는데 2-1 요양급여는 '미제공(●)'입니다.`,
+          detail: `12-8 욕창예방 관리에 그날 체위변경 체크가 ${checks}회 있는데 2-1 요양급여는 '미제공(●)'입니다.`,
           fix: '2-1 체위변경을 제공으로 고치거나, 3-2 체크가 잘못 찍혔으면 지워 주세요.',
           screen: 'care',
           alt: { screen: 'm-3-2', label: '3-2에서 보기' },

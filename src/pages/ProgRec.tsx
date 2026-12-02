@@ -87,7 +87,7 @@ export function ProgRecPage() {
   return (
     <>
       <PageHead
-        no="5-1"
+        no="6-2"
         title="프로그램 제공기록"
         desc="5-2 일정에서 생성된 회차별로 참여 수급자와 일지를 기록합니다. 일지가 없으면 운영기록지에 미작성으로 남습니다."
         actions={

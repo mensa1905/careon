@@ -303,7 +303,7 @@ export function NursePage() {
             <span className="flex items-center gap-1.5 text-[12px] font-extrabold text-ink-800">
               <Icon.doc className="h-3.5 w-3.5 text-brand-600" /> 욕창 관리 연동
               <span className="rounded bg-white px-1.5 py-[1px] text-[9.5px] font-bold text-ink-500 ring-1 ring-ink-200">
-                3-1 ↔ 3-2
+                3-1 ↔ 12-8
               </span>
             </span>
             <span className="text-[11.5px] text-ink-500">
@@ -315,7 +315,7 @@ export function NursePage() {
               )}
             </span>
             <span className="text-[11.5px] text-ink-500">
-              3-2 단계{' '}
+              12-8 단계{' '}
               {p32.hasStage ? (
                 <b className="text-brand-700">
                   {p32.stage}
@@ -330,7 +330,7 @@ export function NursePage() {
               onClick={() => go('m-3-2')}
               className="ml-auto flex items-center gap-0.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-[10.5px] font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
             >
-              3-2 욕창예방 관리 <Icon.chevron className="h-3 w-3" />
+              12-8 욕창예방 관리 <Icon.chevron className="h-3 w-3" />
             </button>
           </div>
 

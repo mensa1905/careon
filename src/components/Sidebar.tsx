@@ -1,5 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { NAV, navOf, ALL_ITEMS, SECTION_LABEL, type NavGroup } from '../data/catalog'
+
+/** 좌측 대분류 번호 — 내부 id 대신 표시 번호(라벨 앞 숫자)를 쓴다 */
+const groupNo = (g: NavGroup) => g.label.split('.')[0]
 import { useStore } from '../lib/store'
 import { computeEvalStatus, summarize, activeEvalItems } from '../lib/evalStatus'
 import { cn } from '../lib/cn'
@@ -274,7 +277,7 @@ export function Sidebar({
                     isCurrent ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-500',
                   )}
                 >
-                  {g.id}
+                  {groupNo(g)}
                 </span>
                 <span
                   className={cn(

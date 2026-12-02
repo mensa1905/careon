@@ -144,7 +144,7 @@ export function TherapyEvalPage() {
   return (
     <>
       <PageHead
-        no="4-2"
+        no="5-1"
         title="평가·일정"
         desc="평가를 작성해 치료방법을 정하고, 그 방법으로 주간 일정을 만듭니다. 4-1 제공기록은 이 일정에서 생성됩니다."
         actions={

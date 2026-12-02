@@ -11,19 +11,19 @@ import { activeOrgOf } from './orgs'
  *    (시제품은 자료 자체가 브라우저에만 있어 다른 기기에서는 그 기기의 자료가 보인다)
  * ──────────────────────────────────────────────────────────── */
 
-/** 3년 단위 평가 대상 기간 */
+/** 평가 대상 기간 */
 export interface EvalTerm {
   from: string
   to: string
 }
 
-export const DEFAULT_EVAL_TERM: EvalTerm = { from: '2024-01-01', to: '2026-12-31' }
+/** 고정 평가 기간 — 사용자 지시로 2026-01-01 ~ 2027-12-31 로 고정한다 */
+export const FIXED_EVAL_TERM: EvalTerm = { from: '2026-01-01', to: '2027-12-31' }
+export const DEFAULT_EVAL_TERM: EvalTerm = FIXED_EVAL_TERM
 
-/** 저장본에 기간이 없으면 3년 기본값(2024~2026)으로 본다 */
-export function evalTermOf(state: AppState): EvalTerm {
-  const t = state.evalTerm
-  if (t?.from && t?.to && t.from <= t.to) return t
-  return DEFAULT_EVAL_TERM
+/** 어느 저장본을 열어도 평가 기간은 고정값을 쓴다(과거·다른 기간 선택 없음) */
+export function evalTermOf(_state?: AppState): EvalTerm {
+  return FIXED_EVAL_TERM
 }
 
 export const termText = (t: EvalTerm) => `${t.from.replace(/-/g, '.')} ~ ${t.to.replace(/-/g, '.')}`
