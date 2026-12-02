@@ -7,6 +7,7 @@ import { todayISO } from '../lib/date'
 import { hashPw, DEFAULT_PASSWORD } from '../lib/accounts'
 import { hasRole } from '../lib/permissions'
 import {
+  FIXED_EVAL_TERM,
   evalViewHash,
   finishEvalView,
   inTerm,
@@ -101,7 +102,8 @@ export function EvalViewer({ onEnd }: { onEnd: () => void }) {
   /* 이 기기에 열람 세션이 없는 경우 */
   if (!session) return <NoSession onEnd={onEnd} />
 
-  const term: EvalTerm = { from: session.from, to: session.to }
+  /* 평가 열람도 기간은 고정 — 예전에 시작한 열람 세션이 남아 있어도 2026-01-01 ~ 2027-12-31 로 본다 */
+  const term: EvalTerm = FIXED_EVAL_TERM
   const left = remainingText(session.until)
 
   const tryExit = () => {
