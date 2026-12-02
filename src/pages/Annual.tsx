@@ -42,7 +42,7 @@ const dShort = (iso: string) => (iso ? iso.slice(5).replace('-', '.') : '')
 
 export function AnnualPage() {
   const { state, update, setFlash, printDoc, go, today } = useStore()
-  const [tab, setTab] = useState<'annual' | 'preadm'>('annual')
+  const [tab, setTab] = useState<'annual' | 'preadm' | 'recovery'>('annual')
   const year0 = Number(today.slice(0, 4))
   const [year, setYear] = useState(year0)
   const [editing, setEditing] = useState(false)
@@ -225,6 +225,7 @@ export function AnnualPage() {
     )
 
   if (tab === 'preadm') return <PreadmScreen tab={tab} setTab={setTab} />
+  if (tab === 'recovery') return <RecoveryScreen tab={tab} setTab={setTab} />
 
   return (
     <>
@@ -564,8 +565,8 @@ function AnnualTabs({
   setTab,
   counts,
 }: {
-  tab: 'annual' | 'preadm'
-  setTab: (t: 'annual' | 'preadm') => void
+  tab: 'annual' | 'preadm' | 'recovery'
+  setTab: (t: 'annual' | 'preadm' | 'recovery') => void
   counts: { exam: number; rights: number; total: number }
 }) {
   return (
@@ -579,7 +580,10 @@ function AnnualTabs({
       <button onClick={() => setTab('preadm')} className={cn('tab', tab === 'preadm' && 'tab-active')}>
         입소 전 건강검진 · 인권보호지침
       </button>
-      <span className="ml-auto hidden pr-1 text-[11px] text-ink-400 sm:inline">두 탭 모두 수급자 1명 × 연도 1행</span>
+      <button onClick={() => setTab('recovery')} className={cn('tab', tab === 'recovery' && 'tab-active')} title="1-11 수급자 호전현황(관절·욕창)을 이 화면으로 합쳤습니다">
+        관절 · 욕창 호전현황
+      </button>
+      <span className="ml-auto hidden pr-1 text-[11px] text-ink-400 sm:inline">수급자 1명 × 연도 1행 · 호전현황은 기록 단위</span>
     </div>
   )
 }
@@ -600,7 +604,266 @@ const blankPreadm = (rid: string): PreAdmission => ({
 
 const PREADM_RESULT = ['정상', '유소견', '미실시']
 
-function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm'; setTab: (t: 'annual' | 'preadm') => void }) {
+
+/* ────────────────────────────────────────────────────────────
+ * 관절 · 욕창 호전현황 — 예전 1-11 화면을 1-7 안의 탭으로 합쳤다.
+ *  · 욕창: 3-2에서 주 단위로 남긴 단계(8주)를 그대로 읽어 호전·악화를 표시한다.
+ *  · 관절: 통증 정도(0~10)·관절가동범위(ROM)·치료 횟수를 기록으로 남기고 변화를 본다.
+ *  · 표에서 바로 추가·삭제하며, 같은 값을 두 번 적지 않는다.
+ * ──────────────────────────────────────────────────────────── */
+
+const STAGE_NUM: Record<string, number> = {
+  없음: 0,
+  '1단계(발적)': 1,
+  '2단계(부분결손)': 2,
+  '3단계(전층결손)': 3,
+  '4단계(심부조직손상)': 4,
+  '심부조직손상 의심': 4,
+}
+const JOINT_AREAS = ['어깨', '팔꿈치', '손목·손가락', '고관절', '무릎', '발목', '허리']
+const STAGES = ['없음', '1단계(발적)', '2단계(부분결손)', '3단계(전층결손)', '4단계(심부조직손상)']
+
+function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; setTab: (t: 'annual' | 'preadm' | 'recovery') => void }) {
+  const { state, update, setFlash, today, go } = useStore()
+  const residents = state.residents
+  const [draft, setDraft] = useState<{ rid: string; kind: '관절' | '욕창'; date: string; area: string; pain: string; rom: string; stage: string; note: string }>({
+    rid: residents[0]?.id ?? '어1',
+    kind: '관절',
+    date: today,
+    area: '무릎',
+    pain: '',
+    rom: '',
+    stage: '없음',
+    note: '',
+  })
+  const list = state.records['m-1-11'] ?? []
+  const jointRows = list.filter((r) => (r.values.kind ?? '관절') === '관절').sort((a, b) => (b.values.date ?? '').localeCompare(a.values.date ?? ''))
+
+  /* 욕창 — 최근 8주 주간 기록에서 처음·마지막 단계 */
+  const woundRows = residents
+    .map((r) => {
+      const weeks = Object.keys(state.nurseWeek ?? {})
+        .filter((k) => k.startsWith(`${r.id}|`))
+        .map((k) => ({ k, w: state.nurseWeek[k] }))
+        .filter((x) => x.w?.pressure?.stage)
+        .sort((a, b) => a.k.localeCompare(b.k))
+        .slice(-8)
+      if (!weeks.length) return null
+      const first = weeks[0].w.pressure!
+      const last = weeks[weeks.length - 1].w.pressure!
+      const d = (STAGE_NUM[last.stage] ?? 0) - (STAGE_NUM[first.stage] ?? 0)
+      return { r, first, last, d, lastKey: weeks[weeks.length - 1].k.split('|')[1] }
+    })
+    .filter(Boolean) as { r: (typeof residents)[number]; first: { stage: string; site: string; tool: string }; last: { stage: string; site: string; tool: string }; d: number; lastKey: string }[]
+
+  const add = () => {
+    if (draft.kind === '관절' && !draft.pain && !draft.rom) {
+      setFlash('관절 기록은 통증 정도나 관절가동범위(ROM) 중 하나를 적어 주세요.')
+      return
+    }
+    update((d) => {
+      const arr = d.records['m-1-11'] ?? []
+      d.records['m-1-11'] = [
+        {
+          id: `j-${Date.now()}`,
+          rid: draft.rid,
+          values: {
+            kind: draft.kind,
+            date: draft.date,
+            area: draft.area,
+            pain: draft.pain,
+            rom: draft.rom,
+            stage: draft.kind === '욕창' ? draft.stage : '',
+            note: draft.note,
+          },
+        },
+        ...arr,
+      ]
+    })
+    setFlash(`${draft.rid} ${draft.kind} 기록을 추가했습니다.`)
+    setDraft((x) => ({ ...x, pain: '', rom: '', note: '' }))
+  }
+  const del = (id: string) => {
+    update((d) => {
+      d.records['m-1-11'] = (d.records['m-1-11'] ?? []).filter((x) => x.id !== id)
+    })
+    setFlash('기록을 삭제했습니다.')
+  }
+
+  const nameOf = (rid?: string) => residents.find((r) => r.id === rid)?.name ?? rid ?? ''
+
+  return (
+    <>
+      <PageHead
+        no="1-7"
+        title="수급자 연간 현황"
+        desc="연간 건강검진·예방접종·인권 교육과 함께, 관절·욕창 호전현황을 같은 화면에서 봅니다. 욕창은 3-2 주간 기록에서 자동으로 가져오고, 관절은 통증·가동범위를 기록으로 남깁니다."
+        actions={
+          <Btn onClick={() => go('m-3-3')} title="3-3 욕창예방·욕창간호 기록조회(8주 추이 그래프)">
+            <Icon.doc className="h-4 w-4" /> 욕창 추이(3-3)
+          </Btn>
+        }
+      />
+      <AnnualTabs tab={tab} setTab={setTab} counts={{ exam: 0, rights: 0, total: residents.length }} />
+
+      <div className="mb-3 grid gap-2 sm:grid-cols-3">
+        <Stat label="욕창 기록 수급자" value={woundRows.length} unit={`/${residents.length}명`} tone={woundRows.length ? 'brand' : 'gray'} />
+        <Stat label="욕창 호전" value={woundRows.filter((w) => w.d < 0).length} unit="명" tone="brand" />
+        <Stat label="관절 기록" value={jointRows.length} unit="건" tone={jointRows.length ? 'brand' : 'gray'} />
+      </div>
+
+      <Card className="mb-3">
+        <CardHead
+          title="욕창 호전현황"
+          sub="3-2 욕창예방 관리의 주간 단계 기록(최근 8주)을 그대로 읽습니다 — 첫 기록과 최근 기록을 비교합니다."
+          icon={<Icon.history />}
+          right={<Badge tone={woundRows.some((w) => w.d < 0) ? 'brand' : 'gray'}>호전 {woundRows.filter((w) => w.d < 0).length}명</Badge>}
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] border-collapse text-[11.5px]">
+            <thead>
+              <tr className="bg-ink-50 text-ink-500">
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">수급자</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">부위</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">첫 기록 단계</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">최근 단계</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">변화</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">사용 도구</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">최근 기록일</th>
+              </tr>
+            </thead>
+            <tbody>
+              {woundRows.length ? (
+                woundRows.map(({ r, first, last, d, lastKey }) => (
+                  <tr key={r.id}>
+                    <td className="border border-ink-200 px-2 py-1 font-semibold text-ink-800">{r.name}</td>
+                    <td className="border border-ink-200 px-2 py-1">{last.site || '—'}</td>
+                    <td className="border border-ink-200 px-2 py-1">{first.stage}</td>
+                    <td className="border border-ink-200 px-2 py-1 font-semibold">{last.stage}</td>
+                    <td className="border border-ink-200 px-2 py-1">
+                      <Badge tone={d < 0 ? 'brand' : d > 0 ? 'danger' : 'gray'}>{d < 0 ? `호전 ${-d}단계` : d > 0 ? `악화 ${d}단계` : '유지'}</Badge>
+                    </td>
+                    <td className="border border-ink-200 px-2 py-1">{last.tool || '—'}</td>
+                    <td className="border border-ink-200 px-2 py-1 num">{lastKey}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="border border-ink-200 px-2 py-3 text-center text-ink-400">
+                    욕창 단계 기록이 없습니다 — 3-2 욕창예방 관리에서 주 1회 기록하면 여기에 자동으로 모입니다.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead title="관절 호전현황" sub="통증 정도(0~10)·관절가동범위(ROM)·치료 횟수를 날짜별로 남기고 변화를 봅니다." icon={<Icon.check />} right={<Badge tone={jointRows.length ? 'brand' : 'gray'}>{jointRows.length}건</Badge>} />
+        <div className="grid gap-1.5 border-b border-ink-100 bg-ink-50/60 p-3 sm:grid-cols-2 xl:grid-cols-7">
+          <label className="grid gap-[3px]">
+            <span className="text-[10.5px] font-bold text-ink-500">수급자</span>
+            <Sel value={draft.rid} onChange={(v) => setDraft((d) => ({ ...d, rid: v }))} options={residents.map((r) => ({ value: r.id, label: `${r.name} (${r.id})` }))} />
+          </label>
+          <label className="grid gap-[3px]">
+            <span className="text-[10.5px] font-bold text-ink-500">구분</span>
+            <Sel value={draft.kind} onChange={(v) => setDraft((d) => ({ ...d, kind: v as '관절' | '욕창' }))} options={[{ value: '관절', label: '관절' }, { value: '욕창', label: '욕창' }]} />
+          </label>
+          <label className="grid gap-[3px]">
+            <span className="text-[10.5px] font-bold text-ink-500">날짜</span>
+            <Inp type="date" value={draft.date} onChange={(v) => setDraft((d) => ({ ...d, date: v }))} />
+          </label>
+          <label className="grid gap-[3px]">
+            <span className="text-[10.5px] font-bold text-ink-500">부위</span>
+            <Sel value={draft.area} onChange={(v) => setDraft((d) => ({ ...d, area: v }))} options={JOINT_AREAS.map((a) => ({ value: a, label: a }))} />
+          </label>
+          {draft.kind === '관절' ? (
+            <>
+              <label className="grid gap-[3px]">
+                <span className="text-[10.5px] font-bold text-ink-500">통증(0~10)</span>
+                <Inp value={draft.pain} onChange={(v) => setDraft((d) => ({ ...d, pain: v.replace(/[^0-9]/g, '') }))} placeholder="4" />
+              </label>
+              <label className="grid gap-[3px]">
+                <span className="text-[10.5px] font-bold text-ink-500">ROM(°)</span>
+                <Inp value={draft.rom} onChange={(v) => setDraft((d) => ({ ...d, rom: v.replace(/[^0-9]/g, '') }))} placeholder="110" />
+              </label>
+            </>
+          ) : (
+            <label className="grid gap-[3px]">
+              <span className="text-[10.5px] font-bold text-ink-500">단계</span>
+              <Sel value={draft.stage} onChange={(v) => setDraft((d) => ({ ...d, stage: v }))} options={STAGES.map((x) => ({ value: x, label: x }))} />
+            </label>
+          )}
+          <div className="flex items-end">
+            <Btn variant="primary" onClick={add} className="w-full">
+              <Icon.plus className="h-3.5 w-3.5" /> 기록 추가
+            </Btn>
+          </div>
+          <label className="grid gap-[3px] sm:col-span-2 xl:col-span-7">
+            <span className="text-[10.5px] font-bold text-ink-500">메모</span>
+            <Inp value={draft.note} onChange={(v) => setDraft((d) => ({ ...d, note: v }))} placeholder="예) 물리치료 주 2회 후 무릎 굴곡 통증 감소" />
+          </label>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-[11.5px]">
+            <thead>
+              <tr className="bg-ink-50 text-ink-500">
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">날짜</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">수급자</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">구분</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">부위</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">통증 / ROM</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">욕창 단계</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">메모</th>
+                <th className="border border-ink-200 px-2 py-1 text-center font-bold">삭제</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.length ? (
+                list
+                  .slice()
+                  .sort((a, b) => (b.values.date ?? '').localeCompare(a.values.date ?? ''))
+                  .map((r) => (
+                    <tr key={r.id}>
+                      <td className="border border-ink-200 px-2 py-1 num">{r.values.date}</td>
+                      <td className="border border-ink-200 px-2 py-1 font-semibold">{nameOf(r.rid)}</td>
+                      <td className="border border-ink-200 px-2 py-1">{r.values.kind ?? '관절'}</td>
+                      <td className="border border-ink-200 px-2 py-1">{r.values.area}</td>
+                      <td className="border border-ink-200 px-2 py-1">
+                        {r.values.pain ? `통증 ${r.values.pain}` : ''}
+                        {r.values.pain && r.values.rom ? ' · ' : ''}
+                        {r.values.rom ? `ROM ${r.values.rom}°` : ''}
+                        {!r.values.pain && !r.values.rom ? '—' : ''}
+                      </td>
+                      <td className="border border-ink-200 px-2 py-1">{r.values.stage || '—'}</td>
+                      <td className="border border-ink-200 px-2 py-1">{r.values.note || '—'}</td>
+                      <td className="border border-ink-200 px-1 py-1 text-center">
+                        <button onClick={() => del(r.id)} className="rounded px-1.5 text-[11px] font-bold text-danger-600 hover:bg-danger-50" aria-label="기록 삭제">
+                          삭제
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+              ) : (
+                <tr>
+                  <td colSpan={8} className="border border-ink-200 px-2 py-3 text-center text-ink-400">
+                    아직 기록이 없습니다 — 위에서 수급자·부위·통증(또는 ROM)을 적고 [기록 추가]를 누르면 여기에 쌓입니다.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <div className="mt-3 rounded-xl border border-ink-200 bg-ink-50 px-3 py-2 text-[11px] text-ink-500">
+        예전 1-11 수급자 호전현황(관절, 욕창)을 이 화면의 탭으로 합쳤습니다 — 같은 내용을 두 메뉴에서 적지 않습니다.
+      </div>
+    </>
+  )
+}
+
+function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; setTab: (t: 'annual' | 'preadm' | 'recovery') => void }) {
   const { state, update, setFlash, printDoc, today } = useStore()
   const gate = useEditGate()
   const [draft, setDraft] = useState<Record<string, PreAdmission> | null>(null)

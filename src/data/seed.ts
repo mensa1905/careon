@@ -23,6 +23,7 @@ import type {
   SignatureEvidence,
   Staff,
 } from '../lib/types'
+import { DOC_SPECS } from './consentDocs'
 import { CHECK_SETS } from './checks'
 import { feeOfGrade } from './fees'
 import { sampleSeal } from './seals'
@@ -46,17 +47,15 @@ const TIMES_POS = ['08', '10', '12', '14', '16', '18', '20', '22']
 
 /* 개인 편철 서류 — 평가 준비 화면이 모두 '완료'로 보이도록 전원 제공 상태의 가상 샘플 */
 function docsSeed(_i: number): Resident['docs'] {
-  /* 입소 시 제공문서·서약·동의서 — 새로 추가한 초상권·응급이송·CCTV 동의서는 아직 '미작성'으로 두어
+  /* 입소 시 제공문서·서약·동의서 — 「2026 개인편철.hwp」 순서 그대로.
+   * 아직 받지 않은 서류(서약·안전사고·CCTV·초상권·응급이송·제재·상호협력 등)는 '미작성'으로 두어
    * 1-1-3 화면에서 [작성]·[보호자 전자서명]으로 채우는 흐름을 그대로 보여 준다. */
-  return [
-    { key: 'std', label: '장기요양급여 이용 약관', state: '제공' },
-    { key: 'privacy', label: '개인정보 수집·이용 동의서', state: '제공' },
-    { key: 'portrait', label: '초상권(사진·영상) 사용 동의서', state: '미작성' },
-    { key: 'emergencyCare', label: '응급이송·응급처치 동의서', state: '미작성' },
-    { key: 'cctv', label: 'CCTV 촬영(영상정보처리기기) 동의서', state: '미작성' },
-    { key: 'guide', label: '급여제공 안내문', state: '제공' },
-    { key: 'emergency', label: '응급연락 안내문', state: '제공' },
-  ]
+  const provided = new Set(['privacy', 'guide', 'emergency', 'std', 'proxy', 'rights'])
+  return DOC_SPECS.filter((d) => d.key !== 'contract').map((d) => ({
+    key: d.key,
+    label: d.label,
+    state: provided.has(d.key) ? ('제공' as const) : ('미작성' as const),
+  }))
 }
 
 const R: Omit<Resident, 'docs'>[] = [

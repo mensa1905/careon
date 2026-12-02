@@ -63,8 +63,9 @@ export const NAV: NavGroup[] = [
       /* 수급자 정보관리 화면은 편철의 '기본정보' 영역으로 흡수 — 키(basic)와 go('basic')는 그대로 살린다 */
       { key: 'basic', no: '1-1', label: '수급자 기본정보·계약(1-1 편철)', desc: '편철 상단 [기본정보 수정]으로 여는 인적사항·입소 계약서·제공문서 편집', resident: true, section: 'plan', hidden: true },
       /* 이어서 — 지금도 쓰는 항목 */
-      { key: 'm-1-7', no: '1-7', label: '수급자 연간 현황(건강검진·예방접종·인권)', desc: '건강검진·예방접종·노인인권 교육 연간 현황', resident: false, section: 'run' },
-      { key: 'm-1-11', no: '1-11', label: '수급자 호전현황(관절, 욕창)', desc: '관절·욕창 호전 추이', resident: true, section: 'report' },
+      { key: 'm-1-7', no: '1-7', label: '수급자 연간 현황(건강검진·호전현황)', desc: '건강검진·예방접종·인권 교육 + 관절·욕창 호전현황 탭', resident: false, section: 'run' },
+      /* 1-11 수급자 호전현황(관절·욕창) — 1-7 화면의 탭으로 합침(키는 go 호환용으로 남긴다) */
+      { key: 'm-1-11', no: '1-11', label: '수급자 호전현황(관절, 욕창)', desc: '1-7 연간 현황 탭으로 통합', resident: true, section: 'report', hidden: true },
       { key: 'm-1-12', no: '1-12', label: '연계기록지 제공(발송) 리포트', desc: '연계기록지 제공·발송 내역', resident: false, section: 'report' },
       { key: 'm-1-1-1', no: '1-2', label: '대기 수급자 관리', desc: '입소 대기자 등록·입소 확정 전환', resident: false, section: 'aux' },
       { key: 'admit', no: '1-13', label: '입·퇴소 및 계약종료 관리', desc: '입소·퇴소·계약갱신·계약종료 처리와 정산·물품 반환 확인', resident: true, section: 'aux' },
@@ -227,27 +228,6 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    id: '10',
-    label: '10.부가서비스',
-    full: '부가서비스',
-    items: [
-      { key: 'm-10-5', no: '10-5', label: '홈페이지 서비스', desc: '기관 홈페이지 연동 설정', resident: false, section: 'plan' },
-      { key: 'm-10-6', no: '10-6', label: '보호자 앱 관리', desc: '보호자 앱 초대·권한 설정', resident: false, section: 'plan' },
-      { key: 'm-10-8', no: '10-8', label: '야간점검 태그 관리', desc: '야간점검 태그 설정', resident: false, section: 'plan' },
-      { key: 'm-10-1', no: '10-1', label: '문자메시지 발송', desc: '문자·알림톡 발송', resident: false, section: 'run' },
-      { key: 'm-10-2', no: '10-2', label: '급여제공내역 안내 발송', desc: '급여제공내역 안내', resident: false, section: 'run' },
-      { key: 'm-10-2-1', no: '10-2-1', label: '수가변경안내 발송', desc: '수가 변경 안내', resident: false, section: 'run' },
-      { key: 'm-10-7', no: '10-7', label: '면회예약 관리', desc: '면회 예약·현황', resident: false, section: 'run' },
-      { key: 'm-10-4', no: '10-4', label: '기관 공지사항, 자료실', desc: '공지·자료실 게시', resident: false, section: 'run' },
-      { key: 'm-10-3', no: '10-3', label: '보호자 급여기록 열람내역', desc: '보호자 열람 기록', resident: false, section: 'report' },
-      { key: 'm-10-9', no: '10-9', label: '안내발송내역(문자, 이메일)', desc: '발송 내역', resident: false, section: 'report' },
-      { key: 'evalItems', no: '10-10', label: '평가항목 및 사전 준비자료 출력', desc: '평가번호·확인내용·작성메뉴·출력', resident: false, section: 'report' },
-      /* 상단·좌측 '평가 매뉴얼' 버튼과 겹쳐 좌측 목록에서는 감춘다(키·링크는 유지) */
-      { key: 'evalPrep', no: '10-11', label: '평가 매뉴얼 (기관 유형별)', desc: '40·45·36·26·25·19지표 기준·배점·증빙 + 실시간 판정', resident: false, hidden: true },
-      { key: 'sign', no: '10-12', label: '전자서명 · 보호자 서명', desc: '직원 서명·보호자 발송/회수·증빙', resident: false, section: 'sign' },
-    ],
-  },
-  {
     id: '11',
     label: '11.직원 급여관리',
     full: '직원 급여관리',
@@ -281,10 +261,37 @@ export const NAV: NavGroup[] = [
   },
 ]
 
-export const ALL_ITEMS: NavItem[] = NAV.flatMap((g) => g.items)
+/** 사용자 지시로 좌측 메뉴에서 내린 대분류(부가서비스) — 화면·go 호환을 위해 목록만 따로 보관한다.
+ *  메뉴에는 그리지 않지만, 예전 링크(go('m-10-1') 등)가 오면 그 화면은 그대로 열린다. */
+export const NAV_RETIRED: NavGroup[] = [
+  {
+    id: '10',
+    label: '10.부가서비스',
+    full: '부가서비스',
+    items: [
+      /* 10-5 홈페이지 서비스 — 사용자 지시로 메뉴에서 내림(키는 go 호출 호환을 위해 남겨 둔다) */
+      { key: 'm-10-5', no: '10-5', label: '홈페이지 서비스', desc: '기관 홈페이지 연동 설정', resident: false, section: 'plan', hidden: true },
+      { key: 'm-10-6', no: '10-6', label: '보호자 앱 관리', desc: '보호자 앱 초대·권한 설정', resident: false, section: 'plan' },
+      { key: 'm-10-8', no: '10-8', label: '야간점검 태그 관리', desc: '야간점검 태그 설정', resident: false, section: 'plan' },
+      { key: 'm-10-1', no: '10-1', label: '문자메시지 발송', desc: '문자·알림톡 발송', resident: false, section: 'run' },
+      { key: 'm-10-2', no: '10-2', label: '급여제공내역 안내 발송', desc: '급여제공내역 안내', resident: false, section: 'run' },
+      { key: 'm-10-2-1', no: '10-2-1', label: '수가변경안내 발송', desc: '수가 변경 안내', resident: false, section: 'run' },
+      { key: 'm-10-7', no: '10-7', label: '면회예약 관리', desc: '면회 예약·현황', resident: false, section: 'run' },
+      { key: 'm-10-4', no: '10-4', label: '기관 공지사항, 자료실', desc: '공지·자료실 게시', resident: false, section: 'run' },
+      { key: 'm-10-3', no: '10-3', label: '보호자 급여기록 열람내역', desc: '보호자 열람 기록', resident: false, section: 'report' },
+      { key: 'm-10-9', no: '10-9', label: '안내발송내역(문자, 이메일)', desc: '발송 내역', resident: false, section: 'report' },
+      { key: 'evalItems', no: '10-10', label: '평가항목 및 사전 준비자료 출력', desc: '평가번호·확인내용·작성메뉴·출력', resident: false, section: 'report' },
+      /* 상단·좌측 '평가 매뉴얼' 버튼과 겹쳐 좌측 목록에서는 감춘다(키·링크는 유지) */
+      { key: 'evalPrep', no: '10-11', label: '평가 매뉴얼 (기관 유형별)', desc: '40·45·36·26·25·19지표 기준·배점·증빙 + 실시간 판정', resident: false, hidden: true },
+      { key: 'sign', no: '10-12', label: '전자서명 · 보호자 서명', desc: '직원 서명·보호자 발송/회수·증빙', resident: false, section: 'sign' },
+    ],
+  },
+]
+
+export const ALL_ITEMS: NavItem[] = [...NAV, ...NAV_RETIRED].flatMap((g) => g.items)
 
 export function navOf(key: ScreenKey): { group: NavGroup; item: NavItem } {
-  for (const g of NAV) {
+  for (const g of [...NAV, ...NAV_RETIRED]) {
     const item = g.items.find((i) => i.key === key)
     if (item) return { group: g, item }
   }

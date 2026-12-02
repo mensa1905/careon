@@ -19,6 +19,9 @@ import { CrossBanner } from '../components/CrossBanner'
 const EMPTY: CareDay = { marks: {}, texts: {}, notes: {} }
 const AREAS = CARE_SECTIONS.map((s) => ({ key: s.key, label: s.label }))
 /** 표 칸 안 선택 버튼 — 제공 / 미제공 / 미기록 */
+/** 목욕 방법 — 아름다운요양원 요양기록지 「목욕」 칸의 방법 표기 */
+const BATH_METHODS = ['전신입욕', '샤워', '부분목욕', '족욕']
+
 const MARK_OPTS: InlineOpt[] = [
   { value: '✓', label: '✓제공' },
   { value: '●', label: '●미제공', tone: 'off' },
@@ -247,6 +250,7 @@ export function CarePage() {
     setCopyOpen(false)
   }
 
+  const bathDone = days.filter((d) => (getDay(d).marks.bath ?? '') === '✓').length
   const workingToday = workingOn(state, today).map((p) => `${p.name}(${p.label})`)
   const dayHasNoStaff = days.filter((d) => workingOn(state, d).length === 0)
 
@@ -307,7 +311,11 @@ export function CarePage() {
                     {weekDays.map((d) => {
                       const day = getDay(d)
                       let val = ''
-                      if (row.kind === 'mark') val = day.marks[row.key] ?? ''
+                      if (row.key === 'bath') {
+                        const m = day.marks.bath ?? ''
+                        const detail = [day.texts.bathMethod, day.texts.bathTime, day.texts.bathHelper].filter(Boolean).join(' ')
+                        val = m ? `${m}${detail ? ` (${detail})` : ''}` : ''
+                      } else if (row.kind === 'mark') val = day.marks[row.key] ?? ''
                       else if (row.kind === 'count') val = day.texts[row.key] ? `${day.texts[row.key]}${row.unit ?? ''}` : ''
                       else if (row.kind === 'text') val = day.texts[row.key] ?? ''
                       else if (row.key === 'meal') val = [day.texts.mealKind, day.texts.intake].filter(Boolean).join(' / ')
@@ -360,6 +368,41 @@ export function CarePage() {
           </tr>
         </tbody>
       </table>
+      {weekDays.some((d) => getDay(d).texts.bathMethod || getDay(d).texts.bathTime || getDay(d).texts.bathNote) ? (
+        <table className="mt-1 w-full border-collapse text-[8px]">
+          <tbody>
+            <tr>
+              <th colSpan={8} className="border border-neutral-500 bg-neutral-200 px-1 py-0.5 text-left font-bold">
+                목욕 기록 상세 (방법 · 시간 · 보조자 · 특이사항)
+              </th>
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1 py-0.5 text-left font-bold">날짜</th>
+              {weekDays.map((d) => (
+                <th key={`bh-${d}`} className="border border-neutral-500 px-1 py-0.5 text-center font-bold">
+                  {Number(d.slice(5, 7))}.{d.slice(8)}
+                </th>
+              ))}
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1 py-0.5 text-left font-medium">목욕</th>
+              {weekDays.map((d) => (
+                <td key={`bm-${d}`} className="border border-neutral-500 px-1 py-0.5 text-center leading-tight">
+                  {[getDay(d).texts.bathMethod, getDay(d).texts.bathTime, getDay(d).texts.bathHelper].filter(Boolean).join(' ') || ''}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1 py-0.5 text-left font-medium">특이사항</th>
+              {weekDays.map((d) => (
+                <td key={`bn-${d}`} className="border border-neutral-500 px-1 py-0.5 align-top leading-snug">
+                  {getDay(d).texts.bathNote ?? ''}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      ) : null}
       <div className="mt-1 text-[8px] text-neutral-500">
         ■ 노인장기요양보험법 시행규칙 [별지 제16호서식] · 210mm×297mm[백상지 80g/㎡] · 아름다운요양원 양식 준용(가상 데이터)
       </div>
@@ -896,6 +939,117 @@ export function CarePage() {
         </div>
       </Card>
 
+      {/* ── 목욕 기록 — 별지 제16호서식 '목욕' 칸의 상세(방법·시간·보조자·특이사항) ── */}
+      <Card className="mb-3">
+        <CardHead
+          title="목욕 기록"
+          sub={`별지 제16호서식 「목욕」 칸의 상세 — 전신입욕·샤워·부분목욕·족욕 / 시간 / 보조자 / 특이사항 · 목욕 요일 ${resident.bathDay}`}
+          icon={<Icon.history />}
+          right={
+            <div className="flex items-center gap-1.5">
+              <Badge tone={bathDone ? 'brand' : 'gray'}>이번 주 {bathDone}/7일</Badge>
+              <Btn size="sm" onClick={() => go('m-2-3')} title="2-3 목욕일정 및 제공현황으로">
+                목욕 일정(2-3)
+              </Btn>
+            </div>
+          }
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-[11.5px]">
+            <thead>
+              <tr className="bg-ink-50 text-ink-500">
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">날짜(요일)</th>
+                <th className="w-[150px] border border-ink-200 px-2 py-1 text-left font-bold">목욕</th>
+                <th className="w-[120px] border border-ink-200 px-2 py-1 text-left font-bold">방법</th>
+                <th className="w-[86px] border border-ink-200 px-2 py-1 text-left font-bold">시간</th>
+                <th className="w-[110px] border border-ink-200 px-2 py-1 text-left font-bold">보조자</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">특이사항</th>
+              </tr>
+            </thead>
+            <tbody>
+              {days.map((d) => {
+                const day = getDay(d)
+                const planned = DOW[dowIdx(d)] === resident.bathDay
+                return (
+                  <tr key={`bath-${d}`} className={cn(planned && 'bg-brand-50/40')}>
+                    <td className="border border-ink-200 px-2 py-1 font-semibold text-ink-700">
+                      {Number(d.slice(5, 7))}.{d.slice(8)} ({DOW[dowIdx(d)]})
+                      {planned ? <span className="ml-1 rounded bg-brand-100 px-1 text-[9.5px] font-bold text-brand-700">목욕일</span> : null}
+                    </td>
+                    <td className="border border-ink-200 px-2 py-1">
+                      <InlinePick
+                        ariaLabel={`${d} 목욕 여부`}
+                        className="justify-start"
+                        options={[
+                          { value: '✓', label: '제공' },
+                          { value: '●', label: '미제공', tone: 'off' },
+                          { value: '', label: '미기록', tone: 'clear' },
+                        ]}
+                        value={day.marks.bath ?? ''}
+                        onPick={(v) => pickMark(d, 'bath', v)}
+                      />
+                    </td>
+                    <td className="border border-ink-200 px-2 py-1">
+                      <select
+                        value={day.texts.bathMethod ?? ''}
+                        disabled={!editing}
+                        onFocus={touch}
+                        onChange={(e) => setText(d, 'bathMethod', e.target.value)}
+                        aria-label={`${d} 목욕 방법`}
+                        className="h-[28px] w-full cursor-pointer rounded-[6px] border border-ink-200 bg-white px-1 text-[11px] font-semibold text-ink-800 disabled:bg-ink-50 disabled:text-ink-400 focus:border-brand-400 focus:outline-none"
+                      >
+                        <option value="">선택</option>
+                        {BATH_METHODS.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="border border-ink-200 px-2 py-1">
+                      <input
+                        value={day.texts.bathTime ?? ''}
+                        readOnly={!editing}
+                        onFocus={touch}
+                        onChange={(e) => setText(d, 'bathTime', e.target.value)}
+                        placeholder="14:30"
+                        aria-label={`${d} 목욕 시간`}
+                        className="num h-[28px] w-full rounded-[6px] border border-ink-200 bg-white px-1 text-center text-[11px] text-ink-800 placeholder:text-ink-300 focus:border-brand-400 focus:outline-none"
+                      />
+                    </td>
+                    <td className="border border-ink-200 px-2 py-1">
+                      <input
+                        value={day.texts.bathHelper ?? ''}
+                        readOnly={!editing}
+                        onFocus={touch}
+                        onChange={(e) => setText(d, 'bathHelper', e.target.value)}
+                        placeholder="직4"
+                        aria-label={`${d} 목욕 보조자`}
+                        className="h-[28px] w-full rounded-[6px] border border-ink-200 bg-white px-1 text-center text-[11px] text-ink-800 placeholder:text-ink-300 focus:border-brand-400 focus:outline-none"
+                      />
+                    </td>
+                    <td className="border border-ink-200 px-2 py-1">
+                      <input
+                        value={day.texts.bathNote ?? ''}
+                        readOnly={!editing}
+                        onFocus={touch}
+                        onChange={(e) => setText(d, 'bathNote', e.target.value)}
+                        placeholder="피부 상태·거부 등"
+                        aria-label={`${d} 목욕 특이사항`}
+                        className="h-[28px] w-full rounded-[6px] border border-ink-200 bg-white px-2 text-[11px] text-ink-800 placeholder:text-ink-300 focus:border-brand-400 focus:outline-none"
+                      />
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-ink-100 px-3 py-2 text-[11px] text-ink-400">
+          위 표에 적으면 기록지 「목욕」 칸에 ✓(방법)으로 함께 찍힙니다. 목욕 요일은 2-3 목욕일정에서 바꿉니다.
+        </div>
+      </Card>
+
       {/* ── 3. 간호관리 → 2-1 자동 연계 ── */}
       <Card className="mb-3">
         <CardHead
@@ -1361,6 +1515,19 @@ function DayCell({
   const ro = !editing
   const inputCls =
     'num w-full rounded-[6px] border border-ink-200 bg-white px-1 text-center text-[10.5px] text-ink-800 placeholder:text-ink-300 focus:border-brand-400 focus:outline-none'
+
+  if (row.key === 'bath')
+    return (
+      <div className="grid justify-items-center gap-[1px]">
+        <InlinePick ariaLabel="목욕" options={MARK_OPTS} value={day.marks.bath ?? ''} onPick={onMark} />
+        {day.texts.bathMethod ? (
+          <span className="max-w-[46px] truncate text-[8.5px] font-bold leading-none text-brand-700" title={`${day.texts.bathMethod} ${day.texts.bathTime ?? ''}`}>
+            {day.texts.bathMethod}
+          </span>
+        ) : null}
+        {day.texts.bathTime ? <span className="num text-[8px] leading-none text-ink-400">{day.texts.bathTime}</span> : null}
+      </div>
+    )
 
   if (row.kind === 'mark')
     return <InlinePick ariaLabel={row.label} options={MARK_OPTS} value={day.marks[row.key] ?? ''} onPick={onMark} />

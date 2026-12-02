@@ -73,6 +73,7 @@ const Ctx = createContext<StoreValue | null>(null)
  *  · go('assess')·go('plan')·go('result')·go('basic') 같은 기존 호출은 그대로 살아 있고,
  *    화면만 편철 안의 단계(또는 기본정보 영역)로 열린다. */
 export const SCREEN_ALIAS: Record<string, ScreenKey> = {
+  'm-1-11': 'm-1-7',
   assess: 'binder-4',
   plan: 'binder-5',
   result: 'binder-6',

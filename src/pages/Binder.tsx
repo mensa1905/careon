@@ -5,7 +5,9 @@ import { Badge, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick } from '../co
 import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
 import { PrintPage, PrintSection, PrintTable } from '../components/PrintDocs'
 import { DocConsentCard, PrintConsentBlock } from '../components/GuardianConsent'
-import { DOC_SPECS } from '../data/consentDocs'
+import { BINDER_DOC_ORDER, DOC_SPECS } from '../data/consentDocs'
+import { CertFilePanel } from '../components/CertFile'
+import { STANDARD_TERMS, TERMS_PREFIX, TERMS_TITLE } from '../data/contractTerms'
 import { BasicPage } from './Basic'
 import { AssessPage } from './Assess'
 import { PlanPage } from './Plan'
@@ -686,7 +688,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
             <div className="text-[12px] leading-relaxed text-ink-500">{step.note}</div>
             <FactList facts={step.facts} />
 
-            {step.consent ? <StepDocCards step={step.key} state={state} r={r} open={part === step.key} /> : null}
+            {step.consent || step.key === 'cert' ? <StepDocCards step={step.key} state={state} r={r} open={part === step.key} /> : null}
 
             {step.key === 'cert' ? (
               <div className="mt-3 rounded-xl border border-ink-200 bg-white">
@@ -1059,7 +1061,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
             <div className="px-4 py-3">
               <div className="text-[11.5px] leading-relaxed text-ink-500">{s.note}</div>
               <FactList facts={s.facts} />
-              {s.consent ? <StepDocCards step={s.key} state={state} r={r} open={false} /> : null}
+              {s.consent || s.key === 'cert' ? <StepDocCards step={s.key} state={state} r={r} open={false} /> : null}
               {editorOn(s.key) && !s.consent ? (
                 <div className="mt-3 rounded-xl border border-brand-200 bg-white p-2.5">
                   <StepEditor step={s.key} rid={r.id} />
@@ -1198,6 +1200,13 @@ function StepDocCards({ step, state, r, open }: { step: StepKey; state: AppState
       </div>
     )
   }
+  if (step === 'cert') {
+    return (
+      <div className="mt-3">
+        <CertFilePanel rid={r.id} />
+      </div>
+    )
+  }
   if (step === 'plan') {
     return (
       <div className="mt-3">
@@ -1216,7 +1225,7 @@ function StepDocCards({ step, state, r, open }: { step: StepKey; state: AppState
   /* 각종 서약서 및 동의서 — 개인정보·초상권·응급이송·CCTV … 서류마다 따로 */
   return (
     <div className="mt-3 grid gap-2">
-      {DOC_SPECS.filter((d) => d.consent && d.key !== 'contract').map((spec) => {
+      {BINDER_DOC_ORDER.map((k) => DOC_SPECS.find((d) => d.key === k)).filter((spec): spec is (typeof DOC_SPECS)[number] => !!spec && spec.consent && spec.key !== 'contract').map((spec) => {
         const st = (r.docs ?? []).find((d) => d.key === spec.key)
         return (
           <DocConsentCard
@@ -1269,6 +1278,47 @@ function ContractBody({ state, r }: { state: AppState; r: Resident }) {
         계약일 {c?.date || '—'} · 수급자와 보호자는 계약서 1부와 약관 전문 1부를 교부받았으며, 계약 내용을 설명받고 이에
         동의합니다.
       </p>
+      <div className="rounded-md border border-ink-200 bg-ink-50/60 px-2 py-1.5">
+        <div className="mb-1 text-[10.5px] font-bold text-ink-700">이 계약서에 붙는 표준약관(제10068호) 조문</div>
+        <ol className="grid grid-cols-2 gap-x-3 gap-y-[1px] text-[9.5px] leading-snug text-ink-600">
+          {STANDARD_TERMS.flatMap((ch) => ch.articles).map((a) => (
+            <li key={a.no} className="truncate" title={`${a.no} ${a.title}`}>
+              <b className="text-ink-700">{a.no}</b> {a.title}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <details className="rounded-md border border-ink-200 bg-white px-2 py-1.5">
+        <summary className="cursor-pointer text-[10.5px] font-bold text-brand-700">
+          약관 전문 보기 — {TERMS_TITLE} (제1조 ~ 제{STANDARD_TERMS.flatMap((c) => c.articles).length}조)
+        </summary>
+        <div className="mt-2 space-y-1.5 text-[10px] leading-relaxed text-ink-700">
+          <div className="text-center text-[11px] font-bold">{TERMS_TITLE}</div>
+          {TERMS_PREFIX.map((t) => (
+            <p key={t.slice(0, 20)} className="whitespace-pre-wrap">
+              {t}
+            </p>
+          ))}
+          {STANDARD_TERMS.map((ch) => (
+            <div key={ch.title} className="space-y-1">
+              <div className="mt-1 border-t border-ink-100 pt-1 text-[10.5px] font-bold text-ink-800">{ch.title}</div>
+              {ch.articles.map((a) => (
+                <div key={a.no}>
+                  <div className="font-semibold text-ink-800">
+                    {a.no}({a.title})
+                  </div>
+                  {a.body.map((b, i) => (
+                    <p key={i} className="whitespace-pre-wrap pl-1">
+                      {['', '①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'][i] ?? `${i}.`} {b}
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ))}
+          <p className="pt-1 text-right">아름다운요양원장 (직인)</p>
+        </div>
+      </details>
       <p className="text-right">아름다운요양원장 (직인)</p>
     </div>
   )
@@ -1319,23 +1369,42 @@ function PlanBody({ state, r }: { state: AppState; r: Resident }) {
   )
 }
 
-/** 서약서·동의서 본문 */
+/** 서약서·동의서 본문 — 아름다운요양원 실제 양식 문구 */
 function PledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
   return (
     <div className="space-y-1.5">
       <div className="text-center text-[13px] font-bold">{spec.label}</div>
-      <p>{spec.purpose}에 관하여 다음과 같이 동의합니다.</p>
-      {spec.items?.length ? (
+      <p className="text-[10.5px] text-ink-500">{spec.purpose}</p>
+      {spec.paragraphs?.map((p, i) => (
+        <p key={i} className="whitespace-pre-wrap">
+          {p}
+        </p>
+      ))}
+      {spec.choices?.length ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {spec.choices.map((c) => (
+            <span key={c} className="whitespace-nowrap">
+              □ {c}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {spec.bullets?.length ? (
         <ul className="ml-3 list-disc space-y-0.5">
-          {spec.items.map((i) => (
-            <li key={i}>{i}</li>
+          {spec.bullets.map((i) => (
+            <li key={i} className="whitespace-pre-wrap">
+              {i}
+            </li>
           ))}
         </ul>
       ) : null}
       {spec.retention ? <p>· 보유·이용 기간: {spec.retention}</p> : null}
-      <p>· {spec.statement}</p>
+      <p className="font-semibold">· {spec.statement}</p>
       <p>· 동의자는 언제든지 동의를 철회할 수 있으며, 철회 시에도 이미 제공한 급여에는 영향을 주지 않습니다.</p>
-      <p className="text-right">아름다운요양원장</p>
+      <div className="flex items-end justify-between pt-1">
+        <span className="text-[10px] text-ink-500">장기요양기관명(기관기호): 아름다운요양원 (14157000167)</span>
+        <span>아름다운요양원장</span>
+      </div>
     </div>
   )
 }

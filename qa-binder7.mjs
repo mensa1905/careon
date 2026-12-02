@@ -59,7 +59,7 @@ async function openStep(no) {
 await page.locator('aside nav button[title^="1."]').first().click()
 await page.waitForTimeout(500)
 const menuTitles = await page.evaluate(() => [...document.querySelectorAll('aside nav button')].map((b) => b.title ?? ''))
-ok('1-1·1-7·1-11·1-12·1-2·1-13 메뉴 유지', ['1-1 ', '1-7 ', '1-11 ', '1-12 ', '1-2 ', '1-13 '].every((p) => menuTitles.some((t) => t.startsWith(p))))
+ok('1-1·1-7·1-12·1-2·1-13 메뉴 유지', ['1-1 ', '1-7 ', '1-12 ', '1-2 ', '1-13 '].every((p) => menuTitles.some((t) => t.startsWith(p))))
 const dup = menuTitles.filter((t) => /^1-3(\s|-1\s|-2\s)/.test(t))
 ok('1-3·1-3-1·1-3-2 메뉴 숨김', dup.length === 0, dup.join(' | '))
 ok('1-1 하부 6단계 유지', menuTitles.filter((t) => /^1-1-[1-6] /.test(t)).length === 6)

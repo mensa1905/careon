@@ -1329,6 +1329,19 @@ export interface AppState {
   plans: Record<string, CarePlan>
   results: Record<string, CareResult>
   /** `${rid}|${date}` */
+  /** 1-1-2 공단 인정서 파일(PDF·스캔)과 표준이용계획 핵심 내용 — rid 별 1건 */
+  certDocs?: Record<
+    string,
+    {
+      name?: string
+      type?: string
+      size?: number
+      dataUrl?: string
+      at?: string
+      serviceType?: string
+      summary?: string
+    }
+  >
   care: Record<string, CareDay>
   /** rid -> 기록지 머리말 수급자 상태 */
   careStatus: Record<string, CareStatus>

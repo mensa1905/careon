@@ -60,13 +60,13 @@ await page.screenshot({ path: `${OUT}/15-doc-contract.png` })
 /* 1-1-3 서약서·동의서 — CCTV 포함 목록 */
 await openStep('1-1-3')
 body = await page.locator('main').innerText()
-const labels = ['개인정보 수집·이용 동의서', '초상권(사진·영상) 사용 동의서', '응급이송·응급처치 동의서', 'CCTV 촬영(영상정보처리기기) 동의서']
+const labels = ['개인정보 수집·이용 및 제3자 제공 동의서', '초상권(사진·영상) 사용 동의서', '응급이송·응급처치 동의서', 'CCTV 촬영(영상정보처리기기) 동의서']
 ok('1-1-3 동의서 4종 표시', labels.every((l) => body.includes(l)), labels.filter((l) => !body.includes(l)).join(','))
-const cctv = page.locator('main button', { hasText: 'CCTV 촬영(영상정보처리기기) 동의서' }).first()
+const cctv = page.locator('main button[title*="눌러서 본문 보기"]', { hasText: 'CCTV 촬영(영상정보처리기기) 동의서' }).first()
 await cctv.click()
 await page.waitForTimeout(500)
 const cctvText = await page.locator('main').innerText()
-ok('CCTV 본문 펼침', cctvText.includes('영상정보처리기기 설치·운영') && cctvText.includes('보유·이용 기간'))
+ok('CCTV 본문 펼침', cctvText.includes('침실 4, 조리실 1') && cctvText.includes('영상정보처리기기'))
 ok('CCTV 작성·서명 버튼', (await page.getByRole('button', { name: /^(작성|수정)$/ }).count()) > 0 && (await page.getByRole('button', { name: /보호자 서명/ }).count()) > 0)
 const before = await page.evaluate(() => {
   const s = JSON.parse(localStorage.getItem('areumdaun-care-v26') ?? '{}')
