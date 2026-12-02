@@ -16,14 +16,25 @@ import { useDraft } from '../lib/useDraft'
 import { ContractPanel, ChangePanel, DocsPanel } from './BasicContract'
 import { cn } from '../lib/cn'
 
-export function BasicPage() {
+/**
+ * embedded — 개인 편철(1-1) 안에 그대로 끼워 넣을 때. 화면 머리(PageHead)와
+ *            바로가기 줄을 빼고 탭·입력 양식만 남긴다(다른 화면으로 튕기지 않게).
+ * initialTab — 어느 탭부터 열지(1-1-1 계약서·1-1-2 인정서·1-1-3 제공문서).
+ */
+export function BasicPage({
+  embedded = false,
+  initialTab = 'basic',
+}: {
+  embedded?: boolean
+  initialTab?: 'basic' | 'contract' | 'change' | 'docs'
+} = {}) {
   const { state, rid, update, setFlash, go, today } = useStore()
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
   const { draft, patch, dirty, reset: resetDraft } = useDraft<Resident>(resident)
   const gate = useEditGate()
   const editing = gate.editing
   const [ai, setAi] = useState<null | 'disease' | 'note'>(null)
-  const [tab, setTab] = useState<'basic' | 'contract' | 'change' | 'docs'>('basic')
+  const [tab, setTab] = useState<'basic' | 'contract' | 'change' | 'docs'>(initialTab)
 
   /* 탭을 옮기면 수정 중이던 내용을 버리고 조회 모드로 돌아간다 */
   useEffect(() => {
@@ -72,21 +83,23 @@ export function BasicPage() {
 
   return (
     <>
-      <PageHead
-        no="1-1"
-        title="수급자 기본정보·계약"
-        desc="1-1 개인 편철의 기본정보 영역입니다. 인정등급·인정기간·보호자·표준약관·제공문서를 여기서 고치면 편철 1-1-1~1-1-6에 바로 반영됩니다."
-        actions={
-          <>
-            <Btn variant="soft" onClick={() => go('binder')} title="어르신 1인 서류철 — 목차·완비율·일괄 출력">
-              <Icon.doc className="h-4 w-4" /> 개인 편철 열기
-            </Btn>
-            <Btn onClick={() => go('assess')}>
-              <Icon.history className="h-4 w-4" /> 기초평가 보기
-            </Btn>
-          </>
-        }
-      />
+      {embedded ? null : (
+        <PageHead
+          no="1-1"
+          title="수급자 기본정보·계약"
+          desc="1-1 개인 편철의 기본정보 영역입니다. 인정등급·인정기간·보호자·표준약관·제공문서를 여기서 고치면 편철 1-1-1~1-1-6에 바로 반영됩니다."
+          actions={
+            <>
+              <Btn variant="soft" onClick={() => go('binder')} title="어르신 1인 서류철 — 목차·완비율·일괄 출력">
+                <Icon.doc className="h-4 w-4" /> 개인 편철 열기
+              </Btn>
+              <Btn onClick={() => go('assess')}>
+                <Icon.history className="h-4 w-4" /> 기초평가 보기
+              </Btn>
+            </>
+          }
+        />
+      )}
 
       <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-ink-200 bg-white p-1.5">
         {(
@@ -109,7 +122,7 @@ export function BasicPage() {
             ) : null}
           </button>
         ))}
-        <span className="ml-auto flex items-center gap-1 pr-1">
+        <span className={cn('ml-auto flex items-center gap-1 pr-1', embedded && 'hidden')}>
           <button onClick={() => go('assess')} className="rounded-md border border-ink-200 px-2 py-[3px] text-[11px] font-semibold text-ink-500 hover:bg-ink-50">
             기초평가
           </button>

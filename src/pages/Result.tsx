@@ -44,7 +44,7 @@ export function blankResult(rid: string): CareResult {
   }
 }
 
-export function ResultPage() {
+export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { state, rid, update, setFlash, printDoc, go, focus, clearFocus } = useStore()
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
   const plan = state.plans[rid]
@@ -212,20 +212,22 @@ export function ResultPage() {
 
   return (
     <>
-      <EvalTabs />
-      <PageHead
-        no="1-3"
-        title="급여제공결과평가"
-        desc="반기 1회, 계획 대비 제공 결과를 항목별로 평가하고 체크사항·총평을 남긴 뒤 급여제공계획에 반영합니다."
-        actions={
-          <>
-            <Btn onClick={() => go('plan')}>
-              <Icon.doc className="h-4 w-4" /> 계획서 보기
-            </Btn>
-            <Badge tone={r.rows.length ? 'brand' : 'warn'}>평가항목 {r.rows.length}건</Badge>
-          </>
-        }
-      />
+      {embedded ? null : <EvalTabs />}
+      {embedded ? null : (
+        <PageHead
+          no="1-3"
+          title="급여제공결과평가"
+          desc="반기 1회, 계획 대비 제공 결과를 항목별로 평가하고 체크사항·총평을 남긴 뒤 급여제공계획에 반영합니다."
+          actions={
+            <>
+              <Btn onClick={() => go('plan')}>
+                <Icon.doc className="h-4 w-4" /> 계획서 보기
+              </Btn>
+              <Badge tone={r.rows.length ? 'brand' : 'warn'}>평가항목 {r.rows.length}건</Badge>
+            </>
+          }
+        />
+      )}
 
       <DocToolbar
         editing={editing}

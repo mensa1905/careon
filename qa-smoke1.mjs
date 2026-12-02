@@ -69,10 +69,10 @@ for (const t of targets) {
 await page.locator('aside nav button[title^="1-1 "]').first().click()
 await page.waitForTimeout(500)
 await page.getByRole('button', { name: /기본정보 수정/ }).first().click()
-await page.waitForTimeout(700)
+await page.waitForTimeout(900)
 const basicH1 = (await page.locator('main h1').first().innerText()).trim()
 const basicTabs = await page.locator('main').innerText()
-results.push(`${basicH1.includes('기본정보') && basicTabs.includes('입소시 제공문서') ? 'OK ' : 'BAD'} 기본정보 수정 → ${basicH1}`)
+results.push(`${basicH1.includes('개인 편철') && basicTabs.includes('입소시 제공문서') ? 'OK ' : 'BAD'} 기본정보 자리내 수정 → ${basicH1}`)
 
 console.log(results.join('\n'))
 console.log('errors:', errors.length, errors.slice(0, 5).join(' | '))

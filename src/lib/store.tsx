@@ -68,6 +68,16 @@ interface StoreValue {
 
 const Ctx = createContext<StoreValue | null>(null)
 
+/** 통합으로 좌측 메뉴에서 없앤 화면 — 개인 편철(1-1)의 해당 단계로 보낸다.
+ *  · go('assess')·go('plan')·go('result')·go('basic') 같은 기존 호출은 그대로 살아 있고,
+ *    화면만 편철 안의 단계(또는 기본정보 영역)로 열린다. */
+export const SCREEN_ALIAS: Record<string, ScreenKey> = {
+  assess: 'binder-4',
+  plan: 'binder-5',
+  result: 'binder-6',
+  basic: 'binder',
+}
+
 /** 화면 간 이동 요청 — 1-2 현황에서 1-3의 특정 어르신·영역으로 넘어갈 때 쓴다 */
 export interface FocusIntent {
   screen: ScreenKey
@@ -833,6 +843,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const go = useCallback((key: ScreenKey) => {
+    /* 메뉴에서 없앤 화면은 개인 편철의 해당 단계로 — 탭이 두 개로 갈라지지 않게 여기서 바꾼다 */
+    key = SCREEN_ALIAS[key] ?? key
     if (key !== screenRef.current) {
       screenRef.current = key
       setScreen(key)

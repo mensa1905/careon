@@ -68,10 +68,11 @@ export const NAV: NavGroup[] = [
       { key: 'm-1-12', no: '1-12', label: '연계기록지 제공(발송) 리포트', desc: '연계기록지 제공·발송 내역', resident: false, section: 'report' },
       { key: 'm-1-1-1', no: '1-2', label: '대기 수급자 관리', desc: '입소 대기자 등록·입소 확정 전환', resident: false, section: 'aux' },
       { key: 'admit', no: '1-13', label: '입·퇴소 및 계약종료 관리', desc: '입소·퇴소·계약갱신·계약종료 처리와 정산·물품 반환 확인', resident: true, section: 'aux' },
-      /* 1-3 기초평가·계획·결과평가는 편철 1-1-4·1-1-5·1-1-6의 원본 서식으로 그대로 쓴다(화면 키 유지) */
-      { key: 'assess', no: '1-3', label: '기초평가 관리', desc: '낙상·욕창·인지·욕구사정 11영역 + [전체 현황] 탭', resident: true, section: 'plan' },
-      { key: 'plan', no: '1-3-1', label: '급여제공계획(동의 서명)', desc: '필요영역·세부목표·제공내용·주기 수립 + 보호자 동의', resident: true, section: 'plan' },
-      { key: 'result', no: '1-3-2', label: '급여제공결과평가', desc: '반기 1회 항목별 평가·체크사항·계획 반영', resident: true, section: 'report' },
+      /* 1-3·1-3-1·1-3-2는 편철 1-1-4·1-1-5·1-1-6 안에서 그대로 작성·수정한다.
+       *  좌측 메뉴에는 다시 올리지 않고(중복 제거), 화면 키와 go(...) 호출만 살려 편철 단계로 보낸다. */
+      { key: 'assess', no: '1-3', label: '기초평가 관리(편철 1-1-4)', desc: '1-1-4 종합적 욕구사정 안에서 작성', resident: true, hidden: true },
+      { key: 'plan', no: '1-3-1', label: '급여제공계획(편철 1-1-5)', desc: '1-1-5 급여제공계획 및 변경내역 안에서 작성', resident: true, hidden: true },
+      { key: 'result', no: '1-3-2', label: '급여제공결과평가(편철 1-1-6)', desc: '1-1-6 급여제공 결과평가 안에서 작성', resident: true, hidden: true },
       /* 보류 · 보관 서식 — 당장 안 쓰지만 지우지 않고 나중에 다시 올릴 수 있게 맨 아래 접어 둔다 */
       { key: 'm-1-5', no: '1-5', label: '외출, 외박 관리', desc: '외출·외박·병원 입퇴원 기록', resident: true, section: 'run', held: true },
       { key: 'm-1-6', no: '1-6', label: '가정통신문', desc: '월별 가정통신문 작성·발송', resident: false, section: 'run', held: true },

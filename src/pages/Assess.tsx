@@ -101,7 +101,7 @@ function blankAssess(rid: string, year: number): Assessment {
   }
 }
 
-export function AssessPage() {
+export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { state, rid, update, setFlash, printDoc, go, focus, clearFocus } = useStore()
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
   const rounds = state.assessments[rid] ?? []
@@ -272,18 +272,20 @@ export function AssessPage() {
 
   return (
     <>
-      <EvalTabs />
-      <PageHead
-        no="1-3"
-        title="기초평가 관리"
-        desc="낙상·욕창·인지 척도와 욕구사정 11개 영역을 공단 양식 그대로 사정합니다. 저장한 내용은 급여제공계획·결과평가·평가항목(10-10)에 그대로 이어집니다."
-        actions={
-          <>
-            <Choice options={[2026, 2025].map((y) => ({ value: String(y), label: `${y}년` }))} value={String(year)} onChange={(v) => setYear(Number(v))} size="sm" />
-            <Badge tone={done === 11 ? 'brand' : 'warn'}>욕구사정 {done}/11</Badge>
-          </>
-        }
-      />
+      {embedded ? null : <EvalTabs />}
+      {embedded ? null : (
+        <PageHead
+          no="1-3"
+          title="기초평가 관리"
+          desc="낙상·욕창·인지 척도와 욕구사정 11개 영역을 공단 양식 그대로 사정합니다. 저장한 내용은 급여제공계획·결과평가·평가항목(10-10)에 그대로 이어집니다."
+          actions={
+            <>
+              <Choice options={[2026, 2025].map((y) => ({ value: String(y), label: `${y}년` }))} value={String(year)} onChange={(v) => setYear(Number(v))} size="sm" />
+              <Badge tone={done === 11 ? 'brand' : 'warn'}>욕구사정 {done}/11</Badge>
+            </>
+          }
+        />
+      )}
 
       <DocToolbar
         editing={editing}

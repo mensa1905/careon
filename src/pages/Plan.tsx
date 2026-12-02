@@ -97,7 +97,7 @@ function normalize(p: CarePlan): CarePlan {
   }
 }
 
-export function PlanPage() {
+export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { state, rid, update, setFlash, printDoc, go, focus, clearFocus } = useStore()
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
   const found = state.plans[rid]
@@ -289,22 +289,24 @@ export function PlanPage() {
 
   return (
     <>
-      <EvalTabs />
-      <PageHead
-        no="1-3"
-        title="급여제공계획"
-        signScope={`${rid}|${p.from}`}
-        desc="욕구사정 결과를 근거로 필요영역별 세부목표·필요내용·세부제공내용·주기·횟수·시간을 수립하고, 보호자 동의와 공단 통보까지 기록합니다."
-        actions={
-          <>
-            <Btn onClick={() => go('assess')}>
-              <Icon.history className="h-4 w-4" /> 욕구사정 보기
-            </Btn>
-            <Btn onClick={() => go('result')}>결과평가 →</Btn>
-            <Badge tone={p.items.length ? 'brand' : 'warn'}>{p.items.length}개 제공내역</Badge>
-          </>
-        }
-      />
+      {embedded ? null : <EvalTabs />}
+      {embedded ? null : (
+        <PageHead
+          no="1-3"
+          title="급여제공계획"
+          signScope={`${rid}|${p.from}`}
+          desc="욕구사정 결과를 근거로 필요영역별 세부목표·필요내용·세부제공내용·주기·횟수·시간을 수립하고, 보호자 동의와 공단 통보까지 기록합니다."
+          actions={
+            <>
+              <Btn onClick={() => go('assess')}>
+                <Icon.history className="h-4 w-4" /> 욕구사정 보기
+              </Btn>
+              <Btn onClick={() => go('result')}>결과평가 →</Btn>
+              <Badge tone={p.items.length ? 'brand' : 'warn'}>{p.items.length}개 제공내역</Badge>
+            </>
+          }
+        />
+      )}
 
       <DocToolbar
         editing={editing}

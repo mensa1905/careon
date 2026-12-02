@@ -5,6 +5,10 @@ import { Badge, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick } from '../co
 import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
 import { PrintPage, PrintSection, PrintTable } from '../components/PrintDocs'
 import { GuardianConsentPanel, PrintConsentBlock } from '../components/GuardianConsent'
+import { BasicPage } from './Basic'
+import { AssessPage } from './Assess'
+import { PlanPage } from './Plan'
+import { ResultPage } from './Result'
 import { consentOf } from '../lib/guardian'
 import { ageOf, fmtKoFull, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
@@ -185,7 +189,7 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
     ? contract?.serviceType
       ? `${r.grade} · ${contract.serviceType} · 인정 ${r.certFrom} ~ ${r.certTo}`
       : `${r.grade} · 인정 ${r.certFrom} ~ ${r.certTo}`
-    : '인정번호·인정기간·등급 가운데 비어 있는 항목이 있음 — 1-1에서 보완'
+    : '인정번호·인정기간·등급 가운데 비어 있는 항목이 있음 — 아래 기초정보에서 보완'
 
   /* ── 1-1-3 각종 서약서 및 동의서 ── */
   const privacy = (r.docs ?? []).find((d) => d.key === 'privacy')
@@ -217,7 +221,7 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
       note: !basicOk
         ? '수급자 기본정보(인정번호·입소일·보호자 연락처) 가운데 비어 있는 항목이 있음'
         : !contract
-          ? '표준약관(이용계약서)이 작성되지 않음 — 1-1 표준약관 탭에서 작성'
+          ? '표준약관(이용계약서)이 작성되지 않음 — 아래 표준약관 탭에서 작성'
           : !signOk
             ? '표준약관 서명(수급자·보호자) 회수 대기'
             : `계약 ${contract.no} · 수급자·보호자 서명 완료`,
@@ -250,7 +254,7 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
       ...BINDER_STEPS[2],
       state: pledgeOk ? '완료' : '미비',
       note: !docsTotal
-        ? '입소시 제공문서 목록이 비어 있음 — 1-1 제공문서 탭에서 등록'
+        ? '입소시 제공문서 목록이 비어 있음 — 아래 제공문서 탭에서 등록'
         : docsOk < docsTotal
           ? `제공문서 ${docsOk}/${docsTotal}종만 '제공'으로 확인됨`
           : privacy?.state === '제공'
@@ -270,7 +274,7 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
       state: assessOk ? '완료' : '미비',
       note: assessOk
         ? `최근 ${assess.date} ${assess.reason} 평가 · ${Math.max(0, Math.floor((Date.parse(today) - Date.parse(assess.date)) / 86400000))}일 경과`
-        : '기초평가 기록이 없음 — 1-3에서 작성',
+        : '기초평가 기록이 없음 — 이 자리에서 작성',
       facts: [
         ['낙상(허헌식)', `${fall}점 ${fall >= 5 ? '· 고위험' : ''}`.trim()],
         ['욕창(Braden)', `${pressure}점 ${pressure <= 18 ? '· 체위변경 대상' : ''}`.trim()],
@@ -286,7 +290,7 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
         ? plan.agreeDate
           ? `${plan.date} 작성 · ${plan.agreeDate} 보호자 동의(${plan.agreeBy})`
           : `${plan.date} 작성 · 보호자 동의 미확인`
-        : '급여제공계획서가 없음 — 1-3-1에서 작성',
+        : '급여제공계획서가 없음 — 이 자리에서 작성',
       facts: [
         ['적용기간', plan ? `${plan.from} ~ ${plan.to}` : '—'],
         ['급여항목', plan ? `${(plan.items ?? []).length}개` : '—'],
@@ -300,7 +304,7 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
       state: resultOk ? '완료' : '미비',
       note: resultOk
         ? `${result.date} 평가 · 계획 반영 ${result.reflected ? '완료' : '필요'}${result.confirmed ? ' · 확정' : ''}`
-        : '결과평가 기록이 없음 — 1-3-2에서 작성',
+        : '결과평가 기록이 없음 — 이 자리에서 작성',
       facts: [
         ['대상기간', result ? `${result.from} ~ ${result.to}` : '—'],
         ['평가항목', resultOk ? `${verdicts.length}개` : '—'],
@@ -561,6 +565,9 @@ export function BinderPage({ part }: { part?: StepKey }) {
   const today = todayISO()
   const [preview, setPreview] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
+  /* 단계별 '이 자리에서 작성·수정' 펼침 — 단계 화면(1-1-1~6)에서는 그 단계가 기본으로 열린다 */
+  const [editOpen, setEditOpen] = useState<Record<string, boolean>>({})
+  const [basicOpen, setBasicOpen] = useState(false)
   const binder = useMemo(() => binderOf(state, rid, today), [state, rid, today])
   /* 수급자 칩에는 각 어르신의 완비율을 함께 보여 준다 — 서류가 빈 어르신을 한눈에 */
   const chips = useMemo(
@@ -581,10 +588,8 @@ export function BinderPage({ part }: { part?: StepKey }) {
   const meta = part ? BINDER_STEPS.find((s) => s.key === part) : undefined
   const idx = meta ? BINDER_STEPS.findIndex((s) => s.key === part) : -1
 
-  const openForm = (screen: ScreenKey) => {
-    setRid(r.id)
-    go(screen)
-  }
+  const editorOn = (k: StepKey) => editOpen[k] ?? part === k
+  const toggleEditor = (k: StepKey) => setEditOpen((prev) => ({ ...prev, [k]: !(prev[k] ?? part === k) }))
   const openStep = (k: StepKey) => go(`binder-${BINDER_STEPS.findIndex((s) => s.key === k) + 1}`)
   const scrollTo = (id: string) => {
     document.getElementById(`binder-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -645,8 +650,8 @@ export function BinderPage({ part }: { part?: StepKey }) {
               <Btn onClick={() => go('binder')}>
                 <Icon.grid className="h-4 w-4" /> 전체 편철 보기
               </Btn>
-              <Btn onClick={() => go('basic')} title="인적사항·인정기간·표준약관·제공문서 편집">
-                <Icon.pen className="h-4 w-4" /> 기본정보 수정
+              <Btn onClick={() => openStep('contract')} title="1-1-1 입소 계약서에서 기본정보·계약을 고칩니다">
+                <Icon.pen className="h-4 w-4" /> 기본정보·계약
               </Btn>
               {printBtn}
             </>
@@ -668,8 +673,8 @@ export function BinderPage({ part }: { part?: StepKey }) {
             sub={`${r.name} · ${step.sub}`}
             icon={<Icon.doc />}
             right={
-              <Btn size="sm" variant="primary" onClick={() => openForm(step.screen)}>
-                <Icon.pen className="h-3.5 w-3.5" /> 해당 서식에서 {step.action}
+              <Btn size="sm" variant={editorOn(step.key) ? 'soft' : 'primary'} onClick={() => toggleEditor(step.key)}>
+                <Icon.pen className="h-3.5 w-3.5" /> {editorOn(step.key) ? '작성·수정 접기' : '이 자리에서 작성·수정'}
               </Btn>
             }
           />
@@ -773,6 +778,15 @@ export function BinderPage({ part }: { part?: StepKey }) {
                 )}
               </div>
             ) : null}
+
+            {editorOn(step.key) ? (
+              <div className="mt-3 rounded-xl border border-brand-200 bg-white p-2.5">
+                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-brand-700">
+                  <Icon.pen className="h-3.5 w-3.5" /> 이 자리에서 작성·수정 — [수정]을 누르면 칸이 열리고, [저장]하면 바로 반영됩니다.
+                </div>
+                <StepEditor step={step.key} rid={r.id} />
+              </div>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 bg-ink-50/50 px-4 py-2">
             <span className="text-[11px] text-ink-400">
@@ -828,8 +842,8 @@ export function BinderPage({ part }: { part?: StepKey }) {
           <Badge tone="gray">1-1 정보관리 통합</Badge>
           <span className="text-[11px] text-ink-400">인적사항 · 인정기간 · 보호자 · 표준약관 · 제공문서</span>
           <span className="ml-auto flex flex-wrap items-center gap-1.5">
-            <Btn size="sm" onClick={() => go('basic')} title="인적사항·인정기간·표준약관·제공문서 편집">
-              <Icon.pen className="h-3.5 w-3.5" /> 기본정보 수정
+            <Btn size="sm" variant={basicOpen ? 'soft' : 'ghost'} onClick={() => setBasicOpen((v) => !v)} title="인적사항·인정기간·표준약관·제공문서를 이 자리에서 고칩니다">
+              <Icon.pen className="h-3.5 w-3.5" /> {basicOpen ? '기본정보 접기' : '기본정보 수정'}
             </Btn>
             <Btn size="sm" variant="primary" onClick={() => setNewOpen(true)}>
               <Icon.plus className="h-3.5 w-3.5" /> 신규 입소자 등록
@@ -846,6 +860,11 @@ export function BinderPage({ part }: { part?: StepKey }) {
           <span><b className="text-ink-700">담당</b> {state.staff.find((s) => s.id === r.staffId)?.name ?? r.staffId}</span>
           <span><b className="text-ink-700">표준약관·제공문서</b> {state.contracts?.[r.id] ? (state.contracts[r.id].guardianSigned ? '보호자 서명 완료' : '보호자 서명 대기') : '미작성'} · {docsCountOf(r)}종 제공</span>
         </div>
+        {basicOpen ? (
+          <div className="border-t border-ink-100 px-3 py-3">
+            <BasicPage key={`basic-${r.id}`} embedded />
+          </div>
+        ) : null}
       </Card>
 
       {/* 표지 — 인적사항 + 주의사항 + 완비율 */}
@@ -1025,8 +1044,8 @@ export function BinderPage({ part }: { part?: StepKey }) {
                   <Btn size="sm" onClick={() => openStep(s.key)} title="이 단계만 열기">
                     단계 열기
                   </Btn>
-                  <Btn size="sm" onClick={() => openForm(s.screen)}>
-                    <Icon.pen className="h-3.5 w-3.5" /> 해당 서식에서 {s.action}
+                  <Btn size="sm" variant={editorOn(s.key) ? 'soft' : 'primary'} onClick={() => toggleEditor(s.key)}>
+                    <Icon.pen className="h-3.5 w-3.5" /> {editorOn(s.key) ? '작성·수정 접기' : '이 자리에서 작성·수정'}
                   </Btn>
                 </>
               }
@@ -1035,6 +1054,11 @@ export function BinderPage({ part }: { part?: StepKey }) {
               <div className="text-[11.5px] leading-relaxed text-ink-500">{s.note}</div>
               <FactList facts={s.facts} />
               {s.consent ? <GuardianConsentPanel rid={r.id} doc={s.consent} className="mt-3" /> : null}
+              {editorOn(s.key) ? (
+                <div className="mt-3 rounded-xl border border-brand-200 bg-white p-2.5">
+                  <StepEditor step={s.key} rid={r.id} />
+                </div>
+              ) : null}
             </div>
           </Card>
         ))}
@@ -1144,6 +1168,17 @@ export function BinderPage({ part }: { part?: StepKey }) {
       <NewResidentModal open={newOpen} onClose={() => setNewOpen(false)} />
     </>
   )
+}
+
+/* ───────── 편철 안에서 바로 작성·수정 — 기존 서식 화면을 그대로 끼워 넣는다 ───────── */
+
+function StepEditor({ step, rid }: { step: StepKey; rid: string }) {
+  if (step === 'contract') return <BasicPage key={`contract-${rid}`} embedded initialTab="contract" />
+  if (step === 'cert') return <BasicPage key={`cert-${rid}`} embedded initialTab="basic" />
+  if (step === 'pledges') return <BasicPage key={`pledges-${rid}`} embedded initialTab="docs" />
+  if (step === 'assess') return <AssessPage key={`assess-${rid}`} embedded />
+  if (step === 'plan') return <PlanPage key={`plan-${rid}`} embedded />
+  return <ResultPage key={`result-${rid}`} embedded />
 }
 
 /* ───────── 신규 입소자 등록 — 1-1 정보관리를 편철 안으로 흡수 ───────── */
