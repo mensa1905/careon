@@ -12,12 +12,12 @@ export function CareOnMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={cn('block h-4 w-4', className)}>
       <path
-        d="M10.44 7.6A10.5 10.5 0 1 0 21.56 7.6"
+        d="M11.4 7.06A10.5 10.5 0 1 0 20.6 7.06"
         stroke="currentColor"
         strokeWidth="2.8"
         strokeLinecap="round"
       />
-      <path d="M16 2.9v9.1" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M16 3v8.6" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
     </svg>
   )
 }
