@@ -12,17 +12,22 @@ import { PrintTable } from './PrintDocs'
  *  · 체크는 8-1 급여대장·2-1-2(구)와 같은 state.medChecks 를 그대로 쓴다.
  * ──────────────────────────────────────────────────────────── */
 
-export type MedSlot = '아침' | '점심' | '저녁' | '취침' | '필요시'
-export const MED_SLOTS: MedSlot[] = ['아침', '점심', '저녁', '취침', '필요시']
+/* 원본 투약기록 표의 행 순서 — 아침/점심/저녁은 식사 전·후, 취침 전, 필요시 */
+export type MedSlot = '아침 전' | '아침 후' | '점심 전' | '점심 후' | '저녁 전' | '저녁 후' | '취침 전' | '필요시'
+export const MED_SLOTS: MedSlot[] = ['아침 전', '아침 후', '점심 전', '점심 후', '저녁 전', '저녁 후', '취침 전', '필요시']
 
 export function slotOfTime(t: string): MedSlot {
-  const m = /^(\d{1,2}):/.exec(t.trim())
+  const m = /^(\d{1,2}):(\d{2})/.exec(t.trim())
   if (!m) return '필요시'
   const h = Number(m[1])
-  if (h < 11) return '아침'
-  if (h < 15) return '점심'
-  if (h < 20) return '저녁'
-  if (h < 24) return '취침'
+  const min = h * 60 + Number(m[2])
+  if (min < 9 * 60) return '아침 전'
+  if (min < 11 * 60) return '아침 후'
+  if (min < 13 * 60) return '점심 전'
+  if (min < 15 * 60) return '점심 후'
+  if (min < 19 * 60) return '저녁 전'
+  if (min < 21 * 60) return '저녁 후'
+  if (min < 24 * 60) return '취침 전'
   return '필요시'
 }
 
