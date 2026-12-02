@@ -1451,7 +1451,7 @@ function PledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
         </div>
       ) : null}
       <div className="flex items-end justify-between pt-1">
-        <span className="text-[10px] text-ink-500">장기요양기관명(기관기호): 아름다운요양원 (14157000167)</span>
+        <span className="text-[10px] text-ink-500">장기요양기관명(기관기호): 아름다운요양원 (00000000000)</span>
         <span>아름다운요양원장</span>
       </div>
     </div>
