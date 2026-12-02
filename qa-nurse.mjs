@@ -93,7 +93,7 @@ ok('3-4-2 저장 반영', (await body()).includes('8점'))
 
 await page.locator('button', { hasText: '인지기능(K-MMSE)' }).first().click()
 await page.waitForTimeout(400)
-ok('3-4-3 K-MMSE 30점', (await body()).includes('/ 30'))
+ok('3-4-3 K-MMSE 30점', (await body()).includes('측정점수 합계(30점 만점)'))
 
 /* 5) 3-5 진료기록 */
 ok('3-5 진료기록 화면', await openMenu('간호 및 의료서비스', '진료기록'))
