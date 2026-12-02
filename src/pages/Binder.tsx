@@ -1,45 +1,123 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
-import { Badge, Btn, Card, CardHead, Icon } from '../components/ui'
+import { Badge, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick } from '../components/ui'
 import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
 import { PrintPage, PrintSection, PrintTable } from '../components/PrintDocs'
+import { GuardianConsentPanel, PrintConsentBlock } from '../components/GuardianConsent'
+import { consentOf } from '../lib/guardian'
 import { ageOf, fmtKoFull, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
-import type { AppState, Resident } from '../lib/types'
+import type { AppState, ConsentDoc, Resident, ScreenKey } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
- * 1-0 수급자 개인 편철 — 어르신 한 분 = 서류철 한 권
- *  · 요양원 표준 편철 순서(기본정보 → 기초평가 → 계획·결과 → 상담·외출·통신문·연간 → 제공현황)
- *  · 각 항목은 원래 서식(1-1·1-3·1-3-1 …)의 실제 저장 데이터를 그대로 읽어 요약한다.
- *  · [개인 편철 일괄 출력]은 표지 + 목차별 서류를 한 번에 미리보기·인쇄(기관 직인)한다.
- *  · 수급자 목록(오른쪽 패널)에서 어르신을 바꾸면 이 화면도 즉시 그 어르신 편철로 바뀐다.
+ * 1-1 수급자 개인 편철(정보관리) — 어르신 한 분 = 서류철 한 권
+ *  · 편철 순서는 사용자가 정한 6단계 그대로다.
+ *      1-1-1 입소 계약서                       (보호자 동의란)
+ *      1-1-2 표준장기요양이용계획서·인정서
+ *      1-1-3 각종 서약서 및 동의서               (보호자 동의란)
+ *      1-1-4 종합적 욕구사정
+ *      1-1-5 장기요양급여 제공계획 및 변경내역    (보호자 동의란)
+ *      1-1-6 급여제공 결과평가
+ *  · 각 단계는 원래 서식(1-1·1-3·1-3-1·1-3-2)의 저장 데이터를 그대로 읽고,
+ *    좌측 메뉴의 1-1-1~1-1-6 하부 메뉴로 그 단계만 따로 열 수 있다.
+ *  · 보호자 동의가 필요한 서류에는 보호자 동의란(성명·관계·상태·일시·방법)을 두고
+ *    원클릭 동의 처리 / 모바일 전자서명 / 인쇄 서명란까지 한 흐름으로 잇는다.
  * ──────────────────────────────────────────────────────────── */
 
 type ItemState = '완료' | '미비' | '해당없음'
+type StepKey = 'contract' | 'cert' | 'pledges' | 'assess' | 'plan' | 'result'
 
-interface BItem {
-  key: string
-  /** 연결 서식 번호 — 1-1, 1-3 … */
+interface StepMeta {
+  key: StepKey
   no: string
   title: string
+  sub: string
+  desc: string
+  screen: ScreenKey
+  /** 연결 서식 번호 — 인쇄 목차에 찍는다 */
+  link: string
+  consent?: ConsentDoc
+}
+
+/** 6단계 표준 편철 순서 — 좌측 메뉴·편철 목차·일괄 출력이 모두 이 배열을 쓴다 */
+export const BINDER_STEPS: StepMeta[] = [
+  {
+    key: 'contract',
+    no: '1-1-1',
+    title: '입소 계약서',
+    sub: '1-1 표준약관·계약 연동',
+    desc: '표준약관(장기요양급여 이용계약서)과 입소 시 제공문서를 모으고, 수급자·보호자 서명과 보호자 동의를 확인합니다.',
+    screen: 'basic',
+    link: '1-1',
+    consent: 'contract',
+  },
+  {
+    key: 'cert',
+    no: '1-1-2',
+    title: '표준장기요양이용계획서·인정서',
+    sub: '1-1 인정정보 · 표준 이용계획 연동',
+    desc: '공단이 내려 준 인정서(등급·인정번호·인정기간)와 표준장기요양이용계획서의 급여종류·수가·제공일정을 한 장으로 확인합니다.',
+    screen: 'basic',
+    link: '1-1',
+  },
+  {
+    key: 'pledges',
+    no: '1-1-3',
+    title: '각종 서약서 및 동의서',
+    sub: '1-1 제공문서 탭 연동',
+    desc: '입소 시 제공한 안내문과 각종 서약서·동의서(개인정보 동의 포함)의 수령·서명 상태를 확인하고 보호자 동의를 받습니다.',
+    screen: 'basic',
+    link: '1-1',
+    consent: 'pledges',
+  },
+  {
+    key: 'assess',
+    no: '1-1-4',
+    title: '종합적 욕구사정',
+    sub: '1-3 기초평가 관리 연동',
+    desc: '낙상(허헌식)·욕창(Braden)·인지(CIST) 기초평가와 욕구사정 11개 영역의 판단 근거를 모은 종합 사정 기록입니다.',
+    screen: 'assess',
+    link: '1-3',
+  },
+  {
+    key: 'plan',
+    no: '1-1-5',
+    title: '장기요양급여 제공계획 및 변경내역',
+    sub: '1-3-1 급여제공계획 연동',
+    desc: '욕구사정에 따른 필요영역별 제공계획과 그동안 바뀐 내역을 함께 두고, 보호자 동의(동의일·동의자·서명)를 받습니다.',
+    screen: 'plan',
+    link: '1-3-1',
+    consent: 'plan',
+  },
+  {
+    key: 'result',
+    no: '1-1-6',
+    title: '급여제공 결과평가',
+    sub: '1-3-2 결과평가 연동',
+    desc: '반기 1회 급여제공 결과를 항목별로 평가하고, 그 결과가 다음 계획에 반영됐는지 확인합니다.',
+    screen: 'result',
+    link: '1-3-2',
+  },
+]
+
+interface BStep extends StepMeta {
   state: ItemState
-  /** 상태 사유 한 줄 */
   note: string
-  /** 요약 항목 (라벨, 값) */
   facts: [string, string][]
-  screen: string
   action: '수정' | '작성' | '보기'
 }
 
-interface BSection {
-  id: string
-  mark: string
+/** 부록(표준 편철 밖 서류) — 목록·완비율에 함께 센다 */
+interface BItem {
+  key: string
+  no: string
   title: string
-  sub: string
-  items: BItem[]
-  /** 섹션 대표 서식(첫 항목) */
-  screen: string
+  state: ItemState
+  note: string
+  facts: [string, string][]
+  screen: ScreenKey
+  action: '수정' | '작성' | '보기'
 }
 
 interface Supply {
@@ -55,13 +133,16 @@ interface Supply {
 
 interface Binder {
   r: Resident
-  sections: BSection[]
-  items: BItem[]
+  steps: BStep[]
+  appendix: BItem[]
+  items: (BStep | BItem)[]
   supply: Supply[]
   done: number
   applicable: number
   pct: number
   caution: string[]
+  consentDone: number
+  consentNeed: number
 }
 
 const STATE_STYLE: Record<ItemState, { badge: string; dot: string; label: string }> = {
@@ -78,225 +159,252 @@ function monthOf(iso: string): string {
   return iso.slice(0, 7)
 }
 
+/** 입소 시 제공문서 가운데 '제공'으로 확인된 종수 */
+function docsCountOf(r: Resident): number {
+  return (r.docs ?? []).filter((d) => d.state === '제공').length
+}
+
 /** 어르신 한 분의 편철 — 화면과 인쇄가 같은 계산을 쓴다 */
 function binderOf(state: AppState, rid: string, today: string): Binder {
   const r = state.residents.find((x) => x.id === rid) ?? state.residents[0]
   const year = today.slice(0, 4)
   const ym = monthOf(today)
 
-  /* ── 1. 기본정보·입소계약 ── */
+  /* ── 1-1-1 입소 계약서 ── */
   const contract = state.contracts?.[r.id]
   const docsOk = (r.docs ?? []).filter((d) => d.state === '제공').length
   const docsTotal = (r.docs ?? []).length
   const basicOk = !!(r.name && r.birth && r.certNo && r.admitDate && r.certFrom && r.guardian?.phone)
   const signOk = !!(contract?.guardianSigned && contract?.residentSigned)
+  const contractOk = basicOk && !!contract && signOk
 
-  const itemBasic: BItem = {
-    key: 'basic',
-    no: '1-1',
-    title: '기본정보 · 입소계약서',
-    state: basicOk ? '완료' : '미비',
-    note: basicOk ? '인정번호·인정기간·입소일·보호자 연락처가 모두 등록됨' : '기본정보 가운데 비어 있는 항목이 있음',
-    facts: [
-      ['인정번호', r.certNo || '—'],
-      ['인정기간', `${r.certFrom || '—'} ~ ${r.certTo || '—'}`],
-      ['입소일', r.admitDate || '—'],
-      ['보호자', r.guardian?.name ? `${r.guardian.name}(${r.guardian.relation}) ${r.guardian.phone}` : '—'],
-    ],
-    screen: 'basic',
-    action: '수정',
-  }
+  /* ── 1-1-2 인정서·표준 이용계획서 ── */
+  const certOk = !!(r.certNo && r.certFrom && r.certTo && r.grade)
+  const plan = state.plans?.[r.id]
+  const certNote = certOk
+    ? contract?.serviceType
+      ? `${r.grade} · ${contract.serviceType} · 인정 ${r.certFrom} ~ ${r.certTo}`
+      : `${r.grade} · 인정 ${r.certFrom} ~ ${r.certTo}`
+    : '인정번호·인정기간·등급 가운데 비어 있는 항목이 있음 — 1-1에서 보완'
 
-  const itemContract: BItem = {
-    key: 'contract',
-    no: '1-1',
-    title: '표준약관 · 입소시 제공문서 · 동의서',
-    state: contract && signOk && docsTotal > 0 && docsOk === docsTotal ? '완료' : '미비',
-    note: !contract
-      ? '표준약관(이용계약서)이 작성되지 않음'
-      : !signOk
-        ? '표준약관 서명(수급자·보호자) 회수 대기'
-        : docsTotal === 0
-          ? '입소시 제공문서 목록이 비어 있음 — 1-1 제공문서 탭에서 등록'
-          : docsOk < docsTotal
-            ? `제공문서 ${docsOk}/${docsTotal}종만 '제공'으로 확인됨`
-            : `계약 ${contract.no} · 수급자·보호자 서명 완료`,
-    facts: [
-      ['계약번호', contract?.no ?? '—'],
-      ['계약기간', contract ? `${contract.from} ~ ${contract.to}` : '—'],
-      ['본인부담률', contract ? `${contract.copayRate}%` : '—'],
-      ['서명', contract ? `수급자 ${contract.residentSigned ? '완료' : '대기'} · 보호자 ${contract.guardianSigned ? '완료' : '대기'}` : '—'],
-      ['제공문서', docsTotal ? `${docsOk}/${docsTotal}종 제공` : '—'],
-    ],
-    screen: 'basic',
-    action: contract && signOk ? '보기' : '작성',
-  }
+  /* ── 1-1-3 각종 서약서 및 동의서 ── */
+  const privacy = (r.docs ?? []).find((d) => d.key === 'privacy')
+  const pledgeOk = docsTotal > 0 && docsOk === docsTotal && privacy?.state === '제공'
 
-  /* ── 2. 기초평가 ── */
+  /* ── 1-1-4 종합적 욕구사정 ── */
   const assess = state.assessments?.[r.id]?.[0]
   const fall = sumOf(assess?.fall)
   const pressure = sumOf(assess?.pressure)
   const cog = sumOf(assess?.cognition)
   const needAreas = assess?.needs?.checks ? Object.values(assess.needs.checks).filter((v) => (v ?? []).length > 0).length : 0
   const assessOk = !!(assess && (fall > 0 || pressure > 0))
-  const itemAssess: BItem = {
-    key: 'assess',
-    no: '1-3',
-    title: '기초평가 (낙상 · 욕창 · 인지 · 욕구사정)',
-    state: assessOk ? '완료' : '미비',
-    note: assessOk
-      ? `최근 ${assess.date} ${assess.reason} 평가 · ${Math.max(0, Math.floor((Date.parse(today) - Date.parse(assess.date)) / 86400000))}일 경과`
-      : '기초평가 기록이 없음 — 1-3에서 작성',
-    facts: [
-      ['낙상(허헌식)', `${fall}점 ${fall >= 5 ? '· 고위험' : ''}`.trim()],
-      ['욕창(Braden)', `${pressure}점 ${pressure <= 18 ? '· 체위변경 대상' : ''}`.trim()],
-      ['인지(CIST)', `${cog}점`],
-      ['욕구사정', `${needAreas}개 영역 필요`],
-    ],
-    screen: 'assess',
-    action: assess ? '수정' : '작성',
-  }
 
-  /* ── 3. 급여제공계획 · 결과평가 ── */
-  const plan = state.plans?.[r.id]
-  const result = state.results?.[r.id]
+  /* ── 1-1-5 급여제공계획·변경내역 ── */
   const planOk = !!(plan && (plan.items ?? []).length > 0)
-  const itemPlan: BItem = {
-    key: 'plan',
-    no: '1-3-1',
-    title: '급여제공계획서 (보호자 동의)',
-    state: planOk ? '완료' : '미비',
-    note: planOk
-      ? plan.agreeDate
-        ? `${plan.date} 작성 · ${plan.agreeDate} 보호자 동의(${plan.agreeBy})`
-        : `${plan.date} 작성 · 보호자 동의 미확인`
-      : '급여제공계획서가 없음 — 1-3-1에서 작성',
-    facts: [
-      ['적용기간', plan ? `${plan.from} ~ ${plan.to}` : '—'],
-      ['급여항목', plan ? `${(plan.items ?? []).length}개` : '—'],
-      ['총괄확인', plan?.supervisor ? plan.supervisor : '—'],
-      ['변경사유', plan?.changeReason || '없음'],
-    ],
-    screen: 'plan',
-    action: plan ? '수정' : '작성',
-  }
+  const changes = plan?.changes ?? []
 
+  /* ── 1-1-6 급여제공 결과평가 ── */
+  const result = state.results?.[r.id]
   const verdicts = result?.rows ?? []
   const achieved = verdicts.filter((v) => v.verdict === '달성').length
   const partial = verdicts.filter((v) => v.verdict === '부분달성').length
   const resultOk = !!(result && verdicts.length > 0)
-  const itemResult: BItem = {
-    key: 'result',
-    no: '1-3-2',
-    title: '급여제공결과평가 (반기)',
-    state: resultOk ? '완료' : '미비',
-    note: resultOk
-      ? `${result.date} 평가 · 계획 반영 ${result.reflected ? '완료' : '필요'}${result.confirmed ? ' · 확정' : ''}`
-      : '결과평가 기록이 없음 — 1-3-2에서 작성',
-    facts: [
-      ['대상기간', result ? `${result.from} ~ ${result.to}` : '—'],
-      ['평가항목', resultOk ? `${verdicts.length}개` : '—'],
-      ['달성', resultOk ? `달성 ${achieved} · 부분달성 ${partial}` : '—'],
-      ['재작성', result?.checks?.rewrite || '—'],
-    ],
-    screen: 'result',
-    action: result ? '수정' : '작성',
-  }
 
-  /* ── 4. 상담 · 외출 · 가정통신문 · 연간 ── */
+  const steps: BStep[] = [
+    {
+      ...BINDER_STEPS[0],
+      state: contractOk ? '완료' : '미비',
+      note: !basicOk
+        ? '수급자 기본정보(인정번호·입소일·보호자 연락처) 가운데 비어 있는 항목이 있음'
+        : !contract
+          ? '표준약관(이용계약서)이 작성되지 않음 — 1-1 표준약관 탭에서 작성'
+          : !signOk
+            ? '표준약관 서명(수급자·보호자) 회수 대기'
+            : `계약 ${contract.no} · 수급자·보호자 서명 완료`,
+      facts: [
+        ['계약번호', contract?.no ?? '—'],
+        ['계약기간', contract ? `${contract.from} ~ ${contract.to}` : '—'],
+        ['급여종류', contract?.serviceType ?? '—'],
+        ['본인부담률', contract ? `${contract.copayRate}%` : '—'],
+        ['서명', contract ? `수급자 ${contract.residentSigned ? '완료' : '대기'} · 보호자 ${contract.guardianSigned ? '완료' : '대기'}` : '—'],
+        ['제공문서', docsTotal ? `${docsOk}/${docsTotal}종` : '—'],
+      ],
+      action: contract && signOk ? '보기' : '작성',
+    },
+    {
+      ...BINDER_STEPS[1],
+      state: certOk ? '완료' : '미비',
+      note: certNote,
+      facts: [
+        ['인정등급', r.grade],
+        ['인정번호', r.certNo || '—'],
+        ['인정기간', `${r.certFrom || '—'} ~ ${r.certTo || '—'}`],
+        ['입소일', r.admitDate || '—'],
+        ['일일수가', contract?.dailyFee ? `${Number(contract.dailyFee).toLocaleString('ko-KR')}원` : '—'],
+        ['월 급여일수', contract?.daysPerMonth ? `${contract.daysPerMonth}일` : '—'],
+        ['공단 통보일', plan?.noticeDate || '—'],
+      ],
+      action: '보기',
+    },
+    {
+      ...BINDER_STEPS[2],
+      state: pledgeOk ? '완료' : '미비',
+      note: !docsTotal
+        ? '입소시 제공문서 목록이 비어 있음 — 1-1 제공문서 탭에서 등록'
+        : docsOk < docsTotal
+          ? `제공문서 ${docsOk}/${docsTotal}종만 '제공'으로 확인됨`
+          : privacy?.state === '제공'
+            ? `제공문서 ${docsOk}/${docsTotal}종 · 개인정보 동의서 확인`
+            : '개인정보 동의서 수령 확인이 필요함',
+      facts: [
+        ['제공문서', docsTotal ? `${docsOk}/${docsTotal}종 제공` : '—'],
+        ['개인정보 동의서', privacy?.state === '제공' ? '확인' : '확인 필요'],
+        ['표준약관', (r.docs ?? []).find((d) => d.key === 'std')?.state ?? '—'],
+        ['응급연락 안내', (r.docs ?? []).find((d) => d.key === 'emergency')?.state ?? '—'],
+        ['급여제공 안내문', (r.docs ?? []).find((d) => d.key === 'guide')?.state ?? '—'],
+      ],
+      action: '보기',
+    },
+    {
+      ...BINDER_STEPS[3],
+      state: assessOk ? '완료' : '미비',
+      note: assessOk
+        ? `최근 ${assess.date} ${assess.reason} 평가 · ${Math.max(0, Math.floor((Date.parse(today) - Date.parse(assess.date)) / 86400000))}일 경과`
+        : '기초평가 기록이 없음 — 1-3에서 작성',
+      facts: [
+        ['낙상(허헌식)', `${fall}점 ${fall >= 5 ? '· 고위험' : ''}`.trim()],
+        ['욕창(Braden)', `${pressure}점 ${pressure <= 18 ? '· 체위변경 대상' : ''}`.trim()],
+        ['인지(CIST)', `${cog}점`],
+        ['욕구사정', `${needAreas}개 영역 필요`],
+      ],
+      action: assess ? '수정' : '작성',
+    },
+    {
+      ...BINDER_STEPS[4],
+      state: planOk ? '완료' : '미비',
+      note: planOk
+        ? plan.agreeDate
+          ? `${plan.date} 작성 · ${plan.agreeDate} 보호자 동의(${plan.agreeBy})`
+          : `${plan.date} 작성 · 보호자 동의 미확인`
+        : '급여제공계획서가 없음 — 1-3-1에서 작성',
+      facts: [
+        ['적용기간', plan ? `${plan.from} ~ ${plan.to}` : '—'],
+        ['급여항목', plan ? `${(plan.items ?? []).length}개` : '—'],
+        ['변경내역', `${changes.length}건`],
+        ['총괄확인', plan?.supervisor || '—'],
+      ],
+      action: plan ? '수정' : '작성',
+    },
+    {
+      ...BINDER_STEPS[5],
+      state: resultOk ? '완료' : '미비',
+      note: resultOk
+        ? `${result.date} 평가 · 계획 반영 ${result.reflected ? '완료' : '필요'}${result.confirmed ? ' · 확정' : ''}`
+        : '결과평가 기록이 없음 — 1-3-2에서 작성',
+      facts: [
+        ['대상기간', result ? `${result.from} ~ ${result.to}` : '—'],
+        ['평가항목', resultOk ? `${verdicts.length}개` : '—'],
+        ['달성', resultOk ? `달성 ${achieved} · 부분달성 ${partial}` : '—'],
+        ['재작성', result?.checks?.rewrite || '—'],
+      ],
+      action: result ? '수정' : '작성',
+    },
+  ]
+
+  /* ── 부록 — 상담 · 외출/외박 · 가정통신문 · 연간 현황 ── */
   const counsel = (state.counsel ?? []).filter((c) => c.rid === r.id).slice().sort((a, b) => b.date.localeCompare(a.date))
-  const itemCounsel: BItem = {
-    key: 'counsel',
-    no: '1-4',
-    title: '상담일지 · 면담일지',
-    state: counsel.length ? '완료' : '미비',
-    note: counsel.length
-      ? `최근 ${counsel[0].date} ${counsel[0].kind}(${counsel[0].target}) · 올해 ${counsel.filter((c) => c.date.startsWith(year)).length}건`
-      : '상담 기록이 없음 — 1-4에서 작성',
-    facts: [
-      ['최근 상담', counsel.length ? `${counsel[0].date}` : '—'],
-      ['상담 건수', `전체 ${counsel.length}건`],
-      ['급여 반영', counsel.length ? (counsel[0].reflected ? '반영됨' : '미반영') : '—'],
-      ['담당', counsel.length ? state.staff.find((s) => s.id === counsel[0].staffId)?.name ?? counsel[0].staffId : '—'],
-    ],
-    screen: 'counsel',
-    action: counsel.length ? '수정' : '작성',
-  }
-
   const outings = (state.records?.['m-1-5'] ?? [])
     .filter((x) => x.rid === r.id)
     .slice()
     .sort((a, b) => String(b.values.outDate ?? '').localeCompare(String(a.values.outDate ?? '')))
   const openOuting = outings.find((o) => !o.values.backDate)
-  const itemOuting: BItem = {
-    key: 'outing',
-    no: '1-5',
-    title: '외출 · 외박 · 병원 입퇴원 대장',
-    state: outings.length ? (openOuting ? '미비' : '완료') : '해당없음',
-    note: openOuting
-      ? `${openOuting.values.outDate} ${openOuting.values.kind} 중 — 귀원 확인 필요`
-      : outings.length
-        ? `최근 ${outings[0].values.outDate} ${outings[0].values.kind}(${outings[0].values.place || '—'})`
-        : '외출·외박 기록 없음 (대장 해당 없음)',
-    facts: [
-      ['전체 건수', `${outings.length}건`],
-      ['최근 외출', outings.length ? `${outings[0].values.outDate}` : '—'],
-      ['현황', r.status],
-      ['동의', outings.length ? outings[0].values.agree ?? '—' : '—'],
-    ],
-    screen: 'm-1-5',
-    action: outings.length ? '수정' : '작성',
-  }
-
   const letters = (state.letters ?? [])
     .filter((l) => l.scope === '전체' || (l.rids ?? []).includes(r.id))
     .slice()
     .sort((a, b) => b.month.localeCompare(a.month))
   const sentLetters = letters.filter((l) => l.sentAt)
   const personalLetter = letters.find((l) => l.personal?.[r.id])
-  const itemLetter: BItem = {
-    key: 'letter',
-    no: '1-6',
-    title: '가정통신문 (발송·수신 확인)',
-    state: sentLetters.length ? '완료' : '미비',
-    note: sentLetters.length
-      ? `최근 ${sentLetters[0].month} 「${sentLetters[0].title}」 ${sentLetters[0].sentAt.slice(0, 10)} 발송`
-      : '발송한 가정통신문이 없음 — 1-6에서 작성·발송',
-    facts: [
-      ['발송 건수', `${sentLetters.length}건`],
-      ['개별 안내문', personalLetter ? personalLetter.month : '없음'],
-      ['수신 확인', sentLetters.length ? `${(sentLetters[0].receipts ?? []).filter((x) => x.rid === r.id && x.confirmedAt).length ? '확인' : '미확인'}` : '—'],
-      ['채널', sentLetters.length ? sentLetters[0].channel : '—'],
-    ],
-    screen: 'm-1-6',
-    action: '보기',
-  }
-
   const annual = state.annuals?.[`${year}|${r.id}`]
   const annualOk = !!(annual && annual.checkupDate && annual.rightsDate)
-  const itemAnnual: BItem = {
-    key: 'annual',
-    no: '1-7',
-    title: '연간 현황 (건강검진·예방접종·인권교육)',
-    state: annualOk ? '완료' : '미비',
-    note: !annual
-      ? `${year}년 연간 현황이 없음 — 1-7에서 작성`
-      : !annual.checkupDate
-        ? '건강검진 미실시 — 1-7에서 보완'
-        : annual.rightsDate
-          ? `${year}년 건강검진 ${annual.checkupResult} · 인권교육 ${annual.rightsDate}`
-          : '노인인권 교육일 미기록',
-    facts: [
-      ['건강검진', annual?.checkupDate ? `${annual.checkupDate} ${annual.checkupResult}` : '미실시'],
-      ['독감접종', annual?.fluDate || '—'],
-      ['폐렴접종', annual?.pneumoDate || '—'],
-      ['인권교육', annual?.rightsDate ? `${annual.rightsDate} ${annual.rightsMethod}` : '—'],
-    ],
-    screen: 'm-1-7',
-    action: annual ? '수정' : '작성',
-  }
 
-  /* ── 5. 제공 현황 (이번 달 기록) ── */
+  const appendix: BItem[] = [
+    {
+      key: 'counsel',
+      no: '1-4',
+      title: '상담일지 · 면담일지',
+      state: counsel.length ? '완료' : '미비',
+      note: counsel.length
+        ? `최근 ${counsel[0].date} ${counsel[0].kind}(${counsel[0].target}) · 올해 ${counsel.filter((c) => c.date.startsWith(year)).length}건`
+        : '상담 기록이 없음 — 1-4에서 작성',
+      facts: [
+        ['최근 상담', counsel.length ? `${counsel[0].date}` : '—'],
+        ['상담 건수', `전체 ${counsel.length}건`],
+        ['급여 반영', counsel.length ? (counsel[0].reflected ? '반영됨' : '미반영') : '—'],
+        ['담당', counsel.length ? state.staff.find((s) => s.id === counsel[0].staffId)?.name ?? counsel[0].staffId : '—'],
+      ],
+      screen: 'counsel',
+      action: counsel.length ? '수정' : '작성',
+    },
+    {
+      key: 'outing',
+      no: '1-5',
+      title: '외출 · 외박 · 병원 입퇴원 대장',
+      state: outings.length ? (openOuting ? '미비' : '완료') : '해당없음',
+      note: openOuting
+        ? `${openOuting.values.outDate} ${openOuting.values.kind} 중 — 귀원 확인 필요`
+        : outings.length
+          ? `최근 ${outings[0].values.outDate} ${outings[0].values.kind}(${outings[0].values.place || '—'})`
+          : '외출·외박 기록 없음 (대장 해당 없음)',
+      facts: [
+        ['전체 건수', `${outings.length}건`],
+        ['최근 외출', outings.length ? `${outings[0].values.outDate}` : '—'],
+        ['현황', r.status],
+        ['동의', outings.length ? outings[0].values.agree ?? '—' : '—'],
+      ],
+      screen: 'm-1-5',
+      action: outings.length ? '수정' : '작성',
+    },
+    {
+      key: 'letter',
+      no: '1-6',
+      title: '가정통신문 (발송·수신 확인)',
+      state: sentLetters.length ? '완료' : '미비',
+      note: sentLetters.length
+        ? `최근 ${sentLetters[0].month} 「${sentLetters[0].title}」 ${sentLetters[0].sentAt.slice(0, 10)} 발송`
+        : '발송한 가정통신문이 없음 — 1-6에서 작성·발송',
+      facts: [
+        ['발송 건수', `${sentLetters.length}건`],
+        ['개별 안내문', personalLetter ? personalLetter.month : '없음'],
+        ['수신 확인', sentLetters.length ? `${(sentLetters[0].receipts ?? []).filter((x) => x.rid === r.id && x.confirmedAt).length ? '확인' : '미확인'}` : '—'],
+        ['채널', sentLetters.length ? sentLetters[0].channel : '—'],
+      ],
+      screen: 'm-1-6',
+      action: '보기',
+    },
+    {
+      key: 'annual',
+      no: '1-7',
+      title: '연간 현황 (건강검진·예방접종·인권교육)',
+      state: annualOk ? '완료' : '미비',
+      note: !annual
+        ? `${year}년 연간 현황이 없음 — 1-7에서 작성`
+        : !annual.checkupDate
+          ? '건강검진 미실시 — 1-7에서 보완'
+          : annual.rightsDate
+            ? `${year}년 건강검진 ${annual.checkupResult} · 인권교육 ${annual.rightsDate}`
+            : '노인인권 교육일 미기록',
+      facts: [
+        ['건강검진', annual?.checkupDate ? `${annual.checkupDate} ${annual.checkupResult}` : '미실시'],
+        ['독감접종', annual?.fluDate || '—'],
+        ['폐렴접종', annual?.pneumoDate || '—'],
+        ['인권교육', annual?.rightsDate ? `${annual.rightsDate} ${annual.rightsMethod}` : '—'],
+      ],
+      screen: 'm-1-7',
+      action: annual ? '수정' : '작성',
+    },
+  ]
+
+  /* ── 제공 현황 (이번 달 기록) ── */
   const careDays = Object.keys(state.care ?? {}).filter((k) => k.startsWith(`${r.id}|${ym}`))
   const careLast = careDays.slice().sort().at(-1)?.split('|')[1] ?? ''
   const careTotal = careDays.reduce((n, k) => n + Object.values(state.care[k].marks ?? {}).filter((v) => v === '✓' || v === '●').length, 0)
@@ -373,47 +481,28 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
   if (fall >= 5) caution.push('낙상 고위험')
   if (r.status === '외출중') caution.push('외출 중')
 
-  const sections: BSection[] = [
-    {
-      id: 's1',
-      mark: '①',
-      title: '기본정보 · 입소계약 · 표준약관 · 동의서',
-      sub: '1-1 수급자 정보관리 · 표준약관 탭 연동',
-      items: [itemBasic, itemContract],
-      screen: 'basic',
-    },
-    {
-      id: 's2',
-      mark: '②',
-      title: '기초평가 (낙상 · 욕창 · 인지 · 욕구사정)',
-      sub: '1-3 기초평가 관리 연동',
-      items: [itemAssess],
-      screen: 'assess',
-    },
-    {
-      id: 's3',
-      mark: '③',
-      title: '급여제공계획 · 급여제공결과평가',
-      sub: '1-3-1 계획 · 1-3-2 결과평가 연동',
-      items: [itemPlan, itemResult],
-      screen: 'plan',
-    },
-    {
-      id: 's4',
-      mark: '④',
-      title: '상담 · 외출·외박 · 가정통신문 · 연간현황',
-      sub: '1-4 · 1-5 · 1-6 · 1-7 연동',
-      items: [itemCounsel, itemOuting, itemLetter, itemAnnual],
-      screen: 'counsel',
-    },
-  ]
-
-  const items = sections.flatMap((s) => s.items)
+  const items: (BStep | BItem)[] = [...steps, ...appendix]
   const done = items.filter((i) => i.state === '완료').length
   const applicable = items.filter((i) => i.state !== '해당없음').length
   const pct = applicable ? Math.round((done / applicable) * 100) : 100
 
-  return { r, sections, items, supply, done, applicable, pct, caution }
+  /* 보호자 동의가 필요한 3건 가운데 완료 건수 */
+  const consentDocs = BINDER_STEPS.filter((s) => s.consent).map((s) => s.consent as ConsentDoc)
+  const consentDone = consentDocs.filter((d) => consentOf(state, r.id, d).state === '동의 완료').length
+
+  return {
+    r,
+    steps,
+    appendix,
+    items,
+    supply,
+    done,
+    applicable,
+    pct,
+    caution,
+    consentDone,
+    consentNeed: consentDocs.length,
+  }
 }
 
 /* ───────── 작은 표시 부품 ───────── */
@@ -441,12 +530,37 @@ function FactList({ facts }: { facts: [string, string][] }) {
   )
 }
 
+/** 6단계 진행 막대 — 지금 어느 단계인지 눈으로 */
+function StepRail({ active, onPick }: { active?: StepKey; onPick: (k: StepKey) => void }) {
+  return (
+    <div className="mb-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+      {BINDER_STEPS.map((s) => (
+        <button
+          key={s.key}
+          onClick={() => onPick(s.key)}
+          title={`${s.no} ${s.title}`}
+          className={cn(
+            'flex flex-col items-start gap-0.5 rounded-lg border px-2 py-1.5 text-left transition',
+            s.key === active
+              ? 'border-brand-400 bg-brand-50 text-brand-800'
+              : 'border-ink-200 bg-white text-ink-600 hover:border-brand-200 hover:bg-ink-50',
+          )}
+        >
+          <span className={cn('num text-[10px] font-bold', s.key === active ? 'text-brand-600' : 'text-ink-400')}>{s.no}</span>
+          <span className="line-clamp-2 text-[11px] font-semibold leading-tight">{s.title}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /* ───────── 화면 ───────── */
 
-export function BinderPage() {
+export function BinderPage({ part }: { part?: StepKey }) {
   const { state, rid, setRid, go } = useStore()
   const today = todayISO()
   const [preview, setPreview] = useState(false)
+  const [newOpen, setNewOpen] = useState(false)
   const binder = useMemo(() => binderOf(state, rid, today), [state, rid, today])
   /* 수급자 칩에는 각 어르신의 완비율을 함께 보여 준다 — 서류가 빈 어르신을 한눈에 */
   const chips = useMemo(
@@ -461,60 +575,278 @@ export function BinderPage() {
   )
 
   const r = binder.r
+  const planChanges = state.plans?.[r.id]?.changes ?? []
   const docs = useMemo(() => printDocs(state, binder, today), [state, binder, today])
+  const step = part ? binder.steps.find((s) => s.key === part) : undefined
+  const meta = part ? BINDER_STEPS.find((s) => s.key === part) : undefined
+  const idx = meta ? BINDER_STEPS.findIndex((s) => s.key === part) : -1
 
+  const openForm = (screen: ScreenKey) => {
+    setRid(r.id)
+    go(screen)
+  }
+  const openStep = (k: StepKey) => go(`binder-${BINDER_STEPS.findIndex((s) => s.key === k) + 1}`)
   const scrollTo = (id: string) => {
     document.getElementById(`binder-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  const printBtn = (
+    <Btn variant={part ? 'ghost' : 'primary'} onClick={() => setPreview(true)}>
+      <Icon.print className="h-4 w-4" /> 개인 편철 일괄 출력
+    </Btn>
+  )
+
+  /* 수급자 선택 줄 — 전체 편철과 단계 화면이 같이 쓴다 */
+  const residentRow = (
+    <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-2.5 py-2">
+      <span className="mr-0.5 flex items-center gap-1 text-[11.5px] font-bold text-ink-400">
+        <Icon.user className="h-3.5 w-3.5" /> 수급자
+      </span>
+      <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5">
+        {chips.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setRid(c.id)}
+            title={`${c.name} 개인 편철 — ${c.done}/${c.total} 항목 완료`}
+            className={cn(
+              'flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] font-bold transition',
+              c.id === r.id
+                ? 'border-brand-400 bg-brand-50 text-brand-800 shadow-[inset_0_0_0_1px_rgba(5,148,112,0.15)]'
+                : 'border-ink-200 bg-white text-ink-600 hover:border-brand-200 hover:bg-ink-50',
+            )}
+          >
+            {c.name}
+            <span
+              className={cn(
+                'num rounded px-1 text-[10px] font-extrabold',
+                c.pct === 100 ? 'bg-brand-100 text-brand-700' : 'bg-warn-50 text-warn-700',
+              )}
+            >
+              {c.done}/{c.total}
+            </span>
+          </button>
+        ))}
+      </div>
+      <span className="hidden shrink-0 text-[11px] text-ink-400 sm:inline">번호는 완료/대상 항목</span>
+    </div>
+  )
+
+  /* ── 단계 화면 (1-1-1 ~ 1-1-6) ── */
+  if (part && step && meta) {
+    return (
+      <>
+        <PageHead
+          no={step.no}
+          title={step.title}
+          desc={step.desc}
+          sign={false}
+          actions={
+            <>
+              <Btn onClick={() => go('binder')}>
+                <Icon.grid className="h-4 w-4" /> 전체 편철 보기
+              </Btn>
+              <Btn onClick={() => go('basic')} title="인적사항·인정기간·표준약관·제공문서 편집">
+                <Icon.pen className="h-4 w-4" /> 기본정보 수정
+              </Btn>
+              {printBtn}
+            </>
+          }
+        />
+
+        {residentRow}
+        <StepRail active={part} onPick={openStep} />
+
+        <Card className="mb-4">
+          <CardHead
+            title={
+              <span className="flex items-center gap-1.5">
+                <span className="num rounded bg-ink-100 px-1.5 py-[1px] text-[11px] font-bold text-ink-500">{step.no}</span>
+                {step.title}
+                <StateChip state={step.state} />
+              </span>
+            }
+            sub={`${r.name} · ${step.sub}`}
+            icon={<Icon.doc />}
+            right={
+              <Btn size="sm" variant="primary" onClick={() => openForm(step.screen)}>
+                <Icon.pen className="h-3.5 w-3.5" /> 해당 서식에서 {step.action}
+              </Btn>
+            }
+          />
+          <div className="px-4 py-3">
+            <div className="text-[12px] leading-relaxed text-ink-500">{step.note}</div>
+            <FactList facts={step.facts} />
+
+            {step.consent ? <GuardianConsentPanel rid={r.id} doc={step.consent} className="mt-3" /> : null}
+
+            {step.key === 'cert' ? (
+              <div className="mt-3 rounded-xl border border-ink-200 bg-white">
+                <div className="border-b border-ink-100 px-3 py-2 text-[11.5px] font-bold text-ink-600">인정서 · 표준 이용계획</div>
+                <div className="grid gap-x-4 gap-y-1.5 px-3 py-2 text-[11.5px] sm:grid-cols-2">
+                  <span className="text-ink-500">
+                    <b className="text-ink-700">급여종류</b> {state.contracts?.[r.id]?.serviceType || '—'}
+                  </span>
+                  <span className="text-ink-500">
+                    <b className="text-ink-700">제공일정</b>{' '}
+                    {state.contracts?.[r.id]
+                      ? `주 ${state.contracts[r.id].scheduleDays}일 · ${state.contracts[r.id].scheduleTimes}`
+                      : '—'}
+                  </span>
+                  <span className="text-ink-500">
+                    <b className="text-ink-700">납부</b> {state.contracts?.[r.id] ? `월 ${state.contracts[r.id].payDay}일 · ${state.contracts[r.id].payMethod}` : '—'}
+                  </span>
+                  <span className="text-ink-500">
+                    <b className="text-ink-700">비급여</b>{' '}
+                    {state.contracts?.[r.id]?.extraFee && state.contracts[r.id].extraFee !== '0'
+                      ? `${Number(state.contracts[r.id].extraFee).toLocaleString('ko-KR')}원`
+                      : '없음'}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+
+            {step.key === 'pledges' ? (
+              <div className="mt-3 overflow-x-auto rounded-xl border border-ink-200 bg-white">
+                <table className="w-full text-[11.5px]">
+                  <thead>
+                    <tr className="bg-ink-50 text-ink-500">
+                      <th className="px-2.5 py-1.5 text-left font-bold">문서</th>
+                      <th className="px-2.5 py-1.5 text-left font-bold">수령·서명</th>
+                      <th className="px-2.5 py-1.5 text-left font-bold">확인</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(r.docs ?? []).map((d) => (
+                      <tr key={d.key} className="border-t border-ink-100">
+                        <td className="px-2.5 py-1.5 text-ink-700">{d.label}</td>
+                        <td className="px-2.5 py-1.5">
+                          <Badge tone={d.state === '제공' ? 'brand' : 'warn'}>{d.state}</Badge>
+                        </td>
+                        <td className="px-2.5 py-1.5 text-ink-500">{d.state === '제공' ? `확인 ${r.admitDate}` : '미확인'}</td>
+                      </tr>
+                    ))}
+                    {!(r.docs ?? []).length ? (
+                      <tr>
+                        <td colSpan={3} className="px-2.5 py-3 text-ink-400">
+                          등록된 제공문서가 없습니다 — 1-1 제공문서 탭에서 등록합니다.
+                        </td>
+                      </tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+
+            {step.key === 'plan' ? (
+              <div className="mt-3 rounded-xl border border-ink-200 bg-white">
+                <div className="flex items-center justify-between border-b border-ink-100 px-3 py-2">
+                  <span className="text-[11.5px] font-bold text-ink-600">급여제공 변경내역</span>
+                  <Badge tone={planChanges.length ? 'warn' : 'gray'}>{planChanges.length}건</Badge>
+                </div>
+                {planChanges.length ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-[11.5px]">
+                      <thead>
+                        <tr className="bg-ink-50 text-ink-500">
+                          <th className="px-2.5 py-1.5 text-left font-bold">변경일</th>
+                          <th className="px-2.5 py-1.5 text-left font-bold">사유</th>
+                          <th className="px-2.5 py-1.5 text-left font-bold">항목</th>
+                          <th className="px-2.5 py-1.5 text-left font-bold">이전 → 이후</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {planChanges.slice(-5).map((c) => (
+                          <tr key={c.id} className="border-t border-ink-100">
+                            <td className="num px-2.5 py-1.5 text-ink-600">{c.date}</td>
+                            <td className="px-2.5 py-1.5 text-ink-600">{c.reason}</td>
+                            <td className="px-2.5 py-1.5 text-ink-700">{c.target}</td>
+                            <td className="px-2.5 py-1.5 text-ink-500">
+                              {c.before} → <b className="text-ink-700">{c.after}</b>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="px-3 py-2 text-[11.5px] text-ink-400">아직 변경된 내역이 없습니다.</div>
+                )}
+              </div>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 bg-ink-50/50 px-4 py-2">
+            <span className="text-[11px] text-ink-400">
+              편철 완비율 {binder.done}/{binder.applicable} ({binder.pct}%) · 보호자 동의 {binder.consentDone}/
+              {binder.consentNeed} 완료
+            </span>
+            <span className="flex items-center gap-1.5">
+              {idx > 0 ? (
+                <Btn size="sm" onClick={() => openStep(BINDER_STEPS[idx - 1].key)}>
+                  이전 단계
+                </Btn>
+              ) : null}
+              {idx >= 0 && idx < BINDER_STEPS.length - 1 ? (
+                <Btn size="sm" onClick={() => openStep(BINDER_STEPS[idx + 1].key)}>
+                  다음 단계 <Icon.chevron className="h-3.5 w-3.5" />
+                </Btn>
+              ) : null}
+            </span>
+          </div>
+        </Card>
+
+        <DocPreviewModal
+          open={preview}
+          onClose={() => setPreview(false)}
+          docs={docs}
+          title={`${r.name} 개인 편철 일괄 출력`}
+          sub={`표지 + 6단계 서류 ${docs.length}장 · 확인 후 인쇄하거나 PDF로 저장합니다.`}
+        />
+      </>
+    )
+  }
+
+  /* ── 전체 편철 ── */
   return (
     <>
       <PageHead
-        no="1-0"
-        title="수급자 개인 편철"
-        desc="어르신 한 분의 서류를 평가 순서대로 한 권에 모았습니다. 오른쪽 수급자 목록에서 어르신을 바꾸면 이 편철도 바로 그 어르신 것으로 바뀝니다."
+        no="1-1"
+        title="수급자 개인 편철(정보관리)"
+        desc="어르신 한 분의 기본정보·계약과 서류를 표준 6단계 순서로 한 권에 모았습니다. 왼쪽 메뉴의 1-1-1~1-1-6을 누르면 그 단계만 따로 열립니다."
         sign={false}
-        actions={
-          <>
-            <Btn variant="primary" onClick={() => setPreview(true)}>
-              <Icon.print className="h-4 w-4" /> 개인 편철 일괄 출력
-            </Btn>
-          </>
-        }
+        actions={printBtn}
       />
 
-      {/* 수급자 선택 — 칩을 누르면 그 어르신 편철로 즉시 전환 */}
-      <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-2.5 py-2">
-        <span className="mr-0.5 flex items-center gap-1 text-[11.5px] font-bold text-ink-400">
-          <Icon.user className="h-3.5 w-3.5" /> 수급자
-        </span>
-        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5">
-          {chips.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setRid(c.id)}
-              title={`${c.name} 개인 편철 — ${c.done}/${c.total} 항목 완료`}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] font-bold transition',
-                c.id === r.id
-                  ? 'border-brand-400 bg-brand-50 text-brand-800 shadow-[inset_0_0_0_1px_rgba(5,148,112,0.15)]'
-                  : 'border-ink-200 bg-white text-ink-600 hover:border-brand-200 hover:bg-ink-50',
-              )}
-            >
-              {c.name}
-              <span
-                className={cn(
-                  'num rounded px-1 text-[10px] font-extrabold',
-                  c.pct === 100 ? 'bg-brand-100 text-brand-700' : 'bg-warn-50 text-warn-700',
-                )}
-              >
-                {c.done}/{c.total}
-              </span>
-            </button>
-          ))}
+      {residentRow}
+
+      {/* 기본정보 — 1-1 수급자 정보관리를 편철 첫 영역으로 흡수(조회·수정·신규 등록) */}
+      <Card className="mb-4">
+        <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700">
+            <Icon.user className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-[13px] font-extrabold text-ink-900">수급자 기본정보</span>
+          <Badge tone="gray">1-1 정보관리 통합</Badge>
+          <span className="text-[11px] text-ink-400">인적사항 · 인정기간 · 보호자 · 표준약관 · 제공문서</span>
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            <Btn size="sm" onClick={() => go('basic')} title="인적사항·인정기간·표준약관·제공문서 편집">
+              <Icon.pen className="h-3.5 w-3.5" /> 기본정보 수정
+            </Btn>
+            <Btn size="sm" variant="primary" onClick={() => setNewOpen(true)}>
+              <Icon.plus className="h-3.5 w-3.5" /> 신규 입소자 등록
+            </Btn>
+          </span>
         </div>
-        <span className="hidden shrink-0 text-[11px] text-ink-400 sm:inline">번호는 완료/대상 항목</span>
-      </div>
+        <div className="grid gap-x-4 gap-y-1.5 px-4 py-2.5 text-[11.5px] text-ink-500 sm:grid-cols-2 lg:grid-cols-4">
+          <span><b className="text-ink-700">성명</b> {r.name} · {r.gender}</span>
+          <span><b className="text-ink-700">생년월일</b> {r.birth} (만 {ageOf(r.birth)}세)</span>
+          <span><b className="text-ink-700">등급·인정번호</b> {r.grade} · {r.certNo || '—'}</span>
+          <span><b className="text-ink-700">인정기간</b> {r.certFrom} ~ {r.certTo}</span>
+          <span><b className="text-ink-700">입소일·생활실</b> {r.admitDate} · {r.room}</span>
+          <span><b className="text-ink-700">보호자</b> {r.guardian?.name || '—'}({r.guardian?.relation || '—'}) {r.guardian?.phone || ''}</span>
+          <span><b className="text-ink-700">담당</b> {state.staff.find((s) => s.id === r.staffId)?.name ?? r.staffId}</span>
+          <span><b className="text-ink-700">표준약관·제공문서</b> {state.contracts?.[r.id] ? (state.contracts[r.id].guardianSigned ? '보호자 서명 완료' : '보호자 서명 대기') : '미작성'} · {docsCountOf(r)}종 제공</span>
+        </div>
+      </Card>
 
       {/* 표지 — 인적사항 + 주의사항 + 완비율 */}
       <Card className="mb-4">
@@ -600,15 +932,19 @@ export function BinderPage() {
                 </div>
               ))}
             </div>
+            <div className="mt-2 rounded-lg border border-brand-200 bg-white px-2 py-1.5 text-[11.5px] text-ink-600">
+              보호자 동의 <b className="num text-brand-700">{binder.consentDone}/{binder.consentNeed}</b> 완료
+              <div className="text-[10.5px] text-ink-400">1-1-1 계약서 · 1-1-3 서약·동의서 · 1-1-5 급여제공계획</div>
+            </div>
           </div>
         </div>
       </Card>
 
-      {/* 목차 — 누르면 그 섹션으로 이동 */}
+      {/* 목차 — 6단계 + 부록 + 제공현황 */}
       <Card className="mb-4">
         <CardHead
-          title="편철 목차"
-          sub={`${r.name} · 표준 편철 ${binder.items.length}종 + 제공현황`}
+          title="편철 목차 — 표준 6단계"
+          sub={`${r.name} · ①~⑥ 순서 그대로 · 부록 ${binder.appendix.length}종`}
           icon={<Icon.grid />}
           right={
             <span className="text-[11.5px] font-semibold text-ink-400">
@@ -616,100 +952,140 @@ export function BinderPage() {
             </span>
           }
         />
-        <div className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-2 xl:grid-cols-3">
-          {binder.sections.flatMap((s) => s.items.map((it) => ({ ...it, mark: s.mark, sec: s.id }))).map((it) => (
-            <button
-              key={it.key}
-              onClick={() => scrollTo(it.sec)}
-              className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-ink-50"
-              title={`${it.title} — ${it.state} (${it.note})`}
-            >
-              <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STATE_STYLE[it.state].dot)} />
-              <span className="num w-[34px] shrink-0 text-[10.5px] font-bold text-ink-400">{it.no}</span>
-              <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink-700">{it.title}</span>
-              <span
-                className={cn(
-                  'shrink-0 rounded px-1 text-[10px] font-bold',
-                  it.state === '완료'
-                    ? 'bg-brand-50 text-brand-700'
-                    : it.state === '미비'
-                      ? 'bg-warn-50 text-warn-700'
-                      : 'bg-ink-100 text-ink-400',
-                )}
-              >
-                {it.state === '해당없음' ? '해당없음' : it.state}
+        <div className="divide-y divide-ink-100">
+          {binder.steps.map((s, i) => (
+            <div key={s.key} className="flex items-center gap-2 px-4 py-1.5">
+              <span className="num grid h-5 w-5 shrink-0 place-items-center rounded bg-ink-100 text-[10.5px] font-extrabold text-ink-500">
+                {i + 1}
               </span>
-            </button>
+              <span className="num w-[42px] shrink-0 text-[10.5px] font-bold text-ink-400">{s.no}</span>
+              <button
+                onClick={() => scrollTo(`s${i + 1}`)}
+                className="min-w-0 flex-1 truncate text-left text-[12.5px] font-semibold text-ink-700 hover:text-brand-700"
+                title={`${s.title} — ${s.note}`}
+              >
+                {s.title}
+                {s.consent ? <span className="ml-1 rounded bg-brand-50 px-1 text-[9.5px] font-bold text-brand-700">보호자 동의</span> : null}
+              </button>
+              <StateChip state={s.state} />
+              <button
+                onClick={() => openStep(s.key)}
+                className="shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-bold text-ink-400 hover:bg-ink-50 hover:text-brand-700"
+                title="이 단계만 열기"
+              >
+                열기 <Icon.chevron className="inline h-3 w-3" />
+              </button>
+            </div>
           ))}
           <button
-            onClick={() => scrollTo('s5')}
-            className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-ink-50"
+            onClick={() => scrollTo('appendix')}
+            className="flex w-full items-center gap-2 px-4 py-1.5 text-left hover:bg-ink-50"
+            title="상담·외출·가정통신문·연간현황"
+          >
+            <span className="grid h-5 w-5 shrink-0 place-items-center rounded bg-ink-100 text-[10.5px] font-extrabold text-ink-400">＋</span>
+            <span className="num w-[42px] shrink-0 text-[10.5px] font-bold text-ink-400">부록</span>
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink-700">
+              상담 · 외출·외박 · 가정통신문 · 연간현황
+            </span>
+            <span className="shrink-0 rounded bg-ink-100 px-1 text-[10px] font-bold text-ink-500">{binder.appendix.length}종</span>
+          </button>
+          <button
+            onClick={() => scrollTo('s7')}
+            className="flex w-full items-center gap-2 px-4 py-1.5 text-left hover:bg-ink-50"
             title="요양·간호·물리치료·프로그램 제공 현황"
           >
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-500" />
-            <span className="num w-[34px] shrink-0 text-[10.5px] font-bold text-ink-400">2-1~</span>
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink-700">요양·간호·치료·프로그램 제공 현황</span>
+            <span className="num w-[42px] shrink-0 text-[10.5px] font-bold text-ink-400">2-1~</span>
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink-700">
+              요양·간호·치료·프로그램 제공 현황
+            </span>
             <span className="shrink-0 rounded bg-ink-100 px-1 text-[10px] font-bold text-ink-500">연동</span>
           </button>
         </div>
       </Card>
 
-      {/* 섹션 본문 */}
+      {/* 6단계 본문 */}
       <div className="grid gap-4">
-        {binder.sections.map((sec) => (
-          <Card key={sec.id} className="scroll-mt-3" >
-            <div id={`binder-${sec.id}`} className="scroll-mt-3" />
+        {binder.steps.map((s, i) => (
+          <Card key={s.key} className="scroll-mt-3">
+            <div id={`binder-s${i + 1}`} className="scroll-mt-3" />
             <CardHead
               title={
                 <span className="flex items-center gap-1.5">
-                  <span className="text-[13px] text-brand-600">{sec.mark}</span>
-                  {sec.title}
+                  <span className="text-[13px] text-brand-600">{['①', '②', '③', '④', '⑤', '⑥'][i]}</span>
+                  <span className="num rounded bg-ink-100 px-1.5 py-[1px] text-[10.5px] font-bold text-ink-500">{s.no}</span>
+                  {s.title}
+                  <StateChip state={s.state} />
                 </span>
               }
-              sub={sec.sub}
+              sub={s.sub}
               icon={<Icon.doc />}
               right={
-                <Btn size="sm" onClick={() => go(sec.screen)}>
-                  해당 서식에서 보기
-                  <Icon.chevron className="h-3.5 w-3.5" />
-                </Btn>
+                <>
+                  <Btn size="sm" onClick={() => openStep(s.key)} title="이 단계만 열기">
+                    단계 열기
+                  </Btn>
+                  <Btn size="sm" onClick={() => openForm(s.screen)}>
+                    <Icon.pen className="h-3.5 w-3.5" /> 해당 서식에서 {s.action}
+                  </Btn>
+                </>
               }
             />
-            <div className="divide-y divide-ink-100">
-              {sec.items.map((it) => (
-                <div key={it.key} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="num rounded bg-ink-100 px-1.5 py-[1px] text-[10.5px] font-bold text-ink-500">{it.no}</span>
-                      <span className="text-[13.5px] font-bold text-ink-900">{it.title}</span>
-                      <StateChip state={it.state} />
-                    </div>
-                    <div className="mt-0.5 text-[11.5px] leading-relaxed text-ink-500">{it.note}</div>
-                    <FactList facts={it.facts} />
-                  </div>
-                  <Btn
-                    size="sm"
-                    className="justify-self-start sm:justify-self-end"
-                    onClick={() => {
-                      setRid(r.id)
-                      go(it.screen)
-                    }}
-                  >
-                    <Icon.pen className="h-3.5 w-3.5" /> 해당 서식에서 {it.action}
-                  </Btn>
-                </div>
-              ))}
+            <div className="px-4 py-3">
+              <div className="text-[11.5px] leading-relaxed text-ink-500">{s.note}</div>
+              <FactList facts={s.facts} />
+              {s.consent ? <GuardianConsentPanel rid={r.id} doc={s.consent} className="mt-3" /> : null}
             </div>
           </Card>
         ))}
 
-        {/* ⑤ 제공 현황 */}
-        <Card>
-          <div id="binder-s5" className="scroll-mt-3" />
+        {/* 부록 */}
+        <Card className="scroll-mt-3">
+          <div id="binder-appendix" className="scroll-mt-3" />
           <CardHead
             title={
               <span className="flex items-center gap-1.5">
-                <span className="text-[13px] text-brand-600">⑤</span>
+                <span className="text-[13px] text-ink-400">＋</span>
+                부록 — 상담 · 외출 · 가정통신문 · 연간 현황
+              </span>
+            }
+            sub="1-4 · 1-5 · 1-6 · 1-7 연동"
+            icon={<Icon.history />}
+          />
+          <div className="divide-y divide-ink-100">
+            {binder.appendix.map((it) => (
+              <div key={it.key} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="num rounded bg-ink-100 px-1.5 py-[1px] text-[10.5px] font-bold text-ink-500">{it.no}</span>
+                    <span className="text-[13.5px] font-bold text-ink-900">{it.title}</span>
+                    <StateChip state={it.state} />
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] leading-relaxed text-ink-500">{it.note}</div>
+                  <FactList facts={it.facts} />
+                </div>
+                <Btn
+                  size="sm"
+                  className="justify-self-start sm:justify-self-end"
+                  onClick={() => {
+                    setRid(r.id)
+                    go(it.screen)
+                  }}
+                >
+                  <Icon.pen className="h-3.5 w-3.5" /> 해당 서식에서 {it.action}
+                </Btn>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* ⑦ 제공 현황 */}
+        <Card>
+          <div id="binder-s7" className="scroll-mt-3" />
+          <CardHead
+            title={
+              <span className="flex items-center gap-1.5">
+                <span className="text-[13px] text-brand-600">⑦</span>
                 요양 · 간호 · 물리치료 · 프로그램 제공 현황
               </span>
             }
@@ -762,9 +1138,146 @@ export function BinderPage() {
         onClose={() => setPreview(false)}
         docs={docs}
         title={`${r.name} 개인 편철 일괄 출력`}
-        sub={`표지 + 목차별 서류 ${docs.length}장 · 확인 후 인쇄하거나 PDF로 저장합니다.`}
+        sub={`표지 + 6단계 서류 ${docs.length}장 · 확인 후 인쇄하거나 PDF로 저장합니다.`}
       />
+
+      <NewResidentModal open={newOpen} onClose={() => setNewOpen(false)} />
     </>
+  )
+}
+
+/* ───────── 신규 입소자 등록 — 1-1 정보관리를 편철 안으로 흡수 ───────── */
+
+const EMPTY_NEW = {
+  name: '',
+  birth: '',
+  gender: '남',
+  grade: '3등급',
+  certNo: '',
+  certFrom: '',
+  certTo: '',
+  admitDate: '',
+  room: '',
+  gName: '',
+  gRel: '자',
+  gPhone: '',
+}
+
+function NewResidentModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { state, update, setRid, setFlash } = useStore()
+  const [f, setF] = useState(EMPTY_NEW)
+  const set = (p: Partial<typeof EMPTY_NEW>) => setF((prev) => ({ ...prev, ...p }))
+
+  const submit = () => {
+    if (!f.name.trim()) {
+      setFlash('수급자 성명을 입력해 주세요.')
+      return
+    }
+    const nums = state.residents.map((r) => Number(r.id.replace('어', ''))).filter((n) => Number.isFinite(n))
+    const id = `어${Math.max(0, ...nums) + 1}`
+    const r: Resident = {
+      id,
+      name: f.name.trim(),
+      birth: f.birth || '1950-01-01',
+      gender: f.gender as Resident['gender'],
+      grade: f.grade,
+      certNo: f.certNo,
+      certFrom: f.certFrom,
+      certTo: f.certTo,
+      admitDate: f.admitDate || todayISO(),
+      room: f.room || '미배정',
+      status: '입소중',
+      posture: '활동',
+      foley: false,
+      ltube: false,
+      disease: '',
+      note: '',
+      mealForm: '일반식',
+      dietKind: '일반',
+      teeth: '자연치',
+      bowel: '정상',
+      height: 160,
+      weight: 55,
+      bathDay: '화',
+      guardian: { name: f.gName || '보호자', relation: f.gRel, phone: f.gPhone },
+      staffId: state.staff[0]?.id ?? '직1',
+      docs: [
+        { key: 'std', label: '표준약관', state: '미작성' },
+        { key: 'privacy', label: '개인정보 동의서', state: '미작성' },
+        { key: 'guide', label: '급여제공 안내문', state: '미작성' },
+        { key: 'emergency', label: '응급연락 안내문', state: '미작성' },
+      ],
+    }
+    update((d) => {
+      d.residents.push(r)
+    })
+    setRid(id)
+    setF(EMPTY_NEW)
+    onClose()
+    setFlash(`${r.name} 님을 새로 등록했습니다. 편철 1-1-1(입소 계약서)부터 차례로 채워 주세요.`)
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title="신규 입소자 등록"
+      sub="등록하면 그 어르신의 개인 편철이 새로 열립니다. 인정서 정보는 나중에 [기본정보 수정]에서 보완할 수 있습니다."
+      footer={
+        <>
+          <Btn onClick={onClose}>취소</Btn>
+          <Btn variant="primary" onClick={submit}>
+            <Icon.plus className="h-4 w-4" /> 등록하고 편철 열기
+          </Btn>
+        </>
+      }
+    >
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <Field label="성명" required>
+          <Inp value={f.name} onChange={(v) => set({ name: v })} placeholder="수급자 성명" />
+        </Field>
+        <Field label="생년월일">
+          <Inp type="date" value={f.birth} onChange={(v) => set({ birth: v })} />
+        </Field>
+        <Field label="성별">
+          <Pick value={f.gender} ariaLabel="성별" size="sm" onPick={(v) => set({ gender: v })} options={[{ value: '남', label: '남' }, { value: '여', label: '여' }]} />
+        </Field>
+        <Field label="인정등급">
+          <Pick
+            value={f.grade}
+            ariaLabel="인정등급"
+            size="sm"
+            onPick={(v) => set({ grade: v })}
+            options={['1등급', '2등급', '3등급', '4등급', '5등급', '인지지원등급'].map((g) => ({ value: g, label: g }))}
+          />
+        </Field>
+        <Field label="인정번호">
+          <Inp value={f.certNo} onChange={(v) => set({ certNo: v })} placeholder="인정번호" />
+        </Field>
+        <Field label="입소일">
+          <Inp type="date" value={f.admitDate} onChange={(v) => set({ admitDate: v })} />
+        </Field>
+        <Field label="인정 시작일">
+          <Inp type="date" value={f.certFrom} onChange={(v) => set({ certFrom: v })} />
+        </Field>
+        <Field label="인정 종료일">
+          <Inp type="date" value={f.certTo} onChange={(v) => set({ certTo: v })} />
+        </Field>
+        <Field label="생활실">
+          <Inp value={f.room} onChange={(v) => set({ room: v })} placeholder="예: 203호 2인실" />
+        </Field>
+        <Field label="보호자 성명">
+          <Inp value={f.gName} onChange={(v) => set({ gName: v })} placeholder="보호자 이름" />
+        </Field>
+        <Field label="보호자 관계">
+          <Inp value={f.gRel} onChange={(v) => set({ gRel: v })} placeholder="자·녀·배우자" />
+        </Field>
+        <Field label="보호자 연락처">
+          <Inp value={f.gPhone} onChange={(v) => set({ gPhone: v })} placeholder="010-0000-0000" />
+        </Field>
+      </div>
+    </Modal>
   )
 }
 
@@ -822,19 +1335,27 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
         <div className="mt-1.5">
           <PrintTable head={['주요질환', '주의사항']} rows={[[r.disease || '—', b.caution.join(' · ') || '없음']]} />
         </div>
-        <div className="mb-1 mt-4 text-[11px] font-bold">편철 목차</div>
+        <div className="mb-1 mt-4 text-[11px] font-bold">편철 목차 (표준 6단계)</div>
         <PrintTable
-          head={['번호', '편철 항목', '연결 서식', '상태', '확인']}
-          widths={['8%', '46%', '14%', '14%', '18%']}
-          rows={[
-            ...b.items.map((it, i) => [String(i + 1), it.title, it.no, it.state, '']),
-            ['', '요양·간호·물리치료·프로그램 제공 현황(이번 달)', '2-1 외', '연동', ''],
-          ]}
+          head={['번호', '편철 항목', '연결 서식', '상태', '보호자 동의', '확인']}
+          widths={['12%', '38%', '12%', '12%', '12%', '14%']}
+          rows={b.steps.map((s) => [s.no, s.title, s.link, s.state, s.consent ? '동의란' : '해당 없음', ''])}
         />
+        <div className="mb-1 mt-2 text-[11px] font-bold">부록</div>
+        <PrintTable
+          head={['번호', '편철 항목', '상태', '확인']}
+          widths={['12%', '56%', '12%', '20%']}
+          rows={b.appendix.map((it) => [it.no, it.title, it.state, ''])}
+        />
+        <div className="mt-1.5">
+          <PrintTable
+            head={['연동', '제공 현황(이번 달)']}
+            rows={[['2-1 외', '요양·간호·물리치료·프로그램 제공 기록 — 상세는 제공 현황 장 참조']]}
+          />
+        </div>
         <div className="mt-3 flex items-end justify-between">
           <div className="text-[10px] leading-relaxed">
-            편철 완비율 <b>{b.done}/{b.applicable}</b> 항목 완료 ({b.pct}%) · 해당없음{' '}
-            {b.items.filter((i) => i.state === '해당없음').length}건
+            편철 완비율 <b>{b.done}/{b.applicable}</b> 항목 완료 ({b.pct}%) · 보호자 동의 {b.consentDone}/{b.consentNeed}
             <br />
             작성일 {today} · 아름다운요양원
           </div>
@@ -847,85 +1368,138 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
     </PrintPage>
   )
 
-  const basic = (
-    <PrintPage title="수급자 기본정보 · 입소계약 확인서" sub={head} sign={false}>
-      <PrintSection title="인적사항 · 급여 인정">
+  /* 1-1-1 입소 계약서 */
+  const contractDoc = (
+    <PrintPage title="입소 계약서" sub={`1-1-1 · ${head}`}>
+      <PrintSection title="계약 당사자">
         <PrintTable
-          head={['성명', '생년월일', '성별', '인정등급', '인정번호', '인정기간', '입소일', '생활실']}
-          rows={[[r.name, r.birth, r.gender, r.grade, r.certNo, `${r.certFrom} ~ ${r.certTo}`, r.admitDate, r.room]]}
+          head={['성명', '생년월일', '성별', '인정등급', '인정번호', '입소일', '생활실']}
+          rows={[[r.name, r.birth, r.gender, r.grade, r.certNo, r.admitDate, r.room]]}
         />
+        <div className="mt-1">
+          <PrintTable
+            head={['보호자', '관계', '연락처', '주요질환', '식사형태']}
+            rows={[[r.guardian?.name ?? '—', r.guardian?.relation ?? '—', r.guardian?.phone ?? '—', r.disease || '—', r.mealForm]]}
+          />
+        </div>
       </PrintSection>
-      <PrintSection title="건강 · 돌봄 특이사항">
+      <PrintSection title="표준약관(장기요양급여 이용계약서) 요약">
         <PrintTable
-          head={['주요질환', '자세', '관 관리', '식사형태', '기능별 식이', '배설', '치아']}
-          rows={[
-            [
-              r.disease || '—',
-              r.posture,
-              [r.foley ? '유치도뇨' : '', r.ltube ? 'L-tube' : ''].filter(Boolean).join(' · ') || '없음',
-              r.mealForm,
-              r.dietKind,
-              r.bowel,
-              r.teeth,
-            ],
-          ]}
-        />
-        <p className="mt-1 whitespace-pre-wrap">{r.note || '—'}</p>
-      </PrintSection>
-      <PrintSection title="보호자 · 담당">
-        <PrintTable
-          head={['보호자', '관계', '연락처', '담당 직원']}
-          rows={[[r.guardian?.name ?? '—', r.guardian?.relation ?? '—', r.guardian?.phone ?? '—', state.staff.find((s) => s.id === r.staffId)?.name ?? r.staffId]]}
-        />
-      </PrintSection>
-      <PrintSection title="입소계약(표준약관) 요약">
-        <PrintTable
-          head={['계약번호', '계약기간', '급여종류', '본인부담률', '비급여', '수급자 서명', '보호자 서명']}
+          head={['계약번호', '계약기간', '급여종류', '일일수가', '본인부담률', '비급여']}
           rows={[
             [
               contract?.no ?? '미작성',
               contract ? `${contract.from} ~ ${contract.to}` : '—',
               contract?.serviceType ?? '—',
+              contract?.dailyFee ? `${Number(contract.dailyFee).toLocaleString('ko-KR')}원` : '—',
               contract ? `${contract.copayRate}%` : '—',
               contract?.extraFee && contract.extraFee !== '0' ? `${Number(contract.extraFee).toLocaleString('ko-KR')}원` : '없음',
-              contract ? (contract.residentSigned ? '완료' : '대기') : '—',
-              contract ? (contract.guardianSigned ? '완료' : '대기') : '—',
             ],
           ]}
         />
+        <div className="mt-1">
+          <PrintTable
+            head={['제공일정', '납부일', '납부방법', '수급자 서명', '보호자 서명']}
+            rows={[
+              [
+                contract ? `주 ${contract.scheduleDays}일 · ${contract.scheduleTimes}` : '—',
+                contract?.payDay ? `매월 ${contract.payDay}일` : '—',
+                contract?.payMethod ?? '—',
+                contract ? (contract.residentSigned ? '서명 완료' : '미서명') : '—',
+                contract ? (contract.guardianSigned ? '서명 완료' : '미서명') : '—',
+              ],
+            ]}
+          />
+        </div>
+        {contract?.special ? <p className="mt-1 whitespace-pre-wrap">특약: {contract.special}</p> : null}
       </PrintSection>
-    </PrintPage>
-  )
-
-  const contractDoc = (
-    <PrintPage title="표준약관 · 입소시 제공문서 · 동의서" sub={head} sign={false}>
-      <PrintSection title="제공문서 확인">
-        <PrintTable
-          head={['구분', '문서', '제공 상태', '확인']}
-          rows={(r.docs ?? []).map((d) => ['입소시 제공문서', d.label, d.state, d.state === '제공' ? '제공 완료' : '미비'])}
-        />
-      </PrintSection>
-      <PrintSection title="동의 · 서명">
-        <PrintTable
-          head={['문서', '서명자', '서명 상태', '일자']}
-          rows={[
-            ['장기요양급여 이용계약서(표준약관)', `${r.name}`, contract?.residentSigned ? '서명 완료' : '미서명', contract?.date ?? '—'],
-            ['장기요양급여 이용계약서(표준약관)', `${r.guardian?.name ?? '보호자'}(${r.guardian?.relation ?? '—'})`, contract?.guardianSigned ? '서명 완료' : '미서명', contract?.date ?? '—'],
-            ['개인정보 수집·이용 동의서', `${r.guardian?.name ?? '보호자'}`, (r.docs ?? []).find((d) => d.key === 'privacy')?.state === '제공' ? '동의 완료' : '확인 필요', r.admitDate],
-          ]}
-        />
-      </PrintSection>
-      <p className="mt-2 text-[9.5px] leading-relaxed text-neutral-600">
-        ※ 서명 원본은 10-12 전자서명·보호자 서명에 보관되어 있으며, 이 장은 편철 확인용 요약입니다.
+      <PrintConsentBlock rid={r.id} doc="contract" />
+      <p className="mt-1 text-[9px] leading-relaxed text-neutral-600">
+        ※ 위 계약 내용을 설명받고 이에 동의하며, 서명 원본은 10-12 전자서명·보호자 서명에 보관되어 있습니다.
       </p>
     </PrintPage>
   )
 
+  /* 1-1-2 표준장기요양이용계획서·인정서 */
+  const certDoc = (
+    <PrintPage title="표준장기요양이용계획서 · 인정서" sub={`1-1-2 · ${head}`} sign={false}>
+      <PrintSection title="장기요양인정서">
+        <PrintTable
+          head={['인정번호', '인정등급', '인정기간', '인정일', '신청 구분']}
+          rows={[[r.certNo, r.grade, `${r.certFrom} ~ ${r.certTo}`, r.certFrom, '시설급여(노인요양시설)']]}
+        />
+      </PrintSection>
+      <PrintSection title="표준장기요양이용계획서">
+        <PrintTable
+          head={['급여종류', '일일수가', '월 급여일수', '본인부담률', '비급여(월)']}
+          rows={[
+            [
+              contract?.serviceType ?? '시설급여',
+              contract?.dailyFee ? `${Number(contract.dailyFee).toLocaleString('ko-KR')}원` : '—',
+              contract?.daysPerMonth ? `${contract.daysPerMonth}일` : '—',
+              contract ? `${contract.copayRate}%` : '—',
+              contract?.extraFee && contract.extraFee !== '0' ? `${Number(contract.extraFee).toLocaleString('ko-KR')}원` : '없음',
+            ],
+          ]}
+        />
+        <div className="mt-1">
+          <PrintTable
+            head={['제공일정', '제공 시간대', '특이사항', '공단 통보일']}
+            rows={[
+              [
+                contract ? `주 ${contract.scheduleDays}일` : '—',
+                contract?.scheduleTimes ?? '—',
+                contract?.scheduleNote ?? '—',
+                plan?.noticeDate || '—',
+              ],
+            ]}
+          />
+        </div>
+      </PrintSection>
+      <PrintSection title="급여 이용 안내">
+        <PrintTable
+          head={['항목', '내용']}
+          rows={[
+            ['급여제공 원칙', '수급자의 욕구와 기능상태에 맞추어 급여제공계획에 따라 제공하며, 변경 시 보호자에게 알리고 동의를 받습니다.'],
+            ['본인부담금', contract ? `급여비용의 ${contract.copayRate}% (매월 ${contract.payDay}일 납부, ${contract.payMethod})` : '—'],
+            ['상담·불만', '기관 담당자 및 보호자 상담(1-4 상담일지)을 통해 접수·처리합니다.'],
+          ]}
+        />
+      </PrintSection>
+    </PrintPage>
+  )
+
+  /* 1-1-3 각종 서약서 및 동의서 */
+  const pledgeDoc = (
+    <PrintPage title="각종 서약서 및 동의서" sub={`1-1-3 · ${head}`}>
+      <PrintSection title="입소 시 제공문서 수령 확인">
+        <PrintTable
+          head={['구분', '문서', '수령 상태', '확인']}
+          rows={(r.docs ?? []).map((d) => ['입소시 제공문서', d.label, d.state, d.state === '제공' ? `확인 ${r.admitDate}` : '미확인'])}
+        />
+      </PrintSection>
+      <PrintSection title="서약서 · 동의서 서명 확인">
+        <PrintTable
+          head={['문서', '서명자', '서명 상태', '일자']}
+          rows={[
+            ['표준약관(이용계약서) 동의', r.name, contract?.residentSigned ? '서명 완료' : '미서명', contract?.date ?? '—'],
+            ['개인정보 수집·이용 동의서', `${r.guardian?.name ?? '보호자'}(${r.guardian?.relation ?? '—'})`, (r.docs ?? []).find((d) => d.key === 'privacy')?.state === '제공' ? '동의 완료' : '확인 필요', r.admitDate],
+            ['응급연락·신체제한 안내', `${r.guardian?.name ?? '보호자'}`, (r.docs ?? []).find((d) => d.key === 'emergency')?.state === '제공' ? '수령 확인' : '확인 필요', r.admitDate],
+            ['급여제공 안내문', `${r.guardian?.name ?? '보호자'}`, (r.docs ?? []).find((d) => d.key === 'guide')?.state === '제공' ? '수령 확인' : '확인 필요', r.admitDate],
+          ]}
+        />
+      </PrintSection>
+      <PrintConsentBlock rid={r.id} doc="pledges" />
+      <p className="mt-1 text-[9px] leading-relaxed text-neutral-600">※ 서명 원본은 10-12 전자서명·보호자 서명에 보관되어 있으며, 이 장은 편철 확인용 요약입니다.</p>
+    </PrintPage>
+  )
+
+  /* 1-1-4 종합적 욕구사정 */
   const assessDoc = (
-    <PrintPage title="기초평가 기록 확인서" sub={`${head} · 최근 평가 ${assess?.date ?? '없음'}`} sign={false}>
+    <PrintPage title="종합적 욕구사정" sub={`1-1-4 · ${head} · 최근 평가 ${assess?.date ?? '없음'}`} sign={false}>
       {assess ? (
         <>
-          <PrintSection title="평가 개요">
+          <PrintSection title="기초평가 개요">
             <PrintTable
               head={['평가연도', '평가일', '구분', '작성자', '낙상(허헌식)', '욕창(Braden)', '인지(CIST)']}
               rows={[
@@ -955,14 +1529,15 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
     </PrintPage>
   )
 
+  /* 1-1-5 급여제공계획 및 변경내역 */
   const planDoc = (
-    <PrintPage title="급여제공계획서 확인" sub={`${head} · ${plan ? `${plan.from} ~ ${plan.to}` : '미작성'}`} wide sign={false}>
+    <PrintPage title="장기요양급여 제공계획 및 변경내역" sub={`1-1-5 · ${head} · ${plan ? `${plan.from} ~ ${plan.to}` : '미작성'}`} wide>
       {plan ? (
         <>
           <PrintSection title="계획 개요">
             <PrintTable
-              head={['작성일', '적용기간', '변경사유', '총괄확인자', '보호자 동의', '동의일']}
-              rows={[[plan.date, `${plan.from} ~ ${plan.to}`, plan.changeReason || '해당 없음', plan.supervisor, `${plan.agreeBy || '—'}(${plan.agreeRel || '—'})`, plan.agreeDate || '미확인']]}
+              head={['작성일', '적용기간', '변경사유', '총괄확인자', '공단 통보일', '변경 건수']}
+              rows={[[plan.date, `${plan.from} ~ ${plan.to}`, plan.changeReason || '해당 없음', plan.supervisor, plan.noticeDate || '—', `${(plan.changes ?? []).length}건`]]}
             />
           </PrintSection>
           <PrintSection title="목표 · 종합의견">
@@ -976,6 +1551,15 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
               rows={(plan.items ?? []).map((i) => [i.area, i.group, i.need, i.detail, i.cycle, i.count, i.minutes])}
             />
           </PrintSection>
+          {(plan.changes ?? []).length ? (
+            <PrintSection title="급여제공 변경내역">
+              <PrintTable
+                head={['변경일', '사유', '항목', '이전', '이후', '작성자']}
+                rows={(plan.changes ?? []).map((c) => [c.date, c.reason, c.target, c.before, c.after, c.author])}
+              />
+            </PrintSection>
+          ) : null}
+          <PrintConsentBlock rid={r.id} doc="plan" />
         </>
       ) : (
         <p className="text-[11px]">급여제공계획서가 없습니다.</p>
@@ -983,8 +1567,9 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
     </PrintPage>
   )
 
+  /* 1-1-6 급여제공 결과평가 */
   const resultDoc = (
-    <PrintPage title="급여제공결과평가 확인서" sub={`${head} · ${result ? `${result.from} ~ ${result.to}` : '미작성'}`} wide sign={false}>
+    <PrintPage title="급여제공 결과평가" sub={`1-1-6 · ${head} · ${result ? `${result.from} ~ ${result.to}` : '미작성'}`} wide>
       {result ? (
         <>
           <PrintSection title="평가 개요">
@@ -1015,7 +1600,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
   )
 
   const counselDoc = (
-    <PrintPage title="상담일지 · 면담일지 목록" sub={`${head} · ${counsel.length}건`} sign={false}>
+    <PrintPage title="상담일지 · 면담일지 목록" sub={`부록 1-4 · ${head} · ${counsel.length}건`} sign={false}>
       <PrintTable
         head={['일자', '시간', '구분', '대상', '방법', '상담내용', '조치내용', '급여반영']}
         widths={['10%', '9%', '8%', '8%', '8%', '29%', '22%', '6%']}
@@ -1036,7 +1621,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
   )
 
   const outingDoc = (
-    <PrintPage title="외출 · 외박 · 병원 입퇴원 대장" sub={`${head} · ${outings.length}건`} sign={false}>
+    <PrintPage title="외출 · 외박 · 병원 입퇴원 대장" sub={`부록 1-5 · ${head} · ${outings.length}건`} sign={false}>
       <PrintTable
         head={['구분', '외출일', '출발', '복귀일', '복귀', '목적', '장소·병원', '보호자 동의']}
         widths={['11%', '11%', '8%', '11%', '8%', '22%', '16%', '13%']}
@@ -1056,7 +1641,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
   )
 
   const letterDoc = (
-    <PrintPage title="가정통신문 발송 · 개별 안내 확인" sub={`${head} · 발송 ${letters.filter((l) => l.sentAt).length}건`} sign={false}>
+    <PrintPage title="가정통신문 발송 · 개별 안내 확인" sub={`부록 1-6 · ${head} · 발송 ${letters.filter((l) => l.sentAt).length}건`} sign={false}>
       <PrintTable
         head={['발송월', '제목', '발송일시', '채널', '수신 확인', '개별 안내']}
         widths={['10%', '34%', '16%', '14%', '12%', '14%']}
@@ -1077,7 +1662,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
   )
 
   const annualDoc = (
-    <PrintPage title="수급자 연간 현황 (건강검진 · 예방접종 · 인권교육)" sub={`${head} · ${year}년`} sign={false}>
+    <PrintPage title="수급자 연간 현황 (건강검진 · 예방접종 · 인권교육)" sub={`부록 1-7 · ${head} · ${year}년`} sign={false}>
       <PrintTable
         head={['건강검진일', '검진기관', '결과', '독감접종', '폐렴접종', '코로나19', '인권교육일', '교육방법']}
         rows={[
@@ -1113,16 +1698,17 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
   )
 
   return [
-    { name: '표지·목차', node: cover, hint: '수급자 인적사항과 편철 목차·완비율이 담긴 표지입니다.' },
-    { name: '기본정보·입소계약', node: basic, hint: '1-1 수급자 정보관리·표준약관 탭의 저장 내용을 옮긴 확인서입니다.' },
-    { name: '표준약관·동의서', node: contractDoc, hint: '제공문서 상태와 수급자·보호자 서명 상태를 확인합니다.' },
-    { name: '기초평가', node: assessDoc, hint: '1-3 기초평가의 최근 회차 점수와 욕구사정 영역별 판단입니다.' },
-    { name: '급여제공계획', node: planDoc, hint: '1-3-1 급여제공계획서의 필요영역·목표·보호자 동의입니다.' },
-    { name: '급여제공결과평가', node: resultDoc, hint: '1-3-2 반기 결과평가의 항목별 판정과 총평입니다.' },
-    { name: '상담일지', node: counselDoc, hint: '1-4 상담일지 최근 20건입니다.' },
-    { name: '외출·외박 대장', node: outingDoc, hint: '1-5 외출·외박·병원 입퇴원 기록입니다.' },
-    { name: '가정통신문', node: letterDoc, hint: '1-6 발송 이력과 이 어르신 개별 안내 문구입니다.' },
-    { name: '연간 현황', node: annualDoc, hint: '1-7 건강검진·예방접종·인권교육 현황입니다.' },
+    { name: '표지·목차', node: cover, hint: '수급자 인적사항과 6단계 편철 목차·완비율이 담긴 표지입니다.' },
+    { name: '1-1-1 입소 계약서', node: contractDoc, hint: '표준약관 요약과 수급자·보호자 서명, 보호자 동의란입니다.' },
+    { name: '1-1-2 이용계획서·인정서', node: certDoc, hint: '인정서(등급·기간)와 표준장기요양이용계획서 요약입니다.' },
+    { name: '1-1-3 서약서·동의서', node: pledgeDoc, hint: '제공문서 수령과 서약·동의서 서명 상태, 보호자 동의란입니다.' },
+    { name: '1-1-4 종합적 욕구사정', node: assessDoc, hint: '기초평가 점수와 욕구사정 영역별 판단입니다.' },
+    { name: '1-1-5 급여제공계획', node: planDoc, hint: '필요영역별 제공계획·변경내역과 보호자 동의란입니다.' },
+    { name: '1-1-6 급여제공결과평가', node: resultDoc, hint: '항목별 판정과 총평·계획 반영 확인입니다.' },
+    { name: '부록 · 상담일지', node: counselDoc, hint: '1-4 상담일지 최근 20건입니다.' },
+    { name: '부록 · 외출·외박', node: outingDoc, hint: '1-5 외출·외박·병원 입퇴원 기록입니다.' },
+    { name: '부록 · 가정통신문', node: letterDoc, hint: '1-6 발송 이력과 개별 안내 문구입니다.' },
+    { name: '부록 · 연간 현황', node: annualDoc, hint: '1-7 건강검진·예방접종·인권교육 현황입니다.' },
     { name: '제공 현황', node: supplyDoc, hint: '2-1·3-1·4-1·5-1 이번 달 제공 기록 요약입니다.' },
   ]
 }

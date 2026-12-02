@@ -59,6 +59,14 @@ const Prog58 = () => <ProgramOpsPage screen="m-5-8" />
 const Prog59 = () => <ProgramOpsPage screen="m-5-9" />
 const Prog510 = () => <ProgramOpsPage screen="m-5-10" />
 
+/* 1-1 개인 편철(정보관리)의 6단계 하부 메뉴 — 그 단계만 따로 연다 */
+const Binder1 = () => <BinderPage part="contract" />
+const Binder2 = () => <BinderPage part="cert" />
+const Binder3 = () => <BinderPage part="pledges" />
+const Binder4 = () => <BinderPage part="assess" />
+const Binder5 = () => <BinderPage part="plan" />
+const Binder6 = () => <BinderPage part="result" />
+
 const Bill71 = () => <BillingPage screen="m-7-1" />
 const Bill72 = () => <BillingPage screen="m-7-2" />
 const Bill721 = () => <BillingPage screen="m-7-2-1" />
@@ -80,6 +88,12 @@ const Pay116 = () => <PayrollPage screen="m-11-6" />
 export const PAGES: Record<ScreenKey, ComponentType> = {
   home: HomePage,
   binder: BinderPage,
+  'binder-1': Binder1,
+  'binder-2': Binder2,
+  'binder-3': Binder3,
+  'binder-4': Binder4,
+  'binder-5': Binder5,
+  'binder-6': Binder6,
   basic: BasicPage,
   'm-1-2': AssessSummaryPage,
   assess: AssessPage,

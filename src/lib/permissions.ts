@@ -92,8 +92,8 @@ export interface DocDef {
 
 /** 권한을 나눠 관리하는 서류(화면) 목록 — 8-11 권한 설정의 행 */
 export const DOCS: DocDef[] = [
-  { key: 'binder', no: '1-0', label: '수급자 개인 편철', group: '수급자' },
-  { key: 'basic', no: '1-1', label: '수급자 정보·계약서', group: '수급자' },
+  { key: 'binder', no: '1-1', label: '수급자 개인 편철(정보관리)', group: '수급자' },
+  { key: 'basic', no: '1-1', label: '수급자 기본정보·계약(편철)', group: '수급자' },
   { key: 'm-1-2', no: '1-3', label: '기초평가 전체 현황', group: '수급자' },
   { key: 'assess', no: '1-3', label: '기초평가·욕구사정', group: '수급자' },
   { key: 'plan', no: '1-3-1', label: '급여제공계획', group: '수급자' },

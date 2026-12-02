@@ -10,6 +10,8 @@ export interface NavItem {
   resident: boolean
   /** 좌측 메뉴에는 감추고 화면·탭으로만 여는 항목(통합된 하위 화면) */
   hidden?: boolean
+  /** 당장 쓰지 않아 대분류 맨 아래 '보류 · 보관 서식'으로 내려 둔 항목(삭제 아님) */
+  held?: boolean
   /** 일하는 순서 — ① 계획·설정 → ② 실행·기록 → ③ 결과·리포트 → ④ 서명·마무리
    *  'aux'는 핵심 흐름 밖의 부수·전환 관리(대기 수급자·입퇴소) — 맨 아래에 둔다. */
   section?: 'plan' | 'run' | 'report' | 'sign' | 'aux'
@@ -20,15 +22,17 @@ export interface NavGroup {
   label: string
   full: string
   items: NavItem[]
+  /** 단계 머리줄(계획·실행·결과)을 보일지 — 순서대로 쭉 이어지는 대분류는 끈다 */
+  stages?: boolean
 }
 
-/** 단계 이름 — 사이드바에 ① 계획 … 처럼 머리줄로 보인다 */
+/** 단계 이름 — 사이드바 머리줄. 길게 늘어놓지 않고 세 단어로만 */
 export const SECTION_LABEL: Record<'plan' | 'run' | 'report' | 'sign' | 'aux', string> = {
-  plan: '① 계획 · 설정',
-  run: '② 실행 · 기록',
-  report: '③ 결과 · 리포트',
-  sign: '④ 서명 · 마무리',
-  aux: '부수 · 전환 관리',
+  plan: '계획',
+  run: '실행',
+  report: '결과',
+  sign: '서명',
+  aux: '기타',
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -44,27 +48,37 @@ export const NAV: NavGroup[] = [
     id: '1',
     label: '1.수급자관리',
     full: '수급자관리',
+    /* 1-0과 1-1을 하나로 합친 개인 편철(정보관리) 중심 — 순서대로 쭉 이어지므로 단계 머리줄을 두지 않는다 */
+    stages: false,
     items: [
-      /* ① 계획·기초 — 핵심 흐름: 개인 편철 → 수급자 정보 → 기초평가 → 급여제공계획 */
-      { key: 'binder', no: '1-0', label: '수급자 개인 편철', desc: '어르신 1인 서류철 — 편철 목차·완비율·일괄 출력', resident: true, section: 'plan' },
-      { key: 'basic', no: '1-1', label: '수급자 정보관리', desc: '인정등급·인정번호·주요질환·보호자·제공문서', resident: true, section: 'plan' },
-      { key: 'assess', no: '1-3', label: '기초평가 관리', desc: '낙상·욕창·인지·욕구사정 11영역 + [전체 현황] 탭', resident: true, section: 'plan' },
-      { key: 'plan', no: '1-3-1', label: '급여제공계획(동의 서명)', desc: '필요영역·세부목표·제공내용·주기 수립 + 보호자 동의', resident: true, section: 'plan' },
-      /* ② 실행·기록 — 상담 → 외출 → 가정통신문 → 연간 현황 */
-      { key: 'counsel', no: '1-4', label: '상담일지/면담일지', desc: '상담구분·상담내용·조치내용·급여제공반영', resident: true, section: 'run' },
-      { key: 'm-1-5', no: '1-5', label: '외출, 외박 관리', desc: '외출·외박·병원 입퇴원 기록', resident: true, section: 'run' },
-      { key: 'm-1-6', no: '1-6', label: '가정통신문', desc: '월별 가정통신문 작성·발송', resident: false, section: 'run' },
+      /* 통합 메뉴 — 개인 편철 + 수급자 정보관리(기본정보·계약) */
+      { key: 'binder', no: '1-1', label: '수급자 개인 편철(정보관리)', desc: '어르신 1인 서류철 — 기본정보·계약 + 6단계 편철·보호자 동의·일괄 출력', resident: true, section: 'plan' },
+      /* 1-1 하부 구조 — 사용자가 정한 6단계 순서 그대로. 좌측 메뉴에서 한 칸 들여쓰기로 보인다. */
+      { key: 'binder-1', no: '1-1-1', label: '입소 계약서', desc: '입소 계약·표준약관 확인 + 보호자 동의란', resident: true, section: 'plan' },
+      { key: 'binder-2', no: '1-1-2', label: '표준장기요양이용계획서·인정서', desc: '인정서·표준 이용계획서(급여종류·수가·일정)', resident: true, section: 'plan' },
+      { key: 'binder-3', no: '1-1-3', label: '각종 서약서 및 동의서', desc: '제공문서·서약·개인정보 동의 + 보호자 동의란', resident: true, section: 'plan' },
+      { key: 'binder-4', no: '1-1-4', label: '종합적 욕구사정', desc: '낙상·욕창·인지·욕구사정 11영역 기초평가 연동', resident: true, section: 'plan' },
+      { key: 'binder-5', no: '1-1-5', label: '장기요양급여 제공계획 및 변경내역', desc: '급여제공계획·변경내역 + 보호자 동의란', resident: true, section: 'plan' },
+      { key: 'binder-6', no: '1-1-6', label: '급여제공 결과평가', desc: '반기 결과평가·계획 반영 확인', resident: true, section: 'plan' },
+      /* 수급자 정보관리 화면은 편철의 '기본정보' 영역으로 흡수 — 키(basic)와 go('basic')는 그대로 살린다 */
+      { key: 'basic', no: '1-1', label: '수급자 기본정보·계약(1-1 편철)', desc: '편철 상단 [기본정보 수정]으로 여는 인적사항·표준약관·제공문서 편집', resident: true, section: 'plan', hidden: true },
+      /* 이어서 — 지금도 쓰는 항목 */
       { key: 'm-1-7', no: '1-7', label: '수급자 연간 현황(건강검진·예방접종·인권)', desc: '건강검진·예방접종·노인인권 교육 연간 현황', resident: false, section: 'run' },
-      /* ③ 결과·리포트 — 결과평가 → 현황·외출·월별·호전·연계 리포트 */
-      { key: 'result', no: '1-3-2', label: '급여제공결과평가', desc: '반기 1회 항목별 평가·체크사항·계획 반영', resident: true, section: 'report' },
-      { key: 'm-1-8', no: '1-8', label: '수급자 현황 리포트', desc: '현원·등급·성별·연령 집계', resident: false, section: 'report' },
-      { key: 'm-1-9', no: '1-9', label: '수급자 외출, 외박 리포트', desc: '외출·외박 리스트 출력', resident: false, section: 'report' },
-      { key: 'm-1-10', no: '1-10', label: '수급자 월별 통계 리포트', desc: '월별 입·퇴소·현원 통계', resident: false, section: 'report' },
       { key: 'm-1-11', no: '1-11', label: '수급자 호전현황(관절, 욕창)', desc: '관절·욕창 호전 추이', resident: true, section: 'report' },
       { key: 'm-1-12', no: '1-12', label: '연계기록지 제공(발송) 리포트', desc: '연계기록지 제공·발송 내역', resident: false, section: 'report' },
-      /* 부수·전환 관리 — 핵심 흐름 밖이라 맨 아래. 대기 → 입소 확정, 퇴소·계약종료 */
-      { key: 'm-1-1-1', no: '1-1-1', label: '대기 수급자 관리', desc: '입소 대기자 등록·입소 확정 전환', resident: false, section: 'aux' },
+      { key: 'm-1-1-1', no: '1-2', label: '대기 수급자 관리', desc: '입소 대기자 등록·입소 확정 전환', resident: false, section: 'aux' },
       { key: 'admit', no: '1-13', label: '입·퇴소 및 계약종료 관리', desc: '입소·퇴소·계약갱신·계약종료 처리와 정산·물품 반환 확인', resident: true, section: 'aux' },
+      /* 1-3 기초평가·계획·결과평가는 편철 1-1-4·1-1-5·1-1-6의 원본 서식으로 그대로 쓴다(화면 키 유지) */
+      { key: 'assess', no: '1-3', label: '기초평가 관리', desc: '낙상·욕창·인지·욕구사정 11영역 + [전체 현황] 탭', resident: true, section: 'plan' },
+      { key: 'plan', no: '1-3-1', label: '급여제공계획(동의 서명)', desc: '필요영역·세부목표·제공내용·주기 수립 + 보호자 동의', resident: true, section: 'plan' },
+      { key: 'result', no: '1-3-2', label: '급여제공결과평가', desc: '반기 1회 항목별 평가·체크사항·계획 반영', resident: true, section: 'report' },
+      /* 보류 · 보관 서식 — 당장 안 쓰지만 지우지 않고 나중에 다시 올릴 수 있게 맨 아래 접어 둔다 */
+      { key: 'm-1-5', no: '1-5', label: '외출, 외박 관리', desc: '외출·외박·병원 입퇴원 기록', resident: true, section: 'run', held: true },
+      { key: 'm-1-6', no: '1-6', label: '가정통신문', desc: '월별 가정통신문 작성·발송', resident: false, section: 'run', held: true },
+      { key: 'counsel', no: '1-4', label: '상담일지/면담일지', desc: '상담구분·상담내용·조치내용·급여제공반영', resident: true, section: 'run', held: true },
+      { key: 'm-1-8', no: '1-8', label: '수급자 현황 리포트', desc: '현원·등급·성별·연령 집계', resident: false, section: 'report', held: true },
+      { key: 'm-1-9', no: '1-9', label: '수급자 외출, 외박 리포트', desc: '외출·외박 리스트 출력', resident: false, section: 'report', held: true },
+      { key: 'm-1-10', no: '1-10', label: '수급자 월별 통계 리포트', desc: '월별 입·퇴소·현원 통계', resident: false, section: 'report', held: true },
       /* 1-2 전체 기초평가 현황은 1-3의 [전체 현황] 탭으로 합쳤다(키는 유지) */
       { key: 'm-1-2', no: '1-3', label: '전체 기초평가 현황', desc: '1-3 기초평가 관리 [전체 현황] 탭', resident: false, hidden: true },
     ],

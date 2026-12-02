@@ -124,6 +124,40 @@ export interface JoinRequest {
 
 export type SignDocType = 'contract' | 'plan' | 'result' | 'etc'
 
+/* ───────── 1-0 개인 편철 — 보호자 동의란 ───────── */
+
+/** 편철 6단계 가운데 보호자 동의가 필요한 서류 — 1-0-1 계약서 · 1-0-3 서약·동의서 · 1-0-5 급여제공계획 */
+export type ConsentDoc = 'contract' | 'pledges' | 'plan'
+
+/** 보호자 동의 상태 */
+export type ConsentState = '동의 완료' | '서명 대기' | '미동의'
+
+/** 동의를 받은 방법 — 직접 서명 / 모바일 전자서명 링크 / 유선 확인 */
+export type ConsentMethod = '직접 서명' | '모바일 전자서명' | '유선 확인'
+
+/** 보호자 동의란 1건 — 서류·수급자마다 따로 남긴다 */
+export interface GuardianConsent {
+  /** `${rid}|${doc}` */
+  key: string
+  rid: string
+  doc: ConsentDoc
+  /** 보호자 성명·관계·연락처 */
+  name: string
+  relation: string
+  phone: string
+  state: ConsentState
+  method: ConsentMethod
+  /** 동의(확인) 일시 — YYYY-MM-DD */
+  date: string
+  note: string
+  /** 마지막으로 처리한 직원 */
+  by: string
+  /** 마지막 처리 시각(ISO) */
+  at: string
+  /** 처리 이력 — 누가 언제 무엇을 했는지 */
+  log: { at: string; action: string; by: string }[]
+}
+
 /** 서명 1건의 증빙 백데이터 — 서명 이미지와 서명 환경을 함께 보관한다. */
 export interface SignatureEvidence {
   /** 'staff:직3' · 'guardian:어1:contract' 처럼 서명 주체와 문서를 식별 */
@@ -1387,6 +1421,8 @@ export interface AppState {
   docSigns: Record<string, DocSign>
   /** 보호자 서명 요청·회수 이력 */
   signRequests: SignRequest[]
+  /** 1-0 개인 편철 — 보호자 동의란(`${rid}|${doc}`) */
+  guardianConsents?: Record<string, GuardianConsent>
   /** 현재 로그인 직원 — 휴대폰 번호로 로그인한 시각(at)과 번호 */
   session: { userId: string; at?: string; phone?: string }
   /** 대표님이 발급한 직원 초대 코드 */

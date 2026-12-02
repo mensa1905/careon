@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { NAV, navOf, ALL_ITEMS, SECTION_LABEL } from '../data/catalog'
+import { NAV, navOf, ALL_ITEMS, SECTION_LABEL, type NavGroup } from '../data/catalog'
 import { useStore } from '../lib/store'
 import { computeEvalStatus, summarize, activeEvalItems } from '../lib/evalStatus'
 import { cn } from '../lib/cn'
@@ -24,6 +24,7 @@ export function Sidebar({
   const current = isHome ? null : navOf(screen)
   const [openIds, setOpenIds] = useState<string[]>(current ? [current.group.id] : [])
   const [q, setQ] = useState('')
+  const [heldOpen, setHeldOpen] = useState<string[]>([])
   const [helpOpen, setHelpOpen] = useState(false)
   const navRef = useRef<HTMLElement | null>(null)
   const org = activeOrgOf(state)
@@ -68,6 +69,8 @@ export function Sidebar({
   const searching = query.length > 0
   const toggle = (id: string) =>
     setOpenIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]))
+  const toggleHeld = (id: string) =>
+    setHeldOpen((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]))
 
   const select = (key: Parameters<typeof go>[0]) => {
     go(key)
@@ -78,7 +81,7 @@ export function Sidebar({
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
 
   return (
-    <aside className={cn('flex h-full w-[244px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
+    <aside className={cn('flex h-full w-[262px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
       <div className="px-2.5 pb-1 pt-2.5">
         <div className="mb-1.5 flex items-center gap-1.5 px-1.5">
           <span className="text-[12.5px] font-extrabold tracking-tight text-ink-900">케어온</span>
@@ -177,6 +180,73 @@ export function Sidebar({
         {groups.map((g) => {
           const expanded = searching || openIds.includes(g.id)
           const isCurrent = g.id === currentGroupId
+          /* 보류 · 보관 서식 — 당장 안 쓰는 항목은 맨 아래 접어 둔다(삭제 아님) */
+          const rows = searching ? g.items : g.items.filter((it) => !it.held)
+          const heldRows = searching ? [] : g.items.filter((it) => it.held)
+          const heldOn = heldOpen.includes(g.id) || (!!current && g.items.some((it) => it.held && it.key === screen))
+          const showStages = g.stages !== false && !searching
+
+          const rowOf = (it: NavGroup['items'][number], i: number) => {
+            const on = it.key === screen
+            const head = showStages && it.section && it.section !== rows[i - 1]?.section ? it.section : null
+            /* 3단 하부 메뉴(1-1-1 …)는 한 칸 밀고 세로 가이드선 + └ 로 상위 메뉴의 하부임을 눈으로 보이게 한다 */
+            const sub = it.no.split('-').length >= 3
+            const kids = g.items.filter((x) => x.no.startsWith(`${it.no}-`)).length
+            const btn = (
+              <button
+                data-active={on ? '1' : undefined}
+                onClick={() => select(it.key)}
+                title={`${it.no} ${it.label} — ${it.desc}`}
+                className={cn(
+                  'relative flex w-full items-center gap-1.5 rounded-lg py-[5.5px] pr-1.5 text-left transition',
+                  sub ? 'pl-1' : 'pl-2',
+                  it.key === 'evalPrep'
+                    ? on
+                      ? 'bg-manual-700 font-bold text-white'
+                      : 'bg-manual-50 font-semibold text-manual-800 hover:bg-manual-100'
+                    : on
+                      ? 'bg-brand-50 font-bold text-brand-700'
+                      : cn('text-ink-600 hover:bg-ink-50 hover:text-ink-900', kids > 0 && 'font-bold text-ink-800', it.held && 'text-ink-500'),
+                )}
+              >
+                {on ? (
+                  <span
+                    className={cn(
+                      'absolute top-[6px] bottom-[6px] w-[3px] rounded-full',
+                      sub ? '-left-[5px]' : '-left-[10px]',
+                      it.key === 'evalPrep' ? 'bg-manual-600' : 'bg-brand-500',
+                    )}
+                  />
+                ) : null}
+                {sub ? <span className="shrink-0 text-[10px] leading-none text-ink-300">└</span> : null}
+                <span
+                  className={cn(
+                    'num shrink-0 font-bold',
+                    sub ? 'w-[37px] text-[10px]' : 'w-[31px] text-[10.5px]',
+                    on ? (it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600') : it.key === 'evalPrep' ? 'text-manual-500' : 'text-ink-400',
+                  )}
+                >
+                  {it.no}
+                </span>
+                <span className={cn('min-w-0 flex-1 truncate', sub ? 'text-[11.5px]' : 'text-[12.5px]', on ? 'font-bold' : sub ? 'font-medium' : 'font-semibold')}>
+                  {it.label}
+                </span>
+                {on ? <Icon.check className={cn('h-3 w-3 shrink-0', it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600')} /> : null}
+              </button>
+            )
+            return (
+              <Fragment key={it.key}>
+                {head ? (
+                  <div className={cn('flex items-center gap-1.5 pb-[1px] pr-1', i === 0 ? 'pt-1' : 'pt-2')}>
+                    <span className="text-[9.5px] font-extrabold tracking-tight text-ink-400">{SECTION_LABEL[head]}</span>
+                    <span className="h-px min-w-0 flex-1 bg-ink-100" />
+                  </div>
+                ) : null}
+                {sub ? <div className="ml-3 border-l border-ink-200 pl-[3px]">{btn}</div> : btn}
+              </Fragment>
+            )
+          }
+
           return (
             <div key={g.id} className="mb-[3px]">
               <button
@@ -219,49 +289,23 @@ export function Sidebar({
 
               {expanded ? (
                 <div className="ml-[18px] mt-[1px] space-y-[1px] border-l border-ink-100 pl-[9px]">
-                  {g.items.map((it, i) => {
-                    const on = it.key === screen
-                    const head = it.section && it.section !== g.items[i - 1]?.section ? it.section : null
-                    return (
-                      <Fragment key={it.key}>
-                      {head ? (
-                        <div className={cn('flex items-center gap-1.5 pb-[1px] pr-1', i === 0 ? 'pt-1' : 'pt-2')}>
-                          <span className="text-[9.5px] font-extrabold tracking-tight text-ink-400">{SECTION_LABEL[head]}</span>
-                          <span className="h-px min-w-0 flex-1 bg-ink-100" />
-                        </div>
-                      ) : null}
+                  {rows.map((it, i) => rowOf(it, i))}
+
+                  {heldRows.length ? (
+                    <div className="mt-[3px] border-t border-dashed border-ink-200 pt-[3px]">
                       <button
-                        data-active={on ? '1' : undefined}
-                        onClick={() => select(it.key)}
-                        title={`${it.no} ${it.label} — ${it.desc}`}
-                        className={cn(
-                          'relative flex w-full items-center gap-1.5 rounded-lg py-[5.5px] pl-2 pr-1.5 text-left transition',
-                          it.key === 'evalPrep'
-                            ? on
-                              ? 'bg-manual-700 font-bold text-white'
-                              : 'bg-manual-50 font-semibold text-manual-800 hover:bg-manual-100'
-                            : on
-                              ? 'bg-brand-50 font-bold text-brand-700'
-                              : 'text-ink-600 hover:bg-ink-50 hover:text-ink-900',
-                        )}
+                        onClick={() => toggleHeld(g.id)}
+                        title="지금은 쓰지 않는 서식 — 지우지 않고 여기에 모아 둡니다"
+                        className="flex w-full items-center gap-1.5 rounded-lg px-2 py-[4px] text-left text-[10.5px] font-bold text-ink-400 transition hover:bg-ink-50 hover:text-ink-600"
                       >
-                        {on ? <span className={cn('absolute -left-[10px] top-[6px] bottom-[6px] w-[3px] rounded-full', it.key === 'evalPrep' ? 'bg-manual-600' : 'bg-brand-500')} /> : null}
-                        <span
-                          className={cn(
-                            'num w-[31px] shrink-0 text-[10.5px] font-bold',
-                            on ? (it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600') : it.key === 'evalPrep' ? 'text-manual-500' : 'text-ink-400',
-                          )}
-                        >
-                          {it.no}
-                        </span>
-                        <span className={cn('min-w-0 flex-1 truncate text-[12.5px]', on ? 'font-bold' : 'font-semibold')}>
-                          {it.label}
-                        </span>
-                        {on ? <Icon.check className={cn('h-3 w-3 shrink-0', it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600')} /> : null}
+                        <Icon.grid className="h-3 w-3" />
+                        보류 · 보관 서식
+                        <span className="num rounded bg-ink-100 px-1 text-[9.5px] font-bold text-ink-500">{heldRows.length}</span>
+                        <Icon.chevronDown className={cn('ml-auto h-3 w-3 transition-transform', heldOn ? 'rotate-0' : '-rotate-90')} />
                       </button>
-                      </Fragment>
-                    )
-                  })}
+                      {heldOn ? <div className="mt-[1px] space-y-[1px] opacity-90">{heldRows.map((it, i) => rowOf(it, i))}</div> : null}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
