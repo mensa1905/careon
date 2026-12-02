@@ -203,8 +203,7 @@ export function Sidebar({
                 onClick={() => select(it.key)}
                 title={`${it.no} ${it.label} — ${it.desc}`}
                 className={cn(
-                  'relative flex w-full gap-1.5 rounded-lg py-[5.5px] pr-1.5 text-left transition',
-                  sub ? 'items-start' : 'items-center',
+                  'relative flex w-full items-start gap-1.5 rounded-lg py-[5.5px] pr-1.5 text-left transition',
                   sub ? 'pl-1' : 'pl-2',
                   it.key === 'evalPrep'
                     ? on
@@ -236,8 +235,8 @@ export function Sidebar({
                 </span>
                 <span
                   className={cn(
-                    'min-w-0 flex-1',
-                    sub ? 'whitespace-normal break-keep text-[11px] leading-[1.35]' : 'truncate text-[12.5px]',
+                    'min-w-0 flex-1 whitespace-normal break-keep leading-[1.35]',
+                    sub ? 'text-[11px]' : 'pt-[1px] text-[12.5px]',
                     on ? 'font-bold' : sub ? 'font-medium' : 'font-semibold',
                   )}
                 >
