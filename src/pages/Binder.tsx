@@ -1708,7 +1708,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
           head={['급여종류', '일일수가', '월 급여일수', '본인부담률', '비급여(월)']}
           rows={[
             [
-              contract?.serviceType ?? '시설급여',
+              state.certDocs?.[r.id]?.serviceType || contract?.serviceType || '시설급여',
               contract?.dailyFee ? `${Number(contract.dailyFee).toLocaleString('ko-KR')}원` : '—',
               contract?.daysPerMonth ? `${contract.daysPerMonth}일` : '—',
               contract ? `${contract.copayRate}%` : '—',
