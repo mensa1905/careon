@@ -6,18 +6,16 @@ export function DateWarn({
   date,
   admit,
   label = '작성일',
-  mustBefore,
   orderDate,
   orderLabel = '욕구사정',
 }: {
   date?: string
   admit?: string
   label?: string
-  mustBefore?: boolean
   orderDate?: string
   orderLabel?: string
 }) {
-  const c: DateCheck = dateVsAdmit(date ?? '', admit ?? '', { mustBefore, label })
+  const c: DateCheck = dateVsAdmit(date ?? '', admit ?? '', { label })
   const orderBad = c.level !== 'warn' && !!date && !!orderDate && date > orderDate
   if (c.level !== 'warn' && !orderBad) return null
   return (
@@ -33,8 +31,8 @@ export function DateWarn({
 }
 
 /** 인쇄물에 붙는 한 줄 경고 */
-export function PrintDateWarn({ date, admit, label = '작성일', mustBefore }: { date?: string; admit?: string; label?: string; mustBefore?: boolean }) {
-  const c = dateVsAdmit(date ?? '', admit ?? '', { mustBefore, label })
+export function PrintDateWarn({ date, admit, label = '작성일' }: { date?: string; admit?: string; label?: string }) {
+  const c = dateVsAdmit(date ?? '', admit ?? '', { label })
   if (c.level !== 'warn') return null
   return <div className="mt-1 border border-danger-400 px-1.5 py-0.5 text-[8.5px] font-bold text-danger-700">⚠ {c.message}</div>
 }

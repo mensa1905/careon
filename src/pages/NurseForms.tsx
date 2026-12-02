@@ -8,7 +8,7 @@ import { PrintPage, PrintTable } from '../components/PrintDocs'
 import { cn } from '../lib/cn'
 import { docAction } from '../lib/permissions'
 import { todayISO } from '../lib/date'
-import { assessDateOf, useAdmitDateDefault } from '../lib/admitCheck'
+import { admitDefaultDate, assessDateOf, useAdmitDateDefault } from '../lib/admitCheck'
 import { DateWarn, PrintDateWarn } from '../components/DateWarn'
 import type { MenuRecord, NurseFile } from '../lib/types'
 import {
@@ -276,7 +276,7 @@ export function ContagionPage() {
             ['작성자', values.author ?? '-'],
           ]}
         />
-        <PrintDateWarn date={values.date} admit={r.admitDate} label="검진일" mustBefore />
+        <PrintDateWarn date={values.date} admit={r.admitDate} label="검진일" />
         <div className="mt-2 text-[9px] text-neutral-500">첨부: {state.nurseFiles?.[`${r.id}|checkup`]?.name ?? '건강진단서 스캔본 없음'}</div>
       </PrintPage>,
     )
@@ -315,8 +315,8 @@ export function ContagionPage() {
               <label className="grid gap-1">
                 <span className="text-[11px] font-bold text-ink-500">검진일 <span className="font-normal text-ink-400">(입소일 이전)</span></span>
                 <Inp type="date" value={values.date ?? ''} onChange={(v) => set('date', v)} />
-                <DateWarn date={values.date} admit={r.admitDate} label="검진일" mustBefore />
-                {r.admitDate ? <span className="text-[10.5px] text-ink-400">입소일 {r.admitDate} — 기본값은 입소일로 채웁니다.</span> : null}
+                <DateWarn date={values.date} admit={r.admitDate} label="검진일" />
+                {r.admitDate ? <span className="text-[10.5px] text-ink-400">입소일 {r.admitDate} — 입소일 이전(당일 포함)이면 정상이고, 이후면 경고가 뜽니다. 기본값은 입소일입니다.</span> : null}
               </label>
               <label className="grid gap-1">
                 <span className="text-[11px] font-bold text-ink-500">검진기관</span>
@@ -426,7 +426,7 @@ export function MedDocsPage() {
   const blank = (): MedDocRow => ({
     id: `md-${r.id}-${Date.now()}`,
     kind: MED_DOC_KINDS[0],
-    date: todayISO(),
+    date: admitDefaultDate(r),
     hospital: '',
     memo: '',
     fileKey: `meddoc|${Date.now()}`,
@@ -438,7 +438,7 @@ export function MedDocsPage() {
       <PageHead
         no="3-3"
         title="진단서, 혈액검사 결과서 등 각종 의료서류"
-        desc="진단서·소견서·혈액검사 결과·영상검사 결과 등을 서류별로 올려 두고, 서류 정보(종류·발급일·발급기관)를 함께 남깁니다."
+        desc="진단서·소견서·건강검진표·혈액검사 결과 등을 서류별로 올려 두고, 서류 정보(종류·발급일·발급기관)를 함께 남깁니다. 발급일은 입소일 이전(당일 포함)이면 정상이고, 입소일 이후면 경고가 뜽니다."
         actions={
           <Btn variant="primary" disabled={!acc.canWrite} onClick={() => setOpen(blank())}>
             <Icon.plus className="h-4 w-4" /> 서류 등록
@@ -488,6 +488,7 @@ export function MedDocsPage() {
                 </div>
                 <div className="px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">
                   {d.memo || '메모 없음'}
+                  <DateWarn date={d.date} admit={r.admitDate} label="발급일" />
                   <div className="mt-1 text-[10.5px] text-ink-400">{file ? file.name : '첨부 파일 없음'}</div>
                 </div>
               </Card>
@@ -505,8 +506,10 @@ export function MedDocsPage() {
             </label>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">발급일</span>
+                <span className="text-[11px] font-bold text-ink-500">발급일 <span className="font-normal text-ink-400">(입소일 이전)</span></span>
                 <Inp type="date" value={open.date} onChange={(v) => setOpen({ ...open, date: v })} />
+                <DateWarn date={open.date} admit={r.admitDate} label="발급일" />
+                {r.admitDate ? <span className="text-[10.5px] text-ink-400">입소일 {r.admitDate} — 입소일 이전(당일 포함)이면 정상입니다.</span> : null}
               </label>
               <label className="grid gap-1">
                 <span className="text-[11px] font-bold text-ink-500">발급기관</span>
