@@ -476,8 +476,9 @@ export function NursePage() {
                     />
                   </Field>
                 </FormGate>
-                <div className="rounded-[10px] border border-ink-200 bg-ink-50/60 px-2 py-2.5">
-                  <p className="mb-1.5 text-[10.5px] font-bold leading-tight text-ink-500">담당자 서명 날인</p>
+                <div className="rounded-[10px] border border-ink-200 bg-ink-50/60 px-2.5 py-2.5">
+                  <p className="text-[11px] font-bold leading-tight text-ink-700">담당자 서명 날인</p>
+                  <p className="mb-2 mt-0.5 text-[10px] leading-snug text-ink-400">8-1에 등록한 서명으로 한 번에 날인되고, 서명 일시·직책·기기가 함께 남습니다.</p>
                   <RecordSign
                     screen="nurse"
                     docKey="nurse"
