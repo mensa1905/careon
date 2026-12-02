@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Stat } from '../components/ui'
 import { PrintPage, PrintTable } from '../components/PrintDocs'
@@ -361,6 +362,7 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
           </>
         }
       />
+      <TierDocsForScreen screen={screen} />
       <ProgTabs />
 
       {/* 탭은 위의 [프로그램 일정 | 계획 | 그룹 | 강사·교류 | 리포트] 하나로 통일 — 여기서는 지금 탭 이름만 알린다 */}

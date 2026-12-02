@@ -14,6 +14,7 @@ export function PrintPage({
   seal,
   sign,
   approval,
+  approvalNode,
 }: {
   title: string
   sub?: string
@@ -27,20 +28,23 @@ export function PrintPage({
   sign?: boolean
   /** 결재란 자리 — 지정하지 않으면 화면이 남긴 문서 위치(top·bottom·none)를 따른다 */
   approval?: 'top' | 'bottom' | 'none'
+  /** 결재란을 직접 그려 넣는다(화면에 결재 버튼이 없는 문서 — 3단 공문 등) */
+  approvalNode?: ReactNode
 }) {
   const seals: SealKind[] = seal === false ? [] : (seal ?? (wide ? [] : ['org']))
   /* 화면 위 결재란과 같은 문서·범위의 서명을 종이 양식 오른쪽 위에 그대로 찍는다 */
   const { state, screen } = useStore()
   const slot = sign === false ? null : signSlotFor(screen)
   const printPlace = approval ?? slot?.position ?? 'top'
-  const approvalNode =
+  const autoApproval =
     slot && printPlace !== 'none' ? (
       <PrintApproval
         staffSign={findDocSign(state, slot.docKey, slot.scope, 'staff')}
         headSign={findDocSign(state, slot.docKey, slot.scope, 'head')}
       />
     ) : null
-  const approvalTop = printPlace === 'top' ? approvalNode : null
+  const approvalBox = approvalNode ?? autoApproval
+  const approvalTop = printPlace === 'top' ? approvalBox : null
   return (
     <div className={wide ? 'print-page print-wide bg-white px-2 py-1 text-[11px] text-black' : 'print-page bg-white px-2 py-1 text-[11px] text-black'}>
       <div className="relative mb-3 border-b-2 border-black pb-2 text-center">
@@ -50,7 +54,7 @@ export function PrintPage({
         {sub ? <div className="mt-0.5 text-[10px] text-neutral-600">{sub}</div> : null}
       </div>
       {children}
-      {printPlace === 'bottom' && approvalNode ? <div className="mt-3 flex justify-end">{approvalNode}</div> : null}
+      {printPlace === 'bottom' && approvalBox ? <div className="mt-3 flex justify-end">{approvalBox}</div> : null}
       {seals.length ? (
         <div className="mb-1.5 mt-2 flex items-center justify-end gap-5">
           {seals.map((k) => (

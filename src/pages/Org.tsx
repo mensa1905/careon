@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Stat, Toast } from '../components/ui'
 import { DocToolbar, Ro, useDocMode } from '../components/DocMode'
@@ -139,6 +140,8 @@ export function OrgPage() {
           </>
         }
       />
+
+      <TierDocsForScreen screen="m-9-1" />
 
       <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-ink-200 bg-white p-1.5">
         {(

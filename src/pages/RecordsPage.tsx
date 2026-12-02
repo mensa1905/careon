@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Sel } from '../components/ui'
 import { AIDialog } from '../components/AIDialog'
@@ -157,6 +158,8 @@ export function RecordsPage({ screen }: { screen: string }) {
           </>
         }
       />
+
+      <TierDocsForScreen screen={screen} />
 
       {/* 공통 필터 */}
       <Card className="mb-3">

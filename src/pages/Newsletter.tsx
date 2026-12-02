@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Pick, Stat } from '../components/ui'
 import { DocToolbar, Ro } from '../components/DocMode'
@@ -200,6 +201,8 @@ export function NewsletterPage() {
           </>
         }
       />
+
+      <TierDocsForScreen screen="m-1-6" />
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="이번 달 발송" value={sentCount} unit="건" tone="brand" />

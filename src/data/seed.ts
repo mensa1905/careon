@@ -70,7 +70,7 @@ const R: Omit<Resident, 'docs'>[] = [
     certNo: CERT(1),
     certFrom: '2025-12-01',
     certTo: '2027-11-30',
-    admitDate: '2024-02-19',
+    admitDate: '2026-01-12',
     room: '201호 1인실',
     status: '입소중',
     posture: '와상',
@@ -97,7 +97,7 @@ const R: Omit<Resident, 'docs'>[] = [
     certNo: CERT(2),
     certFrom: '2026-01-15',
     certTo: '2027-01-14',
-    admitDate: '2025-03-04',
+    admitDate: '2026-02-09',
     room: '202호 2인실',
     status: '입소중',
     posture: '준와상',
@@ -124,7 +124,7 @@ const R: Omit<Resident, 'docs'>[] = [
     certNo: CERT(3),
     certFrom: '2026-02-01',
     certTo: '2028-01-31',
-    admitDate: '2025-06-11',
+    admitDate: '2026-03-17',
     room: '201호 2인실',
     status: '입소중',
     posture: '준와상',
@@ -151,7 +151,7 @@ const R: Omit<Resident, 'docs'>[] = [
     certNo: CERT(4),
     certFrom: '2025-08-01',
     certTo: '2027-07-31',
-    admitDate: '2023-11-08',
+    admitDate: '2026-01-09',
     room: '203호 1인실',
     status: '입소중',
     posture: '활동',
@@ -178,7 +178,7 @@ const R: Omit<Resident, 'docs'>[] = [
     certNo: CERT(5),
     certFrom: '2026-03-01',
     certTo: '2027-02-28',
-    admitDate: '2025-09-22',
+    admitDate: '2026-06-23',
     room: '202호 2인실',
     status: '입소중',
     posture: '준와상',
@@ -205,7 +205,7 @@ const R: Omit<Resident, 'docs'>[] = [
     certNo: CERT(6),
     certFrom: '2025-10-10',
     certTo: '2027-10-09',
-    admitDate: '2025-10-20',
+    admitDate: '2026-07-21',
     room: '203호 2인실',
     status: '입소중',
     posture: '활동',
@@ -286,7 +286,7 @@ const R: Omit<Resident, 'docs'>[] = [
     certNo: CERT(9),
     certFrom: '2025-12-15',
     certTo: '2027-12-14',
-    admitDate: '2024-08-30',
+    admitDate: '2026-01-20',
     room: '201호 2인실',
     status: '입소중',
     posture: '준와상',
@@ -951,16 +951,16 @@ function seedAdmissions(today: string): AdmissionEvent[] {
       id: 'ad1',
       rid: '어1',
       kind: '입소',
-      date: '2024-02-19',
-      from: '2024-02-19',
-      to: '2026-02-18',
+      date: '2026-01-12',
+      from: '2026-01-12',
+      to: '2028-01-11',
       grade: '2등급',
       room: '201호 1인실',
       reason: '',
       settle: '0',
       settleState: '완납',
       returned: [],
-      noticeDate: '2024-02-16',
+      noticeDate: '2026-01-09',
       handover: '입소 계약서·개인정보 동의서·급여제공 안내문·응급연락 안내문 제공 완료',
       note: '입소 시 건강검진 결과와 복약 정보를 확인함. (가상 기록)',
       author: '직1',
@@ -969,16 +969,16 @@ function seedAdmissions(today: string): AdmissionEvent[] {
       id: 'ad2',
       rid: '어2',
       kind: '입소',
-      date: '2025-04-07',
-      from: '2025-04-07',
-      to: '2026-04-06',
+      date: '2026-02-09',
+      from: '2026-02-09',
+      to: '2028-02-08',
       grade: '3등급',
       room: '202호 1인실',
       reason: '',
       settle: '0',
       settleState: '완납',
       returned: [],
-      noticeDate: '2025-04-03',
+      noticeDate: '2026-02-05',
       handover: '입소 계약서·개인정보 동의서·급여제공 안내문 제공 완료',
       note: '가족 면회 일정을 1-4 상담일지에 함께 기록함.',
       author: '직1',
@@ -1006,7 +1006,7 @@ function seedAdmissions(today: string): AdmissionEvent[] {
       rid: '어9',
       kind: '계약종료',
       date: addDays(today, 30),
-      from: '2025-09-01',
+      from: '2026-01-20',
       to: addDays(today, 30),
       grade: '4등급',
       room: '204호 2인실',
@@ -1531,12 +1531,14 @@ export function buildSeed(): AppState {
   const assessments: Record<string, Assessment[]> = {}
   residents.forEach((r, i) => {
     const sev = sevMap[r.id] ?? 2
-    const cur = buildAssessment(r.id, sev, 2026, '2026-01-08', i % 2)
+    /* 입소일을 기본 작성일로 — 입소 전(당일 포함) 사정은 정상 범위이므로
+     * 시드 기본값에서도 입소일 역전 경고가 생기지 않는다. */
+    const cur = buildAssessment(r.id, sev, 2026, r.admitDate, i % 2)
     cur.needs.checks = needsFor(r.id, 0)
     cur.needs.basis.summary = ''
     cur.form = buildAssessForm(r, sev, 0)
     cur.form.basis.summary = ''
-    const prev = buildAssessment(r.id, Math.max(1, sev - 1), 2025, '2025-01-10', i % 2)
+    const prev = buildAssessment(r.id, Math.max(1, sev - 1), 2025, addDays(r.admitDate, -365), i % 2)
     prev.needs.checks = needsFor(r.id, 1)
     prev.form = buildAssessForm(r, Math.max(1, sev - 1), 1)
     assessments[r.id] = [cur, prev]

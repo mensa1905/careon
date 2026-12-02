@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { Badge, Banner, Btn, Card, CardHead, Icon, Stat } from '../components/ui'
 import { PrintPage, PrintTable } from '../components/PrintDocs'
@@ -173,6 +174,8 @@ export function MedsPage() {
           </>
         }
       />
+
+      <TierDocsForScreen screen="m-3-9" />
 
       <div className="mb-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
         <Stat label="처방 약품" value={state.meds.length} unit="건" />

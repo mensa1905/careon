@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
-import { Badge, Btn, Card, CardHead, Icon, Inp } from './ui'
+import { Badge, Btn, Card, Icon, Inp } from './ui'
 import { Area } from './ui'
 import { PrintPage } from './PrintDocs'
+import { PrintApproval, findDocSign } from './DocSign'
+import { docKeyOfScreen } from '../lib/permissions'
+import { signSlotFor } from '../lib/signSlot'
 import { todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
-import type { MenuRecord } from '../lib/types'
+import type { AppState, MenuRecord } from '../lib/types'
+import { currentMonth, currentYear, monthLabelOf, tierDocNumber, tierDocsOf, type TierDocCtx, type TierDocSpec, type TierSeed } from '../data/tierDocs'
+
+export type { TierSeed } from '../data/tierDocs'
 
 /* ────────────────────────────────────────────────────────────
  * 행정·계획·회의·교육 문서의 3단 공문
@@ -13,6 +19,8 @@ import type { MenuRecord } from '../lib/types'
  *  · 각 장은 문서번호·수신·참조·제목·본문을 갖추고, 결재란은 서식 원본처럼
  *    인쇄물 상단 우측(담당 | 원장/시설장)에 들어간다.
  *  · 저장은 records['tierdocs'] 한 줄(문서키별)로 남겨 화면을 오가도 유지된다.
+ *  · 화면별 문서 목록은 `data/tierDocs.ts`에 있고, 화면에는
+ *    `<TierDocsForScreen screen="키" />` 한 줄로 붙인다(월간 문서는 달을 골라 쓴다).
  * ──────────────────────────────────────────────────────────── */
 
 export type TierKey = 'plan' | 'report' | 'result'
@@ -23,46 +31,63 @@ const TIERS: { k: TierKey; label: string; short: string }[] = [
   { k: 'result', label: '③ 결과공문', short: '결과공문' },
 ]
 
-export interface TierSeed {
-  recipient: string
-  planTitle: string
-  planBody: string
-  reportTitle: string
-  reportBody: string
-  resultTitle: string
-  resultBody: string
-}
+const ROW_HEAD = ['구분', '일시', '대상', '실시 내용', '참석', '비고']
 
-export function TierDocsCard({
+function TierDocsView({
   docKey,
   no,
   title,
+  label,
   seed,
   resultRows,
   periodLabel,
+  offset = 0,
+  monthly = false,
+  month,
+  onMonth,
 }: {
   docKey: string
   no: string
   title: string
+  label?: string
   seed: TierSeed
-  /** 결과보고서에 자동으로 붙는 실시 실적 표 */
   resultRows?: (string | number)[][]
   periodLabel?: string
+  offset?: number
+  monthly?: boolean
+  month?: string
+  onMonth?: (v: string) => void
 }) {
-  const { state, update, setFlash } = useStore()
+  const { state, update, setFlash, screen } = useStore()
   const { printDoc } = useStore()
+  /* 결재란 — 화면의 결재·서명(있다면) 서명을 그대로 쓰고, 없으면 빈 결재란을 찍는다.
+   * 화면 위에 띄우지 않고 인쇄물 상단 우측에만 들어간다. */
+  const slot = signSlotFor(screen)
+  const signKey = slot?.docKey ?? docKeyOfScreen(screen)
+  const signScope = slot?.scope ?? 'all'
+  const approval = (
+    <PrintApproval
+      staffSign={findDocSign(state, signKey, signScope, 'staff')}
+      headSign={findDocSign(state, signKey, signScope, 'head')}
+    />
+  )
   const recId = `tier-${docKey}`
   const row = (state.records?.['tierdocs'] ?? []).find((x) => x.id === recId)
   const [tab, setTab] = useState<TierKey>('plan')
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<MenuRecord | null>(null)
 
-  const year = todayISO().slice(0, 4)
+  const year = currentYear()
+  const monthKey = month ?? currentMonth()
+  const ctx: TierDocCtx = { year, month: monthKey, monthLabel: monthLabelOf(monthKey) }
+  const nums = {
+    planNo: tierDocNumber(no, offset, ctx, monthly, 1),
+    reportNo: tierDocNumber(no, offset, ctx, monthly, 2),
+    resultNo: tierDocNumber(no, offset, ctx, monthly, 3),
+  }
   const base = useMemo(
     () => ({
-      planNo: `${no}-${year}-01`,
-      reportNo: `${no}-${year}-02`,
-      resultNo: `${no}-${year}-03`,
+      ...nums,
       recipient: seed.recipient,
       planTitle: seed.planTitle,
       planBody: seed.planBody,
@@ -72,7 +97,8 @@ export function TierDocsCard({
       resultBody: seed.resultBody,
       ...(row?.values ?? {}),
     }),
-    [row, seed, no, year],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [row, seed, no, year, monthKey],
   )
   const doc: Record<string, string> = draft ? { ...base, ...draft.values } : { ...base }
   const editing = !!draft
@@ -102,10 +128,13 @@ export function TierDocsCard({
     return map
   }
 
+  const rowsForPrint = (t: TierKey) => (t === 'report' ? resultRows : undefined)
+
   const printTier = (t: TierKey) => {
     const h = head(t)
+    const rows = rowsForPrint(t)
     printDoc(
-      <PrintPage title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top">
+      <PrintPage title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top" approvalNode={approval}>
         <table className="w-full border-collapse text-[9.5px]">
           <tbody>
             <tr>
@@ -127,19 +156,19 @@ export function TierDocsCard({
           </tbody>
         </table>
         <div className="mt-3 whitespace-pre-wrap border-t border-neutral-400 pt-2 text-[9.5px] leading-[1.75]">{doc[h.bodyKey] || '—'}</div>
-        {t === 'report' && resultRows?.length ? (
+        {rows?.length ? (
           <table className="mt-2 w-full border-collapse text-[8.5px]">
             <thead>
               <tr className="bg-neutral-100">
-                {resultRows[0].map((_, i) => (
+                {rows[0].map((_, i) => (
                   <th key={i} className="border border-neutral-500 px-1 py-0.5 text-left">
-                    {['구분', '일시', '대상', '실시 내용', '참석', '비고'][i] ?? ''}
+                    {ROW_HEAD[i] ?? ''}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {resultRows.map((r, i) => (
+              {rows.map((r, i) => (
                 <tr key={i}>
                   {r.map((c, j) => (
                     <td key={j} className="border border-neutral-500 px-1 py-0.5">
@@ -164,8 +193,9 @@ export function TierDocsCard({
       <>
         {TIERS.map((t) => {
           const h = head(t.k)
+          const rows = rowsForPrint(t.k)
           return (
-            <PrintPage key={t.k} title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top">
+            <PrintPage key={t.k} title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top" approvalNode={approval}>
               <table className="w-full border-collapse text-[9.5px]">
                 <tbody>
                   <tr>
@@ -183,10 +213,10 @@ export function TierDocsCard({
                 </tbody>
               </table>
               <div className="mt-3 whitespace-pre-wrap border-t border-neutral-400 pt-2 text-[9.5px] leading-[1.75]">{doc[h.bodyKey] || '—'}</div>
-              {t.k === 'report' && resultRows?.length ? (
+              {rows?.length ? (
                 <table className="mt-2 w-full border-collapse text-[8.5px]">
                   <tbody>
-                    {resultRows.map((r, i) => (
+                    {rows.map((r, i) => (
                       <tr key={i}>
                         {r.map((c, j) => (
                           <td key={j} className="border border-neutral-500 px-1 py-0.5">
@@ -210,8 +240,17 @@ export function TierDocsCard({
   return (
     <Card className="mb-3">
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5">
-        <span className="text-[13px] font-bold text-ink-900">3단 공문</span>
-        <span className="text-[11px] text-ink-400">계획 공문 → 결과보고서 → 결과공문 · 결재란은 인쇄물 상단 우측</span>
+        <span className="text-[13px] font-bold text-ink-900">{label ?? '3단 공문'}</span>
+        {label ? (
+          <span className="rounded bg-ink-100 px-1.5 py-[1px] text-[10px] font-bold text-ink-500">3단 공문</span>
+        ) : null}
+        <span className="hidden text-[11px] text-ink-400 sm:inline">계획 공문 → 결과보고서 → 결과공문 · 결재란은 인쇄물 상단 우측</span>
+        {monthly && onMonth ? (
+          <label className="flex items-center gap-1">
+            <span className="text-[11px] font-bold text-ink-500">귀속 월</span>
+            <Inp type="month" value={month ?? currentMonth()} onChange={onMonth} className="h-7 w-[130px] py-0 text-[11.5px]" />
+          </label>
+        ) : null}
         <span className="ml-auto flex items-center gap-1.5">
           <Btn size="sm" onClick={printAll}>
             <Icon.print className="h-3.5 w-3.5" /> 3장 일괄 출력
@@ -275,7 +314,7 @@ export function TierDocsCard({
             <table className="w-full min-w-[520px] border-collapse text-[11.5px]">
               <thead>
                 <tr className="bg-ink-50 text-ink-500">
-                  {['구분', '일시', '대상', '실시 내용', '참석', '비고'].map((x) => (
+                  {ROW_HEAD.map((x) => (
                     <th key={x} className="border-b border-ink-200 px-2 py-1 text-left font-semibold">
                       {x}
                     </th>
@@ -308,3 +347,78 @@ export function TierDocsCard({
     </Card>
   )
 }
+
+/** 한 문서를 직접 넘겨 쓰는 기존 방식(페이지에서 seed를 계산해 넣을 때) */
+export function TierDocsCard({
+  docKey,
+  no,
+  title,
+  seed,
+  resultRows,
+  periodLabel,
+}: {
+  docKey: string
+  no: string
+  title: string
+  seed: TierSeed
+  /** 결과보고서에 자동으로 붙는 실시 실적 표 */
+  resultRows?: (string | number)[][]
+  periodLabel?: string
+}) {
+  return <TierDocsView docKey={docKey} no={no} title={title} seed={seed} resultRows={resultRows} periodLabel={periodLabel} />
+}
+
+/** 화면 키로 3단 공문 묶음을 붙인다 — 화면마다 필요한 문서는 data/tierDocs.ts에 정의 */
+export function TierDocsForScreen({ screen, headings = true }: { screen: string; headings?: boolean }) {
+  const { state } = useStore()
+  const defs = tierDocsOf(screen)
+  const [months, setMonths] = useState<Record<string, string>>({})
+  if (!defs.length) return null
+  return (
+    <>
+      {headings && defs.length > 1 ? (
+        <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-500">
+          <Icon.doc className="h-3.5 w-3.5 text-brand-600" />
+          <b className="text-ink-700">3단 공문 {defs.length}종</b>
+          <span className="text-[11px]">계획 공문 → 결과보고서 → 결과공문</span>
+        </div>
+      ) : null}
+      {defs.map((d) => (
+        <SpecCard key={d.key} spec={d} state={state} month={months[d.key] ?? currentMonth()} onMonth={(v) => setMonths((x) => ({ ...x, [d.key]: v }))} />
+      ))}
+    </>
+  )
+}
+
+function SpecCard({
+  spec,
+  state,
+  month,
+  onMonth,
+}: {
+  spec: TierDocSpec
+  state: AppState
+  month: string
+  onMonth: (v: string) => void
+}) {
+  const ctx: TierDocCtx = { year: currentYear(), month, monthLabel: monthLabelOf(month) }
+  const built = spec.build(state, ctx)
+  const docKey = spec.monthly ? `${spec.key}-${month}` : spec.key
+  return (
+    <TierDocsView
+      docKey={docKey}
+      no={spec.no}
+      title={spec.label}
+      label={spec.label}
+      seed={built.seed}
+      resultRows={built.rows}
+      periodLabel={spec.monthly ? ctx.monthLabel : `${ctx.year}년`}
+      offset={spec.offset ?? 0}
+      monthly={spec.monthly}
+      month={spec.monthly ? month : undefined}
+      onMonth={spec.monthly ? onMonth : undefined}
+    />
+  )
+}
+
+

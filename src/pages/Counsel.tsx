@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Pick, Sel, Stat } from '../components/ui'
 import { AIDialog } from '../components/AIDialog'
@@ -109,6 +110,8 @@ export function CounselPage() {
           </>
         }
       />
+
+      <TierDocsForScreen screen="counsel" />
 
       <DocToolbar
         editing={editing}

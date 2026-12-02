@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { Area, Badge, Banner, Btn, Card, CardHead, Icon, Inp, Modal, Sel } from '../components/ui'
 import { DocToolbar, useDocMode } from '../components/DocMode'
@@ -1141,6 +1142,8 @@ export function VisitPage() {
           </>
         }
       />
+
+      <TierDocsForScreen screen="nurse-visit" />
       <Card>
         <CardHead title="진료기록" sub="▣ [평가지표-34] 간호 및 의료서비스" icon={<Icon.check />} right={<Badge tone="gray">{rows.length}건</Badge>} />
         <div className="overflow-x-auto">

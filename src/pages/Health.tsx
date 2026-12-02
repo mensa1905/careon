@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Stat } from '../components/ui'
 import { PrintPage } from '../components/PrintDocs'
@@ -106,6 +107,8 @@ export function HealthPage() {
           </>
         }
       />
+
+      <TierDocsForScreen screen="m-8-8" />
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label={`${year}년 검진 실시`} value={stat.done} unit={`/ ${state.staff.length}명`} tone={stat.done === state.staff.length ? 'brand' : 'warn'} />

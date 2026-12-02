@@ -1,6 +1,7 @@
 import { hasRole } from '../lib/permissions'
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, MultiChips, Stat } from '../components/ui'
 import { AIDialog } from '../components/AIDialog'
@@ -104,6 +105,8 @@ export function ProgRecPage() {
           </>
         }
       />
+
+      <TierDocsForScreen screen="progRec" />
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="이번 주 회차" value={rows.length} unit="건" />

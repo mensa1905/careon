@@ -15,6 +15,7 @@ import { RecordSign } from '../components/RecordSign'
 import {   docAction, roleLabel, rolesTextOf, hasRole } from '../lib/permissions'
 import { cn } from '../lib/cn'
 import { crossCheckWeek, pressureOf } from '../lib/crossCheck'
+import { TierDocsForScreen } from '../components/TierDocs'
 import { CrossBanner } from '../components/CrossBanner'
 import { VitalPage } from './Vital'
 import { NurseMedGrid, NurseMedPrint } from '../components/NurseMed'
@@ -911,6 +912,8 @@ function ExtraTab({
           최근 점검 {lastOral || '—'} · 대상자 구강상태(1-1) {resident.teeth || '미등록'}
         </div>
       </Card>
+
+      <TierDocsForScreen screen="nurse-oral" headings={false} />
 
       {/* 응급 */}
       <Card>
