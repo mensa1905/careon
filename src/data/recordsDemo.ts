@@ -102,9 +102,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
 
   /* 1-11 수급자 호전현황(관절·욕창) */
   out['m-1-11'] = [
-    R('dm-111-1a', { date: d(-20), joint: '우측 견관절 굴곡 90°→105°', pressure: '천골부 2단계 → 1단계', change: '호전', author: '직3' }),
-    R('dm-111-2a', { date: d(-14), joint: '좌측 슬관절 굴곡 80°→90°', pressure: '발생 없음', change: '호전', author: '직3' }),
-    R('dm-111-3a', { date: d(-7), joint: '양측 고관절 가동범위 유지', pressure: '발생 없음', change: '유지', author: '직1' }),
+    R('dm-111-1a', { kind: '관절', date: d(-20), rid: '어1', area: '어깨', joint: '우측 견관절 굴곡 90°→105°', pain: '6', rom: '105', change: '호전', note: '물리치료 주 2회 후 굴곡 범위 증가', author: '직3' }),
+    R('dm-111-2a', { kind: '관절', date: d(-14), rid: '어3', area: '무릎', joint: '좌측 슬관절 굴곡 80°→90°', pain: '4', rom: '90', change: '호전', note: '보행 시 통증 감소', author: '직3' }),
+    R('dm-111-3a', { kind: '욕창', date: d(-7), rid: '어1', area: '천골부', stage: '1단계(발적)', pressure: '천골부 2단계 → 1단계', change: '호전', note: '체위변경 2시간 간격 유지', author: '직1' }),
   ]
 
   /* 1-12 연계기록지 제공(발송) 리포트 */

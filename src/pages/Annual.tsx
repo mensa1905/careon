@@ -636,7 +636,15 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
     stage: '없음',
     note: '',
   })
-  const list = state.records['m-1-11'] ?? []
+  /* 기관(조직)별로 같은 기록이 여러 벌 들어 있어 같은 내용은 한 번만 보여 준다 */
+  const seen = new Set<string>()
+  const list = (state.records['m-1-11'] ?? []).filter((rec) => {
+    const v = rec.values
+    const k = [v.date, v.rid, v.kind, v.area, v.pain, v.rom, v.stage, v.joint, v.pressure, v.note].join('|')
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
   const jointRows = list.filter((r) => (r.values.kind ?? '관절') === '관절').sort((a, b) => (b.values.date ?? '').localeCompare(a.values.date ?? ''))
 
   /* 욕창 — 최근 8주 주간 기록에서 처음·마지막 단계 */
@@ -827,17 +835,19 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
                   .map((r) => (
                     <tr key={r.id}>
                       <td className="border border-ink-200 px-2 py-1 num">{r.values.date}</td>
-                      <td className="border border-ink-200 px-2 py-1 font-semibold">{nameOf(r.rid)}</td>
-                      <td className="border border-ink-200 px-2 py-1">{r.values.kind ?? '관절'}</td>
-                      <td className="border border-ink-200 px-2 py-1">{r.values.area}</td>
+                      <td className="border border-ink-200 px-2 py-1 font-semibold">{nameOf(r.rid) || r.values.name || '—'}</td>
+                      <td className="border border-ink-200 px-2 py-1">
+                        {r.values.kind || (r.values.joint ? '관절' : r.values.pressure ? '욕창' : '관절')}
+                      </td>
+                      <td className="border border-ink-200 px-2 py-1">{r.values.area || r.values.joint || r.values.pressure || '—'}</td>
                       <td className="border border-ink-200 px-2 py-1">
                         {r.values.pain ? `통증 ${r.values.pain}` : ''}
                         {r.values.pain && r.values.rom ? ' · ' : ''}
                         {r.values.rom ? `ROM ${r.values.rom}°` : ''}
                         {!r.values.pain && !r.values.rom ? '—' : ''}
                       </td>
-                      <td className="border border-ink-200 px-2 py-1">{r.values.stage || '—'}</td>
-                      <td className="border border-ink-200 px-2 py-1">{r.values.note || '—'}</td>
+                      <td className="border border-ink-200 px-2 py-1">{r.values.stage || r.values.change || '—'}</td>
+                      <td className="border border-ink-200 px-2 py-1">{r.values.note || (r.values.joint || r.values.pressure ? '' : '—') || (r.values.change === '호전' ? '호전' : '—')}</td>
                       <td className="border border-ink-200 px-1 py-1 text-center">
                         <button onClick={() => del(r.id)} className="rounded px-1.5 text-[11px] font-bold text-danger-600 hover:bg-danger-50" aria-label="기록 삭제">
                           삭제
