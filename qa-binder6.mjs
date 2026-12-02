@@ -9,13 +9,14 @@ import { extname, join, normalize } from 'node:path'
  *   ④ 일괄 출력 12장 + 인쇄물 보호자 동의란 ⑤ 가로 넘침 0 · 콘솔 오류 0
  * 사용: node qa-binder6.mjs
  */
+const LIVE = process.env.LIVE === '1'
 const PORT = 8151
-const BASE = `http://127.0.0.1:${PORT}/careon/`
+const BASE = LIVE ? 'https://mensa1905.github.io/careon/' : `http://127.0.0.1:${PORT}/careon/`
 const ROOT = '/workspace/work/areumdaun-care'
-const OUT = `${ROOT}/screenshots/binder-v2`
+const OUT = LIVE ? `${ROOT}/screenshots/binder-v2/live` : `${ROOT}/screenshots/binder-v2`
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.ico': 'image/x-icon' }
-const server = createServer(async (req, res) => {
+const server = LIVE ? null : createServer(async (req, res) => {
   try {
     const url = (req.url ?? '/').split('?')[0]
     const rel = url.replace(/^\/careon\/?/, '') || 'index.html'
@@ -28,7 +29,7 @@ const server = createServer(async (req, res) => {
     res.end('not found')
   }
 })
-await new Promise((r) => server.listen(PORT, '127.0.0.1', r))
+if (server) await new Promise((r) => server.listen(PORT, '127.0.0.1', r))
 
 const browser = await chromium.launch({
   executablePath: '/workspace/.cache/ms-playwright/chromium-1148/chrome-linux/chrome',
@@ -117,7 +118,7 @@ async function overflow(page) {
       .filter((t) => /^(1-5|1-6|1-4|1-8|1-9|1-10) /.test(t)),
   )
   ok('보류 서식 6종 유지(삭제 아님)', held.length === 6, held.join(' | '))
-  await page.screenshot({ path: `${OUT}/01-desktop-menu-1-1-and-held.png`, clip: { x: 0, y: 0, width: 280, height: 760 } })
+  await page.screenshot({ path: `${OUT}/01-desktop-menu-1-1-and-held.png`, clip: { x: 0, y: 0, width: 300, height: 780 } })
   await heldBtn.click()
   await page.waitForTimeout(300)
 
@@ -270,6 +271,6 @@ async function overflow(page) {
 }
 
 await browser.close()
-server.close()
+if (server) server.close()
 console.log(results.join('\n'))
 console.log(`\n${results.filter((r) => r.startsWith('PASS')).length}/${results.length} PASS`)

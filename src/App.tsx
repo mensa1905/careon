@@ -444,7 +444,7 @@ function Shell() {
       {menuDrawer ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink-900/40" onClick={() => setMenuDrawer(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[262px] max-w-[86vw] flex-col bg-white shadow-lift">
+          <div className="absolute inset-y-0 left-0 flex w-[276px] max-w-[86vw] flex-col bg-white shadow-lift">
             <Sidebar className="w-full" onNavigate={() => setMenuDrawer(false)} onClose={() => setMenuDrawer(false)} />
           </div>
         </div>

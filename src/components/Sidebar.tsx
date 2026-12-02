@@ -81,7 +81,7 @@ export function Sidebar({
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
 
   return (
-    <aside className={cn('flex h-full w-[262px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
+    <aside className={cn('flex h-full w-[276px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
       <div className="px-2.5 pb-1 pt-2.5">
         <div className="mb-1.5 flex items-center gap-1.5 px-1.5">
           <span className="text-[12.5px] font-extrabold tracking-tight text-ink-900">케어온</span>
@@ -190,7 +190,12 @@ export function Sidebar({
             const on = it.key === screen
             const head = showStages && it.section && it.section !== rows[i - 1]?.section ? it.section : null
             /* 3단 하부 메뉴(1-1-1 …)는 한 칸 밀고 세로 가이드선 + └ 로 상위 메뉴의 하부임을 눈으로 보이게 한다 */
-            const sub = it.no.split('-').length >= 3
+            /* 3단 번호라도 같은 묶음 안에 상위 메뉴가 앞서 있을 때만 하부로 들여쓴다
+             * (2-1-4처럼 상위 2-1이 뒤 단계에 있는 항목은 들여쓰지 않는다) */
+            const parentNo = it.no.split('-').slice(0, -1).join('-')
+            const sub =
+              it.no.split('-').length >= 3 &&
+              rows.slice(0, i).some((x) => x.no === parentNo && (!showStages || x.section === it.section))
             const kids = g.items.filter((x) => x.no.startsWith(`${it.no}-`)).length
             const btn = (
               <button
@@ -198,7 +203,8 @@ export function Sidebar({
                 onClick={() => select(it.key)}
                 title={`${it.no} ${it.label} — ${it.desc}`}
                 className={cn(
-                  'relative flex w-full items-center gap-1.5 rounded-lg py-[5.5px] pr-1.5 text-left transition',
+                  'relative flex w-full gap-1.5 rounded-lg py-[5.5px] pr-1.5 text-left transition',
+                  sub ? 'items-start' : 'items-center',
                   sub ? 'pl-1' : 'pl-2',
                   it.key === 'evalPrep'
                     ? on
@@ -218,17 +224,23 @@ export function Sidebar({
                     )}
                   />
                 ) : null}
-                {sub ? <span className="shrink-0 text-[10px] leading-none text-ink-300">└</span> : null}
+                {sub ? <span className="mt-[2px] shrink-0 text-[10px] leading-none text-ink-300">└</span> : null}
                 <span
                   className={cn(
                     'num shrink-0 font-bold',
-                    sub ? 'w-[37px] text-[10px]' : 'w-[31px] text-[10.5px]',
+                    sub ? 'w-[35px] pt-[1px] text-[9.5px]' : 'w-[31px] text-[10.5px]',
                     on ? (it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600') : it.key === 'evalPrep' ? 'text-manual-500' : 'text-ink-400',
                   )}
                 >
                   {it.no}
                 </span>
-                <span className={cn('min-w-0 flex-1 truncate', sub ? 'text-[11.5px]' : 'text-[12.5px]', on ? 'font-bold' : sub ? 'font-medium' : 'font-semibold')}>
+                <span
+                  className={cn(
+                    'min-w-0 flex-1',
+                    sub ? 'whitespace-normal break-keep text-[11px] leading-[1.35]' : 'truncate text-[12.5px]',
+                    on ? 'font-bold' : sub ? 'font-medium' : 'font-semibold',
+                  )}
+                >
                   {it.label}
                 </span>
                 {on ? <Icon.check className={cn('h-3 w-3 shrink-0', it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600')} /> : null}
