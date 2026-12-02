@@ -11,6 +11,7 @@ import { NURSE_GROUPS, NURSE_ROWS } from '../data/catalog'
 import { PrintPage } from '../components/PrintDocs'
 import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
+import { RecordSign } from '../components/RecordSign'
 import {   docAction, roleLabel, rolesTextOf, hasRole } from '../lib/permissions'
 import { cn } from '../lib/cn'
 import { crossCheckWeek, pressureOf } from '../lib/crossCheck'
@@ -58,6 +59,9 @@ export function NursePage() {
   const key = `${rid}|${weekStart}`
   const week = state.nurseWeek[key] ?? EMPTY_WEEK
   const days = useMemo(() => weekDates(weekStart), [weekStart])
+  /* 주간 기록 담당자 서명 — 이 주에 찍은 서명이 우선, 없으면 8-1에 등록된 그 사람 서명 */
+  const weekSign = state.docSigns?.['nurse|' + rid + '|' + weekStart + '|staff']
+  const authorSign = weekSign ?? state.signatures['staff:' + week.author]
 
   const cell = (date: string, rowKey: string) => week.cells[date]?.[rowKey] ?? ''
   /* 저장된 기록이 있는 주인가 — 없으면 [작성하기], 있으면 [수정] */
@@ -170,9 +174,12 @@ export function NursePage() {
               <th className="border border-neutral-500 px-1 py-0.5 text-left font-bold">담당자 서명</th>
               <td className="border border-neutral-500 px-1 py-0.5 text-center" colSpan={7}>
                 <span className="inline-flex items-center gap-2">
-                  {state.staff.find((s) => s.id === week.author)?.name ?? ''}
-                  {state.signatures[`staff:${week.author}`] ? (
-                    <img src={state.signatures[`staff:${week.author}`].dataUrl} alt="서명" style={{ height: 22 }} />
+                  {weekSign ? weekSign.name : state.staff.find((s) => s.id === week.author)?.name ?? ''}
+                  {authorSign ? <img src={authorSign.dataUrl} alt="서명" style={{ height: 22 }} /> : null}
+                  {weekSign ? (
+                    <span style={{ fontSize: 7.5, color: '#777' }}>
+                      {weekSign.signedAt.slice(0, 10).replace(/-/g, '.')}
+                    </span>
                   ) : null}
                 </span>
               </td>
@@ -469,6 +476,17 @@ export function NursePage() {
                     />
                   </Field>
                 </FormGate>
+                <div className="rounded-[10px] border border-ink-200 bg-ink-50/60 px-2 py-2.5">
+                  <p className="mb-1.5 text-[10.5px] font-bold leading-tight text-ink-500">담당자 서명 날인</p>
+                  <RecordSign
+                    screen="nurse"
+                    docKey="nurse"
+                    docNo="3-1"
+                    docTitle="간호급여 제공기록"
+                    scope={rid + '|' + weekStart}
+                    snapshot={`간호급여 제공기록 · ${resident.name} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])}`}
+                  />
+                </div>
                 <Field label="수급자 상태 요약">
                   <div className="flex flex-wrap gap-1.5">
                     <Badge tone="gray">{resident.posture}</Badge>

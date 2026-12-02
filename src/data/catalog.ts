@@ -90,22 +90,9 @@ export const NAV: NavGroup[] = [
     label: '2.요양급여 기록',
     full: '요양급여 기록',
     items: [
-      /* ① 계획 — 식사 선호도 → 목욕 일정 */
-      { key: 'm-2-1-4', no: '2-1-4', label: '식사(간식) 선호도 조사 및 반영', desc: '선호도 조사 → 다음 주 식단에 반영', resident: true, section: 'plan' },
-      { key: 'm-2-3', no: '2-3', label: '목욕일정 및 제공현황', desc: '수급자별 목욕 요일(계획)과 제공 기록', resident: true, section: 'plan' },
-      /* ② 실행·기록 — 요양급여 기록 → 신체제재 */
-      { key: 'care', no: '2-1', label: '요양급여제공 기록', desc: '월~일 × 서비스 주간 표 · 주간/월간 기록지 · [식사 도움][특이사항] 탭 통합', resident: true, section: 'run' },
-      { key: 'm-2-4', no: '2-4', label: '신체제재 기록', desc: '억제대 사용 사유·시간·보호자 동의', resident: true, section: 'run' },
-      /* ③ 결과·리포트 */
-      { key: 'm-2-5', no: '2-5', label: '요양/식사(조치사항)/화장실 리포트', desc: '요양·식사 조치·화장실 기록 리포트', resident: false, section: 'report' },
-      { key: 'm-2-6', no: '2-6', label: '목욕도움 리포트', desc: '목욕 제공 리포트', resident: false, section: 'report' },
-      { key: 'm-2-7', no: '2-7', label: '체위변경 대상자 관리 리포트', desc: '욕창위험 18점 이하 대상자', resident: false, section: 'report' },
-      { key: 'm-2-9', no: '2-9', label: '급여제공 리포트', desc: '급여 제공 종합 리포트', resident: false, section: 'report' },
-      { key: 'm-2-10', no: '2-10', label: '급여제공 서비스 집계', desc: '서비스별 제공 건수 집계', resident: false, section: 'report' },
-      /* 2026-12-01 통합 — 2-1-1 식사도움·2-1-3 특이사항은 2-1 안의 탭으로, 2-1-2 바이탈·투약은 3-1 탭으로 */
-      { key: 'm-2-1-1', no: '2-1-1', label: '통합식사도움기록', desc: '2-1 [식사 도움] 탭으로 통합(자동 집계)', resident: true, hidden: true },
-      { key: 'm-2-1-2', no: '2-1-2', label: '간호급여 제공기록(바이탈,투약)', desc: '3-1 [활력·투약] 탭으로 통합', resident: true, hidden: true },
-      { key: 'm-2-1-3', no: '2-1-3', label: '요양급여 특이사항 관리', desc: '2-1 [특이사항] 탭으로 통합', resident: true, hidden: true },
+      /* 2026-12-02 사용자 지시 — 이 대분류에는 2-1 요양급여제공 기록만 남긴다.
+       * 나머지(2-1-4·2-3·2-4·2-5~2-10)는 12.기타 아래로 옮겼다(화면 키·go 이동은 그대로). */
+      { key: 'care', no: '2-1', label: '요양급여제공 기록', desc: '월~일 × 서비스 주간 표 · 주간/월간 기록지 · [식사 도움][특이사항] 탭 · 배설 관찰 기록 · 목욕 제공 기록(원본 양식) · 주간 특이사항', resident: true, section: 'run' },
     ],
   },
   {
@@ -242,21 +229,23 @@ export const NAV: NavGroup[] = [
   },
   {
     id: '12',
-    label: '12.실버케어존 재무회계',
-    full: '실버케어존 재무회계',
+    label: '12.기타',
+    full: '기타',
     items: [
-      { key: 'm-12-1', no: '12-1', label: '재무회계 대시보드', desc: '예산·집행·전표·전송 현황', resident: false },
-      { key: 'm-12-2', no: '12-2', label: '예산편성(본예산)', desc: '세입·세출 계정별 본예산 편성', resident: false },
-      { key: 'm-12-3', no: '12-3', label: '추경예산', desc: '추가경정 예산 편성·사유', resident: false },
-      { key: 'm-12-4', no: '12-4', label: '세입·세출 결의서', desc: '수입·지출 결의서 작성·승인', resident: false },
-      { key: 'm-12-5', no: '12-5', label: '전표·승인 관리', desc: '미결전표·승인 상태', resident: false },
-      { key: 'm-12-6', no: '12-6', label: '현금출납부', desc: '일자별 수입·지출·잔액', resident: false },
-      { key: 'm-12-7', no: '12-7', label: '통장·카드 대사', desc: '통장·보조금카드 거래 대사', resident: false },
-      { key: 'm-12-8', no: '12-8', label: '계정과목별 원장', desc: '총계정원장·계정별 잔액', resident: false },
-      { key: 'm-12-9', no: '12-9', label: '후원금 관리', desc: '후원금 수입·지출·영수증', resident: false },
-      { key: 'm-12-10', no: '12-10', label: '4대보험·급여 연계', desc: '보수월액·보험료·급여대장 연계', resident: false },
-      { key: 'm-12-11', no: '12-11', label: '희망이음·W4C 전송', desc: '예산·결산·결의서 전송 관리', resident: false },
-      { key: 'm-12-12', no: '12-12', label: '세입세출 결산·장부', desc: '결산서·장부 출력', resident: false },
+      /* 2026-12-02 사용자 지시 — 재무회계(m-12-1~12)는 메뉴에서 내리고(NAV_RETIRED),
+       * 이 대분류에는 2번에서 옮겨 온 요양급여 계획·리포트를 모은다(화면 키·go 이동은 그대로). */
+      { key: 'm-2-1-4', no: '2-1-4', label: '식사(간식) 선호도 조사 및 반영', desc: '선호도 조사 → 다음 주 식단에 반영', resident: true, section: 'plan' },
+      { key: 'm-2-3', no: '2-3', label: '목욕일정 및 제공현황', desc: '수급자별 목욕 요일(계획)과 제공 기록', resident: true, section: 'plan' },
+      { key: 'm-2-4', no: '2-4', label: '신체제재 기록', desc: '억제대 사용 사유·시간·보호자 동의', resident: true, section: 'run' },
+      { key: 'm-2-5', no: '2-5', label: '요양/식사(조치사항)/화장실 리포트', desc: '요양·식사 조치·화장실 기록 리포트', resident: false, section: 'report' },
+      { key: 'm-2-6', no: '2-6', label: '목욕도움 리포트', desc: '목욕 제공 리포트', resident: false, section: 'report' },
+      { key: 'm-2-7', no: '2-7', label: '체위변경 대상자 관리 리포트', desc: '욕창위험 18점 이하 대상자', resident: false, section: 'report' },
+      { key: 'm-2-9', no: '2-9', label: '급여제공 리포트', desc: '급여 제공 종합 리포트', resident: false, section: 'report' },
+      { key: 'm-2-10', no: '2-10', label: '급여제공 서비스 집계', desc: '서비스별 제공 건수 집계', resident: false, section: 'report' },
+      /* 2026-12-01 통합 — 2-1-1 식사도움·2-1-3 특이사항은 2-1 안의 탭으로, 2-1-2 바이탈·투약은 3-1 탭으로 */
+      { key: 'm-2-1-1', no: '2-1-1', label: '통합식사도움기록', desc: '2-1 [식사 도움] 탭으로 통합(자동 집계)', resident: true, hidden: true },
+      { key: 'm-2-1-2', no: '2-1-2', label: '간호급여 제공기록(바이탈,투약)', desc: '3-1 [활력·투약] 탭으로 통합', resident: true, hidden: true },
+      { key: 'm-2-1-3', no: '2-1-3', label: '요양급여 특이사항 관리', desc: '2-1 [특이사항] 탭으로 통합', resident: true, hidden: true },
     ],
   },
 ]
@@ -264,6 +253,26 @@ export const NAV: NavGroup[] = [
 /** 사용자 지시로 좌측 메뉴에서 내린 대분류(부가서비스) — 화면·go 호환을 위해 목록만 따로 보관한다.
  *  메뉴에는 그리지 않지만, 예전 링크(go('m-10-1') 등)가 오면 그 화면은 그대로 열린다. */
 export const NAV_RETIRED: NavGroup[] = [
+  {
+    id: '12',
+    label: '12.실버케어존 재무회계',
+    full: '실버케어존 재무회계',
+    items: [
+      /* 2026-12-02 사용자 지시 — 재무회계 항목은 좌측 메뉴에서 내림(키·go 호환만 유지) */
+      { key: 'm-12-1', no: '12-1', label: '재무회계 대시보드', desc: '예산·집행·전표·전송 현황', resident: false, hidden: true },
+      { key: 'm-12-2', no: '12-2', label: '예산편성(본예산)', desc: '세입·세출 계정별 본예산 편성', resident: false, hidden: true },
+      { key: 'm-12-3', no: '12-3', label: '추경예산', desc: '추가경정 예산 편성·사유', resident: false, hidden: true },
+      { key: 'm-12-4', no: '12-4', label: '세입·세출 결의서', desc: '수입·지출 결의서 작성·승인', resident: false, hidden: true },
+      { key: 'm-12-5', no: '12-5', label: '전표·승인 관리', desc: '미결전표·승인 상태', resident: false, hidden: true },
+      { key: 'm-12-6', no: '12-6', label: '현금출납부', desc: '일자별 수입·지출·잔액', resident: false, hidden: true },
+      { key: 'm-12-7', no: '12-7', label: '통장·카드 대사', desc: '통장·보조금카드 거래 대사', resident: false, hidden: true },
+      { key: 'm-12-8', no: '12-8', label: '계정과목별 원장', desc: '총계정원장·계정별 잔액', resident: false, hidden: true },
+      { key: 'm-12-9', no: '12-9', label: '후원금 관리', desc: '후원금 수입·지출·영수증', resident: false, hidden: true },
+      { key: 'm-12-10', no: '12-10', label: '4대보험·급여 연계', desc: '보수월액·보험료·급여대장 연계', resident: false, hidden: true },
+      { key: 'm-12-11', no: '12-11', label: '희망이음·W4C 전송', desc: '예산·결산·결의서 전송 관리', resident: false, hidden: true },
+      { key: 'm-12-12', no: '12-12', label: '세입세출 결산·장부', desc: '결산서·장부 출력', resident: false, hidden: true },
+    ],
+  },
   {
     id: '10',
     label: '10.부가서비스',

@@ -701,6 +701,24 @@ function seedCare(rid: string, posture: string, bathDay: string, days: string[],
     texts.mealKind = posture === '와상' && rid === '어3' ? '3 유동식(튜브양공급식)' : '1 일반식'
     texts.intake = di % 5 === 2 ? '1/2 이상' : di % 6 === 4 ? '1/2 미만' : '1'
     texts.bathReason = marks.bath === '✓' ? '' : '주 1회(화) 실시'
+    /* 목욕 제공 기록(원본 TABLE 3 r41~44) — 목욕한 날 상태관찰 샘플 */
+    if (marks.bath === '✓') {
+      texts.bathPreBp = di % 2 ? '118/76' : '122/80'
+      texts.bathPreTemp = '36.4'
+      texts.bathPreFace = '정상'
+      texts.bathPreLip = '정상'
+      texts.bathPreNail = '정상'
+      texts.bathPreSkin = '없음'
+      texts.bathPreMind = '양호'
+      texts.bathPostBp = '116/74'
+      texts.bathPostTemp = '36.6'
+      texts.bathPostFace = '양호'
+      texts.bathPostLip = '정상'
+      texts.bathPostNail = '정상'
+      texts.bathPostSkin = '없음'
+      texts.bathPostMind = '양호'
+      if (rid === '어2' && di === 1) texts.bathNote = '목욕 중 어지럼 호소 — 30분 휴식 후 안정'
+    }
 
     if ((di * 3) % 17 === 0) marks.move = '●'
     if ((di * 5) % 19 === 0) marks.cog = '●'

@@ -1,7 +1,7 @@
 import { rolesTextOf } from '../lib/permissions'
 import type { AppState, Assessment, MenuRecord } from '../lib/types'
 import { BRADEN_ITEMS, FALL_ITEMS, NAV } from './catalog'
-import { addDays, todayISO } from '../lib/date'
+import { addDays, startOfWeek, todayISO } from '../lib/date'
 
 /* ────────────────────────────────────────────────────────────────
  * 빈 메뉴 기본 샘플 채우기
@@ -13,6 +13,12 @@ import { addDays, todayISO } from '../lib/date'
 
 const R = (id: string, v: Record<string, string | number>): MenuRecord => ({
   id,
+  values: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, String(x)])),
+})
+/** 수급자별 기록 — 2-2 배설 관찰처럼 rid로 나뉘는 기록 */
+const RR = (id: string, rid: string, v: Record<string, string | number>): MenuRecord => ({
+  id,
+  rid,
   values: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, String(x)])),
 })
 
@@ -138,11 +144,24 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
   ]
 
   /* 2-2 집중배설관찰 기록 */
-  out['m-2-2'] = [
-    R('dm-22-1', { date: d(-1), time: '06:20', urine: '정상', stool: '1회', character: '무름', author: '직4' }),
-    R('dm-22-2', { date: d(-1), time: '14:10', urine: '정상', stool: '없음', character: '—', author: '직6' }),
-    R('dm-22-3', { date: d(-2), time: '21:40', urine: '감소', stool: '1회', character: '경결', author: '직5' }),
-  ]
+  /* 2-2 배설 관찰 기록 — 2-1 화면의 「배설 관찰 기록」 카드와 같은 값(수급자별) */
+  out['m-2-2'] = list.flatMap((r) => [
+    RR(`dm-22-${r.id}-1`, r.id, { date: d(-1), time: '06:20', urine: '정상', stool: '1회', character: '무름', author: '직4' }),
+    RR(`dm-22-${r.id}-2`, r.id, { date: d(-1), time: '14:10', urine: '정상', stool: '없음', character: '—', author: '직6' }),
+    RR(`dm-22-${r.id}-3`, r.id, { date: d(-2), time: '21:40', urine: '감소', stool: '1회', character: '경결', author: '직5' }),
+  ])
+
+  /* 2-1 주간 특이사항 및 조치사항 — 원본 요양기록지 맨 아래 칸(수급자·주 단위) */
+  const week = startOfWeek(t)
+  out['care-week'] = list.slice(0, 2).map((r, i) =>
+    RR(`cw|${r.id}|${week}`, r.id, {
+      week,
+      note:
+        i === 0
+          ? '목욕 후 어지럼 호소 — 30분 휴식, 활력 안정 확인. 배설 1회(무름)로 기저귀 교환 및 피부 관찰.'
+          : '저녁 식사량 감소(1/2) — 죽으로 변경 제공, 다음 날 섭취량 확인. 야간 수면 양호.',
+    }),
+  )
 
   /* 2-3 목욕일정 및 제공현황 */
   out['m-2-3'] = [
