@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
-import { Badge, Btn, Card, Icon, Inp } from './ui'
+import { Badge, Btn, Card, Icon, Inp, Modal } from './ui'
 import { Area } from './ui'
 import { PrintPage } from './PrintDocs'
-import { PrintApproval, findDocSign } from './DocSign'
+import { CELL_LABEL as CELL_NAMES, DocApproval, PrintApproval, findDocSign } from './DocSign'
 import { docKeyOfScreen } from '../lib/permissions'
-import { signSlotFor } from '../lib/signSlot'
+import { getSignTarget, signSlotFor } from '../lib/signSlot'
 import { todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import type { AppState, MenuRecord } from '../lib/types'
@@ -60,22 +60,35 @@ function TierDocsView({
 }) {
   const { state, update, setFlash, screen } = useStore()
   const { printDoc } = useStore()
-  /* 결재란 — 화면의 결재·서명(있다면) 서명을 그대로 쓰고, 없으면 빈 결재란을 찍는다.
-   * 화면 위에 띄우지 않고 인쇄물 상단 우측에만 들어간다. */
+  /* 결재란 — 3단 공문은 장(계획·결과보고·결과공문)마다 따로 결재한다.
+   *  ① 이 카드에서 [결재·서명]으로 서명한 기록(tier:문서키 | 장)
+   *  ② 없으면 화면 위 결재란(1-4·6-2처럼 화면 자체에 결재가 있는 경우)의 서명을 그대로 쓴다.
+   * 화면 위에 결재란을 띄우지 않고, 인쇄물 상단 우측에만 서명과 함께 찍는다. */
+  const pageKey = docKeyOfScreen(screen)
   const slot = signSlotFor(screen)
-  const signKey = slot?.docKey ?? docKeyOfScreen(screen)
-  const signScope = slot?.scope ?? 'all'
-  const approval = (
-    <PrintApproval
-      staffSign={findDocSign(state, signKey, signScope, 'staff')}
-      headSign={findDocSign(state, signKey, signScope, 'head')}
-    />
+  const tierSignKey = `tier:${docKey}`
+  const signFor = (t: TierKey, cell: 'staff' | 'head') =>
+    findDocSign(state, tierSignKey, t, cell) ??
+    findDocSign(state, slot?.docKey ?? pageKey, slot?.scope ?? 'all', cell)
+  const approvalFor = (t: TierKey) => (
+    <PrintApproval staffSign={signFor(t, 'staff')} headSign={signFor(t, 'head')} />
   )
   const recId = `tier-${docKey}`
   const row = (state.records?.['tierdocs'] ?? []).find((x) => x.id === recId)
   const [tab, setTab] = useState<TierKey>('plan')
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<MenuRecord | null>(null)
+  /** 결재 창을 연 장 — 창을 연 뒤 아래 탭을 바꿔도 서명 대상이 흔들리지 않는다 */
+  const [signTier, setSignTier] = useState<TierKey | null>(null)
+
+  /* PC의 QR(#doc/…)로 휴대폰에서 들어오면 그 장의 결재 창을 바로 연다 */
+  useEffect(() => {
+    const t = getSignTarget()
+    if (!t || t.screen !== screen || t.docKey !== tierSignKey) return
+    if (t.scope !== 'plan' && t.scope !== 'report' && t.scope !== 'result') return
+    setTab(t.scope)
+    setSignTier(t.scope)
+  }, [screen, tierSignKey])
 
   const year = currentYear()
   const monthKey = month ?? currentMonth()
@@ -134,7 +147,7 @@ function TierDocsView({
     const h = head(t)
     const rows = rowsForPrint(t)
     printDoc(
-      <PrintPage title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top" approvalNode={approval}>
+      <PrintPage title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top" approvalNode={approvalFor(t)}>
         <table className="w-full border-collapse text-[9.5px]">
           <tbody>
             <tr>
@@ -195,7 +208,7 @@ function TierDocsView({
           const h = head(t.k)
           const rows = rowsForPrint(t.k)
           return (
-            <PrintPage key={t.k} title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top" approvalNode={approval}>
+            <PrintPage key={t.k} title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top" approvalNode={approvalFor(t.k)}>
               <table className="w-full border-collapse text-[9.5px]">
                 <tbody>
                   <tr>
@@ -278,11 +291,25 @@ function TierDocsView({
         {TIERS.map((t) => (
           <button key={t.k} onClick={() => setTab(t.k)} className={cn('tab', tab === t.k && 'tab-active')}>
             {t.label}
+            {signFor(t.k, 'staff') || signFor(t.k, 'head') ? <span className="ml-1 text-brand-600">✓</span> : null}
           </button>
         ))}
         <Badge tone="gray" className="ml-1">
           {doc[h.noKey]}
         </Badge>
+        <span className="ml-auto flex items-center gap-1.5">
+          <Btn size="sm" variant="soft" onClick={() => setSignTier(tab)} title="이 장(계획·결과보고·결과공문)의 담당자·원장/시설장 결재">
+            <Icon.pen className="h-3.5 w-3.5" /> 결재·서명
+            <span
+              className={cn(
+                'num rounded px-1 text-[10px] font-extrabold',
+                signFor(tab, 'staff') || signFor(tab, 'head') ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-500',
+              )}
+            >
+              {(signFor(tab, 'staff') ? 1 : 0) + (signFor(tab, 'head') ? 1 : 0)}/2
+            </span>
+          </Btn>
+        </span>
       </div>
       <div className="p-3">
         <div className={cn('grid gap-2', !open && 'sm:grid-cols-2')}>
@@ -335,15 +362,48 @@ function TierDocsView({
             </table>
           </div>
         ) : null}
-        <div className="mt-2 flex items-center justify-between">
-          <span className="text-[11px] text-ink-400">
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="text-[11px] leading-relaxed text-ink-400">
             결재란은 웹 화면에 띄우지 않고, 출력물 상단 우측(담당 | 원장/시설장)에 서명과 함께 인쇄됩니다.
+            {signFor(tab, 'staff') || signFor(tab, 'head') ? (
+              <b className="ml-1 text-ink-600">
+                {[signFor(tab, 'staff') && `${CELL_NAMES.staff} ${signFor(tab, 'staff')!.name}`, signFor(tab, 'head') && `${CELL_NAMES.head} ${signFor(tab, 'head')!.name}`]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </b>
+            ) : null}
           </span>
           <Btn size="sm" onClick={() => printTier(tab)}>
             <Icon.print className="h-3.5 w-3.5" /> 이 장 출력
           </Btn>
         </div>
       </div>
+
+      {/* 이 장의 결재 — 서명하면 위 [이 장 출력]·[3장 일괄 출력]의 결재란에 바로 들어간다 */}
+      <Modal
+        open={signTier !== null}
+        onClose={() => setSignTier(null)}
+        size="sm"
+        title={`${doc[head(signTier ?? tab).noKey]} ${head(signTier ?? tab).label} 결재`}
+        sub={`${title} · ${doc[head(signTier ?? tab).noKey]} — 서명하면 이 장을 출력할 때 상단 우측 결재란에 서명과 성명이 그대로 인쇄됩니다.`}
+      >
+        {signTier ? (
+          <div className="flex justify-center py-2">
+            <DocApproval
+              docKey={tierSignKey}
+              docNo={doc[head(signTier).noKey]}
+              docTitle={`${title} ${head(signTier).label}`}
+              scope={signTier}
+              permDocKey={pageKey}
+              registerSlot={false}
+            />
+          </div>
+        ) : null}
+        <p className="mt-2 text-[11.5px] leading-relaxed text-ink-500">
+          등록된 서명이 있으면 [서명하기]를 누르는 순간 로그인한 본인 서명으로 바로 날인됩니다. 인쇄물의 결재란(담당자 |
+          원장/시설장)에 서명 이미지·성명·서명일이 함께 찍힙니다.
+        </p>
+      </Modal>
     </Card>
   )
 }

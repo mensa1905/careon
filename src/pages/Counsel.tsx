@@ -181,17 +181,24 @@ export function CounselPage() {
         </div>
 
         <Card>
-          <CardHead
-            title={isNew ? '상담일지 신규 작성' : `상담일지 (${draft.date})`}
-            sub={`${resident.name} · ${resident.grade}`}
-            right={
-              editing ? (
-                <Badge tone="brand">수정 중</Badge>
-              ) : (
-                <Badge tone={isNew ? 'warn' : 'gray'}>{isNew ? '미작성' : '조회 중'}</Badge>
-              )
-            }
-          />
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-ink-300 bg-ink-50 px-4 py-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="whitespace-nowrap text-[14.5px] font-bold text-ink-900">{isNew ? '상담일지 신규 작성' : '상담일지'}</span>
+                <span className="num whitespace-nowrap rounded border border-ink-200 bg-white px-1.5 py-[1px] text-[11px] font-bold text-ink-700">{draft.date}</span>
+                <span className="num whitespace-nowrap text-[11.5px] text-ink-400">{draft.start} ~ {draft.end}</span>
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 truncate whitespace-nowrap text-[11.5px] text-ink-500">
+                <b className="text-ink-700">{resident.name}</b>
+                <span>· {resident.grade}</span>
+                <span>· {draft.kind}</span>
+                <span>· {draft.target}({draft.relation})</span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {editing ? <Badge tone="brand">수정 중</Badge> : <Badge tone={isNew ? 'warn' : 'gray'}>{isNew ? '미작성' : '조회 중'}</Badge>}
+            </div>
+          </div>
           <FormGate editing={editing} className="">
             <div className="grid gap-3 p-5 sm:grid-cols-2">
             <Field label="상담일시" required className="sm:col-span-2">

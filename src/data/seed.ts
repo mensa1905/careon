@@ -37,7 +37,7 @@ import { defaultMatrix } from '../lib/permissions'
 import { fromMin, monthDates, nightHours, planOf, toMin } from '../lib/attendance'
 import { seedLetters } from './letters'
 import { seedBilling, seedCms } from './billing'
-import { seedRequiredPostings } from './board'
+import { seedBoardPosts, seedRequiredPostings } from './board'
 import { seedHq } from './hq'
 import { OPERATOR_NOTICES } from './operatorNotices'
 import { mergeDemoRecords } from './recordsDemo'
@@ -799,6 +799,72 @@ function seedNurseWeek(rid: string, days: string[], foley: boolean, posture: str
   return { cells, special: '', author: '직2' }
 }
 
+/**
+ * 욕창 추이(12-9) 기본 8주 기록 — 위험도(Braden 합계)에 따라 8주 전부터 단계가
+ * 바뀌는 흐름과 체위변경 체크를 채운다(가상 샘플).
+ * · 시드 생성과 저장본 올리기(v28)가 같은 규칙을 쓰도록 한 곳에 둔다.
+ */
+export function fillPressureHistory(
+  nurseWeek: Record<string, NurseWeek>,
+  residents: Resident[],
+  assessments: AppState['assessments'],
+  weekStart: string,
+  today: string,
+  /** true면 이미 기록이 있는 주는 건드리지 않고 빈 주만 채운다(저장본 보완용) */
+  onlyMissing = false,
+) {
+  residents.forEach((r, ri) => {
+    const risk = Object.values(assessments[r.id]?.[0]?.pressure ?? {}).reduce((a, b) => a + b, 0)
+    const high = risk <= 13
+    const mid = risk > 13 && risk <= 18
+    for (let w = 7; w >= 0; w--) {
+      const wk = addDays(weekStart, -7 * w)
+      const key = `${r.id}|${wk}`
+      if (onlyMissing && nurseWeek[key]?.pressure) continue
+      const base = nurseWeek[key] ?? { cells: {}, special: '', author: '직2' }
+      const step = 7 - w
+      const stage = high
+        ? step < 2
+          ? '3단계(전층결손)'
+          : step < 4
+            ? '2단계(부분결손)'
+            : step < 6
+              ? '1단계(발적)'
+              : '없음'
+        : mid
+          ? step < 2
+            ? '2단계(부분결손)'
+            : step < 4
+              ? '1단계(발적)'
+              : '없음'
+          : '없음'
+      const cells: Record<string, Record<string, string>> = { ...base.cells }
+      weekDates(wk).forEach((d, di) => {
+        if (d > today) return
+        const c = { ...(cells[d] ?? {}) }
+        ;['08', '10', '12', '14', '16', '18', '20', '22'].forEach((t, ti) => {
+          if ((di + ti * 2 + ri + step) % 11 !== 0) c[`pos_${t}`] = '✓'
+        })
+        c.position = r.posture === '활동' ? '해당 없음' : '변경 확인'
+        c.antiTool = r.posture === '활동' ? '' : '에어매트'
+        c.pressure = stage === '없음' ? '무' : '유'
+        c.woundSite = stage === '없음' ? '' : '천골부'
+        cells[d] = c
+      })
+      nurseWeek[key] = {
+        ...base,
+        cells,
+        pressure: {
+          site: stage === '없음' ? '' : '천골부',
+          stage,
+          tool: risk <= 18 ? '에어매트' : '욕창예방매트리스',
+          note: stage === '없음' ? '' : '2시간마다 체위변경, 피부 상태 관찰 중',
+        },
+      }
+    }
+  })
+}
+
 /* ───────── 1-7 수급자 연간 현황(건강검진·예방접종·노인인권 교육) ───────── */
 
 function seedAnnuals(residents: Resident[], year: number): Record<string, AnnualHealth> {
@@ -1554,55 +1620,7 @@ export function buildSeed(): AppState {
   })
 
   /* 3-3 욕창 추이 — 최근 8주치 체위변경·욕창 단계를 위험도에 따라 채운다 */
-  residents.forEach((r, ri) => {
-    const risk = Object.values(assessments[r.id]?.[0]?.pressure ?? {}).reduce((a, b) => a + b, 0)
-    const high = risk <= 13
-    const mid = risk > 13 && risk <= 18
-    for (let w = 7; w >= 0; w--) {
-      const wk = addDays(weekStart, -7 * w)
-      const key = `${r.id}|${wk}`
-      const base = nurseWeek[key] ?? { cells: {}, special: '', author: '직2' }
-      const step = 7 - w
-      const stage = high
-        ? step < 2
-          ? '3단계(전층결손)'
-          : step < 4
-            ? '2단계(부분결손)'
-            : step < 6
-              ? '1단계(발적)'
-              : '없음'
-        : mid
-          ? step < 2
-            ? '2단계(부분결손)'
-            : step < 4
-              ? '1단계(발적)'
-              : '없음'
-          : '없음'
-      const cells: Record<string, Record<string, string>> = { ...base.cells }
-      weekDates(wk).forEach((d, di) => {
-        if (d > today) return
-        const c = { ...(cells[d] ?? {}) }
-        ;['08', '10', '12', '14', '16', '18', '20', '22'].forEach((t, ti) => {
-          if ((di + ti * 2 + ri + step) % 11 !== 0) c[`pos_${t}`] = '✓'
-        })
-        c.position = r.posture === '활동' ? '해당 없음' : '변경 확인'
-        c.antiTool = r.posture === '활동' ? '' : '에어매트'
-        c.pressure = stage === '없음' ? '무' : '유'
-        c.woundSite = stage === '없음' ? '' : '천골부'
-        cells[d] = c
-      })
-      nurseWeek[key] = {
-        ...base,
-        cells,
-        pressure: {
-          site: stage === '없음' ? '' : '천골부',
-          stage,
-          tool: risk <= 18 ? '에어매트' : '욕창예방매트리스',
-          note: stage === '없음' ? '' : '2시간마다 체위변경, 피부 상태 관찰 중',
-        },
-      }
-    }
-  })
+  fillPressureHistory(nurseWeek, residents, assessments, weekStart, today)
 
   /* 3-2 욕창·체위변경 — 고위험 어르신 예시 */
   const pWeek = nurseWeek[`어1|${weekStart}`]
@@ -2187,7 +2205,7 @@ export function buildSeed(): AppState {
   })
 
   const state: AppState = {
-    v: 27,
+    v: 28,
     residents,
     staff: STAFF,
     assessments,
@@ -2345,6 +2363,7 @@ export function buildSeed(): AppState {
       ],
       'm-10-4': [
         ...seedRequiredPostings(today, '직1'),
+        ...seedBoardPosts(today, '직1'),
         {
           id: 'n1',
           values: {

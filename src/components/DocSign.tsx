@@ -48,6 +48,8 @@ export function DocApproval({
   snapshot,
   className,
   position,
+  permDocKey,
+  registerSlot = true,
 }: {
   docKey: string
   docNo: string
@@ -60,10 +62,14 @@ export function DocApproval({
   className?: string
   /** 인쇄물에서 결재란이 놓일 자리 */
   position?: 'top' | 'bottom' | 'none'
+  /** 권한(열람·서명)을 판단할 화면 키 — 문서 키가 화면과 다를 때(예: 3단 공문 한 장) */
+  permDocKey?: string
+  /** 인쇄 서식이 쓸 결재란 등록 여부 — 창 안에서만 띄울 때는 false(화면의 결재란을 덮지 않는다) */
+  registerSlot?: boolean
 }) {
   const { state, update, setFlash, screen } = useStore()
   const me = state.staff.find((s) => s.id === state.session?.userId)
-  const ac = access(state, docKey)
+  const ac = access(state, permDocKey ?? docKey)
   const staffSign = findDocSign(state, docKey, scope, 'staff')
   const headSign = findDocSign(state, docKey, scope, 'head')
   const canStaff = ac.canSign
@@ -76,9 +82,10 @@ export function DocApproval({
 
   /* 인쇄 서식이 같은 결재란을 찍을 수 있게 지금 문서를 알려 둔다 */
   useEffect(() => {
+    if (!registerSlot) return
     setSignSlot({ screen, docKey, docNo, docTitle, scope, position })
     return () => clearSignSlot(docKey, scope)
-  }, [screen, docKey, docNo, docTitle, scope, position])
+  }, [screen, docKey, docNo, docTitle, scope, position, registerSlot])
 
   /* PC에서 QR을 찍고 휴대폰으로 들어온 경우 — 그 문서·그 칸의 서명 창을 바로 연다 */
   useEffect(() => {

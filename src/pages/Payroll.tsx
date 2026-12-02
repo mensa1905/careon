@@ -8,7 +8,7 @@ import { EditFooterBar, FormGate, useEditGate } from '../components/EditGate'
 import { access, rolesTextOf } from '../lib/permissions'
 import { monthDates } from '../lib/attendance'
 import { won, feeOfGrade } from '../data/fees'
-import { fmtKoFull } from '../lib/date'
+import { fmtKoFull, todayISO } from '../lib/date'
 import {
   DEFAULT_RATES,
   RATE_DEFS,
@@ -114,6 +114,38 @@ function LedgerPage() {
   const sel = rows.find((r) => r.staff.id === selId) ?? rows[0]
   const key = sel ? `${sel.staff.id}|${monthKeyOf(ym.y, ym.m)}` : ''
   const cur = draft ? draft[key] ?? {} : state.payroll?.adjusts?.[key] ?? {}
+  const paidRows = rows.filter((r) => r.adjust.paid)
+  const unpaid = rows.length - paidRows.length
+
+  /* 지급 처리 — 급여대장에서 바로 지급 완료·해제를 남긴다(대표만) */
+  const setPaid = (staffId: string, paid: boolean) => {
+    if (!canWrite) {
+      setFlash('급여 지급 처리는 대표(원장)만 할 수 있습니다.')
+      return
+    }
+    const k = `${staffId}|${monthKeyOf(ym.y, ym.m)}`
+    update((d) => {
+      d.payroll = d.payroll ?? { contracts: {}, rates: { ...DEFAULT_RATES }, adjusts: {}, retire: {} }
+      d.payroll.adjusts[k] = { ...(d.payroll.adjusts[k] ?? {}), paid, paidAt: paid ? todayISO() : '' }
+    })
+    const name = state.staff.find((x) => x.id === staffId)?.name ?? staffId
+    setFlash(paid ? `${name} 급여를 지급 완료로 남겼습니다. (${todayISO()})` : `${name} 지급 표시를 해제했습니다.`)
+  }
+  const payAll = () => {
+    if (!canWrite) {
+      setFlash('급여 지급 처리는 대표(원장)만 할 수 있습니다.')
+      return
+    }
+    if (!confirm(`${monthLabel(ym)} 급여 ${unpaid}명을 모두 지급 완료로 남길까요?`)) return
+    update((d) => {
+      d.payroll = d.payroll ?? { contracts: {}, rates: { ...DEFAULT_RATES }, adjusts: {}, retire: {} }
+      rows.forEach((r) => {
+        const k = `${r.staff.id}|${monthKeyOf(ym.y, ym.m)}`
+        d.payroll.adjusts[k] = { ...(d.payroll.adjusts[k] ?? {}), paid: true, paidAt: todayISO() }
+      })
+    })
+    setFlash(`${monthLabel(ym)} 급여 ${unpaid}명을 지급 완료로 남겼습니다.`)
+  }
 
   const begin = () => {
     setDraft({ ...(state.payroll?.adjusts ?? {}) })
@@ -144,7 +176,7 @@ function LedgerPage() {
         <table className="w-full border-collapse text-[8.4px]">
           <thead>
             <tr>
-              {['연번', '성명', '직책', '근무일', '인정시간', '기본급', '야간수당', '연장수당', '직책·식대', '지급계', '4대보험', '소득세', '공제계', '실지급액'].map((h) => (
+              {['연번', '성명', '직책', '근무일', '인정시간', '기본급', '야간수당', '연장수당', '직책·식대', '지급계', '4대보험', '소득세', '공제계', '실지급액', '지급'].map((h) => (
                 <th key={h} className="border border-neutral-500 bg-neutral-100 px-1 py-1 text-left font-bold">
                   {h}
                 </th>
@@ -168,6 +200,9 @@ function LedgerPage() {
                 <td className="num border border-neutral-500 px-1 py-1 text-right">{num(r.incomeTax + r.localTax)}</td>
                 <td className="num border border-neutral-500 px-1 py-1 text-right">{num(r.deductTotal)}</td>
                 <td className="num border border-neutral-500 px-1 py-1 text-right font-bold">{num(r.net)}</td>
+                <td className="num border border-neutral-500 px-1 py-1 text-center">
+                  {r.adjust.paid ? `지급 ${r.adjust.paidAt ?? ''}` : '미지급'}
+                </td>
               </tr>
             ))}
             <tr>
@@ -181,6 +216,9 @@ function LedgerPage() {
                 공제 {num(total.deduct)}
               </td>
               <td className="num border border-neutral-500 bg-neutral-100 px-1 py-1 text-right font-bold">{num(total.net)}</td>
+              <td className="num border border-neutral-500 bg-neutral-100 px-1 py-1 text-center font-bold">
+                {paidRows.length}/{rows.length}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -205,6 +243,9 @@ function LedgerPage() {
             </Btn>
             <Btn onClick={() => go('m-11-6')}>
               <Icon.doc className="h-4 w-4" /> 명세서
+            </Btn>
+            <Btn onClick={payAll} disabled={!unpaid} title={canWrite ? '미지급 급여를 모두 지급 완료로 남깁니다' : '대표(원장)만 지급 처리할 수 있습니다'}>
+              <Icon.check className="h-4 w-4" /> 지급 완료 {unpaid ? `${unpaid}명` : '처리됨'}
             </Btn>
             <Btn variant="primary" onClick={print}>
               <Icon.print className="h-4 w-4" /> 급여대장 출력
@@ -240,7 +281,16 @@ function LedgerPage() {
           title={`${monthLabel(ym)} 급여대장`}
           sub="행을 누르면 아래에 산출 근거와 조정 칸이 열립니다"
           icon={<Icon.grid />}
-          right={<Badge tone={total.night ? 'brand' : 'gray'}>야간 {total.night}h · 연장 {total.overtime}h</Badge>}
+          right={
+            <>
+              <Badge tone={unpaid ? 'warn' : 'brand'}>
+                지급 {paidRows.length}/{rows.length}명{unpaid ? ` · 미지급 ${unpaid}` : ' · 완료'}
+              </Badge>
+              <Badge tone={total.night ? 'brand' : 'gray'}>
+                야간 {total.night}h · 연장 {total.overtime}h
+              </Badge>
+            </>
+          }
         />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] border-collapse text-[12px]">
@@ -291,8 +341,27 @@ function LedgerPage() {
                   <td className="num px-2 py-2 text-right text-ink-600">{num(r.pension + r.health + r.ltc + r.employ)}</td>
                   <td className="num px-2 py-2 text-right text-ink-600">{num(r.incomeTax + r.localTax)}</td>
                   <td className="num px-2 py-2 text-right font-extrabold text-brand-700">{num(r.net)}</td>
-                  <td className="px-2 py-2 text-center">
-                    {r.adjust.paid ? <Badge tone="brand">완료</Badge> : <span className="text-[10.5px] text-ink-300">—</span>}
+                  <td className="px-2 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                    {r.adjust.paid ? (
+                      <button
+                        type="button"
+                        onClick={() => setPaid(r.staff.id, false)}
+                        title={`${r.adjust.paidAt ?? ''} 지급 완료 — 눌러서 해제`}
+                        className="rounded border border-brand-300 bg-brand-50 px-1.5 py-[2px] text-[10px] font-bold text-brand-700"
+                      >
+                        완료 {r.adjust.paidAt ? r.adjust.paidAt.slice(5) : ''}
+                      </button>
+                    ) : canWrite ? (
+                      <button
+                        type="button"
+                        onClick={() => setPaid(r.staff.id, true)}
+                        className="rounded border border-ink-200 bg-white px-1.5 py-[2px] text-[10px] font-bold text-ink-500 hover:border-brand-400 hover:text-brand-700"
+                      >
+                        지급
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-ink-300">미지급</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -1050,6 +1119,39 @@ function RatioPage() {
               )
             })}
           </div>
+          <div className="overflow-x-auto border-t border-ink-100">
+            <table className="w-full min-w-[520px] border-collapse text-[11.5px]">
+              <thead>
+                <tr className="bg-ink-50 text-ink-500">
+                  {['월', '급여수입', '비급여', '지급 총액', '사업주 부담', '인건비', '비율', '전월 대비'].map((h) => (
+                    <th key={h} className="border-b border-ink-200 px-2 py-1.5 text-right font-semibold first:text-left">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {months.map((m, i) => {
+                  const pct = revenue.total ? Math.round((m.cost / revenue.total) * 100) : 0
+                  const prev = i > 0 ? m.cost - months[i - 1].cost : 0
+                  return (
+                    <tr key={m.m} className={cn('border-b border-ink-100 last:border-0', m.m === ym.m && 'bg-brand-50/50')}>
+                      <td className="num px-2 py-1 font-semibold text-ink-700">{m.m}월</td>
+                      <td className="num px-2 py-1 text-right text-ink-600">{num(revenue.benefit)}</td>
+                      <td className="num px-2 py-1 text-right text-ink-600">{num(revenue.extra)}</td>
+                      <td className="num px-2 py-1 text-right text-ink-600">{num(m.gross)}</td>
+                      <td className="num px-2 py-1 text-right text-ink-600">{num(m.cost - m.gross)}</td>
+                      <td className="num px-2 py-1 text-right font-semibold text-ink-800">{num(m.cost)}</td>
+                      <td className={cn('num px-2 py-1 text-right font-bold', pct > 100 ? 'text-danger-600' : pct > 80 ? 'text-warn-700' : 'text-brand-700')}>{pct}%</td>
+                      <td className={cn('num px-2 py-1 text-right', prev > 0 ? 'text-danger-600' : prev < 0 ? 'text-brand-700' : 'text-ink-300')}>
+                        {i === 0 ? '—' : prev === 0 ? '0' : `${prev > 0 ? '+' : '−'}${num(Math.abs(prev))}`}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </Card>
 
         <div className="space-y-3">
@@ -1074,6 +1176,46 @@ function RatioPage() {
               ? '9인 시설의 가상 수치라 인건비 비율이 높게 나옵니다. 실제 시설의 적정 비율(50~60% 안팎)과 비교해 참고하세요.'
               : '총수입 대비 인건비는 보통 50~60% 안팎을 적정선으로 봅니다. 급여계약·근무형태를 바꾸면 이 화면에 바로 반영됩니다.'}
           </Banner>
+
+          <Card>
+            <CardHead title="인건비 구성" sub={`${monthLabel(ym)} · 사업주 부담 포함`} icon={<Icon.grid />} />
+            <div className="space-y-2 p-4">
+              {(() => {
+                const base = rows.reduce((a, r) => a + r.basePay, 0)
+                const allow = rows.reduce((a, r) => a + r.nightPay + r.overtimePay + r.duty + r.meal + r.other, 0)
+                const owner = total.cost - total.gross
+                const parts = [
+                  { k: '기본급', v: base, c: 'bg-brand-500' },
+                  { k: '수당', v: allow, c: 'bg-brand-300' },
+                  { k: '사업주 부담(4대보험 등)', v: owner, c: 'bg-ink-300' },
+                ]
+                const sum = parts.reduce((a, p) => a + p.v, 0) || 1
+                return (
+                  <>
+                    <div className="flex h-3 overflow-hidden rounded-full bg-ink-100">
+                      {parts.map((p) => (
+                        <div key={p.k} className={p.c} style={{ width: `${(p.v / sum) * 100}%` }} title={`${p.k} ${num(p.v)}원`} />
+                      ))}
+                    </div>
+                    {parts.map((p) => (
+                      <div key={p.k} className="flex items-center justify-between gap-2 text-[11.5px]">
+                        <span className="flex items-center gap-1.5 text-ink-600">
+                          <span className={cn('h-2 w-2 rounded-sm', p.c)} />
+                          {p.k}
+                        </span>
+                        <span className="num font-semibold text-ink-800">
+                          {won(p.v)} <span className="text-[10px] font-normal text-ink-400">{Math.round((p.v / sum) * 100)}%</span>
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                )
+              })()}
+              <p className="rounded-lg bg-ink-50 px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-400">
+                인건비는 급여대장의 지급 총액과 사업주 부담 4대보험을 더한 값입니다. 퇴직적립금은 11-2에서 따로 관리합니다.
+              </p>
+            </div>
+          </Card>
         </div>
       </div>
     </>
@@ -1083,7 +1225,7 @@ function RatioPage() {
 /* ══════════════════════════ 11-6 급여명세서 ══════════════════════════ */
 
 function SlipPage() {
-  const { state, printDoc, go } = useStore()
+  const { state, update, setFlash, printDoc, go } = useStore()
   const [ym, setYm] = useState(() => latestWorkMonth(state))
   const meId = state.session?.userId ?? state.staff[0]?.id
   const canAll = access(state, 'm-11-1').canView
@@ -1091,6 +1233,33 @@ function SlipPage() {
   const rows = canAll ? all : all.filter((r) => r.staff.id === meId)
   const [selId, setSelId] = useState('')
   const sel: PayResult | undefined = rows.find((r) => r.staff.id === selId) ?? rows[0]
+
+  /* 급여명세서 교부 기록 — 직원별·귀속월별 1건('m-11-6-issue' | staffId|YYYY-MM) */
+  const issues = state.records['m-11-6-issue'] ?? []
+  const issueOf = (staffId: string, month: string) => issues.find((r) => r.id === `${staffId}|${month}`)
+  const issuedCount = all.filter((r) => issueOf(r.staff.id, r.month)).length
+  const markIssued = (r: PayResult, on: boolean) => {
+    if (!canAll) {
+      setFlash('명세서 교부 확인은 대표(원장)·시설장만 남길 수 있습니다.')
+      return
+    }
+    const id = `${r.staff.id}|${r.month}`
+    update((d) => {
+      d.records = d.records ?? {}
+      const list = d.records['m-11-6-issue'] ?? []
+      if (on) {
+        const row = { id, values: { staffId: r.staff.id, month: r.month, date: todayISO(), by: state.session?.userId ?? '직1' } }
+        const i = list.findIndex((x) => x.id === id)
+        if (i >= 0) list[i] = row
+        else list.unshift(row)
+      } else {
+        d.records['m-11-6-issue'] = list.filter((x) => x.id !== id)
+        return
+      }
+      d.records['m-11-6-issue'] = list
+    })
+    setFlash(on ? `${r.staff.name} 급여명세서 교부를 확인했습니다. (${todayISO()})` : `${r.staff.name} 교부 확인을 해제했습니다.`)
+  }
 
   const slipPrint = (r: PayResult) =>
     printDoc(
@@ -1177,6 +1346,18 @@ function SlipPage() {
           · 이 명세서는 시제품에서 계산한 예시이며, 실제 원천징수는 국세청 간이세액표와 공제 신고에 따릅니다.
           <br />· 문의: {state.orgInfo.name} ({state.orgInfo.phone})
         </div>
+        <table className="mt-2 w-full border-collapse text-[8.8px]">
+          <tbody>
+            <tr>
+              <th className="w-[92px] border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">교부 확인</th>
+              <td className="border border-neutral-500 px-1.5 py-1">
+                {issueOf(r.staff.id, r.month) ? `${issueOf(r.staff.id, r.month)!.values.date} 교부 (${state.staff.find((s) => s.id === issueOf(r.staff.id, r.month)!.values.by)?.name ?? ''})` : '미교부 — 교부 후 확인란에 서명을 받습니다.'}
+              </td>
+              <th className="w-[92px] border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">수령 서명</th>
+              <td className="border border-neutral-500 px-1.5 py-3" />
+            </tr>
+          </tbody>
+        </table>
       </PrintPage>,
     )
 
@@ -1262,7 +1443,12 @@ function SlipPage() {
             size="sm"
             options={rows.map((r) => ({ value: r.staff.id, label: r.staff.name }))}
           />
-          <span className="ml-auto text-[11px] text-ink-400">급여명세서는 본인에게 교부해야 합니다.</span>
+          <span className="ml-auto flex items-center gap-1.5 text-[11px] text-ink-400">
+            명세서 교부
+            <Badge tone={issuedCount >= all.length ? 'brand' : 'warn'}>
+              {issuedCount}/{all.length}명
+            </Badge>
+          </span>
         </div>
       ) : null}
 
@@ -1337,6 +1523,40 @@ function SlipPage() {
             <Banner tone="blue">
               4대보험·소득세는 참고 계산입니다. 실제 원천징수는 국세청 간이세액표와 부양가족·연금보험료 공제 신고에 따라 달라집니다.
             </Banner>
+
+            <Card>
+              <CardHead
+                title="명세서 교부 현황"
+                sub={`${ym.y}년 ${ym.m}월분 · 교부 확인 ${issuedCount}/${all.length}명`}
+                icon={<Icon.check />}
+                right={<Badge tone={issuedCount >= all.length ? 'brand' : 'warn'}>{issuedCount >= all.length ? '전원 교부' : `미교부 ${all.length - issuedCount}명`}</Badge>}
+              />
+              <div className="divide-y divide-ink-100">
+                {all.map((r) => {
+                  const it = issueOf(r.staff.id, r.month)
+                  return (
+                    <div key={r.staff.id} className={cn('flex items-center gap-2 px-3 py-1.5', r.staff.id === sel.staff.id && 'bg-brand-50/40')}>
+                      <span className="w-[64px] shrink-0 truncate text-[11.5px] font-semibold text-ink-800">{r.staff.name}</span>
+                      <span className={cn('num min-w-0 flex-1 truncate text-[10.5px]', it ? 'text-ink-500' : 'text-ink-300')}>
+                        {it ? `${it.values.date} 교부 · ${state.staff.find((s) => s.id === it.values.by)?.name ?? ''}` : '미교부'}
+                      </span>
+                      {it ? (
+                        <Btn size="xs" onClick={() => markIssued(r, false)}>
+                          해제
+                        </Btn>
+                      ) : (
+                        <Btn size="xs" variant="primary" onClick={() => markIssued(r, true)}>
+                          교부 확인
+                        </Btn>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="border-t border-ink-100 px-3 py-2 text-[10.5px] leading-relaxed text-ink-400">
+                급여명세서는 직원에게 교부하고 수령 확인을 받아야 합니다(근로기준법 제48조). 교부 확인은 인쇄물의 수령 서명란과 함께 남깁니다.
+              </div>
+            </Card>
           </div>
         </div>
       ) : null}

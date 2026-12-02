@@ -10,6 +10,7 @@ import type { ScreenKey } from '../lib/types'
 import { crossCheckSummary } from '../lib/crossCheck'
 import { collectAdmitIssues } from '../lib/admitCheck'
 import { CrossIssueList } from '../components/CrossBanner'
+import { NotifyAdmin } from '../components/NotifyAdmin'
 
 /* ────────────────────────────────────────────────────────────
    첫 화면(홈) — 케어포 일일현황판과 같은 구성
@@ -299,6 +300,8 @@ export function HomePage() {
   /* ── 알림센터: 운영사(사업자)가 고객 기관에 보내는 공지 ──
    * 기관 자체 공지(10-4)와 섞지 않는다. 상세는 모달로 읽고, ESC·뒤로가기로 닫힌다. */
   const [noticeOpen, setNoticeOpen] = useState<'list' | string | null>(null)
+  /* 기관 → 보호자·직원 알림 발송 관리자(발송 이력·수동 발송) */
+  const [notifyOpen, setNotifyOpen] = useState(false)
   const [readNotices, setReadNotices] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem(NOTICE_READ_KEY)
@@ -896,6 +899,16 @@ export function HomePage() {
                 총 <span className="num font-bold">{notices.length}</span>건
               </button>
             </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-[21px]">
+              <button
+                onClick={() => setNotifyOpen(true)}
+                className="rounded-md border border-ink-200 bg-white px-1.5 py-[2px] text-[10px] font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
+                title="보호자·직원에게 보내는 알림의 발송 내역과 수동 발송"
+              >
+                발송 관리
+              </button>
+              <span className="text-[10px] text-ink-400">보호자·직원 발송 내역</span>
+            </div>
             {/* 서식 교차점검 — 3-1·3-2·2-1이 서로 어긋난 건. 있으면 운영사 알림보다 위에 띄운다 */}
             <div
               data-cross-center
@@ -1033,6 +1046,7 @@ export function HomePage() {
       </Modal>
 
       {/* ── 운영사 알림 목록·상세 — ESC·닫기·뒤로가기로 닫힌다 ── */}
+      <NotifyAdmin open={notifyOpen} onClose={() => setNotifyOpen(false)} />
       <Modal
         open={noticeOpen !== null}
         onClose={() => setNoticeOpen(null)}

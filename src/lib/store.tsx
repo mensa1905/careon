@@ -1,20 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AppState, ScreenKey, ShiftSymbol, Staff } from './types'
-import { buildSeed } from '../data/seed'
-import { mergeDemoRecords } from '../data/recordsDemo'
-import { nowStamp, todayISO, isoOf } from './date'
+import { buildSeed, fillPressureHistory } from '../data/seed'
+import { jointRecoveryDemo, mergeDemoRecords } from '../data/recordsDemo'
+import { nowStamp, startOfWeek, todayISO, isoOf } from './date'
 import { DOCS, defaultMatrix, ensureMatrix } from './permissions'
 import { DEFAULT_PASSWORD, hashPw } from './accounts'
 import { seedBilling, seedCms } from '../data/billing'
-import { seedRequiredPostings } from '../data/board'
+import { seedBoardPosts, seedRequiredPostings } from '../data/board'
 import { normalizeMembers, seedHq, seedService } from '../data/hq'
 import { ensureOrgs, orgCodeText, orgTypeShort, switchOrgData } from './orgs'
 import { OPERATOR_NOTICES } from '../data/operatorNotices'
 import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
 import { ensureDocs } from '../data/consentDocs'
 
-const STORAGE_KEY = 'areumdaun-care-v27'
+const STORAGE_KEY = 'areumdaun-care-v28'
+const LEGACY_V27 = 'areumdaun-care-v27'
 const LEGACY_V26 = 'areumdaun-care-v26'
 const LEGACY_V25 = 'areumdaun-care-v25'
 const LEGACY_V24 = 'areumdaun-care-v24'
@@ -604,6 +605,36 @@ export function migrateV26(parsed: AppState): AppState {
   }
 }
 
+/*
+ * v27 저장본을 v28로 올린다 — 12-9 욕창 추이·12-16 게시판이 빈 화면으로 보이지 않도록
+ * 기본 기록을 보탠다. 직접 입력한 값과 게시물은 그대로 두고, 비어 있는 자리만 채운다.
+ */
+export function migrateV27(parsed: AppState): AppState {
+  const today = todayISO()
+  const records = { ...(parsed.records ?? {}) }
+
+  /* 게시판 — 평가 게시 4종 + 기본 공지·자료실(같은 id는 건드리지 않는다) */
+  const posts = records['m-10-4'] ?? []
+  const postIds = new Set(posts.map((r) => r.id))
+  const addPosts = [...seedRequiredPostings(today, '직1'), ...seedBoardPosts(today, '직1')].filter((r) => !postIds.has(r.id))
+  records['m-10-4'] = [...addPosts, ...posts]
+
+  /* 1-7 호전현황 — 예전에 수급자별로 복제됐던 샘플(dm-111-Na-어N)은 걷어내고
+   * 수급자가 제대로 붙은 기본 샘플을 다시 둔다. 사용자가 추가한 기록(j-…)은 그대로 둔다. */
+  const recs = (records['m-1-11'] ?? []).filter((r) => !/^dm-111-\d+a(-어\d+)?$/.test(r.id))
+  const recIds = new Set(recs.map((r) => r.id))
+  records['m-1-11'] = [...recs, ...jointRecoveryDemo(today).filter((r) => !recIds.has(r.id))]
+
+  /* 12-9 욕창 추이 — 기록이 4주 미만인 수급자에게 최근 8주 기록을 보탠다
+   * (이미 있는 주의 단계·체위변경은 덮어쓰지 않는다) */
+  const nurseWeek = { ...(parsed.nurseWeek ?? {}) }
+  const residents = parsed.residents ?? []
+  const thin = residents.filter((r) => Object.keys(nurseWeek).filter((k) => k.startsWith(`${r.id}|`)).length < 4)
+  if (thin.length) fillPressureHistory(nurseWeek, thin, parsed.assessments ?? {}, startOfWeek(today), today, true)
+
+  return { ...parsed, v: 28, records, nurseWeek }
+}
+
 function load(): AppState {
   const finalize = (p: AppState): AppState => {
     let next = alignStaffRoles(p)
@@ -619,6 +650,7 @@ function load(): AppState {
     if ((next.v ?? 0) < 25) next = migrateV24(next)
     if ((next.v ?? 0) < 26) next = migrateV25(next)
     if ((next.v ?? 0) < 27) next = migrateV26(next)
+    if ((next.v ?? 0) < 28) next = migrateV27(next)
     /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
     if (next.hq?.members) next = { ...next, hq: { ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() } }
     next = ensureOrgs(next)
@@ -636,7 +668,12 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 27 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 28 && usable(parsed)) return finalize(parsed)
+    }
+    const v27 = localStorage.getItem(LEGACY_V27)
+    if (v27) {
+      const parsed = JSON.parse(v27) as AppState
+      if (parsed && parsed.v === 27 && usable(parsed)) return finalize(migrateV27(parsed))
     }
     const v26 = localStorage.getItem(LEGACY_V26)
     if (v26) {

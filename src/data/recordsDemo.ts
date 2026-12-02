@@ -34,6 +34,24 @@ const guardianOf = (s: AppState, rid: string) => {
 const phoneOf = (s: AppState, rid: string) => s.residents.find((x) => x.id === rid)?.guardian.phone ?? '010-0000-0000'
 const assessOf = (s: AppState, rid: string): Assessment | undefined => s.assessments[rid]?.[0]
 
+/**
+ * 1-11(→1-7 탭) 수급자 호전현황 — 관절·욕창 기록의 기본 샘플.
+ * · 대표 3∼4명의 통증·관절가동범위(ROM) 변화와 욕창 호전을 날짜 순으로 남긴다.
+ * · id가 고정이라 저장본을 올릴 때 중복으로 생기지 않는다.
+ */
+export function jointRecoveryDemo(today: string): MenuRecord[] {
+  const d = (n: number) => addDays(today, n)
+  return [
+    RR('dm-111-1a', '어1', { kind: '관절', date: d(-20), area: '어깨', joint: '우측 견관절 굴곡 90°→105°', pain: '6', rom: '105', change: '호전', note: '물리치료 주 2회 후 굴곡 범위 증가', author: '직3' }),
+    RR('dm-111-2a', '어3', { kind: '관절', date: d(-14), area: '무릎', joint: '좌측 슬관절 굴곡 80°→90°', pain: '4', rom: '90', change: '호전', note: '보행 시 통증 감소', author: '직3' }),
+    RR('dm-111-3a', '어1', { kind: '욕창', date: d(-7), area: '천골부', stage: '1단계(발적)', pressure: '천골부 2단계 → 1단계', change: '호전', note: '체위변경 2시간 간격 유지', author: '직1' }),
+    RR('dm-111-4a', '어2', { kind: '관절', date: d(-5), area: '무릎', joint: '좌측 슬관절 굴곡 70°→85°', pain: '5', rom: '85', change: '호전', note: '온열찜질 병행, 계단 오르내리기 훈련 시작', author: '직3' }),
+    RR('dm-111-5a', '어5', { kind: '관절', date: d(-3), area: '허리', joint: '요추 굴곡 60°→70°', pain: '3', rom: '70', change: '호전', note: '보조기 착용 시간 단축, 통증 3점으로 감소', author: '직3' }),
+    RR('dm-111-6a', '어2', { kind: '욕창', date: d(-2), area: '천골부', stage: '없음', pressure: '천골부 2단계 → 없음', change: '호전', note: '에어매트 유지, 피부 발적 소실', author: '직2' }),
+    RR('dm-111-7a', '어7', { kind: '관절', date: d(-1), area: '어깨', joint: '좌측 견관절 외전 60°→75°', pain: '4', rom: '75', change: '호전', note: '물리치료사 지도하에 수건 운동 주 3회', author: '직3' }),
+  ]
+}
+
 export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
   const t = todayISO()
   const d = (n: number) => addDays(t, n)
@@ -107,11 +125,7 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
   }
 
   /* 1-11 수급자 호전현황(관절·욕창) */
-  out['m-1-11'] = [
-    R('dm-111-1a', { kind: '관절', date: d(-20), rid: '어1', area: '어깨', joint: '우측 견관절 굴곡 90°→105°', pain: '6', rom: '105', change: '호전', note: '물리치료 주 2회 후 굴곡 범위 증가', author: '직3' }),
-    R('dm-111-2a', { kind: '관절', date: d(-14), rid: '어3', area: '무릎', joint: '좌측 슬관절 굴곡 80°→90°', pain: '4', rom: '90', change: '호전', note: '보행 시 통증 감소', author: '직3' }),
-    R('dm-111-3a', { kind: '욕창', date: d(-7), rid: '어1', area: '천골부', stage: '1단계(발적)', pressure: '천골부 2단계 → 1단계', change: '호전', note: '체위변경 2시간 간격 유지', author: '직1' }),
-  ]
+  out['m-1-11'] = jointRecoveryDemo(t)
 
   /* 1-12 연계기록지 제공(발송) 리포트 */
   out['m-1-12'] = [
@@ -565,8 +579,10 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
   /* 수급자별로 여는 메뉴는 어르신 전원에게 샘플을 하나씩 둔다 —
    * 오른쪽 수급자 선택을 바꿔도 빈 표가 보이지 않게. */
   const residentKeys = new Set(NAV.flatMap((g) => g.items).filter((i) => i.resident).map((i) => i.key))
+  /* 1-11 호전현황은 수급자별 표가 아니라 여러 어르신의 기록을 한 표에 모은 리포트다 — 복제하지 않는다 */
+  const NO_EXPAND = new Set(['m-1-11'])
   for (const key of Object.keys(out)) {
-    if (!residentKeys.has(key)) continue
+    if (!residentKeys.has(key) || NO_EXPAND.has(key)) continue
     const base = out[key]
     const rows: MenuRecord[] = []
     list.forEach((r, ri) => {

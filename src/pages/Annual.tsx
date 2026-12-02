@@ -7,7 +7,7 @@ import { DocToolbar } from '../components/DocMode'
 import { FormGate, EditFooterBar, useEditGate } from '../components/EditGate'
 import { PrintPage, PrintTable } from '../components/PrintDocs'
 import { access } from '../lib/permissions'
-import type { AnnualHealth, PreAdmission } from '../lib/types'
+import type { AnnualHealth, NurseWeek, PreAdmission } from '../lib/types'
 import { cn } from '../lib/cn'
 
 /* ────────────────────────────────────────────────────────────
@@ -344,6 +344,10 @@ export function AnnualPage() {
         />
 
         {/* 데스크톱 — 비율을 고정한 표 */}
+        <div className="hidden items-center gap-1 border-b border-ink-100 bg-manual-50/40 px-3 py-1 text-[10.5px] text-ink-500 lg:flex">
+          <Icon.chevron className="h-3 w-3 rotate-180" />
+          표가 넓어 좌우로 넘겨 봅니다 — 맨 오른쪽 ‘노인인권 교육·비고’까지 함께 확인하세요.
+        </div>
         <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[1040px] table-fixed border-collapse text-[12px]">
             {/* 칸 폭은 머리글 9칸에 맞춘다 — 검진·인권 칸 안에 가로 선택 버튼이 들어간다 */}
@@ -624,7 +628,7 @@ const JOINT_AREAS = ['어깨', '팔꿈치', '손목·손가락', '고관절', '�
 const STAGES = ['없음', '1단계(발적)', '2단계(부분결손)', '3단계(전층결손)', '4단계(심부조직손상)']
 
 function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; setTab: (t: 'annual' | 'preadm' | 'recovery') => void }) {
-  const { state, update, setFlash, today, go } = useStore()
+  const { state, update, setFlash, today, go, setRid } = useStore()
   const residents = state.residents
   const [draft, setDraft] = useState<{ rid: string; kind: '관절' | '욕창'; date: string; area: string; pain: string; rom: string; stage: string; note: string }>({
     rid: residents[0]?.id ?? '어1',
@@ -648,6 +652,18 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
   const jointRows = list.filter((r) => (r.values.kind ?? '관절') === '관절').sort((a, b) => (b.values.date ?? '').localeCompare(a.values.date ?? ''))
 
   /* 욕창 — 최근 8주 주간 기록에서 처음·마지막 단계 */
+  const POS_TIMES = ['08', '10', '12', '14', '16', '18', '20', '22']
+  const rateOf = (w?: NurseWeek) => {
+    const cells = w?.cells
+    if (!cells) return null
+    const days = Object.keys(cells)
+    let done = 0
+    days.forEach((d) => POS_TIMES.forEach((t) => {
+      if (cells[d]?.[`pos_${t}`]) done += 1
+    }))
+    const goal = days.length * POS_TIMES.length
+    return goal ? Math.round((done / goal) * 100) : null
+  }
   const woundRows = residents
     .map((r) => {
       const weeks = Object.keys(state.nurseWeek ?? {})
@@ -660,9 +676,17 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
       const first = weeks[0].w.pressure!
       const last = weeks[weeks.length - 1].w.pressure!
       const d = (STAGE_NUM[last.stage] ?? 0) - (STAGE_NUM[first.stage] ?? 0)
-      return { r, first, last, d, lastKey: weeks[weeks.length - 1].k.split('|')[1] }
+      return { r, first, last, d, lastKey: weeks[weeks.length - 1].k.split('|')[1], rate: rateOf(weeks[weeks.length - 1].w), weeks: weeks.length }
     })
-    .filter(Boolean) as { r: (typeof residents)[number]; first: { stage: string; site: string; tool: string }; last: { stage: string; site: string; tool: string }; d: number; lastKey: string }[]
+    .filter(Boolean) as {
+    r: (typeof residents)[number]
+    first: { stage: string; site: string; tool: string }
+    last: { stage: string; site: string; tool: string }
+    d: number
+    lastKey: string
+    rate: number | null
+    weeks: number
+  }[]
 
   const add = () => {
     if (draft.kind === '관절' && !draft.pain && !draft.rom) {
@@ -737,27 +761,53 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
                 <th className="border border-ink-200 px-2 py-1 text-left font-bold">최근 단계</th>
                 <th className="border border-ink-200 px-2 py-1 text-left font-bold">변화</th>
                 <th className="border border-ink-200 px-2 py-1 text-left font-bold">사용 도구</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">최근 8주 체위변경</th>
                 <th className="border border-ink-200 px-2 py-1 text-left font-bold">최근 기록일</th>
+                <th className="border border-ink-200 px-2 py-1 text-left font-bold">추이</th>
               </tr>
             </thead>
             <tbody>
               {woundRows.length ? (
-                woundRows.map(({ r, first, last, d, lastKey }) => (
+                woundRows.map(({ r, first, last, d, lastKey, rate, weeks }) => (
                   <tr key={r.id}>
                     <td className="border border-ink-200 px-2 py-1 font-semibold text-ink-800">{r.name}</td>
-                    <td className="border border-ink-200 px-2 py-1">{last.site || '—'}</td>
+                    <td className="border border-ink-200 px-2 py-1">{last.site || first.site || '—'}</td>
                     <td className="border border-ink-200 px-2 py-1">{first.stage}</td>
                     <td className="border border-ink-200 px-2 py-1 font-semibold">{last.stage}</td>
                     <td className="border border-ink-200 px-2 py-1">
                       <Badge tone={d < 0 ? 'brand' : d > 0 ? 'danger' : 'gray'}>{d < 0 ? `호전 ${-d}단계` : d > 0 ? `악화 ${d}단계` : '유지'}</Badge>
                     </td>
                     <td className="border border-ink-200 px-2 py-1">{last.tool || '—'}</td>
+                    <td className="border border-ink-200 px-2 py-1">
+                      {rate === null ? (
+                        <span className="text-ink-300">—</span>
+                      ) : (
+                        <span className="flex items-center gap-1.5">
+                          <span className="h-1.5 w-12 overflow-hidden rounded-full bg-ink-100">
+                            <span className={cn('block h-full rounded-full', rate >= 90 ? 'bg-brand-500' : 'bg-warn-400')} style={{ width: `${rate}%` }} />
+                          </span>
+                          <span className={cn('num text-[10.5px] font-bold', rate >= 90 ? 'text-brand-700' : 'text-warn-700')}>{rate}%</span>
+                          <span className="text-[10px] text-ink-400">{weeks}주</span>
+                        </span>
+                      )}
+                    </td>
                     <td className="border border-ink-200 px-2 py-1 num">{lastKey}</td>
+                    <td className="border border-ink-200 px-2 py-1">
+                      <button
+                        onClick={() => {
+                          setRid(r.id)
+                          go('m-3-3')
+                        }}
+                        className="text-[10.5px] font-bold text-brand-700 underline decoration-dotted hover:text-brand-800"
+                      >
+                        8주 추이
+                      </button>
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="border border-ink-200 px-2 py-3 text-center text-ink-400">
+                  <td colSpan={8} className="border border-ink-200 px-2 py-3 text-center text-ink-400">
                     욕창 단계 기록이 없습니다 — 12-8 욕창예방 관리에서 주 1회 기록하면 여기에 자동으로 모입니다.
                   </td>
                 </tr>
@@ -874,7 +924,7 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
 }
 
 function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; setTab: (t: 'annual' | 'preadm' | 'recovery') => void }) {
-  const { state, update, setFlash, printDoc, today } = useStore()
+  const { state, update, setFlash, printDoc, today, go, setRid } = useStore()
   const gate = useEditGate()
   const [draft, setDraft] = useState<Record<string, PreAdmission> | null>(null)
   const canWrite = access(state, 'm-1-7').canWrite
@@ -985,9 +1035,17 @@ function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; 
         title="수급자 연간 현황"
         desc="입소 전 건강검진(결핵검진 포함)과 입소 시 노인인권보호지침 교부·확인을 수급자별로 관리합니다."
         actions={
-          <Btn variant="primary" onClick={print}>
-            <Icon.print className="h-4 w-4" /> 확인 대장 출력
-          </Btn>
+          <>
+            <Btn onClick={() => go('binder')} title="1-1 개인 편철 — 검진 결과지·인권보호지침 교부 확인서 보관">
+              <Icon.doc className="h-4 w-4" /> 1-1 개인 편철
+            </Btn>
+            <Btn onClick={() => go('evalPrep')} title="10-11 평가 매뉴얼 — 지표별 준비자료">
+              <Icon.check className="h-4 w-4" /> 10-11 평가
+            </Btn>
+            <Btn variant="primary" onClick={print}>
+              <Icon.print className="h-4 w-4" /> 확인 대장 출력
+            </Btn>
+          </>
         }
       />
       <AnnualTabs tab={tab} setTab={setTab} counts={{ exam: sum.exam, rights: sum.rights, total: sum.n }} />
@@ -1018,18 +1076,16 @@ function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; 
           right={<Badge tone={sum.exam >= sum.n && sum.rights >= sum.n ? 'brand' : 'warn'}>검진 {Math.round((sum.exam / Math.max(1, sum.n)) * 100)}% · 확인 {Math.round((sum.rights / Math.max(1, sum.n)) * 100)}%</Badge>}
         />
         <FormGate editing={gate.editing} className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] border-collapse text-[12px]">
+          <table className="w-full min-w-[820px] border-collapse text-[12px]">
             <thead>
               <tr className="border-b border-ink-200 bg-ink-50/70 text-left text-[11px] text-ink-500">
-                <th className="w-[122px] px-2 py-2 font-semibold">수급자</th>
-                <th className="w-[86px] px-2 py-2 font-semibold">입소일</th>
-                <th className="w-[126px] px-2 py-2 font-semibold">건강검진일</th>
-                <th className="w-[120px] px-2 py-2 font-semibold">검진기관</th>
-                <th className="w-[126px] px-2 py-2 font-semibold">결핵검진일</th>
-                <th className="w-[150px] px-2 py-2 font-semibold">검진 결과</th>
-                <th className="w-[126px] px-2 py-2 font-semibold">인권지침 교부일</th>
-                <th className="w-[112px] px-2 py-2 font-semibold">교부자</th>
-                <th className="w-[92px] px-2 py-2 text-center font-semibold">확인</th>
+                <th className="w-[118px] px-2 py-2 font-semibold">수급자</th>
+                <th className="w-[84px] px-2 py-2 font-semibold">입소일</th>
+                <th className="w-[146px] px-2 py-2 font-semibold">입소 전 건강검진</th>
+                <th className="w-[104px] px-2 py-2 font-semibold">결핵검진일</th>
+                <th className="w-[106px] px-2 py-2 font-semibold">검진 결과</th>
+                <th className="w-[150px] px-2 py-2 font-semibold">인권보호지침 교부</th>
+                <th className="w-[80px] px-2 py-2 text-center font-semibold">확인</th>
                 <th className="px-2 py-2 font-semibold">비고</th>
               </tr>
             </thead>
@@ -1039,29 +1095,47 @@ function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; 
                 return (
                   <tr key={r.id} className="border-b border-ink-100 align-top">
                     <td className="px-2 py-2">
-                      <div className="text-[12.5px] font-bold text-ink-800">{r.name}</div>
+                      {/* 조회 모드에서도 개인 편철로 넘어갈 수 있게 링크(role=link)로 둔다 —
+                       *  <button>은 FormGate의 disabled fieldset에 가려 눌리지 않는다 */}
+                      <span
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => {
+                          setRid(r.id)
+                          go('binder')
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            setRid(r.id)
+                            go('binder')
+                          }
+                        }}
+                        className="cursor-pointer text-[12.5px] font-bold text-ink-800 underline decoration-dotted decoration-ink-300 underline-offset-2 hover:text-brand-700"
+                        title={`${r.name} 개인 편철(1-1) 열기 — 검진 결과지·교부 확인서 보관`}
+                      >
+                        {r.name}
+                      </span>
                       <div className="text-[10.5px] text-ink-400">
                         {r.grade} · {r.room.split(' ')[0]}
                       </div>
                     </td>
-                    <td className="num px-2 py-2 text-[11.5px] text-ink-600">{r.admitDate}</td>
+                    <td className="num px-2 py-2 text-[11.5px] text-ink-600">{r.admitDate.slice(2)}</td>
                     <td className="px-2 py-1">
                       {gate.editing ? (
-                        <Inp type="date" value={a.examDate} onChange={(v) => patch(r.id, { examDate: v })} className="px-1 py-1 text-[10.5px]" />
+                        <div className="flex flex-wrap gap-1">
+                          <Inp type="date" value={a.examDate} onChange={(v) => patch(r.id, { examDate: v })} className="w-[118px] px-1 py-1 text-[10.5px]" />
+                          <Inp value={a.examOrg} onChange={(v) => patch(r.id, { examOrg: v })} placeholder="검진기관" className="w-[88px] px-1 py-1 text-[10.5px]" />
+                        </div>
                       ) : (
-                        <span className="num text-[11.5px] text-ink-700">{a.examDate || <span className="text-ink-300">미실시</span>}</span>
+                        <>
+                          <span className="num text-[11.5px] font-semibold text-ink-700">{a.examDate || <span className="text-ink-300">미실시</span>}</span>
+                          <div className="truncate text-[10.5px] text-ink-400">{a.examOrg || '—'}</div>
+                        </>
                       )}
                     </td>
                     <td className="px-2 py-1">
                       {gate.editing ? (
-                        <Inp value={a.examOrg} onChange={(v) => patch(r.id, { examOrg: v })} placeholder="검진기관" className="px-1 py-1 text-[10.5px]" />
-                      ) : (
-                        <span className="text-[11.5px] text-ink-600">{a.examOrg || '—'}</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-1">
-                      {gate.editing ? (
-                        <Inp type="date" value={a.tbDate} onChange={(v) => patch(r.id, { tbDate: v })} className="px-1 py-1 text-[10.5px]" />
+                        <Inp type="date" value={a.tbDate} onChange={(v) => patch(r.id, { tbDate: v })} className="w-[118px] px-1 py-1 text-[10.5px]" />
                       ) : (
                         <span className="num text-[11.5px] text-ink-700">{a.tbDate || <span className="text-ink-300">미실시</span>}</span>
                       )}
@@ -1081,21 +1155,20 @@ function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; 
                     </td>
                     <td className="px-2 py-1">
                       {gate.editing ? (
-                        <Inp type="date" value={a.rightsDate} onChange={(v) => patch(r.id, { rightsDate: v })} className="px-1 py-1 text-[10.5px]" />
+                        <div className="flex flex-wrap gap-1">
+                          <Inp type="date" value={a.rightsDate} onChange={(v) => patch(r.id, { rightsDate: v })} className="w-[118px] px-1 py-1 text-[10.5px]" />
+                          <Sel
+                            value={a.rightsBy}
+                            onChange={(v) => patch(r.id, { rightsBy: v })}
+                            options={state.staff.map((s) => ({ value: s.id, label: s.name }))}
+                            className="px-1 py-1 text-[11px]"
+                          />
+                        </div>
                       ) : (
-                        <span className="num text-[11.5px] text-ink-700">{a.rightsDate || <span className="text-ink-300">미교부</span>}</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-1">
-                      {gate.editing ? (
-                        <Sel
-                          value={a.rightsBy}
-                          onChange={(v) => patch(r.id, { rightsBy: v })}
-                          options={state.staff.map((s) => ({ value: s.id, label: s.name }))}
-                          className="px-1 py-1 text-[11px]"
-                        />
-                      ) : (
-                        <span className="text-[11.5px] text-ink-600">{state.staff.find((s) => s.id === a.rightsBy)?.name ?? a.rightsBy}</span>
+                        <>
+                          <span className="num text-[11.5px] text-ink-700">{a.rightsDate || <span className="text-ink-300">미교부</span>}</span>
+                          <div className="truncate text-[10.5px] text-ink-400">{state.staff.find((s) => s.id === a.rightsBy)?.name ?? a.rightsBy}</div>
+                        </>
                       )}
                     </td>
                     <td className="px-2 py-1 text-center">

@@ -30,10 +30,18 @@ export function PressureTrendPage() {
   const { state, rid, setRid, go, printDoc, today } = useStore()
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
 
+  /* 최근 8주 — 기록이 있는 마지막 주를 기준으로 8주를 세운다.
+   * (해가 바뀌거나 주가 넘어가도 이미 쌓인 기록이 '빈 화면'이 되지 않는다) */
   const weeks = useMemo(() => {
     const cur = startOfWeek(todayISO())
-    return Array.from({ length: WEEKS }, (_, i) => addDays(cur, -7 * (WEEKS - 1 - i)))
-  }, [])
+    const recorded = Object.keys(state.nurseWeek ?? {})
+      .filter((k) => k.startsWith(`${resident.id}|`))
+      .map((k) => k.split('|')[1])
+      .filter((w) => w <= cur)
+      .sort()
+    const anchor = recorded.length ? recorded[recorded.length - 1] : cur
+    return Array.from({ length: WEEKS }, (_, i) => addDays(anchor, -7 * (WEEKS - 1 - i)))
+  }, [state.nurseWeek, resident.id])
 
   const series = weeks.map((w) => {
     const key = `${resident.id}|${w}`
@@ -55,17 +63,22 @@ export function PressureTrendPage() {
       done,
       goal,
       rate: goal ? Math.round((done / goal) * 100) : 0,
-      has: !!week,
+      has: !!week && Object.keys(week.cells ?? {}).length > 0,
     }
   })
 
   const risk = Object.values(state.assessments[resident.id]?.[0]?.pressure ?? {}).reduce((a, b) => a + b, 0)
   const riskLabel = risk <= 13 ? '고위험' : risk <= 18 ? '중위험' : '저위험'
   const riskTone = risk <= 13 ? 'danger' : risk <= 18 ? 'warn' : 'brand'
-  const latest = series[series.length - 1]
-  const avgRate = Math.round(series.reduce((a, s) => a + s.rate, 0) / series.length)
-  const improved = series[0].level - latest.level
-  const incidentWeeks = series.filter((s) => s.level > 0)
+  const latest = [...series].reverse().find((s) => s.has) ?? series[series.length - 1]
+  const filled = series.filter((s) => s.has)
+  const avgRate = filled.length ? Math.round(filled.reduce((a, s) => a + s.rate, 0) / filled.length) : 0
+  const firstRec = filled[0] ?? series[0]
+  const improved = firstRec.level - latest.level
+  const incidentWeeks = series.filter((s) => s.has && s.level > 0)
+  const peakLevel = Math.max(...series.map((s) => s.level))
+  const maintainWeeks = series.filter((s) => s.has && s.level === 0).length
+  const nextWeek = addDays(weeks[WEEKS - 1], 7)
 
   /* ── 단계 추이 그래프 ── */
   const W = 680
@@ -76,8 +89,12 @@ export function PressureTrendPage() {
   const padB = 34
   const x = (i: number) => padL + (i * (W - padL - padR)) / (WEEKS - 1)
   const y = (lvl: number) => padT + ((4 - lvl) * (H - padT - padB)) / 4
-  const line = series.map((s, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(s.level)}`).join(' ')
-  const area = `${line} L${x(WEEKS - 1)},${y(0)} L${x(0)},${y(0)} Z`
+  const line = series
+    .map((s, i) => (s.has ? `${i === 0 || !series[i - 1].has ? 'M' : 'L'}${x(i)},${y(s.level)}` : ''))
+    .filter(Boolean)
+    .join(' ')
+  const area = `${line} L${x(series.map((s) => s.has).lastIndexOf(true))},${y(0)} L${x(series.findIndex((s) => s.has))},${y(0)} Z`
+  const noRecord = filled.length === 0
 
   const print = () =>
     printDoc(
@@ -120,14 +137,14 @@ export function PressureTrendPage() {
                 <tr key={s.week}>
                   <td className="num border border-neutral-500 px-1 py-1">{fmtKo(s.week)} ~</td>
                   <td className="border border-neutral-500 px-1 py-1">
-                    {s.stage} {s.level ? '●' : ''}
+                    {s.has ? `${s.stage} ${s.level ? '●' : ''}` : '기록 없음'}
                   </td>
                   <td className="border border-neutral-500 px-1 py-1">{s.site || '-'}</td>
                   <td className="border border-neutral-500 px-1 py-1">{s.tool || '-'}</td>
                   <td className="num border border-neutral-500 px-1 py-1">
-                    {s.done}/{s.goal}회
+                    {s.has ? `${s.done}/${s.goal}회` : '-'}
                   </td>
-                  <td className="num border border-neutral-500 px-1 py-1">{s.rate}%</td>
+                  <td className="num border border-neutral-500 px-1 py-1">{s.has ? `${s.rate}%` : '-'}</td>
                 </tr>
               ))}
             </tbody>
@@ -205,17 +222,23 @@ export function PressureTrendPage() {
                     </text>
                   </g>
                 ))}
-                <path d={area} fill="#03C75A" opacity="0.08" />
+                {filled.length > 1 && series.every((s) => s.has) ? <path d={area} fill="#03C75A" opacity="0.08" /> : null}
                 <path d={line} fill="none" stroke="#03C75A" strokeWidth="2.4" strokeLinejoin="round" />
                 {series.map((s, i) => (
                   <g key={s.week}>
-                    <circle cx={x(i)} cy={y(s.level)} r={s.level ? 5 : 4} fill={s.level ? '#ef4444' : '#03C75A'} stroke="#fff" strokeWidth="1.5">
-                      <title>{`${fmtKo(s.week)} · ${s.stage} · 이행률 ${s.rate}%`}</title>
-                    </circle>
-                    <text x={x(i)} y={H - 18} textAnchor="middle" fontSize="10" fill="#64748b">
+                    {s.has ? (
+                      <circle cx={x(i)} cy={y(s.level)} r={s.level ? 5 : 4} fill={s.level ? '#ef4444' : '#03C75A'} stroke="#fff" strokeWidth="1.5">
+                        <title>{`${fmtKo(s.week)} · ${s.stage} · 이행률 ${s.rate}%`}</title>
+                      </circle>
+                    ) : (
+                      <circle cx={x(i)} cy={y(0)} r={3.5} fill="#fff" stroke="#cbd5e1" strokeDasharray="2 2" strokeWidth="1.4">
+                        <title>{`${fmtKo(s.week)} · 기록 없음 (3-2에서 입력)`}</title>
+                      </circle>
+                    )}
+                    <text x={x(i)} y={H - 18} textAnchor="middle" fontSize="10" fill={s.has ? '#64748b' : '#cbd5e1'}>
                       {s.week.slice(5).replace('-', '/')}
                     </text>
-                    {s.level ? (
+                    {s.has && s.level ? (
                       <text x={x(i)} y={y(s.level) - 10} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#b91c1c">
                         {s.level}
                       </text>
@@ -223,9 +246,17 @@ export function PressureTrendPage() {
                   </g>
                 ))}
                 <text x={padL} y={H - 3} fontSize="9" fill="#94a3b8">
-                  주 시작일(월)
+                  주 시작일(월) · 점선 원은 기록 없는 주
                 </text>
               </svg>
+              {noRecord ? (
+                <div className="mt-1 rounded-lg border border-dashed border-ink-200 bg-ink-50/60 px-3 py-2 text-[11.5px] leading-relaxed text-ink-500">
+                  이 수급자의 최근 8주 욕창·체위변경 기록이 없습니다. 12-8 욕창예방 관리에서 주간 기록을 남기면 여기에 추이가 그려집니다.
+                  <button onClick={() => go('m-3-2')} className="ml-1 font-bold text-brand-700 underline decoration-dotted">
+                    12-8로 가기
+                  </button>
+                </div>
+              ) : null}
             </div>
           </Card>
 
@@ -235,21 +266,65 @@ export function PressureTrendPage() {
               <div className="flex h-[132px] items-end gap-2">
                 {series.map((s) => (
                   <div key={s.week} className="group flex h-full min-w-0 flex-1 flex-col items-center gap-1">
-                    <span className="num text-[10px] font-bold text-ink-500">{s.rate}%</span>
+                    <span className={cn('num text-[10px] font-bold', s.has ? 'text-ink-500' : 'text-ink-300')}>{s.has ? `${s.rate}%` : '—'}</span>
                     <div className="relative w-full flex-1 overflow-hidden rounded-md bg-ink-100">
-                      <div
-                        className={cn('absolute bottom-0 w-full rounded-t-md transition', s.rate >= 90 ? 'bg-brand-500' : s.rate >= 70 ? 'bg-brand-300' : 'bg-warn-400')}
-                        style={{ height: `${s.rate}%` }}
-                        title={`${fmtKo(s.week)} ${s.done}/${s.goal}회`}
-                      />
+                      {s.has ? (
+                        <div
+                          className={cn('absolute bottom-0 w-full rounded-t-md transition', s.rate >= 90 ? 'bg-brand-500' : s.rate >= 70 ? 'bg-brand-300' : 'bg-warn-400')}
+                          style={{ height: `${s.rate}%` }}
+                          title={`${fmtKo(s.week)} ${s.done}/${s.goal}회`}
+                        />
+                      ) : (
+                        <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,#f1f5f9_0_6px,#e2e8f0_6px_7px)]" title={`${fmtKo(s.week)} 기록 없음`} />
+                      )}
                     </div>
-                    <span className="num text-[9.5px] text-ink-400">{s.week.slice(5).replace('-', '/')}</span>
+                    <span className={cn('num text-[9.5px]', s.has ? 'text-ink-400' : 'text-ink-300')}>{s.week.slice(5).replace('-', '/')}</span>
                   </div>
                 ))}
               </div>
               <p className="mt-2 text-[11px] leading-relaxed text-ink-400">
-                체위변경 체크가 없는 날은 이행률이 낮게 나옵니다. 90% 미만인 주는 3-2에서 빠진 시간대를 확인하세요.
+                체위변경 체크가 없는 날은 이행률이 낮게 나옵니다. 빗금은 그 주 기록이 없다는 뜻입니다 — 90% 미만인 주는 3-2에서 빠진 시간대를 확인하세요.
               </p>
+            </div>
+          </Card>
+
+          {/* 8주 요약 — 왼쪽 아래 빈 자리를 채우고, 평가·보고서에 그대로 쓰는 숫자를 한 곳에 모은다 */}
+          <Card>
+            <CardHead
+              title="8주 요약"
+              sub="기록이 있는 주만 집계 · 평가 25번(욕창예방) 근거"
+              icon={<Icon.grid />}
+              right={<Badge tone={filled.length >= 6 ? 'brand' : 'warn'}>기록 {filled.length}/8주</Badge>}
+            />
+            <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                ['기록 있는 주', `${filled.length}주`, filled.length >= 6 ? '8주 중 대부분 기록됨' : '3-2 기록 보완 필요'],
+                ['욕창 없이 유지', `${maintainWeeks}주`, '단계 0(없음)으로 기록된 주'],
+                ['최고 단계', peakLevel ? SHORT[peakLevel] : '없음', peakLevel ? '기간 중 가장 높은 단계' : '발생 없음'],
+                ['평균 이행률', `${avgRate}%`, '2시간 간격 8회 기준'],
+              ].map(([k, v, hint]) => (
+                <div key={k} className="rounded-lg border border-ink-100 bg-ink-50/40 px-2.5 py-2">
+                  <div className="text-[10.5px] font-semibold text-ink-400">{k}</div>
+                  <div className="num mt-0.5 text-[15px] font-extrabold text-ink-800">{v}</div>
+                  <div className="mt-0.5 text-[10px] leading-snug text-ink-400">{hint}</div>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink-100 px-3 py-2 text-[11px] text-ink-500">
+              <span>
+                최근 기록 <b className="num text-ink-700">{fmtKo(latest.week)}</b> 주
+              </span>
+              <span>
+                다음 기록 예정 <b className="num text-ink-700">{fmtKo(nextWeek)}</b> 주 (월요일)
+              </span>
+              <span className="ml-auto flex items-center gap-1.5">
+                <Btn size="xs" onClick={() => go('m-3-2')}>
+                  {fmtKo(nextWeek)} 기록하러 가기
+                </Btn>
+                <Btn size="xs" onClick={() => go('m-3-4')}>
+                  위험 수급자 명단
+                </Btn>
+              </span>
             </div>
           </Card>
         </div>
