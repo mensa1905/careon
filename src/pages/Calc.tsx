@@ -137,7 +137,7 @@ export function CalcPage() {
               <Inp value={paid} onChange={(v) => setPaid(v.replace(/[^\d]/g, ''))} />
             </Field>
             <div className="sm:col-span-2 rounded-xl bg-ink-50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-500">
-              수급자 <b className="text-ink-700">{state.residents[0]?.name ?? '어1'}</b> 기준 예시입니다. 실제 계약서 금액은 1-1 표준약관의 일일 수가·본인부담률과
+              수급자 <b className="text-ink-700">{state.residents[0]?.name ?? '어1'}</b> 기준 예시입니다. 실제 계약서 금액은 1-1 입소 계약서의 일일 수가·본인부담률과
               같아야 하며, 계약서를 저장하면 이 계산기가 자동으로 채워진 값으로 확인할 수 있습니다.
             </div>
           </div>

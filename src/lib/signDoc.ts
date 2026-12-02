@@ -1,7 +1,7 @@
 import type { AppState, SignDocType } from './types'
 
 export const DOC_LABEL: Record<SignDocType, string> = {
-  contract: '입소 계약서·표준약관 동의',
+  contract: '입소 계약서 동의',
   plan: '급여제공계획 동의',
   result: '급여제공결과평가 보호자 확인',
   etc: '기타 서식',
@@ -13,12 +13,12 @@ export function docSnapshot(state: AppState, rid: string, type: SignDocType): st
   if (!r) return ''
   if (type === 'contract') {
     return [
-      `문서: 입소 계약서 및 표준약관·개인정보 수집·이용 동의`,
+      `문서: 입소 계약서 및 입소 계약서·개인정보 수집·이용 동의`,
       `수급자: ${r.name} (${r.gender}, ${r.birth}) · ${r.grade}`,
       `생활실: ${r.room} · 입소일: ${r.admitDate}`,
       `보호자: ${r.guardian.name} (${r.guardian.relation}) ${r.guardian.phone}`,
       `주요질환: ${r.disease}`,
-      `- 표준약관, 개인정보 동의서, 급여제공 안내문, 응급연락 안내문을 설명받고 동의합니다.`,
+      `- 입소 계약서, 개인정보 동의서, 급여제공 안내문, 응급연락 안내문을 설명받고 동의합니다.`,
     ].join('\n')
   }
   if (type === 'plan') {

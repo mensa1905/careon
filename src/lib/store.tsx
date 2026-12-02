@@ -12,6 +12,7 @@ import { normalizeMembers, seedHq, seedService } from '../data/hq'
 import { ensureOrgs, orgCodeText, orgTypeShort, switchOrgData } from './orgs'
 import { OPERATOR_NOTICES } from '../data/operatorNotices'
 import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
+import { ensureDocs } from '../data/consentDocs'
 
 const STORAGE_KEY = 'areumdaun-care-v26'
 const LEGACY_V25 = 'areumdaun-care-v25'
@@ -272,7 +273,7 @@ export function migrateV13(parsed: AppState): AppState {
 }
 
 /**
- * v12 저장본을 v13으로 올린다 — 표준약관·급여변경 사유서·회의록·월간 점검표·
+ * v12 저장본을 v13으로 올린다 — 입소 계약서·급여변경 사유서·회의록·월간 점검표·
  * 투약 처방·기관정보·직인 자리를 만든다(사용자가 고친 나머지 값은 그대로 둔다).
  */
 export function migrateV12(parsed: AppState): AppState {
@@ -595,6 +596,14 @@ function load(): AppState {
     /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
     if (next.hq?.members) next = { ...next, hq: { ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() } }
     next = ensureOrgs(next)
+    /* 입소 시 제공문서·서약·동의서 표준 목록(초상권·응급이송·CCTV 포함)에 저장본을 맞춘다 */
+    next = {
+      ...next,
+      residents: (next.residents ?? []).map(ensureDocs),
+      orgData: Object.fromEntries(
+        Object.entries(next.orgData ?? {}).map(([k, v]) => [k, { ...v, residents: (v.residents ?? []).map(ensureDocs) }]),
+      ),
+    }
     return normalizeStaff(next)
   }
   try {

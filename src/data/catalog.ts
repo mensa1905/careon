@@ -54,14 +54,14 @@ export const NAV: NavGroup[] = [
       /* 통합 메뉴 — 개인 편철 + 수급자 정보관리(기본정보·계약) */
       { key: 'binder', no: '1-1', label: '수급자 개인 편철(정보관리)', desc: '어르신 1인 서류철 — 기본정보·계약 + 6단계 편철·보호자 동의·일괄 출력', resident: true, section: 'plan' },
       /* 1-1 하부 구조 — 사용자가 정한 6단계 순서 그대로. 좌측 메뉴에서 한 칸 들여쓰기로 보인다. */
-      { key: 'binder-1', no: '1-1-1', label: '입소 계약서', desc: '입소 계약·표준약관 확인 + 보호자 동의란', resident: true, section: 'plan' },
+      { key: 'binder-1', no: '1-1-1', label: '입소 계약서', desc: '입소 계약·입소 계약서 확인 + 보호자 동의란', resident: true, section: 'plan' },
       { key: 'binder-2', no: '1-1-2', label: '표준장기요양이용계획서·인정서', desc: '인정서·표준 이용계획서(급여종류·수가·일정)', resident: true, section: 'plan' },
-      { key: 'binder-3', no: '1-1-3', label: '각종 서약서 및 동의서', desc: '제공문서·서약·개인정보 동의 + 보호자 동의란', resident: true, section: 'plan' },
+      { key: 'binder-3', no: '1-1-3', label: '각종 서약서 및 동의서', desc: '개인정보·초상권·응급이송·CCTV 동의서 + 보호자 서명', resident: true, section: 'plan' },
       { key: 'binder-4', no: '1-1-4', label: '종합적 욕구사정', desc: '낙상·욕창·인지·욕구사정 11영역 기초평가 연동', resident: true, section: 'plan' },
       { key: 'binder-5', no: '1-1-5', label: '장기요양급여 제공계획 및 변경내역', desc: '급여제공계획·변경내역 + 보호자 동의란', resident: true, section: 'plan' },
       { key: 'binder-6', no: '1-1-6', label: '급여제공 결과평가', desc: '반기 결과평가·계획 반영 확인', resident: true, section: 'plan' },
       /* 수급자 정보관리 화면은 편철의 '기본정보' 영역으로 흡수 — 키(basic)와 go('basic')는 그대로 살린다 */
-      { key: 'basic', no: '1-1', label: '수급자 기본정보·계약(1-1 편철)', desc: '편철 상단 [기본정보 수정]으로 여는 인적사항·표준약관·제공문서 편집', resident: true, section: 'plan', hidden: true },
+      { key: 'basic', no: '1-1', label: '수급자 기본정보·계약(1-1 편철)', desc: '편철 상단 [기본정보 수정]으로 여는 인적사항·입소 계약서·제공문서 편집', resident: true, section: 'plan', hidden: true },
       /* 이어서 — 지금도 쓰는 항목 */
       { key: 'm-1-7', no: '1-7', label: '수급자 연간 현황(건강검진·예방접종·인권)', desc: '건강검진·예방접종·노인인권 교육 연간 현황', resident: false, section: 'run' },
       { key: 'm-1-11', no: '1-11', label: '수급자 호전현황(관절, 욕창)', desc: '관절·욕창 호전 추이', resident: true, section: 'report' },

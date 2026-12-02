@@ -46,9 +46,14 @@ const TIMES_POS = ['08', '10', '12', '14', '16', '18', '20', '22']
 
 /* 개인 편철 서류 — 평가 준비 화면이 모두 '완료'로 보이도록 전원 제공 상태의 가상 샘플 */
 function docsSeed(_i: number): Resident['docs'] {
+  /* 입소 시 제공문서·서약·동의서 — 새로 추가한 초상권·응급이송·CCTV 동의서는 아직 '미작성'으로 두어
+   * 1-1-3 화면에서 [작성]·[보호자 전자서명]으로 채우는 흐름을 그대로 보여 준다. */
   return [
-    { key: 'std', label: '표준약관', state: '제공' },
-    { key: 'privacy', label: '개인정보 동의서', state: '제공' },
+    { key: 'std', label: '장기요양급여 이용 약관', state: '제공' },
+    { key: 'privacy', label: '개인정보 수집·이용 동의서', state: '제공' },
+    { key: 'portrait', label: '초상권(사진·영상) 사용 동의서', state: '미작성' },
+    { key: 'emergencyCare', label: '응급이송·응급처치 동의서', state: '미작성' },
+    { key: 'cctv', label: 'CCTV 촬영(영상정보처리기기) 동의서', state: '미작성' },
     { key: 'guide', label: '급여제공 안내문', state: '제공' },
     { key: 'emergency', label: '응급연락 안내문', state: '제공' },
   ]
@@ -796,7 +801,7 @@ function seedAnnuals(residents: Resident[], year: number): Record<string, Annual
   return out
 }
 
-/* ───────── 표준약관(장기요양급여 이용계약서) ───────── */
+/* ───────── 입소 계약서(장기요양급여 이용계약서) ───────── */
 
 function seedContracts(residents: Resident[]): Record<string, CareContract> {
   const out: Record<string, CareContract> = {}
@@ -937,7 +942,7 @@ function seedAdmissions(today: string): AdmissionEvent[] {
       settleState: '완납',
       returned: [],
       noticeDate: '2024-02-16',
-      handover: '표준약관·개인정보 동의서·급여제공 안내문·응급연락 안내문 제공 완료',
+      handover: '입소 계약서·개인정보 동의서·급여제공 안내문·응급연락 안내문 제공 완료',
       note: '입소 시 건강검진 결과와 복약 정보를 확인함. (가상 기록)',
       author: '직1',
     },
@@ -955,7 +960,7 @@ function seedAdmissions(today: string): AdmissionEvent[] {
       settleState: '완납',
       returned: [],
       noticeDate: '2025-04-03',
-      handover: '표준약관·개인정보 동의서·급여제공 안내문 제공 완료',
+      handover: '입소 계약서·개인정보 동의서·급여제공 안내문 제공 완료',
       note: '가족 면회 일정을 1-4 상담일지에 함께 기록함.',
       author: '직1',
     },
@@ -991,7 +996,7 @@ function seedAdmissions(today: string): AdmissionEvent[] {
       settleState: '미납',
       returned: [],
       noticeDate: addDays(today, 5),
-      handover: '재계약 의사 확인 후 1-1 표준약관 갱신 예정',
+      handover: '재계약 의사 확인 후 1-1 입소 계약서 갱신 예정',
       note: '예정 기록입니다. 처리 후 상태를 바꿔 주세요.',
       author: '직1',
     },

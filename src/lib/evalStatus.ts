@@ -400,7 +400,7 @@ export function computeEvalStatus(
           need: admitted.length,
           note: `입소계약·개인정보 동의 ${admitted.length - miss.length}/${admitted.length}명${miss.length ? ` · 미비 ${miss.join(', ')}` : ''}`,
           per,
-          formula: '1-1 제공문서(표준약관·개인정보 동의서)',
+          formula: '1-1 제공문서(입소 계약서·개인정보 동의서)',
         }
       }
 
@@ -413,7 +413,7 @@ export function computeEvalStatus(
           need: admitted.length,
           note: `제공문서 4종 완료 ${admitted.length - miss.length}/${admitted.length}명${miss.length ? ` · 미비 ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? ` 외 ${miss.length - 5}명` : ''}` : ''}`,
           per,
-          formula: '1-1 제공문서 4종(표준약관·개인정보·급여제공 안내·응급연락)',
+          formula: '1-1 제공문서 4종(입소 계약서·개인정보·급여제공 안내·응급연락)',
         }
       }
 

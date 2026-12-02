@@ -4,12 +4,13 @@ import { PageHead } from '../components/PageHead'
 import { Badge, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick } from '../components/ui'
 import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
 import { PrintPage, PrintSection, PrintTable } from '../components/PrintDocs'
-import { GuardianConsentPanel, PrintConsentBlock } from '../components/GuardianConsent'
+import { DocConsentCard, PrintConsentBlock } from '../components/GuardianConsent'
+import { DOC_SPECS } from '../data/consentDocs'
 import { BasicPage } from './Basic'
 import { AssessPage } from './Assess'
 import { PlanPage } from './Plan'
 import { ResultPage } from './Result'
-import { consentOf } from '../lib/guardian'
+import { consentOf, pledgeConsentSummary } from '../lib/guardian'
 import { ageOf, fmtKoFull, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import type { AppState, ConsentDoc, Resident, ScreenKey } from '../lib/types'
@@ -50,8 +51,8 @@ export const BINDER_STEPS: StepMeta[] = [
     key: 'contract',
     no: '1-1-1',
     title: '입소 계약서',
-    sub: '1-1 표준약관·계약 연동',
-    desc: '표준약관(장기요양급여 이용계약서)과 입소 시 제공문서를 모으고, 수급자·보호자 서명과 보호자 동의를 확인합니다.',
+    sub: '1-1 입소 계약서·계약 연동',
+    desc: '입소 계약서(장기요양급여 이용계약서)과 입소 시 제공문서를 모으고, 수급자·보호자 서명과 보호자 동의를 확인합니다.',
     screen: 'basic',
     link: '1-1',
     consent: 'contract',
@@ -70,7 +71,7 @@ export const BINDER_STEPS: StepMeta[] = [
     no: '1-1-3',
     title: '각종 서약서 및 동의서',
     sub: '1-1 제공문서 탭 연동',
-    desc: '입소 시 제공한 안내문과 각종 서약서·동의서(개인정보 동의 포함)의 수령·서명 상태를 확인하고 보호자 동의를 받습니다.',
+    desc: '개인정보·초상권·응급이송·CCTV 촬영 등 각종 서약서·동의서의 수령 상태를 확인하고, 서류를 눌러 본문을 보며 그 자리에서 보호자 동의·서명을 받습니다.',
     screen: 'basic',
     link: '1-1',
     consent: 'pledges',
@@ -193,7 +194,9 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
 
   /* ── 1-1-3 각종 서약서 및 동의서 ── */
   const privacy = (r.docs ?? []).find((d) => d.key === 'privacy')
-  const pledgeOk = docsTotal > 0 && docsOk === docsTotal && privacy?.state === '제공'
+  const missingDocs = (r.docs ?? []).filter((d) => d.state !== '제공')
+  const pledge = pledgeConsentSummary(state, r.id)
+  const pledgeOk = docsTotal > 0 && docsOk === docsTotal
 
   /* ── 1-1-4 종합적 욕구사정 ── */
   const assess = state.assessments?.[r.id]?.[0]
@@ -221,9 +224,9 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
       note: !basicOk
         ? '수급자 기본정보(인정번호·입소일·보호자 연락처) 가운데 비어 있는 항목이 있음'
         : !contract
-          ? '표준약관(이용계약서)이 작성되지 않음 — 아래 표준약관 탭에서 작성'
+          ? '입소 계약서(이용계약서)이 작성되지 않음 — 아래 입소 계약서 탭에서 작성'
           : !signOk
-            ? '표준약관 서명(수급자·보호자) 회수 대기'
+            ? '입소 계약서 서명(수급자·보호자) 회수 대기'
             : `계약 ${contract.no} · 수급자·보호자 서명 완료`,
       facts: [
         ['계약번호', contract?.no ?? '—'],
@@ -254,18 +257,17 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
       ...BINDER_STEPS[2],
       state: pledgeOk ? '완료' : '미비',
       note: !docsTotal
-        ? '입소시 제공문서 목록이 비어 있음 — 아래 제공문서 탭에서 등록'
-        : docsOk < docsTotal
-          ? `제공문서 ${docsOk}/${docsTotal}종만 '제공'으로 확인됨`
-          : privacy?.state === '제공'
-            ? `제공문서 ${docsOk}/${docsTotal}종 · 개인정보 동의서 확인`
-            : '개인정보 동의서 수령 확인이 필요함',
+        ? '입소시 제공문서 목록이 비어 있음 — 아래에서 서류를 확인해 주세요'
+        : missingDocs.length
+          ? `제공문서 ${docsOk}/${docsTotal}종 확인 · 작성 필요 ${missingDocs.length}종(${missingDocs.map((d) => d.label).join(', ')})`
+          : `제공문서 ${docsOk}/${docsTotal}종 모두 확인 · 개인정보·초상권·응급이송·CCTV 동의 포함`,
       facts: [
         ['제공문서', docsTotal ? `${docsOk}/${docsTotal}종 제공` : '—'],
-        ['개인정보 동의서', privacy?.state === '제공' ? '확인' : '확인 필요'],
-        ['표준약관', (r.docs ?? []).find((d) => d.key === 'std')?.state ?? '—'],
-        ['응급연락 안내', (r.docs ?? []).find((d) => d.key === 'emergency')?.state ?? '—'],
-        ['급여제공 안내문', (r.docs ?? []).find((d) => d.key === 'guide')?.state ?? '—'],
+        ['보호자 동의', `${pledge.done}/${pledge.total}종`],
+        ['개인정보', privacy?.state === '제공' ? '확인' : '작성 필요'],
+        ['초상권', (r.docs ?? []).find((d) => d.key === 'portrait')?.state ?? '—'],
+        ['응급이송', (r.docs ?? []).find((d) => d.key === 'emergencyCare')?.state ?? '—'],
+        ['CCTV 촬영', (r.docs ?? []).find((d) => d.key === 'cctv')?.state ?? '—'],
       ],
       action: '보기',
     },
@@ -673,16 +675,18 @@ export function BinderPage({ part }: { part?: StepKey }) {
             sub={`${r.name} · ${step.sub}`}
             icon={<Icon.doc />}
             right={
-              <Btn size="sm" variant={editorOn(step.key) ? 'soft' : 'primary'} onClick={() => toggleEditor(step.key)}>
-                <Icon.pen className="h-3.5 w-3.5" /> {editorOn(step.key) ? '작성·수정 접기' : '이 자리에서 작성·수정'}
-              </Btn>
+              step.consent ? null : (
+                <Btn size="sm" variant={editorOn(step.key) ? 'soft' : 'primary'} onClick={() => toggleEditor(step.key)}>
+                  <Icon.pen className="h-3.5 w-3.5" /> {editorOn(step.key) ? '작성·수정 접기' : '이 자리에서 작성·수정'}
+                </Btn>
+              )
             }
           />
           <div className="px-4 py-3">
             <div className="text-[12px] leading-relaxed text-ink-500">{step.note}</div>
             <FactList facts={step.facts} />
 
-            {step.consent ? <GuardianConsentPanel rid={r.id} doc={step.consent} className="mt-3" /> : null}
+            {step.consent ? <StepDocCards step={step.key} state={state} r={r} open={part === step.key} /> : null}
 
             {step.key === 'cert' ? (
               <div className="mt-3 rounded-xl border border-ink-200 bg-white">
@@ -779,7 +783,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
               </div>
             ) : null}
 
-            {editorOn(step.key) ? (
+            {editorOn(step.key) && !step.consent ? (
               <div className="mt-3 rounded-xl border border-brand-200 bg-white p-2.5">
                 <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-brand-700">
                   <Icon.pen className="h-3.5 w-3.5" /> 이 자리에서 작성·수정 — [수정]을 누르면 칸이 열리고, [저장]하면 바로 반영됩니다.
@@ -840,9 +844,9 @@ export function BinderPage({ part }: { part?: StepKey }) {
           </span>
           <span className="text-[13px] font-extrabold text-ink-900">수급자 기본정보</span>
           <Badge tone="gray">1-1 정보관리 통합</Badge>
-          <span className="text-[11px] text-ink-400">인적사항 · 인정기간 · 보호자 · 표준약관 · 제공문서</span>
+          <span className="text-[11px] text-ink-400">인적사항 · 인정기간 · 보호자 · 입소 계약서 · 제공문서</span>
           <span className="ml-auto flex flex-wrap items-center gap-1.5">
-            <Btn size="sm" variant={basicOpen ? 'soft' : 'ghost'} onClick={() => setBasicOpen((v) => !v)} title="인적사항·인정기간·표준약관·제공문서를 이 자리에서 고칩니다">
+            <Btn size="sm" variant={basicOpen ? 'soft' : 'ghost'} onClick={() => setBasicOpen((v) => !v)} title="인적사항·인정기간·입소 계약서·제공문서를 이 자리에서 고칩니다">
               <Icon.pen className="h-3.5 w-3.5" /> {basicOpen ? '기본정보 접기' : '기본정보 수정'}
             </Btn>
             <Btn size="sm" variant="primary" onClick={() => setNewOpen(true)}>
@@ -858,7 +862,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
           <span><b className="text-ink-700">입소일·생활실</b> {r.admitDate} · {r.room}</span>
           <span><b className="text-ink-700">보호자</b> {r.guardian?.name || '—'}({r.guardian?.relation || '—'}) {r.guardian?.phone || ''}</span>
           <span><b className="text-ink-700">담당</b> {state.staff.find((s) => s.id === r.staffId)?.name ?? r.staffId}</span>
-          <span><b className="text-ink-700">표준약관·제공문서</b> {state.contracts?.[r.id] ? (state.contracts[r.id].guardianSigned ? '보호자 서명 완료' : '보호자 서명 대기') : '미작성'} · {docsCountOf(r)}종 제공</span>
+          <span><b className="text-ink-700">입소 계약서·제공문서</b> {state.contracts?.[r.id] ? (state.contracts[r.id].guardianSigned ? '보호자 서명 완료' : '보호자 서명 대기') : '미작성'} · {docsCountOf(r)}종 제공</span>
         </div>
         {basicOpen ? (
           <div className="border-t border-ink-100 px-3 py-3">
@@ -1044,17 +1048,19 @@ export function BinderPage({ part }: { part?: StepKey }) {
                   <Btn size="sm" onClick={() => openStep(s.key)} title="이 단계만 열기">
                     단계 열기
                   </Btn>
-                  <Btn size="sm" variant={editorOn(s.key) ? 'soft' : 'primary'} onClick={() => toggleEditor(s.key)}>
-                    <Icon.pen className="h-3.5 w-3.5" /> {editorOn(s.key) ? '작성·수정 접기' : '이 자리에서 작성·수정'}
-                  </Btn>
+                  {s.consent ? null : (
+                    <Btn size="sm" variant={editorOn(s.key) ? 'soft' : 'primary'} onClick={() => toggleEditor(s.key)}>
+                      <Icon.pen className="h-3.5 w-3.5" /> {editorOn(s.key) ? '작성·수정 접기' : '이 자리에서 작성·수정'}
+                    </Btn>
+                  )}
                 </>
               }
             />
             <div className="px-4 py-3">
               <div className="text-[11.5px] leading-relaxed text-ink-500">{s.note}</div>
               <FactList facts={s.facts} />
-              {s.consent ? <GuardianConsentPanel rid={r.id} doc={s.consent} className="mt-3" /> : null}
-              {editorOn(s.key) ? (
+              {s.consent ? <StepDocCards step={s.key} state={state} r={r} open={false} /> : null}
+              {editorOn(s.key) && !s.consent ? (
                 <div className="mt-3 rounded-xl border border-brand-200 bg-white p-2.5">
                   <StepEditor step={s.key} rid={r.id} />
                 </div>
@@ -1170,6 +1176,170 @@ export function BinderPage({ part }: { part?: StepKey }) {
   )
 }
 
+/* ───────── 보호자 동의가 필요한 서류 — 카드를 눌러 본문을 보고 그 자리에서 작성·서명 ───────── */
+
+function StepDocCards({ step, state, r, open }: { step: StepKey; state: AppState; r: Resident; open: boolean }) {
+  const contract = state.contracts?.[r.id]
+  if (step === 'contract') {
+    return (
+      <div className="mt-3">
+        <DocConsentCard
+          rid={r.id}
+          doc="contract"
+          title="입소 계약서"
+          subtitle="장기요양급여 이용계약서 · 눌러서 본문·서명"
+          defaultOpen={open}
+          body={<ContractBody state={state} r={r} />}
+          editor={<BasicPage key={`c-${r.id}`} embedded initialTab="contract" />}
+        />
+        {!contract ? (
+          <div className="mt-1.5 text-[11px] text-warn-700">아직 계약서가 없습니다 — [작성]을 눌러 계약 조건을 입력하세요.</div>
+        ) : null}
+      </div>
+    )
+  }
+  if (step === 'plan') {
+    return (
+      <div className="mt-3">
+        <DocConsentCard
+          rid={r.id}
+          doc="plan"
+          title="장기요양급여 제공계획 및 변경내역"
+          subtitle="급여제공계획서 · 눌러서 본문·서명"
+          defaultOpen={open}
+          body={<PlanBody state={state} r={r} />}
+          editor={<PlanPage key={`p-${r.id}`} embedded />}
+        />
+      </div>
+    )
+  }
+  /* 각종 서약서 및 동의서 — 개인정보·초상권·응급이송·CCTV … 서류마다 따로 */
+  return (
+    <div className="mt-3 grid gap-2">
+      {DOC_SPECS.filter((d) => d.consent && d.key !== 'contract').map((spec) => {
+        const st = (r.docs ?? []).find((d) => d.key === spec.key)
+        return (
+          <DocConsentCard
+            key={spec.key}
+            rid={r.id}
+            doc={`pledges:${spec.key}`}
+            title={spec.label}
+            subtitle={`${st?.state === '제공' ? '수령 확인' : '작성 필요'} · 보호자 동의`}
+            defaultOpen={open && spec.key === 'privacy'}
+            body={<PledgeBody spec={spec} />}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+/** 입소 계약서 본문 */
+function ContractBody({ state, r }: { state: AppState; r: Resident }) {
+  const c = state.contracts?.[r.id]
+  const rows: [string, string][] = [
+    ['계약기간', c ? `${c.from} ~ ${c.to}` : '—'],
+    ['급여종류', c?.serviceType ?? '시설급여(노인요양시설)'],
+    ['일일수가', c?.dailyFee ? `${Number(c.dailyFee).toLocaleString('ko-KR')}원` : '—'],
+    ['월 급여일수', c?.daysPerMonth ? `${c.daysPerMonth}일` : '—'],
+    ['본인부담률', c ? `${c.copayRate}%` : '—'],
+    ['비급여(월)', c?.extraFee && c.extraFee !== '0' ? `${Number(c.extraFee).toLocaleString('ko-KR')}원` : '없음'],
+    ['납부', c ? `매월 ${c.payDay}일 · ${c.payMethod}` : '—'],
+    ['제공일정', c ? `주 ${c.scheduleDays}일 · ${c.scheduleTimes}${c.scheduleNote ? ` · ${c.scheduleNote}` : ''}` : '—'],
+  ]
+  return (
+    <div className="space-y-2">
+      <div className="text-center text-[13px] font-bold">장기요양급여 이용계약서</div>
+      <p>
+        수급자 <b>{r.name}</b>({r.birth}, {r.gender}·{r.grade})와 아름다운요양원은 장기요양급여 이용에 관하여 아래와 같이
+        계약을 체결합니다.
+      </p>
+      <table className="w-full border-collapse text-[10.5px]">
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k}>
+              <th className="w-[26%] border border-ink-200 bg-ink-50 px-1.5 py-0.5 text-left font-bold">{k}</th>
+              <td className="border border-ink-200 px-1.5 py-0.5">{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {c?.special ? <p className="whitespace-pre-wrap">특약사항: {c.special}</p> : null}
+      <p>
+        계약일 {c?.date || '—'} · 수급자와 보호자는 계약서 1부와 약관 전문 1부를 교부받았으며, 계약 내용을 설명받고 이에
+        동의합니다.
+      </p>
+      <p className="text-right">아름다운요양원장 (직인)</p>
+    </div>
+  )
+}
+
+/** 급여제공계획서 본문 */
+function PlanBody({ state, r }: { state: AppState; r: Resident }) {
+  const p = state.plans?.[r.id]
+  if (!p) return <p className="text-[11px]">아직 급여제공계획서가 없습니다.</p>
+  return (
+    <div className="space-y-2">
+      <div className="text-center text-[13px] font-bold">장기요양급여 제공계획서</div>
+      <p>
+        {r.name}({r.grade}) · 적용기간 {p.from} ~ {p.to} · 작성일 {p.date} · 총괄확인 {p.supervisor}
+      </p>
+      <p>
+        <b>목표</b> {p.goal || '—'}
+      </p>
+      <p className="whitespace-pre-wrap">
+        <b>종합의견</b> {p.opinion || '—'}
+      </p>
+      {(p.items ?? []).length ? (
+        <table className="w-full border-collapse text-[10.5px]">
+          <thead>
+            <tr>
+              {['필요영역', '급여항목', '세부제공내용', '주기', '횟수'].map((h) => (
+                <th key={h} className="border border-ink-200 bg-ink-50 px-1.5 py-0.5 text-left font-bold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(p.items ?? []).slice(0, 8).map((i) => (
+              <tr key={i.key}>
+                <td className="border border-ink-200 px-1.5 py-0.5">{i.area}</td>
+                <td className="border border-ink-200 px-1.5 py-0.5">{i.group}</td>
+                <td className="border border-ink-200 px-1.5 py-0.5">{i.detail || i.need}</td>
+                <td className="border border-ink-200 px-1.5 py-0.5">{i.cycle}</td>
+                <td className="border border-ink-200 px-1.5 py-0.5">{i.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <p>위 계획을 설명받고 이에 동의합니다. 동의자: {p.agreeBy || '(서명)'} ({p.agreeRel || '보호자'})</p>
+    </div>
+  )
+}
+
+/** 서약서·동의서 본문 */
+function PledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="text-center text-[13px] font-bold">{spec.label}</div>
+      <p>{spec.purpose}에 관하여 다음과 같이 동의합니다.</p>
+      {spec.items?.length ? (
+        <ul className="ml-3 list-disc space-y-0.5">
+          {spec.items.map((i) => (
+            <li key={i}>{i}</li>
+          ))}
+        </ul>
+      ) : null}
+      {spec.retention ? <p>· 보유·이용 기간: {spec.retention}</p> : null}
+      <p>· {spec.statement}</p>
+      <p>· 동의자는 언제든지 동의를 철회할 수 있으며, 철회 시에도 이미 제공한 급여에는 영향을 주지 않습니다.</p>
+      <p className="text-right">아름다운요양원장</p>
+    </div>
+  )
+}
+
 /* ───────── 편철 안에서 바로 작성·수정 — 기존 서식 화면을 그대로 끼워 넣는다 ───────── */
 
 function StepEditor({ step, rid }: { step: StepKey; rid: string }) {
@@ -1237,7 +1407,7 @@ function NewResidentModal({ open, onClose }: { open: boolean; onClose: () => voi
       guardian: { name: f.gName || '보호자', relation: f.gRel, phone: f.gPhone },
       staffId: state.staff[0]?.id ?? '직1',
       docs: [
-        { key: 'std', label: '표준약관', state: '미작성' },
+        { key: 'std', label: '입소 계약서', state: '미작성' },
         { key: 'privacy', label: '개인정보 동의서', state: '미작성' },
         { key: 'guide', label: '급여제공 안내문', state: '미작성' },
         { key: 'emergency', label: '응급연락 안내문', state: '미작성' },
@@ -1418,7 +1588,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
           />
         </div>
       </PrintSection>
-      <PrintSection title="표준약관(장기요양급여 이용계약서) 요약">
+      <PrintSection title="입소 계약서(장기요양급여 이용계약서) 요약">
         <PrintTable
           head={['계약번호', '계약기간', '급여종류', '일일수가', '본인부담률', '비급여']}
           rows={[
@@ -1509,23 +1679,24 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
     <PrintPage title="각종 서약서 및 동의서" sub={`1-1-3 · ${head}`}>
       <PrintSection title="입소 시 제공문서 수령 확인">
         <PrintTable
-          head={['구분', '문서', '수령 상태', '확인']}
-          rows={(r.docs ?? []).map((d) => ['입소시 제공문서', d.label, d.state, d.state === '제공' ? `확인 ${r.admitDate}` : '미확인'])}
+          head={['문서', '수령 상태', '확인일']}
+          widths={['58%', '18%', '24%']}
+          rows={(r.docs ?? []).map((d) => [d.label, d.state, d.state === '제공' ? r.admitDate : '미확인'])}
         />
       </PrintSection>
-      <PrintSection title="서약서 · 동의서 서명 확인">
+      <PrintSection title="서류별 보호자 동의">
         <PrintTable
-          head={['문서', '서명자', '서명 상태', '일자']}
-          rows={[
-            ['표준약관(이용계약서) 동의', r.name, contract?.residentSigned ? '서명 완료' : '미서명', contract?.date ?? '—'],
-            ['개인정보 수집·이용 동의서', `${r.guardian?.name ?? '보호자'}(${r.guardian?.relation ?? '—'})`, (r.docs ?? []).find((d) => d.key === 'privacy')?.state === '제공' ? '동의 완료' : '확인 필요', r.admitDate],
-            ['응급연락·신체제한 안내', `${r.guardian?.name ?? '보호자'}`, (r.docs ?? []).find((d) => d.key === 'emergency')?.state === '제공' ? '수령 확인' : '확인 필요', r.admitDate],
-            ['급여제공 안내문', `${r.guardian?.name ?? '보호자'}`, (r.docs ?? []).find((d) => d.key === 'guide')?.state === '제공' ? '수령 확인' : '확인 필요', r.admitDate],
-          ]}
+          head={['문서', '보호자 동의', '동의 일시', '방법', '서명']}
+          widths={['42%', '16%', '16%', '16%', '10%']}
+          rows={pledgeConsentSummary(state, r.id).items.map(({ spec, c }) => {
+            const sig = state.signatures?.[`guardian:${r.id}:etc:pledges:${spec.key}`]
+            return [spec.label, c.state, c.date || '—', c.state === '동의 완료' ? c.method : '—', sig ? '전자서명' : c.state === '동의 완료' ? '서명(인)' : '—']
+          })}
         />
       </PrintSection>
-      <PrintConsentBlock rid={r.id} doc="pledges" />
-      <p className="mt-1 text-[9px] leading-relaxed text-neutral-600">※ 서명 원본은 10-12 전자서명·보호자 서명에 보관되어 있으며, 이 장은 편철 확인용 요약입니다.</p>
+      <p className="mt-2 text-[9px] leading-relaxed text-neutral-600">
+        ※ 서명 원본은 10-12 전자서명·보호자 서명에 보관되어 있으며, 이 장은 편철 확인용 요약입니다. 서류 본문은 1-1-3 화면에서 눌러 확인합니다.
+      </p>
     </PrintPage>
   )
 
@@ -1734,7 +1905,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
 
   return [
     { name: '표지·목차', node: cover, hint: '수급자 인적사항과 6단계 편철 목차·완비율이 담긴 표지입니다.' },
-    { name: '1-1-1 입소 계약서', node: contractDoc, hint: '표준약관 요약과 수급자·보호자 서명, 보호자 동의란입니다.' },
+    { name: '1-1-1 입소 계약서', node: contractDoc, hint: '입소 계약서 요약과 수급자·보호자 서명, 보호자 동의란입니다.' },
     { name: '1-1-2 이용계획서·인정서', node: certDoc, hint: '인정서(등급·기간)와 표준장기요양이용계획서 요약입니다.' },
     { name: '1-1-3 서약서·동의서', node: pledgeDoc, hint: '제공문서 수령과 서약·동의서 서명 상태, 보호자 동의란입니다.' },
     { name: '1-1-4 종합적 욕구사정', node: assessDoc, hint: '기초평가 점수와 욕구사정 영역별 판단입니다.' },

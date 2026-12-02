@@ -21,7 +21,7 @@ import { cn } from '../lib/cn'
 const KINDS: AdmissionEvent['kind'][] = ['입소', '퇴소', '계약갱신', '계약종료']
 const REASONS = ['자택 복귀', '요양병원 입원', '타 시설 이전', '사망', '계약기간 만료', '본인·보호자 요청', '기타']
 const SETTLE_STATES = ['완납', '일부 납부', '미납', '환불 완료', '정산 없음']
-const RETURN_ITEMS = ['표준약관 원본', '개인정보 동의서', '개인 물품', '사물함 열쇠', '복약 정보', '보조기구', '기관 비품', '현금·귀중품']
+const RETURN_ITEMS = ['입소 계약서 원본', '개인정보 동의서', '개인 물품', '사물함 열쇠', '복약 정보', '보조기구', '기관 비품', '현금·귀중품']
 
 const blank = (rid: string, author: string, grade: string, room: string): AdmissionEvent => ({
   id: `ad${Date.now()}`,
@@ -230,7 +230,7 @@ export function AdmissionPage() {
 
       {expiring.length ? (
         <Banner tone="warn">
-          <b>계약 만료 예정 {expiring.length}명</b> — {expiring.map(({ r, c }) => `${r.name}(${c?.to})`).join(' · ')}. 30일 전까지 재계약 여부를 확인하고 1-1 표준약관을 갱신해 주세요.
+          <b>계약 만료 예정 {expiring.length}명</b> — {expiring.map(({ r, c }) => `${r.name}(${c?.to})`).join(' · ')}. 30일 전까지 재계약 여부를 확인하고 1-1 입소 계약서을 갱신해 주세요.
         </Banner>
       ) : null}
 
@@ -458,7 +458,7 @@ export function AdmissionPage() {
               <Sel value={form.author} onChange={(v) => setForm({ ...form, author: v })} options={state.staff.map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))} />
             </Field>
             <Field label="제공문서·물품 인계" className="sm:col-span-2">
-              <Area value={form.handover} onChange={(v) => setForm({ ...form, handover: v })} rows={2} placeholder="표준약관·동의서 원본, 개인물품, 복약 정보 인계 등" />
+              <Area value={form.handover} onChange={(v) => setForm({ ...form, handover: v })} rows={2} placeholder="입소 계약서·동의서 원본, 개인물품, 복약 정보 인계 등" />
             </Field>
             <Field
               label="특이사항"

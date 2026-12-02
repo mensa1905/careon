@@ -140,7 +140,8 @@ export interface GuardianConsent {
   /** `${rid}|${doc}` */
   key: string
   rid: string
-  doc: ConsentDoc
+  /** 서류 키 — contract · plan · pledges:privacy · pledges:cctv … */
+  doc: string
   /** 보호자 성명·관계·연락처 */
   name: string
   relation: string
@@ -186,6 +187,8 @@ export interface SignRequest {
   code: string
   rid: string
   docType: SignDocType
+  /** 같은 docType 안에서 서류별로 서명을 나눌 때 쓰는 저장 슬롯 (예: etc:CCTV) */
+  slot?: string
   docTitle: string
   guardianId: string
   guardianName: string
@@ -550,9 +553,9 @@ export interface FacilityLog {
   author: string
 }
 
-/* ───────── 표준약관(장기요양급여 이용계약서) ───────── */
+/* ───────── 입소 계약서(장기요양급여 이용계약서) ───────── */
 
-/** 1-1 표준약관 탭 — 수급자별 장기요양급여 이용계약서 */
+/** 1-1 입소 계약서 탭 — 수급자별 장기요양급여 이용계약서 */
 export interface CareContract {
   rid: string
   /** 계약번호 (예: 2026-003) */
@@ -994,7 +997,7 @@ export interface Payroll {
 /**
  * 수급자 1명의 한 달 본인부담금 청구·수납 1건.
  * `7-1` 청구대장·`7-2` 입금·`7-3` 미납·`7-8` 수납대장이 모두 이 한 장을 본다.
- * 금액은 저장 시점의 계약(표준약관)으로 계산해 넣고, 이후 계약이 바뀌어도
+ * 금액은 저장 시점의 계약(입소 계약서)으로 계산해 넣고, 이후 계약이 바뀌어도
  * 그 달의 청구액은 그대로 남긴다(회계 증빙).
  */
 export interface BillRow {
@@ -1359,7 +1362,7 @@ export interface AppState {
   /** 1-7 연간 현황 — `${year}|${rid}` */
   annuals: Record<string, AnnualHealth>
   educations: EduLog[]
-  /** 수급자별 표준약관(장기요양급여 이용계약서) */
+  /** 수급자별 입소 계약서(장기요양급여 이용계약서) */
   contracts: Record<string, CareContract>
   /** 급여변경 사유서 */
   changeReqs: ChangeRequest[]

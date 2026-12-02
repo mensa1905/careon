@@ -4,7 +4,7 @@ import { feeBreakdown, feeOfGrade, won } from './fees'
 
 /* ────────────────────────────────────────────────────────────
  * 7 본인부담금 — 월별 청구·수납 원장
- *  · 표준약관(1-1)의 일일 수가·급여일수·본인부담률·비급여로 그 달 청구액을 계산한다.
+ *  · 입소 계약서(1-1)의 일일 수가·급여일수·본인부담률·비급여로 그 달 청구액을 계산한다.
  *  · 청구서를 낸 뒤에는 계약이 바뀌어도 그 달 금액이 흔들리지 않도록
  *    계산값을 원장에 그대로 남긴다(증빙·정산 근거).
  * ──────────────────────────────────────────────────────────── */
@@ -37,7 +37,7 @@ export interface DueOf {
   rate: number
 }
 
-/** 계약(표준약관)으로 그 달 청구액을 계산한다. 계약이 없으면 등급 수가로 대신한다. */
+/** 계약(입소 계약서)으로 그 달 청구액을 계산한다. 계약이 없으면 등급 수가로 대신한다. */
 export function dueOf(contract: CareContract | undefined, grade?: string): DueOf {
   const fee = feeOfGrade(contract?.grade ?? grade ?? '3등급')
   const daily = Number(contract?.dailyFee) || fee.daily

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { Badge, Btn, Field, Icon, Inp, Pick } from './ui'
 import { cn } from '../lib/cn'
@@ -11,39 +11,46 @@ import {
   CONSENT_STATE_TONE,
   approveConsent,
   consentKey,
+  consentLabel,
   consentOf,
+  signSlotOf,
   signTypeOf,
 } from '../lib/guardian'
-import type { ConsentDoc, ConsentMethod, ConsentState, GuardianConsent } from '../lib/types'
+import type { ConsentMethod, ConsentState, GuardianConsent } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
- * 보호자 동의란 (1-0 개인 편철)
- *  · 보호자 성명·관계 / 동의 상태(동의 완료·서명 대기·미동의) / 동의 일시 /
- *    동의 방법(직접 서명·모바일 전자서명 링크·유선 확인) / 비고 를 한 칸에 모은다.
- *  · [보호자 동의 처리] 한 번으로 '동의 완료'가 저장되고, [서명 받기]는 10-12 보호자
- *    전자서명(링크·6자리 코드)으로 보낸다. 회수된 서명은 이 칸과 인쇄물에 그대로 찍힌다.
+ * 보호자 동의란 · 서류 본문 카드 (1-1 개인 편철)
+ *  · 서류 카드를 누르면 본문(전문)이 바로 펼쳐지고, 그 아래에서
+ *    [작성/수정] · [보호자 전자서명] · [동의 완료 처리]를 한자리에서 한다.
+ *  · 서류마다 동의 기록을 따로 남긴다(개인정보·초상권·응급이송·CCTV …).
  * ──────────────────────────────────────────────────────────── */
 
 export function GuardianConsentPanel({
   rid,
   doc,
+  title,
   className,
+  bare = false,
 }: {
   rid: string
-  doc: ConsentDoc
+  doc: string
+  /** 서류 이름(모르는 문서 키일 때 표시) */
+  title?: string
   className?: string
+  /** 카드 안에서 쓸 때 — 위쪽 서명·동의 버튼 줄을 숨긴다(중복 방지) */
+  bare?: boolean
 }) {
   const { state, update, setFlash } = useStore()
-  const saved = consentOf(state, rid, doc)
+  const label = consentLabel(doc, title)
+  const saved = consentOf(state, rid, doc, title)
   const me = state.staff.find((s) => s.id === state.session?.userId)
   const myName = me?.name ?? '관리자'
-  const sig = state.signatures?.[`guardian:${rid}:${signTypeOf(doc)}`]
+  const sig = state.signatures?.[`guardian:${rid}:${signSlotOf(doc)}`]
   const [form, setForm] = useState<GuardianConsent>(saved)
   const [dirty, setDirty] = useState(false)
 
-  /* 수급자·서류가 바뀌면 그 서류의 저장값으로 다시 채운다 */
   useEffect(() => {
-    setForm(consentOf(state, rid, doc))
+    setForm(consentOf(state, rid, doc, title))
     setDirty(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rid, doc, saved.state, saved.date, saved.method, saved.at])
@@ -74,18 +81,15 @@ export function GuardianConsentPanel({
     put(next)
     setForm(next)
     setDirty(false)
-    setFlash(`${CONSENT_DOC_LABEL[doc]} — 보호자 동의란을 저장했습니다. (${next.state})`)
+    setFlash(`${label} — 보호자 동의란을 저장했습니다. (${next.state})`)
   }
 
-  /* 원클릭 동의 처리 — 상태·일시·처리자를 한 번에 남긴다 */
   const approve = () => {
     const next = approveConsent(state, rid, doc, myName, form.method)
     put(next)
     setForm(next)
     setDirty(false)
-    setFlash(
-      `${CONSENT_DOC_LABEL[doc]} — 보호자 ${next.name || '보호자'}(${next.relation || '—'}) 동의 완료로 처리했습니다. (${next.date} · ${next.method})`,
-    )
+    setFlash(`${label} — 보호자 ${next.name || '보호자'}(${next.relation || '—'}) 동의 완료로 처리했습니다. (${next.date} · ${next.method})`)
   }
 
   const tone = CONSENT_STATE_TONE[form.state]
@@ -98,11 +102,12 @@ export function GuardianConsentPanel({
         </span>
         <Badge tone={tone}>{form.state}</Badge>
         {sig ? <Badge tone="blue">전자서명 회수</Badge> : null}
-        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+        <span className={cn('ml-auto flex flex-wrap items-center gap-1.5', bare && 'hidden')}>
           <GuardianSignButton
             rid={rid}
             docType={signTypeOf(doc)}
-            docTitle={`${CONSENT_DOC_LABEL[doc]} 보호자 동의`}
+            slot={signSlotOf(doc)}
+            docTitle={`${label} 보호자 동의`}
             snapshot={docSnapshot(state, rid, signTypeOf(doc))}
             size="xs"
           />
@@ -176,26 +181,180 @@ export function GuardianConsentPanel({
   )
 }
 
+/* ───────── 서류 카드 — 누르면 본문이 펼쳐지고 그 자리에서 작성·수정·전자서명 ───────── */
+
+export function DocConsentCard({
+  rid,
+  doc,
+  title,
+  subtitle,
+  body,
+  editor,
+  defaultOpen = false,
+  className,
+}: {
+  rid: string
+  /** 동의 문서 키 — contract · plan · pledges:privacy … */
+  doc: string
+  title: string
+  subtitle?: string
+  /** 서류 본문(전문) */
+  body: ReactNode
+  /** [작성]/[수정]을 누르면 그 아래에 펼칠 편집기 (없으면 서류 수령 확인만) */
+  editor?: ReactNode
+  defaultOpen?: boolean
+  className?: string
+}) {
+  const { state, update, setFlash } = useStore()
+  const c = consentOf(state, rid, doc, title)
+  const sig = state.signatures?.[`guardian:${rid}:${signSlotOf(doc)}`]
+  const me = state.staff.find((x) => x.id === state.session?.userId)
+  const [open, setOpen] = useState(defaultOpen)
+  const [edit, setEdit] = useState(false)
+  const tone = CONSENT_STATE_TONE[c.state]
+  const done = c.state === '동의 완료'
+  const docKey = doc.startsWith('pledges:') ? doc.slice('pledges:'.length) : doc
+  const resident = state.residents.find((x) => x.id === rid)
+  const provided =
+    doc === 'contract'
+      ? !!state.contracts?.[rid]
+      : doc === 'plan'
+        ? !!(state.plans?.[rid]?.items ?? []).length
+        : resident?.docs?.find((d) => d.key === docKey)?.state === '제공'
+
+  const markProvided = () => {
+    /* 서류를 작성·확인했다면 제공문서 상태도 함께 '제공'으로 */
+    const key = doc.startsWith('pledges:') ? doc.slice('pledges:'.length) : doc
+    update((d) => {
+      const r = d.residents.find((x) => x.id === rid)
+      if (!r) return
+      const it = r.docs?.find((x) => x.key === key)
+      if (it) it.state = '제공'
+    })
+    setFlash(`${title} — 서류를 작성·확인한 것으로 표시했습니다. 보호자 서명을 받아 주세요.`)
+  }
+
+  const approve = () => {
+    const next = approveConsent(state, rid, doc, me?.name ?? '관리자', c.method, c.note)
+    update((d) => {
+      d.guardianConsents = d.guardianConsents ?? {}
+      d.guardianConsents[consentKey(rid, doc)] = next
+    })
+    if (!doc.startsWith('pledges:') || true) {
+      const key = doc.startsWith('pledges:') ? doc.slice('pledges:'.length) : doc
+      update((d) => {
+        const r = d.residents.find((x) => x.id === rid)
+        const it = r?.docs?.find((x) => x.key === key)
+        if (it) it.state = '제공'
+      })
+    }
+    setOpen(true)
+    setFlash(`${title} — 보호자 동의 완료로 처리했습니다. (${next.date} · ${next.method})`)
+  }
+
+  return (
+    <div className={cn('overflow-hidden rounded-xl border border-ink-200 bg-white', className)}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className={cn('flex w-full items-center gap-2 px-3 py-2.5 text-left transition', open ? 'bg-brand-50/60' : 'hover:bg-ink-50')}
+        title={`${title} — 눌러서 본문 보기`}
+      >
+        <Icon.doc className={cn('h-4 w-4 shrink-0', done ? 'text-brand-600' : 'text-ink-400')} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[12.5px] font-bold text-ink-900">{title}</span>
+          {subtitle ? <span className="block truncate text-[11px] text-ink-400">{subtitle}</span> : null}
+        </span>
+        <Badge tone={tone}>{c.state}</Badge>
+        {sig ? <Badge tone="blue">서명</Badge> : null}
+        <span className="shrink-0 text-[11px] font-bold text-brand-700">{open ? '본문 접기' : '본문 보기'}</span>
+        <Icon.chevronDown className={cn('h-3.5 w-3.5 shrink-0 text-ink-400 transition-transform', open && 'rotate-180')} />
+      </button>
+
+      {open ? (
+        <div className="border-t border-ink-100">
+          {/* 본문(전문) */}
+          <div className="bg-white px-3 py-3">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[10.5px] font-bold tracking-wide text-ink-400">문서 본문</span>
+              <span className="text-[10.5px] text-ink-400">아름다운요양원</span>
+            </div>
+            <div className="rounded-lg border border-ink-200 bg-white px-4 py-3 text-[11.5px] leading-relaxed text-ink-700">{body}</div>
+            {sig?.dataUrl ? (
+              <div className="mt-2 flex items-center gap-2 text-[11px] text-ink-500">
+                <span className="font-bold">보호자 서명</span>
+                <img src={sig.dataUrl} alt="보호자 서명" style={{ height: 30 }} className="rounded border border-ink-100 bg-white object-contain px-1" />
+                {sig.signerName}({sig.relation}) · {sig.signedAt.slice(0, 10)}
+              </div>
+            ) : null}
+          </div>
+
+          {/* 그 자리에서 작성·수정·전자서명 */}
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-ink-100 bg-ink-50/60 px-3 py-2">
+            <Btn
+              size="xs"
+              variant={edit ? 'soft' : 'primary'}
+              onClick={() => {
+                setOpen(true)
+                if (editor) setEdit((v) => !v)
+                else if (!provided) markProvided()
+                else document.getElementById(`consent-${rid}-${doc}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              }}
+            >
+              <Icon.pen className="h-3.5 w-3.5" /> {editor ? (edit ? '수정 접기' : provided ? '수정' : '작성') : provided ? '수정' : '작성'}
+            </Btn>
+            <GuardianSignButton
+              rid={rid}
+              docType={signTypeOf(doc)}
+              slot={signSlotOf(doc)}
+              docTitle={`${title} 보호자 동의`}
+              snapshot={docSnapshot(state, rid, signTypeOf(doc))}
+              size="xs"
+            />
+            <Btn size="xs" variant="ai" onClick={approve} title="보호자가 직접 확인한 경우 한 번에 동의 완료로 남깁니다">
+              <Icon.check className="h-3.5 w-3.5" /> 동의 완료 처리
+            </Btn>
+            <span className="ml-auto text-[10.5px] text-ink-400">
+              {done ? `${c.date || '—'} · ${c.method}` : '아직 보호자 동의가 없습니다'}
+            </span>
+          </div>
+
+          {edit && editor ? (
+            <div className="border-t border-ink-100 px-3 py-3">
+              <div className="mb-2 text-[11px] font-bold text-brand-700">이 자리에서 작성·수정 — 저장하면 바로 반영됩니다.</div>
+              {editor}
+            </div>
+          ) : null}
+
+          <div id={`consent-${rid}-${doc}`} className="border-t border-ink-100 px-3 py-3">
+            <GuardianConsentPanel rid={rid} doc={doc} title={title} bare />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /* ───────── 인쇄물 — 보호자 동의란(성명·관계·방법·일시·서명/인) ───────── */
 
 export function PrintConsentBlock({
   rid,
   doc,
+  title,
   className,
 }: {
   rid: string
-  doc: ConsentDoc
+  doc: string
+  title?: string
   className?: string
 }) {
   const { state } = useStore()
-  const c = consentOf(state, rid, doc)
-  const sig = state.signatures?.[`guardian:${rid}:${signTypeOf(doc)}`]
+  const label = consentLabel(doc, title)
+  const c = consentOf(state, rid, doc, title)
+  const sig = state.signatures?.[`guardian:${rid}:${signSlotOf(doc)}`]
   const st: ConsentState = c.state
   return (
     <div className={cn('mb-2 border border-neutral-500', className)}>
-      <div className="border-b border-neutral-500 bg-neutral-100 px-1.5 py-1 text-[10px] font-bold">
-        보호자 동의 — {CONSENT_DOC_LABEL[doc]}
-      </div>
+      <div className="border-b border-neutral-500 bg-neutral-100 px-1.5 py-1 text-[10px] font-bold">보호자 동의 — {label}</div>
       <table className="w-full border-collapse text-[9.5px]">
         <tbody>
           <tr>
@@ -217,7 +376,7 @@ export function PrintConsentBlock({
           <tr>
             <th className="border border-neutral-400 bg-neutral-50 px-1 py-0.5 text-left font-bold">확인 내용</th>
             <td colSpan={3} className="border border-neutral-400 px-1 py-0.5 leading-snug">
-              위 {CONSENT_DOC_LABEL[doc]}의 내용을 설명받고 이에 동의합니다.
+              위 {label}의 내용을 설명받고 이에 동의합니다.
               {c.note ? ` (${c.note})` : ''}
             </td>
             <th className="border border-neutral-400 bg-neutral-50 px-1 py-0.5 text-left font-bold">서명(인)</th>
@@ -237,3 +396,4 @@ export function PrintConsentBlock({
   )
 }
 
+export { CONSENT_DOC_LABEL }

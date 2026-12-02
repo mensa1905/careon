@@ -20,7 +20,7 @@ export const REQUIRED_POSTINGS: RequiredPosting[] = [
     key: '비급여',
     label: '비급여 비용표',
     hint: '상급침실료 등 비급여 금액',
-    source: '1-1 표준약관',
+    source: '1-1 입소 계약서',
     sourceKey: 'basic',
     template:
       '상급침실료 — 1인실 월 300,000원, 2인실 월 150,000원. 급여비용과 별도로 부과하며 퇴소 시 일할 계산합니다. 그 밖의 비급여 항목은 이용계약서와 같습니다.',

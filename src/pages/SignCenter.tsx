@@ -57,7 +57,7 @@ export function SignCenterPage() {
       {
         key: 'contract',
         no: '1-1',
-        name: '입소 계약서·표준약관',
+        name: '입소 계약서',
         done: guardianCount('contract'),
         total: live.length,
         unit: '명',
@@ -614,7 +614,7 @@ export function SignCenterPage() {
                 }
                 options={(Object.keys(DOC_LABEL) as SignDocType[]).map((k) => ({
                   value: k,
-                  label: DOC_LABEL[k].replace('입소 계약서·표준약관 동의', '입소 계약서').replace('급여제공계획 동의', '급여제공계획').replace('급여제공결과평가 보호자 확인', '결과평가 확인'),
+                  label: DOC_LABEL[k].replace('입소 계약서 동의', '입소 계약서').replace('급여제공계획 동의', '급여제공계획').replace('급여제공결과평가 보호자 확인', '결과평가 확인'),
                   hint: DOC_LABEL[k],
                 }))}
               />

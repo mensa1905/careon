@@ -407,6 +407,7 @@ export function GuardianSignButton({
   snapshot,
   size = 'sm',
   className,
+  slot,
 }: {
   rid: string
   docType: SignDocType
@@ -415,14 +416,17 @@ export function GuardianSignButton({
   snapshot: string
   size?: 'xs' | 'sm' | 'md'
   className?: string
+  /** 같은 docType 안에서 서류별로 서명을 나누는 저장 슬롯(없으면 docType) */
+  slot?: string
 }) {
+  const sigSlot = slot ?? docType
   const { state, update, setFlash } = useStore()
   const resident = state.residents.find((r) => r.id === rid)
   const list = state.signRequests
-    .filter((r) => r.rid === rid && r.docType === docType)
+    .filter((r) => r.rid === rid && r.docType === docType && (slot ? (r.slot ?? docType) === slot : true))
     .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
   const latest = list[0]
-  const signed = state.signatures[`guardian:${rid}:${docType}`]
+  const signed = state.signatures[`guardian:${rid}:${sigSlot}`]
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({
     name: resident?.guardian.name ?? '',
@@ -439,6 +443,7 @@ export function GuardianSignButton({
       code,
       rid,
       docType,
+      slot,
       docTitle,
       guardianId: form.name,
       guardianName: form.name,

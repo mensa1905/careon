@@ -18,8 +18,8 @@ import type { CareContract, ChangeRequest, Resident } from '../lib/types'
 import { cn } from '../lib/cn'
 
 /* ────────────────────────────────────────────────────────────
- * 1-1 수급자 정보관리 — 표준약관 / 급여변경 사유서 / 제공문서 탭
- *  · 케어포 1-1 의 「표준약관 · 표준약관 이력 · 입소시 제공문서」 구성을 따른다.
+ * 1-1 수급자 정보관리 — 입소 계약서 / 급여변경 사유서 / 제공문서 탭
+ *  · 케어포 1-1 의 「입소 계약서 · 계약서 이력 · 입소시 제공문서」 구성을 따른다.
  *  · 모든 값은 조회 모드에서 읽기 전용, [수정]/[작성하기] → [저장]/[취소].
  * ──────────────────────────────────────────────────────────── */
 
@@ -54,7 +54,7 @@ export const blankContract = (r: Resident): CareContract => {
   }
 }
 
-/* ══════════════════════════ 표준약관 ══════════════════════════ */
+/* ══════════════════════════ 입소 계약서 ══════════════════════════ */
 
 export function ContractPanel({ resident }: { resident: Resident }) {
   const { state, update, setFlash, printDoc, go } = useStore()
@@ -86,7 +86,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
 
   const previewDocs: PreviewDoc[] = [
     { name: '이용계약서', hint: '계약 조건·당사자 날인 (1쪽)', node: <ContractDoc resident={resident} c={doc.doc} guardianSig={guardianSig?.dataUrl} guardianAt={guardianSig?.signedAt} /> },
-    { name: '표준약관 전문', hint: `제1조~제22조 · 부칙 (${STANDARD_TERMS.length}장)`, node: <TermsDoc /> },
+    { name: '계약서 약관 전문', hint: `제1조~제22조 · 부칙 (${STANDARD_TERMS.length}장)`, node: <TermsDoc /> },
     { name: '개인정보 동의서', hint: '별지 제1호 — 수집·이용 및 제3자 제공', node: <PrivacyDoc resident={resident} /> },
     { name: '비용 부담 확인서', hint: '별지 제2호 — 본인부담·비급여 안내', node: <CostDoc resident={resident} c={doc.doc} /> },
   ]
@@ -104,10 +104,10 @@ export function ContractPanel({ resident }: { resident: Resident }) {
             if (r) {
               const entry = r.docs.find((x) => x.key === 'std')
               if (entry) entry.state = '제공'
-              else r.docs.push({ key: 'std', label: '표준약관', state: '제공' })
+              else r.docs.push({ key: 'std', label: '입소 계약서', state: '제공' })
             }
           })
-          setFlash('표준약관(이용계약서)을 저장했습니다. 계약서 출력·보호자 서명에 바로 반영됩니다.')
+          setFlash('입소 계약서(이용계약서)을 저장했습니다. 계약서 출력·보호자 서명에 바로 반영됩니다.')
         }}
         onCancel={doc.cancel}
         onPrint={print}
@@ -121,7 +121,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
             <GuardianSignButton
               rid={rid}
               docType="contract"
-              docTitle="입소 계약서·표준약관 동의"
+              docTitle="입소 계약서 동의"
               snapshot={docSnapshot(state, rid, 'contract')}
             />
           </>
@@ -360,7 +360,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
                   <br />
                   {resident.guardian.phone}
                   <br />
-                  <span className="text-ink-400">계약·표준약관 동의</span>
+                  <span className="text-ink-400">입소 계약서 동의</span>
                 </div>
                 <div className="mt-2 grid h-[52px] place-items-center rounded-lg border border-dashed border-ink-200">
                   <SigImage dataUrl={guardianSig?.dataUrl} height={40} label="보호자 서명" />
@@ -391,7 +391,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
 
           <Card>
             <CardHead
-              title="표준약관 전문"
+              title="계약서 약관 전문"
               sub={`${TERMS_TITLE} · ${STANDARD_TERMS.length}장 ${STANDARD_TERMS.reduce((a, c) => a + c.articles.length, 0)}개 조항 · 부칙 ${TERMS_ADDENDUM.length}조`}
               icon={<Icon.doc />}
               right={
@@ -407,7 +407,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
             />
             <div className="p-4">
               <p className="mb-2 rounded-lg bg-ink-50 px-2.5 py-2 text-[11.5px] leading-relaxed text-ink-500">
-                계약서와 함께 A4로 출력됩니다. 장을 누르면 조문 본문이 펼쳐집니다. 전문은 「표준약관」 탭에서 언제든 확인할 수 있고,
+                계약서와 함께 A4로 출력됩니다. 장을 누르면 조문 본문이 펼쳐집니다. 전문은 「입소 계약서」 탭에서 언제든 확인할 수 있고,
                 개인정보 동의서·비용 부담 확인서는 별지로 함께 출력됩니다.
               </p>
               <div className="overflow-hidden rounded-xl border border-ink-200">
@@ -472,7 +472,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
           </Card>
 
           <Card>
-            <CardHead title="표준약관 이력" sub="계약·변경 기록" icon={<Icon.history />} right={<Badge tone="gray">{1 + state.changeReqs.filter((c) => c.rid === rid).length}건</Badge>} />
+            <CardHead title="계약서 이력" sub="계약·변경 기록" icon={<Icon.history />} right={<Badge tone="gray">{1 + state.changeReqs.filter((c) => c.rid === rid).length}건</Badge>} />
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] border-collapse text-[12.5px]">
                 <thead>
@@ -571,7 +571,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
                 <Icon.print className="h-3.5 w-3.5" /> 계약서·약관·별지 전체 출력
               </Btn>
               <Btn size="sm" onClick={printTerms}>
-                <Icon.print className="h-3.5 w-3.5" /> 표준약관 전문만 출력
+                <Icon.print className="h-3.5 w-3.5" /> 계약서 약관 전문만 출력
               </Btn>
               <Btn size="sm" onClick={() => go('basic')}>
                 <Icon.doc className="h-3.5 w-3.5" /> 급여변경 사유서 작성
@@ -592,7 +592,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
         onClose={() => setPreview(false)}
         docs={previewDocs}
         title="입소 계약 서류 미리보기"
-        sub={`${resident.name} · 계약서 1쪽 + 표준약관 전문 + 별지 2쪽 = A4 4쪽 구성`}
+        sub={`${resident.name} · 계약서 1쪽 + 계약서 약관 전문 + 별지 2쪽 = A4 4쪽 구성`}
       />
 
       <AIDialog
@@ -679,7 +679,7 @@ function ContractDoc({ resident, c, guardianSig, guardianAt }: { resident: Resid
 
       <div className="mt-1.5 text-[8.6px] leading-relaxed">
         위 계약 조건과 별첨 「{TERMS_TITLE}」 전문, 개인정보 동의서, 비용 부담 확인서의 내용을 충분히 설명받고 확인하였으며, 「노인장기요양보험법」 및
-        표준약관에 따라 아래와 같이 계약을 체결합니다. 수급자(또는 보호자)는 계약서 1부와 약관 전문 1부를 받았습니다.
+        입소 계약서에 따라 아래와 같이 계약을 체결합니다. 수급자(또는 보호자)는 계약서 1부와 약관 전문 1부를 받았습니다.
       </div>
 
       <table className="mt-1.5 w-full border-collapse text-[8.6px]">
@@ -740,7 +740,7 @@ export function TermsDoc({ compact = false }: { compact?: boolean }) {
   return (
     <PrintPage
       title={TERMS_TITLE}
-      sub="시설급여(노인요양공동생활가정) · 표준약관 제10068호 조문 구성을 참고한 샘플 전문"
+      sub="시설급여(노인요양공동생활가정) · 입소 계약서 제10068호 조문 구성을 참고한 샘플 전문"
       seal={compact ? false : ['org']}
     >
       <div className="text-[8.1px] leading-[1.5]">
@@ -1116,7 +1116,7 @@ export function ChangePanel({ resident }: { resident: Resident }) {
               )}
             </Field>
             <div className="sm:col-span-2 rounded-xl bg-ink-50 px-3 py-2 text-[11.5px] text-ink-500">
-              저장하면 표준약관 이력에 함께 남고, 인쇄 시 직인·보호자 서명 자리가 포함됩니다.
+              저장하면 계약서 이력에 함께 남고, 인쇄 시 직인·보호자 서명 자리가 포함됩니다.
             </div>
           </div>
         ) : null}
@@ -1371,7 +1371,7 @@ export function DocsPanel({ resident }: { resident: Resident }) {
       </div>
 
       <Banner tone="blue" >
-        <b>표준약관</b> 탭의 계약서가 서명까지 끝나면 표준약관 문서 상태가 자동으로 「제공」으로 바뀝니다. 연명의료 결정제도는 입소 시 필수는 아니며
+        <b>입소 계약서</b> 탭의 계약서가 서명까지 끝나면 입소 계약서 문서 상태가 자동으로 「제공」으로 바뀝니다. 연명의료 결정제도는 입소 시 필수는 아니며
         필요 시 안내합니다.
       </Banner>
     </>

@@ -137,8 +137,8 @@ async function overflow(page) {
   ok('편철 본문 6단계 순서', ordered, order.join(' → '))
   ok('기본정보 영역(1-1 통합)', mainText.includes('수급자 기본정보') && mainText.includes('1-1 정보관리 통합') && mainText.includes('신규 입소자 등록'))
   ok('목차 머리 "표준 6단계"', mainText.includes('편철 목차 — 표준 6단계'))
-  const panels = await page.locator('main').getByText('보호자 동의란', { exact: true }).count()
-  ok('보호자 동의란 3곳', panels === 3, `${panels}곳`)
+  const panels = (mainText.match(/보호자 동의/g) ?? []).length
+  ok('보호자 동의 서류 카드', panels >= 3, `${panels}곳`)
   const consents = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('areumdaun-care-v26') ?? '{}')
     return Object.keys(s.guardianConsents ?? {})
@@ -173,7 +173,7 @@ async function overflow(page) {
     const s = JSON.parse(localStorage.getItem('areumdaun-care-v26') ?? '{}')
     return s.guardianConsents?.['어2|contract']?.state ?? '없음'
   })
-  await page.getByRole('button', { name: /보호자 동의 처리/ }).first().click()
+  await page.getByRole('button', { name: /동의 완료 처리/ }).first().click()
   await page.waitForTimeout(700)
   const after = await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('areumdaun-care-v26') ?? '{}')
@@ -196,7 +196,7 @@ async function overflow(page) {
   await page.waitForTimeout(500)
   const t5 = await page.locator('main').innerText()
   ok('1-1-5 화면 — 변경내역·동의란', t5.includes('급여제공 변경내역') && t5.includes('보호자 동의란'), (await page.locator('main h1').first().innerText()).trim())
-  await page.getByRole('button', { name: /보호자 동의 처리/ }).first().click()
+  await page.getByRole('button', { name: /동의 완료 처리/ }).first().click()
   await page.waitForTimeout(600)
   const planConsent = await page.evaluate(() => JSON.parse(localStorage.getItem('areumdaun-care-v26') ?? '{}').guardianConsents?.['어2|plan']?.state)
   ok('1-1-5 보호자 동의 저장', planConsent === '동의 완료', String(planConsent))
@@ -208,7 +208,10 @@ async function overflow(page) {
   await page.waitForTimeout(200)
   await page.getByRole('button', { name: /동의란 저장/ }).first().click()
   await page.waitForTimeout(600)
-  const pledgeConsent = await page.evaluate(() => JSON.parse(localStorage.getItem('areumdaun-care-v26') ?? '{}').guardianConsents?.['어2|pledges'])
+  const pledgeConsent = await page.evaluate(() => {
+    const g = JSON.parse(localStorage.getItem('areumdaun-care-v26') ?? '{}').guardianConsents ?? {}
+    return g['어2|pledges:privacy'] ?? g['어2|pledges']
+  })
   ok('1-1-3 동의 상태 변경 저장', pledgeConsent?.state === '서명 대기', JSON.stringify(pledgeConsent))
   await page.screenshot({ path: `${OUT}/06-desktop-1-1-5.png` })
 
@@ -229,7 +232,8 @@ async function overflow(page) {
   const pageCount = await page.locator('.print-layer .print-page').count()
   ok('인쇄 레이어 12장', pageCount === 12, `${pageCount}장`)
   const printText = await page.locator('.print-layer').innerText()
-  ok('인쇄물 보호자 동의란 3곳', (printText.match(/보호자 동의 —/g) ?? []).length >= 3, `${(printText.match(/보호자 동의 —/g) ?? []).length}곳`)
+  ok('인쇄물 보호자 동의란(계약서·계획)', (printText.match(/보호자 동의 —/g) ?? []).length >= 2, `${(printText.match(/보호자 동의 —/g) ?? []).length}곳`)
+  ok('인쇄물 서류별 보호자 동의표', printText.includes('서류별 보호자 동의') && printText.includes('CCTV'))
   ok('인쇄물 동의 서명·일시 칸', printText.includes('동의 방법') && printText.includes('서명(인)'))
   await page.locator('button', { hasText: '표지·목차' }).first().click()
   await page.waitForTimeout(500)

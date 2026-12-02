@@ -12,7 +12,7 @@ import type { BillRow, CmsAccount } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
  * 7 본인부담금관리 — 청구 → 수납 → 미납·독촉 → CMS → 결산 자료
- *  · 표준약관(1-1)의 일일 수가·일수·본인부담률·비급여로 그 달 청구액을 계산한다.
+ *  · 입소 계약서(1-1)의 일일 수가·일수·본인부담률·비급여로 그 달 청구액을 계산한다.
  *  · 청구서를 발행하면 그 달 금액을 원장(state.billing)에 고정해 두고,
  *    수납·독촉·자동이체는 그 원장 한 장을 계속 고쳐 쓴다.
  *  · 7-1·7-2·7-3·7-6·7-7·7-8·7-9 화면은 모두 이 원장을 같은 기준으로 본다.
@@ -274,7 +274,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
 
   const printCharges = () =>
     printDoc(
-      <PrintPage title={`${monthLabel(month)} 본인부담금 청구대장`} sub={`${state.orgInfo.name} · 표준약관 기준 · 작성일 ${fmtKo(today)}`} wide sign={false}>
+      <PrintPage title={`${monthLabel(month)} 본인부담금 청구대장`} sub={`${state.orgInfo.name} · 입소 계약서 기준 · 작성일 ${fmtKo(today)}`} wide sign={false}>
         <PrintTable
           head={['연번', '수급자', '등급', '계약번호', '청구액', '수납액', '잔액', '상태']}
           rows={board.map((b, i) => [
@@ -292,7 +292,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
           <span>청구 {totals.issued}명 · 청구액 {won(totals.billed)} · 수납 {won(totals.collected)} · 미수 {won(totals.unpaid)}</span>
           <span>수납률 {totals.rate}%</span>
         </div>
-        <div className="mt-1 text-[8px] text-neutral-600">청구 근거 — 각 수급자 표준약관의 일일 수가 × 급여일수 × 본인부담률 + 비급여(상급침실 등)</div>
+        <div className="mt-1 text-[8px] text-neutral-600">청구 근거 — 각 수급자 입소 계약서의 일일 수가 × 급여일수 × 본인부담률 + 비급여(상급침실 등)</div>
       </PrintPage>,
     )
 
@@ -358,7 +358,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
       <PageHead
         no={item.no}
         title={item.label}
-        desc="표준약관의 수가·일수·본인부담률로 이달 청구액을 만들고, 수납·미납·자동이체를 한 원장에서 관리합니다. 청구대장·수납대장·미납현황·의료비 자료를 그대로 출력합니다."
+        desc="입소 계약서의 수가·일수·본인부담률로 이달 청구액을 만들고, 수납·미납·자동이체를 한 원장에서 관리합니다. 청구대장·수납대장·미납현황·의료비 자료를 그대로 출력합니다."
         actions={
           <>
             <Btn onClick={() => setMonth(shiftMonth(month, -1))} title="이전 달">
@@ -527,7 +527,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
               </table>
             </div>
             <div className="border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-[11px] leading-relaxed text-ink-500">
-              · <b>청구액</b> = 일일수가 × 급여일수 × 본인부담률 + 비급여(상급침실 등). 수급자의 감경 등급(0·6·12%)은 표준약관의 본인부담률을
+              · <b>청구액</b> = 일일수가 × 급여일수 × 본인부담률 + 비급여(상급침실 등). 수급자의 감경 등급(0·6·12%)은 입소 계약서의 본인부담률을
               따릅니다.<br />· 청구서 발행 뒤 계약이 바뀌어도 그 달 청구액은 원장에 남습니다 — 다음 달부터 새 계약으로 계산합니다.
             </div>
           </Card>
@@ -915,7 +915,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
 
           <Banner tone="blue">
             <b>마감 순서</b> — ① 이달 청구 일괄 발행 → ② 입금·카드 수납 확인 → ③ 미납 독촉 기록 → ④ 청구대장·수납대장 출력·보관. 청구액은
-            표준약관(1-1)이 바뀌면 다음 달부터 새 계약으로 계산되고, 이미 발행한 달은 그대로 남습니다.
+            입소 계약서(1-1)이 바뀌면 다음 달부터 새 계약으로 계산되고, 이미 발행한 달은 그대로 남습니다.
           </Banner>
         </div>
       ) : null}
@@ -1046,7 +1046,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
       </Modal>
 
       <p className="mt-3 text-[11px] text-ink-400">
-        기준일 {fmtKo(today)} · 청구액은 표준약관(1-1)의 수가·일수·본인부담률·비급여로 계산한 참고 금액입니다. 실제 청구는 공단 청구 결과와
+        기준일 {fmtKo(today)} · 청구액은 입소 계약서(1-1)의 수가·일수·본인부담률·비급여로 계산한 참고 금액입니다. 실제 청구는 공단 청구 결과와
         보호자 감경 확인 후 확정됩니다. · 납부기한 매월 5일
       </p>
     </>

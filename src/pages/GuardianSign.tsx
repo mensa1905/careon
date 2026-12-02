@@ -64,7 +64,7 @@ export function GuardianSignPage({ code }: { code: string }) {
     }
     const now = new Date().toISOString()
     const evidence = {
-      key: `guardian:${req.rid}:${req.docType}`,
+      key: `guardian:${req.rid}:${req.slot ?? req.docType}`,
       kind: 'guardian' as const,
       signerId: req.guardianName,
       signerName: req.guardianName,
@@ -85,7 +85,7 @@ export function GuardianSignPage({ code }: { code: string }) {
         it.evidence = evidence
         it.log.push({ at: now, action: '보호자 서명 완료', by: it.guardianName, device: evidence.device })
       }
-      d.signatures[`guardian:${req.rid}:${req.docType}`] = evidence
+      d.signatures[`guardian:${req.rid}:${req.slot ?? req.docType}`] = evidence
       const r = d.residents.find((x) => x.id === req.rid)
       if (r && req.docType === 'contract') {
         const doc = r.docs.find((x) => x.key === 'std')

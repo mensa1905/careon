@@ -173,7 +173,7 @@ export function HomePage() {
     const c = state.contracts[r.id]
     const signed = state.signatures[`guardian:${r.id}:contract`]
     if (c && !c.guardianSigned && !signed) {
-      missing.push({ rid: r.id, screen: 'basic', label: '표준약관 보호자 서명 대기', desc: '1-1 표준약관에서 서명 요청' })
+      missing.push({ rid: r.id, screen: 'basic', label: '입소 계약서 보호자 서명 대기', desc: '1-1 입소 계약서에서 서명 요청' })
     }
     const lastCounsel = state.counsel.filter((x) => x.rid === r.id).map((x) => x.date).sort().slice(-1)[0]
     if (!lastCounsel || addDays(today, -180) > lastCounsel) {

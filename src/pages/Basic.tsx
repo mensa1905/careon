@@ -87,7 +87,7 @@ export function BasicPage({
         <PageHead
           no="1-1"
           title="수급자 기본정보·계약"
-          desc="1-1 개인 편철의 기본정보 영역입니다. 인정등급·인정기간·보호자·표준약관·제공문서를 여기서 고치면 편철 1-1-1~1-1-6에 바로 반영됩니다."
+          desc="1-1 개인 편철의 기본정보 영역입니다. 인정등급·인정기간·보호자·입소 계약서·제공문서를 여기서 고치면 편철 1-1-1~1-1-6에 바로 반영됩니다."
           actions={
             <>
               <Btn variant="soft" onClick={() => go('binder')} title="어르신 1인 서류철 — 목차·완비율·일괄 출력">
@@ -105,7 +105,7 @@ export function BasicPage({
         {(
           [
             ['basic', '기초정보'],
-            ['contract', '표준약관'],
+            ['contract', '입소 계약서'],
             ['change', '급여변경 사유서'],
             ['docs', '입소시 제공문서'],
           ] as const
@@ -406,7 +406,7 @@ export function BasicPage({
           </Card>
 
           <Card>
-            <CardHead title="제공문서" sub="표준약관·입소시 제공문서" icon={<Icon.doc />} />
+            <CardHead title="제공문서" sub="입소 계약서·입소시 제공문서" icon={<Icon.doc />} />
             <FormGate editing={editing} className="block">
               <div className="space-y-1.5 p-4">
               {draft.docs.map((doc) => (
@@ -433,7 +433,7 @@ export function BasicPage({
           </Card>
 
           <Card>
-            <CardHead title="전자서명" sub="입소 계약서·표준약관 보호자 서명" icon={<Icon.check />} />
+            <CardHead title="전자서명" sub="입소 계약서 보호자 서명" icon={<Icon.check />} />
             <div className="space-y-2.5 p-4">
               <div className="flex items-center justify-between gap-2 rounded-lg border border-ink-100 px-2.5 py-2">
                 <div>
@@ -449,7 +449,7 @@ export function BasicPage({
               <GuardianSignButton
                 rid={rid}
                 docType="contract"
-                docTitle="입소 계약서·표준약관 동의"
+                docTitle="입소 계약서 동의"
                 snapshot={docSnapshot(state, rid, 'contract')}
                 className="w-full"
               />
