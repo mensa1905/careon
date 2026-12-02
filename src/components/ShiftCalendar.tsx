@@ -51,6 +51,7 @@ export function ShiftCalendar({
   selected,
   onChip,
   onDay,
+  holidays,
 }: {
   year: number
   month: number
@@ -61,6 +62,8 @@ export function ShiftCalendar({
   selected: string | null
   onChip: (staffId: string, date: string) => void
   onDay: (date: string) => void
+  /** 공휴일 — 날짜 → 이름 (없으면 평일과 같게) */
+  holidays?: Record<string, string>
 }) {
   const weeks = monthWeeks(year, month)
 
@@ -88,6 +91,7 @@ export function ShiftCalendar({
               {week.map((date, di) => {
                 if (!date) return <td key={`e${wi}-${di}`} className="border border-ink-100 bg-ink-50/50" />
                 const isToday = date === today
+                const holiday = holidays?.[date]
                 const workers = staff
                   .filter((s) => shiftOf(s.id, date) !== '―')
                   .sort(
@@ -100,7 +104,7 @@ export function ShiftCalendar({
                     key={date}
                     className={cn(
                       'h-[104px] border border-ink-200 p-1 align-top transition',
-                      isToday ? 'bg-brand-50/70' : di === 0 ? 'bg-danger-50/25' : di === 6 ? 'bg-accent-50/30' : 'bg-white',
+                      isToday ? 'bg-brand-50/70' : holiday ? 'bg-danger-50/40' : di === 0 ? 'bg-danger-50/25' : di === 6 ? 'bg-accent-50/30' : 'bg-white',
                     )}
                   >
                     <div className="mb-1 flex items-baseline gap-1">
@@ -125,6 +129,11 @@ export function ShiftCalendar({
                         </span>
                         <span className="text-[9px] text-ink-300">{weekdayKo(date)}</span>
                       </button>
+                      {holiday ? (
+                        <span className="max-w-[76px] truncate rounded bg-danger-100 px-1 py-[1px] text-[8.5px] font-bold leading-none text-danger-700" title={holiday}>
+                          {holiday}
+                        </span>
+                      ) : null}
                       {isToday ? (
                         <span className="rounded bg-brand-600 px-1 py-[1px] text-[8.5px] font-bold leading-none text-white">
                           오늘

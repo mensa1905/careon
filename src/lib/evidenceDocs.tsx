@@ -53,7 +53,7 @@ export function evidenceSheetOf(state: AppState, item: EvalPrepItem): EvidenceSh
       return {
         head: ['수급자', '약품', '용량', '경로', '투약 시각', '기간'],
         rows: state.meds.map((m) => [nameOf(state, m.rid), m.drug, m.dose, m.route, m.times.join(', '), `${m.from}~${m.to}`]),
-        note: `2-1-2·3-9 투약관리와 같은 처방 ${state.meds.length}건`,
+        note: `3-1 투약관리(구 2-1-2·3-9)와 같은 처방 ${state.meds.length}건`,
       }
     case 'counsel':
       return {
@@ -109,7 +109,7 @@ export function evidenceSheetOf(state: AppState, item: EvalPrepItem): EvidenceSh
       return {
         head: ['프로그램', '실시', '연인원', '최근 내용'],
         rows: rows.length ? rows : [['—', `${logs.length}건 기록`, '', '']],
-        note: '5-1 프로그램 제공기록의 완료 회차 기준입니다.',
+        note: '6-2 프로그램 제공기록의 완료 회차 기준입니다.',
       }
     }
     case 'meal': {

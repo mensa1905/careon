@@ -10,6 +10,7 @@ import type { EduLog } from '../lib/types'
 import { PrintPage, PrintSection, PrintTable } from '../components/PrintDocs'
 import { PrintSignProof, StaffSignButton, stampKo } from '../components/SignProof'
 import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
+import { TierDocsCard } from '../components/TierDocs'
 
 const blank = (): EduLog => ({
   id: `e${Date.now()}`,
@@ -140,6 +141,23 @@ export function EduPage() {
             </Btn>
           </>
         }
+      />
+
+      <TierDocsCard
+        docKey="edu"
+        no="8-6"
+        title="직원 교육"
+        periodLabel={`${new Date().getFullYear()}년`}
+        seed={{
+          recipient: '아름다운요양원 전 직원',
+          planTitle: `${new Date().getFullYear()}년 직원 교육 계획`,
+          planBody: `1. 목적\n법정 의무교육과 직무교육을 주기별로 실시하여 돌봄의 질과 인권 보호를 높입니다.\n\n2. 교육 과정\n${rows.map((r) => `· ${r.kind} — ${r.freq}`).join('\n')}\n\n3. 실시 방법\n집합교육·온라인교육·현장훈련을 병행하고, 참석자 서명을 남깁니다.`,
+          reportTitle: `${new Date().getFullYear()}년 직원 교육 실시 결과보고서`,
+          reportBody: `1. 실시 개요\n${state.educations.length}회의 교육을 실시하였습니다.\n\n2. 이행 현황\n${rows.filter((r) => r.done).length}/${rows.length}종 이수 기준 충족\n\n3. 미흡 사항\n${rows.filter((r) => !r.done).map((r) => `${r.kind}(${r.logs.length}/${r.need})`).join(', ') || '없음'}\n\n4. 향후 계획\n미실시 교육은 다음 분기에 실시하고 참석자 서명을 보관합니다.`,
+          resultTitle: `${new Date().getFullYear()}년 직원 교육 결과 보고`,
+          resultBody: `1. ${new Date().getFullYear()}년 직원 교육 실시 결과를 붙임과 같이 보고합니다.\n2. 총 ${state.educations.length}회 실시, 이수 기준 ${rows.filter((r) => r.done).length}/${rows.length}종 충족\n3. 미실시 교육은 추가 일정을 편성하여 실시하겠습니다.\n\n붙임 1. 교육일지 및 참석자 서명목록 1부. 끝.`,
+        }}
+        resultRows={state.educations.map((e) => [e.kind, e.date, `${e.attendees.length}명`, e.content || e.method, `${signedOf(e)}/${e.attendees.length}`, e.instructor])}
       />
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">

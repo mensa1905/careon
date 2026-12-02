@@ -705,9 +705,9 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
       <PageHead
         no="1-7"
         title="수급자 연간 현황"
-        desc="연간 건강검진·예방접종·인권 교육과 함께, 관절·욕창 호전현황을 같은 화면에서 봅니다. 욕창은 3-2 주간 기록에서 자동으로 가져오고, 관절은 통증·가동범위를 기록으로 남깁니다."
+        desc="연간 건강검진·예방접종·인권 교육과 함께, 관절·욕창 호전현황을 같은 화면에서 봅니다. 욕창은 12-8 주간 기록에서 자동으로 가져오고, 관절은 통증·가동범위를 기록으로 남깁니다."
         actions={
-          <Btn onClick={() => go('m-3-3')} title="3-3 욕창예방·욕창간호 기록조회(8주 추이 그래프)">
+          <Btn onClick={() => go('m-3-3')} title="12-9 욕창예방·욕창간호 기록조회(8주 추이 그래프)">
             <Icon.doc className="h-4 w-4" /> 욕창 추이(3-3)
           </Btn>
         }
@@ -723,7 +723,7 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
       <Card className="mb-3">
         <CardHead
           title="욕창 호전현황"
-          sub="3-2 욕창예방 관리의 주간 단계 기록(최근 8주)을 그대로 읽습니다 — 첫 기록과 최근 기록을 비교합니다."
+          sub="12-8 욕창예방 관리의 주간 단계 기록(최근 8주)을 그대로 읽습니다 — 첫 기록과 최근 기록을 비교합니다."
           icon={<Icon.history />}
           right={<Badge tone={woundRows.some((w) => w.d < 0) ? 'brand' : 'gray'}>호전 {woundRows.filter((w) => w.d < 0).length}명</Badge>}
         />
@@ -758,7 +758,7 @@ function RecoveryScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'
               ) : (
                 <tr>
                   <td colSpan={7} className="border border-ink-200 px-2 py-3 text-center text-ink-400">
-                    욕창 단계 기록이 없습니다 — 3-2 욕창예방 관리에서 주 1회 기록하면 여기에 자동으로 모입니다.
+                    욕창 단계 기록이 없습니다 — 12-8 욕창예방 관리에서 주 1회 기록하면 여기에 자동으로 모입니다.
                   </td>
                 </tr>
               )}

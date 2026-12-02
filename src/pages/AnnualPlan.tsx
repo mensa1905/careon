@@ -10,6 +10,7 @@ import { access } from '../lib/permissions'
 import { cn } from '../lib/cn'
 import { todayISO } from '../lib/date'
 import { EVAL_SCHEDULE } from '../data/evalSchedule'
+import { TierDocsCard } from '../components/TierDocs'
 
 /* ────────────────────────────────────────────────────────────
  * 8-3 연간 일정계획
@@ -174,6 +175,23 @@ export function AnnualPlanPage() {
         }
       />
 
+      <TierDocsCard
+        docKey="annual-plan"
+        no="8-3"
+        title="연간 사업계획"
+        periodLabel={`${year}년`}
+        seed={{
+          recipient: '아름다운요양원 운영위원회',
+          planTitle: `${year}년 사업계획 및 운영계획`,
+          planBody: `1. 목표\n${plan.goal || '어르신의 존엄과 안전을 지키는 돌봄을 실천합니다.'}\n\n2. 중점 추진\n${MONTHS.map((m) => `${Number(m)}월: ${plan.months[m] || '—'}`).join('\n')}\n\n3. 운영 원칙\n· 급여 제공 기록의 누락 없는 작성과 보호자 소통\n· 인권·안전 교육과 정기 점검의 정례화\n· 평가 지표에 근거한 자체 점검`,
+          reportTitle: `${year}년 사업 운영 결과보고서`,
+          reportBody: `1. 개요\n${year}년 사업계획에 따라 월별 중점 계획을 추진하였습니다.\n\n2. 실적 요약\n교육 ${total.edu}회 · 회의 ${total.meet}회 · 점검 ${total.check}일 · 프로그램 ${total.prog}회 · 상담 ${total.counsel}건\n\n3. 평가\n계획 대비 실적을 월별로 확인하고, 미흡한 항목은 다음 계획에 반영합니다.`,
+          resultTitle: `${year}년 사업 운영 결과 보고`,
+          resultBody: `1. ${year}년 사업 운영 결과를 붙임과 같이 보고합니다.\n2. 주요 실적: 교육 ${total.edu}회, 회의 ${total.meet}회, 점검 ${total.check}일, 프로그램 ${total.prog}회, 상담 ${total.counsel}건\n3. 향후 계획: 평가 결과를 반영하여 다음 연도 사업계획을 수립하겠습니다.\n\n붙임 1. 연간 일정계획표 1부.\n붙임 2. 월별 실적 집계 1부. 끝.`,
+        }}
+        resultRows={MONTHS.map((m) => [`${Number(m)}월`, `${year}-${m.padStart(2, '0')}`, '전체', `교육 ${stats[m].edu} · 회의 ${stats[m].meet} · 점검 ${stats[m].check} · 프로그램 ${stats[m].prog} · 상담 ${stats[m].counsel}`, '', ''])}
+      />
+
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label={`${year}년 교육`} value={total.edu} unit="건" tone="brand" />
         <Stat label="회의" value={total.meet} unit="회" />
@@ -292,7 +310,7 @@ export function AnnualPlanPage() {
 
       <div className="mt-3">
         <Banner tone="gray">
-          점검 일수는 6-2 일일점검·6-3 정기점검·6-3-1 감염병 관리에 값이 찍힌 날짜를 셉니다. 교육은 8-6 교육일지, 회의는 8-5 회의록, 프로그램은 5-1 일지, 상담은 1-4 상담일지에서 자동으로 모읍니다.
+          점검 일수는 4-2 일일점검·7-1 정기점검·7-2 감염병 관리에 값이 찍힌 날짜를 셉니다. 교육은 8-6 교육일지, 회의는 8-5 회의록, 프로그램은 6-2 일지, 상담은 1-4 상담일지에서 자동으로 모읍니다.
         </Banner>
       </div>
 

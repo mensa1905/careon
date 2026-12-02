@@ -11,9 +11,10 @@ import { polish } from '../lib/ai'
 import { daysInMonth, isoOf, todayISO } from '../lib/date'
 import type { CheckSheet } from '../lib/types'
 import { cn } from '../lib/cn'
+import { TierDocsCard } from '../components/TierDocs'
 
 /* ────────────────────────────────────────────────────────────
- * 6-2 일일점검 · 6-3 정기점검 · 6-3-1 감염병 관리
+ * 4-2 일일점검 · 7-1 정기점검 · 7-2 감염병 관리
  *  · 항목 × 날짜 격자에 ○ 양호 / △ 보완 / × 미실시를 찍는다.
  *  · 조회 모드에서는 값만 보이고, [수정]을 눌러야 칸이 열린다.
  *  · A4 가로 점검표로 인쇄(기관 직인 자동).
@@ -182,6 +183,23 @@ export function ChecklistPage({ screen }: { screen: string }) {
             </Btn>
           </>
         }
+      />
+
+      <TierDocsCard
+        docKey={`check-${screen}`}
+        no={set.no}
+        title={set.title}
+        periodLabel={`${ym.y}년 ${ym.m}월`}
+        seed={{
+          recipient: '아름다운요양원 운영위원회',
+          planTitle: `${ym.y}년 ${ym.m}월 ${set.title} 계획`,
+          planBody: `1. 목적\n${set.title}을(를) 월 1회 이상 실시하여 시설의 안전과 위생을 유지합니다.\n\n2. 점검 항목\n${set.groups.map((g) => `· ${g.label}: ${g.items.map((i) => i.label).join(', ')}`).join('\n')}\n\n3. 실시 방법\n점검표에 ○ 양호 / △ 보완 필요 / × 미실시로 기록하고, 보완 사항은 조치 후 재확인합니다.`,
+          reportTitle: `${ym.y}년 ${ym.m}월 ${set.title} 결과보고서`,
+          reportBody: `1. 실시 개요\n${ym.y}년 ${ym.m}월 점검표에 따라 ${set.title}을(를) 실시하였습니다.\n\n2. 점검 결과\n${dayList.length}일 중 ${dayList.filter((d) => items.some((it) => doc.doc.cells[`${it.key}|${d}`])).length}일 기록\n\n3. 조치\n${doc.doc.memo || '특이사항 없음'}\n\n4. 향후 계획\n미점검 항목은 다음 달 점검 시 우선 확인합니다.`,
+          resultTitle: `${ym.y}년 ${ym.m}월 ${set.title} 결과 보고`,
+          resultBody: `1. ${ym.y}년 ${ym.m}월 ${set.title} 실시 결과를 붙임과 같이 보고합니다.\n2. 특이사항: ${doc.doc.memo || '없음'}\n3. 보완 사항은 조치 완료 후 재점검하겠습니다.\n\n붙임 1. ${set.title} 점검표 1부. 끝.`,
+        }}
+        resultRows={[[set.title, `${ym.y}-${String(ym.m).padStart(2, '0')}`, '시설 전체', `${dayList.filter((d) => items.some((it) => doc.doc.cells[`${it.key}|${d}`])).length}일 점검`, doc.doc.author, doc.doc.memo || '']]}
       />
 
       <DocToolbar

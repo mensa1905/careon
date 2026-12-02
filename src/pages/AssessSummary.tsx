@@ -721,7 +721,7 @@ function DetailModal({
         </table>
       </div>
     ) : (
-      <EmptyDoc text="최근 프로그램 참여 기록이 없습니다. 5-1 프로그램 제공기록에서 남길 수 있습니다." />
+      <EmptyDoc text="최근 프로그램 참여 기록이 없습니다. 6-2 프로그램 제공기록에서 남길 수 있습니다." />
     )
   } else if (kind === 'change') {
     const changes = v.plan?.changes ?? []

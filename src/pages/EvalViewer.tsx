@@ -37,6 +37,8 @@ export function EvalViewer({ onEnd }: { onEnd: () => void }) {
   const [tick, setTick] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
   const [proof, setProof] = useState<PreviewDoc[] | null>(null)
+  /* 기간 일괄 보기 — 평가 대상 기간(기본 2026-01-01~2027-12-31) 안에서 시작·종료를 지정한다 */
+  const [range, setRange] = useState<{ from: string; to: string }>({ from: FIXED_EVAL_TERM.from, to: FIXED_EVAL_TERM.to })
   const [exitOpen, setExitOpen] = useState(false)
   const [pw, setPw] = useState('')
   const [err, setErr] = useState('')
@@ -104,6 +106,7 @@ export function EvalViewer({ onEnd }: { onEnd: () => void }) {
 
   /* 평가 열람도 기간은 고정 — 예전에 시작한 열람 세션이 남아 있어도 2026-01-01 ~ 2027-12-31 로 본다 */
   const term: EvalTerm = FIXED_EVAL_TERM
+  const viewTerm: EvalTerm = { from: range.from || term.from, to: range.to || term.to }
   const left = remainingText(session.until)
 
   const tryExit = () => {
@@ -133,6 +136,26 @@ export function EvalViewer({ onEnd }: { onEnd: () => void }) {
             </div>
             <div className="text-[11px] font-medium text-ink-500">
               장기요양기관 평가 자료 · 대상 기간 <b className="num text-ink-700">{termText(term)}</b>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-ink-500">
+              <span className="font-semibold">일괄 보기 기간</span>
+              <input
+                type="date"
+                value={range.from}
+                min={term.from}
+                max={term.to}
+                onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
+                className="num rounded border border-ink-200 px-1.5 py-0.5 text-[10.5px]"
+              />
+              <span>~</span>
+              <input
+                type="date"
+                value={range.to}
+                min={term.from}
+                max={term.to}
+                onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
+                className="num rounded border border-ink-200 px-1.5 py-0.5 text-[10.5px]"
+              />
             </div>
           </div>
 
@@ -281,6 +304,13 @@ export function EvalViewer({ onEnd }: { onEnd: () => void }) {
                     </Btn>
                     <Btn onClick={() => setProof([viewerListDocOf(state, confirmed, term)])}>
                       <Icon.doc className="h-4 w-4" /> 확정 지표 목록 출력
+                    </Btn>
+                    <Btn
+                      variant="soft"
+                      onClick={() => setProof(confirmed.map((it) => viewerDocOf(state, it, viewTerm)))}
+                      title="지정한 시작일~종료일 기간의 확정 자료 전체를 한 번에 엽니다"
+                    >
+                      <Icon.doc className="h-4 w-4" /> 기간 일괄 보기 ({confirmed.length}지표)
                     </Btn>
                     <span className="ml-auto text-[10.5px] text-ink-400">
                       평가 대상 기간 {termText(term)} · {fmtDate(term.from)} 이후 확정 자료

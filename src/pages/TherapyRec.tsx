@@ -14,7 +14,7 @@ import { access, rolesSuffixOf } from '../lib/permissions'
 import { cn } from '../lib/cn'
 
 /* ────────────────────────────────────────────────────────────
- * 4-1 물리(작업)치료 제공기록
+ * 5-2 물리(작업)치료 제공기록
  *  · 4-2에서 만든 주간 일정(요일·시간·치료방법·담당)이 그대로 행이 된다.
  *  · 주간(7일 전체)과 월간(그 달 전체)을 오가며 기록한다 — 접지 않고 모두 펼친다.
  *  · 실시 구분은 온열·전기·운동·작업 네 버튼으로 한 번에 찍는다(4-2의 치료방법에서 자동).
@@ -183,7 +183,7 @@ export function TherapyRecPage() {
         </table>
         <div className="mt-1.5 text-[8.2px] leading-relaxed">
           · 실시 구분 — 온열: 온열치료(핫팩·초음파 등) / 전기: 전기치료(TENS·간섭파 등) / 운동: 보행·균형·관절·근력훈련 / 작업: 일상동작·인지·소근육·작업수행.
-          <br />· 근무·치료시간 기준은 8-2 근무일정표와 4-2 치료계획(주 N회·회당 N분)을 따릅니다.
+          <br />· 근무·치료시간 기준은 8-2 근무일정표와 5-1 치료계획(주 N회·회당 N분)을 따릅니다.
           <br />· 이 기록지는 시제품 화면에서 출력한 예시이며 실제 평가·청구 제출용이 아닙니다.
         </div>
       </PrintPage>,
@@ -200,7 +200,7 @@ export function TherapyRecPage() {
         actions={
           <>
             <Btn onClick={() => go('therEval')}>
-              <Icon.doc className="h-4 w-4" /> 4-2 평가·일정
+              <Icon.doc className="h-4 w-4" /> 5-1 평가·일정
             </Btn>
             <Btn onClick={print}>
               <Icon.print className="h-4 w-4" /> 공단 서식 출력
@@ -357,7 +357,7 @@ export function TherapyRecPage() {
         ) : (
           <div className="p-4">
             <Banner tone="warn">
-              이 기간에 치료 일정이 없습니다. 4-2 치료 평가·일정에서 요일과 시간을 먼저 등록하면 이 화면에 행이 생성됩니다.
+              이 기간에 치료 일정이 없습니다. 5-1 치료 평가·일정에서 요일과 시간을 먼저 등록하면 이 화면에 행이 생성됩니다.
             </Banner>
           </div>
         )}

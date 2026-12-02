@@ -95,6 +95,8 @@ export function CarePage() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()))
   /* 통합 탭 — 주간 기록지(원천) / 식사 도움(2-1-1) / 특이사항(2-1-3) */
   const [tab, setTab] = useState<'sheet' | 'meal' | 'special'>('sheet')
+  /* 모바일에서 수급자 상태 카드는 기본 접힘 — 주간 표가 먼저 보이게 */
+  const [statusOpen, setStatusOpen] = useState(false)
   const [writerOpen, setWriterOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
   /* 작성자 칸에서 [전체]를 눌러 휴무·미배치까지 펼친 칸 — 키: '영역|날짜' */
@@ -220,9 +222,9 @@ export function CarePage() {
     stamp(() => setWriter(area, date, id))
   }
   const links = useMemo(() => weekLinks(state, rid, weekStart), [state, rid, weekStart])
-  /* 서식 교차점검 — 3-1 간호기록지·3-2 욕창관리와 이번 주 값이 어긋난 곳 */
+  /* 서식 교차점검 — 3-1 간호기록지·12-8 욕창관리와 이번 주 값이 어긋난 곳 */
   const issues = useMemo(() => crossCheckWeek(state, rid, weekStart), [state, rid, weekStart])
-  /* 3-2 욕창예방 관리의 이번 주 단계 — 3-1에서 욕창 '유'로 적힌 날과 함께 보여 준다 */
+  /* 12-8 욕창예방 관리의 이번 주 단계 — 3-1에서 욕창 '유'로 적힌 날과 함께 보여 준다 */
   const p32 = pressureOf(state, rid, weekStart)
   const woundDays = days.filter((d) => (state.nurseWeek?.[`${rid}|${weekStart}`]?.cells?.[d]?.pressure ?? '') === '유')
   const linkedDays = links.filter((l) => l.any)
@@ -517,7 +519,7 @@ export function CarePage() {
         </tbody>
       </table>
 
-      {/* ── 배설 관찰 기록 — 2-2(m-2-2)와 같은 기록을 주간으로 ── */}
+      {/* ── 배설 관찰 기록 — 2-2(2-1 배설 관찰 탭)와 같은 기록을 주간으로 ── */}
       <table className="mt-1 w-full border-collapse text-[8px]">
         <tbody>
           <tr>
@@ -694,8 +696,30 @@ export function CarePage() {
         }
       />
 
+      {/* ── 모바일 요약줄 — 카드 대신 한 줄로 접어 두고 [상세 펼치기]로 연다 ── */}
+      <div className="mb-2 flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2 md:hidden">
+        <Icon.user className="h-4 w-4 shrink-0 text-brand-600" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-1.5 text-[11.5px]">
+            <b className="text-ink-900">{resident.name}</b>
+            <span className="text-ink-400">{resident.grade} · {resident.room}</span>
+            {resident.posture !== '활동' ? <Badge tone="warn">{resident.posture}</Badge> : null}
+            <span className="text-ink-400">상태 {status.conditions.length}개</span>
+          </div>
+          <div className="truncate text-[10.5px] text-ink-400">
+            {status.conditions.length ? status.conditions.slice(0, 6).join(' · ') : '표시된 상태 없음'}
+          </div>
+        </div>
+        <button
+          onClick={() => setStatusOpen((v) => !v)}
+          className="shrink-0 rounded-lg border border-ink-200 px-2 py-1 text-[11px] font-bold text-ink-600"
+        >
+          {statusOpen ? '상세 접기' : '상세 펼치기'}
+        </button>
+      </div>
+
       {/* ── 기록지 머리말: 수급자 상태 ── */}
-      <Card className="mb-3">
+      <Card className={cn('mb-3', !(statusOpen || editing) && 'hidden md:block')}>
         <CardHead
           title="수급자 상태"
           sub="기록지 첫 장의 수급자 상태·욕창 표시입니다. 항목을 눌러 표시를 켜고 끕니다."
@@ -1134,7 +1158,7 @@ export function CarePage() {
             <div className="flex items-center gap-1.5">
               <Badge tone={bathDone ? 'brand' : 'gray'}>제공 {bathDone}일</Badge>
               <Badge tone={bathSignedCount ? 'blue' : 'gray'}>서명 {bathSignedCount}/{bathDates.length}</Badge>
-              <Btn size="sm" onClick={() => go('m-2-3')} title="2-3 목욕일정 및 제공현황으로">
+              <Btn size="sm" onClick={() => go('m-2-3')} title="12-1 목욕일정 및 제공현황으로">
                 목욕 일정(2-3)
               </Btn>
             </div>
@@ -1347,7 +1371,7 @@ export function CarePage() {
       <Card className="mb-3">
         <CardHead
           title="간호·투약 자동 연계"
-          sub="3-1 간호기록지·3-4 활력징후·3-9 투약관리에 기록된 이번 주 값을 같은 날짜·어르신 기준으로 그대로 가져옵니다. 두 번 적지 않아도 됩니다."
+          sub="3-1 간호기록지(활력·투약 포함)에 기록된 이번 주 값을 같은 날짜·어르신 기준으로 그대로 가져옵니다. 두 번 적지 않아도 됩니다."
           icon={<Icon.clock />}
           right={
             <div className="flex items-center gap-1.5">
@@ -1410,7 +1434,7 @@ export function CarePage() {
                   ) : null}
                   {l.vitals.length ? (
                     <div className="truncate" title={l.vitals.map((v) => `${v.time} ${v.bp}/${v.temp}`).join(' · ')}>
-                      <b className="text-ink-700">3-4 측정</b>{' '}
+                      <b className="text-ink-700">3-1 활력 측정</b>{' '}
                       {l.vitals.map((v) => `${v.time ? `${v.time} ` : ''}${[v.bp, v.temp].filter(Boolean).join('/')}`).join(' · ')}
                     </div>
                   ) : null}
@@ -1439,7 +1463,7 @@ export function CarePage() {
             ))
           ) : (
             <div className="sm:col-span-2 xl:col-span-4 rounded-xl border border-dashed border-ink-200 px-3 py-4 text-center text-[11.5px] text-ink-400">
-              이번 주에 3-1 간호기록·3-4 활력징후·3-9 투약 기록이 없습니다. 간호조무사가 기록하면 같은 날짜 칸에 자동으로 표시됩니다.
+              이번 주에 3-1 간호기록(활력·투약) 기록이 없습니다. 간호조무사가 기록하면 같은 날짜 칸에 자동으로 표시됩니다.
             </div>
           )}
         </div>
@@ -2031,7 +2055,7 @@ function BathSign({ rid, date, residentName }: { rid: string; date: string; resi
 }
 
 /* ────────────────────────────────────────────────────────────
- * 배설 관찰 기록 — 옛 2-2(m-2-2)와 같은 저장값(state.records['m-2-2'])
+ * 배설 관찰 기록 — 옛 2-2(2-1 배설 관찰 탭)와 같은 저장값(state.records['m-2-2'])
  *  관찰일 | 시간 | 소변 | 대변 | 양상 | 작성자 · 이번 주 것만 모아 보고, 더하고 고친다.
  * ──────────────────────────────────────────────────────────── */
 function BowelRecordCard({
@@ -2091,7 +2115,7 @@ function BowelRecordCard({
       s.records['m-2-2'] = list
     })
     setDraft(null)
-    setFlash('배설 관찰 기록을 저장했습니다. (2-2 배설 관찰 기록과 같은 값)')
+    setFlash('배설 관찰 기록을 저장했습니다. (2-1 배설 관찰 기록과 같은 값)')
   }
   const remove = (r: MenuRecord) => {
     if (!canWrite) {
@@ -2110,7 +2134,7 @@ function BowelRecordCard({
     <Card className="mb-3" data-bowel-record="1">
       <CardHead
         title="배설 관찰 기록"
-        sub={`원본 요양기록지의 배설관찰기록 자리입니다. 2-2 배설 관찰 기록(m-2-2)과 같은 저장값으로 — ${resident.name} 님의 이번 주 기록을 모아 보고, 여기서 더하거나 고칩니다.`}
+        sub={`원본 요양기록지의 배설관찰기록 자리입니다. 2-1 배설 관찰 기록(2-1 배설 관찰 탭)과 같은 저장값으로 — ${resident.name} 님의 이번 주 기록을 모아 보고, 여기서 더하거나 고칩니다.`}
         icon={<Icon.clock />}
         right={
           <div className="flex items-center gap-1.5">
@@ -2187,7 +2211,7 @@ function BowelRecordCard({
         </div>
       )}
       <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
-        · 2-2 배설 관찰 기록과 같은 값입니다 — 어느 화면에서 고쳐도 서로 함께 바뀝니다.<br />
+        · 2-1 배설 관찰 기록과 같은 값입니다 — 어느 화면에서 고쳐도 서로 함께 바뀝니다.<br />
         · 소변·대변은 정상/감소/증가·회수, 양상은 무름·경결·설사처럼 적습니다.
       </div>
 
@@ -2195,7 +2219,7 @@ function BowelRecordCard({
         open={!!draft}
         onClose={() => setDraft(null)}
         title="배설 관찰 기록"
-        sub={`${resident.name} · ${resident.grade} — 2-2 배설 관찰 기록에 함께 저장됩니다.`}
+        sub={`${resident.name} · ${resident.grade} — 2-1 배설 관찰 기록에 함께 저장됩니다.`}
         footer={
           <>
             <Btn onClick={() => setDraft(null)}>취소</Btn>

@@ -8,7 +8,7 @@ import { DOW, dowIdx, startOfWeek, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 
 /* ────────────────────────────────────────────────────────────
- * 3-9 투약관리 — 기관 전체 투약대장
+ * 12-15 투약관리 — 기관 전체 투약대장
  *  · 2-1-2(바이탈·투약)와 같은 처방·체크 저장본을 그대로 쓴다.
  *  · 수급자별 오늘 이행률·미체크를 한눈에 보고, 고른 어르신의
  *    처방 등록·주간 체크리스트·A4 체크리스트 출력은 오른쪽에서 한다.
@@ -218,13 +218,13 @@ export function MedsPage() {
           </div>
         </Card>
 
-        <div>
+        <div className="min-w-0">
           <MedPanel rid={rid} />
           <div className="mt-3">
             <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
               투약 체크는 누르는 즉시 저장되어 2-1-2·홈 누락 알림과 같은 값을 씁니다. 미체크 수급자는 홈 인수인계 요약에도 올라갑니다.
               <Btn size="xs" className="ml-2" onClick={() => go('m-2-1-2')}>
-                2-1-2 바이탈·투약으로
+                3-1 활력·투약으로
               </Btn>
             </Banner>
           </div>

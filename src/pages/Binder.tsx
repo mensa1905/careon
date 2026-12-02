@@ -1121,7 +1121,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
                 요양 · 간호 · 물리치료 · 프로그램 제공 현황
               </span>
             }
-            sub="2-1 · 3-1 · 4-1 · 5-1 기록 연동 · 이번 달 기준"
+            sub="2-1 · 3-1 · 5-2 · 6-2 기록 연동 · 이번 달 기준"
             icon={<Icon.history />}
             right={<span className="text-[11.5px] font-semibold text-ink-400">{today.slice(0, 7)}</span>}
           />
@@ -1380,6 +1380,44 @@ function PledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
           {p}
         </p>
       ))}
+      {spec.sections?.map((sec) => (
+        <div key={sec.title} className="mt-1 space-y-1">
+          <div className="mt-2 flex items-center gap-2">
+            <span className="grid h-4 w-4 shrink-0 place-items-center bg-ink-800 text-[9px] font-bold text-white">■</span>
+            <span className="border-b border-ink-400 pb-0.5 text-[11.5px] font-extrabold text-ink-900">{sec.title}</span>
+          </div>
+          {sec.paragraphs?.map((p, i) => (
+            <p key={i} className="whitespace-pre-wrap font-semibold">
+              {p}
+            </p>
+          ))}
+          {sec.bullets?.length ? (
+            <ul className="ml-3 list-disc space-y-0.5">
+              {sec.bullets.map((b) => (
+                <li key={b} className="whitespace-pre-wrap">
+                  {b}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {sec.note ? <p className="font-semibold">■ {sec.note}</p> : null}
+          {sec.table?.length ? (
+            <table className="w-full border-collapse text-[10.5px]">
+              <tbody>
+                {sec.table.map(([k, v]) => (
+                  <tr key={k}>
+                    <th className="w-[110px] border border-ink-600 bg-ink-50 px-1.5 py-1 text-center font-bold">{k}</th>
+                    <td className="border border-ink-600 px-1.5 py-1 leading-relaxed">{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+          {sec.law ? (
+            <div className="whitespace-pre-wrap border border-ink-700 bg-white px-2 py-1.5 text-[10px] leading-relaxed text-ink-800">{sec.law}</div>
+          ) : null}
+        </div>
+      ))}
       {spec.choices?.length ? (
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {spec.choices.map((c) => (
@@ -1401,6 +1439,17 @@ function PledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
       {spec.retention ? <p>· 보유·이용 기간: {spec.retention}</p> : null}
       <p className="font-semibold">· {spec.statement}</p>
       <p>· 동의자는 언제든지 동의를 철회할 수 있으며, 철회 시에도 이미 제공한 급여에는 영향을 주지 않습니다.</p>
+      {spec.signatures?.length ? (
+        <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-ink-300 pt-2 text-[10.5px]">
+          {spec.signatures.map((sg) => (
+            <div key={sg} className="flex items-end gap-1">
+              <span className="shrink-0 font-semibold">{sg}:</span>
+              <span className="min-w-[70px] flex-1 border-b border-ink-500" />
+              <span className="shrink-0 text-ink-500">(서명)</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <div className="flex items-end justify-between pt-1">
         <span className="text-[10px] text-ink-500">장기요양기관명(기관기호): 아름다운요양원 (14157000167)</span>
         <span>아름다운요양원장</span>
@@ -1767,6 +1816,67 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
           })}
         />
       </PrintSection>
+      {(() => {
+        const coop = DOC_SPECS.find((d) => d.key === 'coop')
+        if (!coop) return null
+        const gsig = state.signatures?.[`guardian:${r.id}:etc:pledges:coop`]
+        return (
+          <PrintSection title="장기요양급여 제공 상호협력 동의서 (본문)">
+            <p className="text-[8.5px] leading-relaxed text-neutral-700">{coop.paragraphs?.[0]}</p>
+            {coop.sections?.map((sec) => (
+              <div key={sec.title} className="mt-1.5">
+                <div className="border-b border-neutral-400 pb-0.5 text-[9px] font-bold">■ {sec.title}</div>
+                {sec.paragraphs?.map((p, i) => (
+                  <p key={i} className="mt-0.5 text-[8.5px] font-semibold leading-relaxed">
+                    {p}
+                  </p>
+                ))}
+                {sec.bullets?.map((b) => (
+                  <p key={b} className="ml-2 text-[8.5px] leading-relaxed">
+                    · {b}
+                  </p>
+                ))}
+                {sec.note ? <p className="mt-0.5 text-[8.5px] font-semibold">{sec.note}</p> : null}
+                {sec.table?.length ? (
+                  <table className="mt-1 w-full border-collapse text-[8px]">
+                    <tbody>
+                      {sec.table.map(([k, v]) => (
+                        <tr key={k}>
+                          <th className="w-[80px] border border-neutral-500 bg-neutral-50 px-1 py-0.5 text-center font-bold">{k}</th>
+                          <td className="border border-neutral-500 px-1 py-0.5 leading-relaxed">{v}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : null}
+                {sec.law ? <div className="mt-1 whitespace-pre-wrap border border-neutral-500 px-1.5 py-1 text-[7.8px] leading-relaxed">{sec.law}</div> : null}
+              </div>
+            ))}
+            <p className="mt-1 text-[8.5px] font-semibold">{coop.statement}</p>
+            <table className="mt-2 w-full border-collapse text-[8.5px]">
+              <tbody>
+                <tr>
+                  <th className="w-[80px] border border-neutral-500 bg-neutral-50 px-1 py-1 text-left">수급자</th>
+                  <td className="border border-neutral-500 px-1 py-1">{r.name} (서명)</td>
+                  <th className="w-[80px] border border-neutral-500 bg-neutral-50 px-1 py-1 text-left">보호자</th>
+                  <td className="border border-neutral-500 px-1 py-1">
+                    <span className="inline-flex items-center gap-1">
+                      {gsig ? <img src={gsig.dataUrl} alt="보호자 서명" style={{ height: 14 }} /> : '(서명)'}
+                      <span className="text-[7.5px] text-neutral-500">{gsig ? gsig.signedAt.slice(0, 10).replace(/-/g, '.') : ''}</span>
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <th className="border border-neutral-500 bg-neutral-50 px-1 py-1 text-left">요양보호사 등</th>
+                  <td className="border border-neutral-500 px-1 py-1">(서명)</td>
+                  <th className="border border-neutral-500 bg-neutral-50 px-1 py-1 text-left">기관</th>
+                  <td className="border border-neutral-500 px-1 py-1">아름다운요양원장 (서명)</td>
+                </tr>
+              </tbody>
+            </table>
+          </PrintSection>
+        )
+      })()}
       <p className="mt-2 text-[9px] leading-relaxed text-neutral-600">
         ※ 서명 원본은 10-12 전자서명·보호자 서명에 보관되어 있으며, 이 장은 편철 확인용 요약입니다. 서류 본문은 1-1-3 화면에서 눌러 확인합니다.
       </p>
@@ -1970,7 +2080,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
         rows={b.supply.map((s) => [s.title, s.no, `${s.count}${s.unit}`, s.last || '—', s.detail])}
       />
       <p className="mt-2 text-[9px] leading-relaxed text-neutral-600">
-        ※ 제공 기록은 일자별 대장으로, 상세 내용은 2-1 요양급여제공 기록·3-1 간호급여 제공기록·4-1 물리(작업)치료 제공기록·5-1 프로그램
+        ※ 제공 기록은 일자별 대장으로, 상세 내용은 2-1 요양급여제공 기록·3-1 간호급여 제공기록·5-2 물리(작업)치료 제공기록·6-2 프로그램
         제공기록에서 확인합니다.
       </p>
     </PrintPage>
@@ -1988,6 +2098,6 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
     { name: '부록 · 외출·외박', node: outingDoc, hint: '1-5 외출·외박·병원 입퇴원 기록입니다.' },
     { name: '부록 · 가정통신문', node: letterDoc, hint: '1-6 발송 이력과 개별 안내 문구입니다.' },
     { name: '부록 · 연간 현황', node: annualDoc, hint: '1-7 건강검진·예방접종·인권교육 현황입니다.' },
-    { name: '제공 현황', node: supplyDoc, hint: '2-1·3-1·4-1·5-1 이번 달 제공 기록 요약입니다.' },
+    { name: '제공 현황', node: supplyDoc, hint: '2-1·3-1·5-2·6-2 이번 달 제공 기록 요약입니다.' },
   ]
 }

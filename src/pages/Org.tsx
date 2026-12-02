@@ -16,7 +16,7 @@ import { activeOrgOf, orgCodeText, orgTypeShort } from '../lib/orgs'
 const KINDS: SealKind[] = ['org', 'rep', 'director']
 
 /* ────────────────────────────────────────────────────────────
- * 9-1 기관정보 관리 — 기관 기본정보 + 직인·도장 등록
+ * 10-1 기관정보 관리 — 기관 기본정보 + 직인·도장 등록
  *  · 등록한 직인·도장은 1-1 입소 계약서, 8-5·5-1 3단 공문,
  *    각종 기관 서식 PDF 인쇄의 날인 자리에 자동으로 찍힌다.
  * ──────────────────────────────────────────────────────────── */
@@ -232,8 +232,8 @@ export function OrgPage() {
                   {[
                     ['1-1 입소 계약서', '장기요양급여 이용계약서 계약 당사자 날인', () => go('basic')],
                     ['8-5 회의록', '운영위원회 회의록·결과 공문', () => go('m-8-5')],
-                    ['5-1 프로그램', '계획서·결과보고서·결과공문 3단', () => go('progRec')],
-                    ['7-10 계산기', '본인부담금 산출 내역서', () => go('m-7-10')],
+                    ['6-2 프로그램', '계획서·결과보고서·결과공문 3단', () => go('progRec')],
+                    ['9-1 계산기', '본인부담금 산출 내역서', () => go('m-7-10')],
                   ].map(([name, desc, fn]) => (
                     <button
                       key={String(name)}
@@ -436,7 +436,7 @@ export function OrgPage() {
                   </label>
                 </div>
                 <p className="rounded-lg bg-ink-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-ink-500">
-                  위 글자는 9-1 기관 정보의 기관명·대표자·시설장 값을 기본으로 채웁니다. 등록 대상·모양을 바꾸면 그 기준으로 다시 채워집니다.
+                  위 글자는 10-1 기관 정보의 기관명·대표자·시설장 값을 기본으로 채웁니다. 등록 대상·모양을 바꾸면 그 기준으로 다시 채워집니다.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   <Btn variant="primary" size="sm" onClick={registerGenerated}>

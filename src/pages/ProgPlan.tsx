@@ -85,7 +85,7 @@ export function ProgPlanPage() {
       <PageHead
         no="6-1"
         title="프로그램 일정관리"
-        desc="주별·월별 프로그램 일정을 수립합니다. 일정이 있어야 5-1 제공기록의 행이 생성됩니다."
+        desc="주별·월별 프로그램 일정을 수립합니다. 일정이 있어야 6-2 제공기록의 행이 생성됩니다."
         actions={
           <>
             <div className="flex items-center gap-1 rounded-xl bg-ink-100 p-1">

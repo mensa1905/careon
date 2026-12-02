@@ -11,9 +11,9 @@ import { ProgTabs } from '../components/ProgTabs'
 
 /* ────────────────────────────────────────────────────────────
  * 5 프로그램 급여제공 — 운영·참여·강사·계획을 한 화면에서
- *  · 5-1 제공기록·5-2 일정은 그대로 두고, 그 뒤의 빈약한 하위 메뉴
+ *  · 6-2 제공기록·6-1 일정은 그대로 두고, 그 뒤의 빈약한 하위 메뉴
  *    (5-1-1 강사 · 5-1-2 교류 · 5-3 그룹 · 5-4 프로그램 정보 · 5-6 계획
- *     5-7 참여리포트 · 5-8 운영기록지 · 5-9 그룹이력 · 5-10 수급자 일정)를
+ *     6-3 참여리포트 · 6-4 운영기록지 · 6-5 그룹이력 · 6-6 수급자 일정)를
  *    실제 데이터(일정·일지·그룹)로 계산해 보여 준다.
  *  · 5-1 일지에 참여자를 찍으면 참여 리포트·운영기록지·40지표(13·14·30·31)가
  *    같은 값을 본다 — 두 번 적지 않는다.
@@ -22,7 +22,7 @@ import { ProgTabs } from '../components/ProgTabs'
 type Tab = 'report' | 'setup' | 'people' | 'plan'
 
 const TABS: { key: Tab; label: string; hint: string }[] = [
-  { key: 'report', label: '운영·참여 리포트', hint: '5-7 참여 · 5-8 운영기록지 · 5-10 수급자 일정' },
+  { key: 'report', label: '운영·참여 리포트', hint: '6-3 참여 · 6-4 운영기록지 · 6-6 수급자 일정' },
   { key: 'setup', label: '프로그램·그룹', hint: '5-4 프로그램 정보 · 5-3 그룹 편성 · 5-9 변경 이력' },
   { key: 'people', label: '강사·가족교류', hint: '5-1-1 외부강사·봉사자 · 5-1-2 가족·지역사회 교류' },
   { key: 'plan', label: '월간 계획', hint: '5-6 프로그램 계획' },
@@ -183,14 +183,14 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
       if (i >= 0) d.programs[i] = progForm
       else d.programs.push(progForm)
     })
-    setFlash(`${progForm.name} 프로그램을 저장했습니다. 5-2 일정에서 시간을 잡으면 5-1 기록지에 자동으로 생깁니다.`)
+    setFlash(`${progForm.name} 프로그램을 저장했습니다. 6-1 일정에서 시간을 잡으면 6-2 기록지에 자동으로 생깁니다.`)
     setProgForm(null)
   }
 
   const removeProgram = (p: Program) => {
     const used = state.programScheds.some((s) => s.programId === p.id)
     if (used) {
-      setFlash(`${p.name}은(는) 5-2 일정에 들어 있어 지울 수 없습니다. 일정을 먼저 정리해 주세요.`)
+      setFlash(`${p.name}은(는) 6-1 일정에 들어 있어 지울 수 없습니다. 일정을 먼저 정리해 주세요.`)
       return
     }
     if (!confirm(`${p.name} 프로그램을 지울까요?`)) return
@@ -288,7 +288,7 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
           }
         />
         <div className="mt-1.5 text-[8.5px] leading-relaxed">
-          미기록 {missed.length}회 · 5-1 프로그램 제공기록의 참여자·일지를 그대로 모은 출력본입니다. 참여자 명단은 5-7 참여 리포트에 있습니다.
+          미기록 {missed.length}회 · 6-2 프로그램 제공기록의 참여자·일지를 그대로 모은 출력본입니다. 참여자 명단은 6-3 참여 리포트에 있습니다.
         </div>
       </PrintPage>,
     )
@@ -346,14 +346,14 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
       <PageHead
         no={item.no}
         title={item.label}
-        desc="5-1 제공기록·5-2 일정과 같은 데이터로 참여 리포트·운영기록지·수급자별 일정·그룹·강사·월간 계획을 이어서 관리합니다."
+        desc="6-2 제공기록·6-1 일정과 같은 데이터로 참여 리포트·운영기록지·수급자별 일정·그룹·강사·월간 계획을 이어서 관리합니다."
         actions={
           <>
             <Btn size="sm" onClick={() => go('progRec')}>
-              <Icon.doc className="h-3.5 w-3.5" /> 5-1 제공기록
+              <Icon.doc className="h-3.5 w-3.5" /> 6-2 제공기록
             </Btn>
             <Btn size="sm" onClick={() => go('progPlan')}>
-              <Icon.grid className="h-3.5 w-3.5" /> 5-2 일정
+              <Icon.grid className="h-3.5 w-3.5" /> 6-1 일정
             </Btn>
             <Btn size="sm" onClick={() => go('evalPrep')}>
               <Icon.check className="h-3.5 w-3.5" /> 10-11 평가
@@ -617,7 +617,7 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
           <Card>
             <CardHead
               title="프로그램 정보 (5-4)"
-              sub="프로그램의 유형·소요시간·장소·준비물을 정해 두면 5-2 일정과 5-1 기록지가 이 값을 그대로 씁니다."
+              sub="프로그램의 유형·소요시간·장소·준비물을 정해 두면 6-1 일정과 6-2 기록지가 이 값을 그대로 씁니다."
               icon={<Icon.grid />}
               right={
                 <div className="flex gap-1.5">
@@ -656,7 +656,7 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
           <Card>
             <CardHead
               title="그룹 편성 (5-3)"
-              sub="수급자를 그룹에 배정하면 5-2 일정의 '대상'과 5-10 수급자별 일정이 함께 맞춰집니다."
+              sub="수급자를 그룹에 배정하면 6-1 일정의 '대상'과 6-6 수급자별 일정이 함께 맞춰집니다."
               icon={<Icon.user />}
               right={
                 <div className="flex gap-1.5">
@@ -730,7 +730,7 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
             <Card>
               <CardHead
                 title={`외부강사·자원봉사자 ${rowsOf('m-5-1-1').length}명 (5-1-1)`}
-                sub="활동 중인 강사·봉사자를 등록해 두면 5-2 일정의 진행자와 5-8 운영기록지에 연결됩니다."
+                sub="활동 중인 강사·봉사자를 등록해 두면 6-1 일정의 진행자와 6-4 운영기록지에 연결됩니다."
                 icon={<Icon.user />}
                 right={
                   <Btn size="xs" variant="primary" onClick={() => setPersonForm(newPerson())}>
@@ -910,7 +910,7 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
         open={!!progForm}
         onClose={() => setProgForm(null)}
         title="프로그램 정보 (5-4)"
-        sub="5-2 일정을 잡을 때 이 목록에서 고릅니다. 유형은 40지표의 신체·인지·정서 분류에 그대로 쓰입니다."
+        sub="6-1 일정을 잡을 때 이 목록에서 고릅니다. 유형은 40지표의 신체·인지·정서 분류에 그대로 쓰입니다."
         footer={
           <>
             <Btn onClick={() => setProgForm(null)}>취소</Btn>

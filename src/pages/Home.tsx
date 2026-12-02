@@ -8,6 +8,7 @@ import { Badge, Btn, Modal } from '../components/ui'
 import { NOTICE_ORDER, OPERATOR_SENDER, type NoticeCat } from '../data/operatorNotices'
 import type { ScreenKey } from '../lib/types'
 import { crossCheckSummary } from '../lib/crossCheck'
+import { collectAdmitIssues } from '../lib/admitCheck'
 import { CrossIssueList } from '../components/CrossBanner'
 
 /* ────────────────────────────────────────────────────────────
@@ -193,6 +194,17 @@ export function HomePage() {
     if (checked < total) missing.push({ rid: r.id, screen: 'm-2-1-2', label: '투약 체크 미완료', desc: `오늘 ${total - checked}/${total}회분 미체크` })
   })
 
+  /* ── 입소일 역전(3-2·3-4-1~4·1-1-4) — 시설장이 먼저 봐야 하는 날짜 경고 ── */
+  const dateIssues = collectAdmitIssues(state)
+  dateIssues.forEach((x) =>
+    missing.push({
+      rid: x.rid,
+      screen: x.screen as ScreenKey,
+      label: `${x.no} ${x.label} 날짜 경고`,
+      desc: x.message,
+    }),
+  )
+
   /* ── 인수인계 요약: 요양·간호·외출·응급 특이사항 ── */
   const handoverRows: { rid: string; tag: string; text: string; screen: ScreenKey }[] = []
   admittedNow.forEach((r) => {
@@ -315,7 +327,7 @@ export function HomePage() {
     }
   }
   const unread = notices.filter((n) => !readNotices.includes(n.id)).length
-  /* 서식 교차점검 — 3-1 간호기록지 · 3-2 욕창관리 · 2-1 요양급여 불일치(이번 주) */
+  /* 서식 교차점검 — 3-1 간호기록지 · 12-8 욕창관리 · 2-1 요양급여 불일치(이번 주) */
   const cross = useMemo(() => crossCheckSummary(state, todayISO()), [state])
   const [crossOpen, setCrossOpen] = useState(false)
   const selNotice = noticeOpen && noticeOpen !== 'list' ? notices.find((n) => n.id === noticeOpen) ?? null : null
@@ -761,8 +773,26 @@ export function HomePage() {
         <div className="flex min-w-0 flex-col rounded-xl border border-ink-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <div className="flex items-center justify-between">
             <h2 className="text-[14.5px] font-bold text-ink-900">오늘의 누락·미작성</h2>
-            <Badge tone={missing.length ? 'warn' : 'brand'}>{missing.length ? `${missing.length}건` : '모두 완료'}</Badge>
+            <span className="flex items-center gap-1.5">
+              {dateIssues.length ? <Badge tone="danger">시설장 확인 {dateIssues.length}</Badge> : null}
+              <Badge tone={missing.length ? 'warn' : 'brand'}>{missing.length ? `${missing.length}건` : '모두 완료'}</Badge>
+            </span>
           </div>
+          {dateIssues.length ? (
+            <button
+              onClick={() => {
+                setRid(dateIssues[0].rid)
+                go(dateIssues[0].screen as ScreenKey)
+              }}
+              className="mt-2 flex items-start gap-1.5 rounded-lg border border-danger-200 bg-danger-50 px-2 py-1.5 text-left text-[11px] font-semibold leading-relaxed text-danger-700"
+            >
+              <Icon.alert className="mt-[1px] h-3.5 w-3.5 shrink-0" />
+              <span>
+                입소일 기준 날짜가 어긋난 기록 {dateIssues.length}건 — {dateIssues[0].name} {dateIssues[0].no} {dateIssues[0].label}
+                {dateIssues.length > 1 ? ` 외 ${dateIssues.length - 1}건` : ''}. 눌러서 확인하세요.
+              </span>
+            </button>
+          ) : null}
           <div className="mt-2 space-y-1">
             {missing.length ? (
               missing.slice(0, 5).map((m, i) => (
@@ -989,7 +1019,7 @@ export function HomePage() {
         onClose={() => setCrossOpen(false)}
         size="lg"
         title={`서식 교차점검 — 이번 주 불일치 ${cross.week.length}건`}
-        sub="3-1 간호기록지 · 3-2 욕창관리 · 2-1 요양급여를 같은 날짜·어르신 기준으로 맞춰 봤습니다. 누르면 그 화면으로 이동합니다."
+        sub="3-1 간호기록지 · 12-8 욕창관리 · 2-1 요양급여를 같은 날짜·어르신 기준으로 맞춰 봤습니다. 누르면 그 화면으로 이동합니다."
         footer={<Btn onClick={() => setCrossOpen(false)}>닫기</Btn>}
       >
         <CrossIssueList
@@ -1057,7 +1087,7 @@ export function HomePage() {
               ))}
             </div>
             <p className="mt-4 border-t border-ink-100 pt-2.5 text-[11px] leading-relaxed text-ink-400">
-              이 알림은 운영사가 모든 고객 기관에 보내는 안내입니다. 기관에서 직접 등록한 공지·자료는 10-4 기관 공지·자료실에
+              이 알림은 운영사가 모든 고객 기관에 보내는 안내입니다. 기관에서 직접 등록한 공지·자료는 기관 공지·자료실에
               있습니다.
             </p>
           </>

@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from 'react'
 import { useStore } from '../lib/store'
+import { DateWarn } from '../components/DateWarn'
 import { PageHead } from '../components/PageHead'
 import { EvalTabs } from '../components/EvalTabs'
 import { AIBtn, Area, Badge, Btn, Card, CardHead, Choice, Icon, Inp, Sel, Stat } from '../components/ui'
@@ -86,10 +87,10 @@ export function checksFromForm(form: AssessForm | undefined): Record<string, str
 }
 
 /* ───────────── 빈 문서 ───────────── */
-function blankAssess(rid: string, year: number): Assessment {
+function blankAssess(rid: string, year: number, admitDate?: string): Assessment {
   return {
     year,
-    date: new Date().toISOString().slice(0, 10),
+    date: admitDate || new Date().toISOString().slice(0, 10),
     author: '직7',
     reason: '신규',
     fall: {},
@@ -107,7 +108,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
   const rounds = state.assessments[rid] ?? []
   const [year, setYear] = useState(rounds[0]?.year ?? 2026)
   const found = rounds.find((r) => r.year === year)
-  const source = useMemo(() => found ?? blankAssess(rid, year), [found, rid, year])
+  const source = useMemo(() => found ?? blankAssess(rid, year, resident.admitDate), [found, rid, year, resident.admitDate])
   const dm = useDocMode<Assessment>(source, saveAssessment, `${rid}|${year}`)
   const a = dm.doc
   const editing = dm.editing
@@ -381,12 +382,13 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
                 </div>
               </div>
               <div>
-                <div className="label">작성일</div>
+                <div className="label">작성일 <span className="font-normal text-ink-400">(기본: 입소일)</span></div>
                 {editing ? (
                   <Inp type="date" value={a.date} onChange={(v) => dm.patch({ date: v })} />
                 ) : (
                   <Ro value={a.date} />
                 )}
+                <DateWarn date={a.date} admit={resident.admitDate} label="욕구사정 작성일" />
               </div>
               <div>
                 <div className="label">조사사유</div>

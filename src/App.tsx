@@ -25,6 +25,8 @@ import { useBackClose } from './lib/historyNav'
 import { getSignTarget, parseSignTarget, setSignTarget } from './lib/signSlot'
 import type { ScreenKey } from './lib/types'
 import { EvalViewer } from './pages/EvalViewer'
+import { UserManualButton } from './components/UserManual'
+import { PeriodPrintButton } from './components/PeriodPrint'
 import { EVAL_VIEW_EVENT, evalViewHashOn, readEvalView } from './lib/evalView'
 
 const VISIBLE_COUNT = ALL_ITEMS.filter((i) => !i.hidden).length
@@ -83,6 +85,8 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
       </div>
 
       <div className="ml-auto flex items-center gap-1.5">
+        <UserManualButton />
+        <PeriodPrintButton />
         {evalMenuOn ? (
         <button
           onClick={() => go('evalPrep')}
@@ -220,7 +224,7 @@ function ServiceOff({ label, feature }: { label: string; feature?: boolean }) {
       <h2 className="mt-2 text-[16px] font-bold text-ink-900">{feature ? '지금 사용하지 않는 기능입니다' : '지금 사용하지 않는 메뉴입니다'}</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
         운영사 케어온이 이 회원사 요금제에서 <b className="text-ink-800">{label}</b> 메뉴를 잠시 닫았습니다. 필요하시면 아래
-        <b className="text-ink-800"> 9-1 시설정보 → 본사 지원·문의</b>로 요청해 주세요. 본사에서 켜면 이 화면이 바로 열립니다.
+        <b className="text-ink-800"> 10-1 시설정보 → 본사 지원·문의</b>로 요청해 주세요. 본사에서 켜면 이 화면이 바로 열립니다.
       </p>
       <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
         일일 현황으로

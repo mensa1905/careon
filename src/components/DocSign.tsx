@@ -47,6 +47,7 @@ export function DocApproval({
   scope,
   snapshot,
   className,
+  position,
 }: {
   docKey: string
   docNo: string
@@ -57,6 +58,8 @@ export function DocApproval({
   /** 서명 시점 문서 요약 */
   snapshot?: string
   className?: string
+  /** 인쇄물에서 결재란이 놓일 자리 */
+  position?: 'top' | 'bottom' | 'none'
 }) {
   const { state, update, setFlash, screen } = useStore()
   const me = state.staff.find((s) => s.id === state.session?.userId)
@@ -73,9 +76,9 @@ export function DocApproval({
 
   /* 인쇄 서식이 같은 결재란을 찍을 수 있게 지금 문서를 알려 둔다 */
   useEffect(() => {
-    setSignSlot({ screen, docKey, docNo, docTitle, scope })
+    setSignSlot({ screen, docKey, docNo, docTitle, scope, position })
     return () => clearSignSlot(docKey, scope)
-  }, [screen, docKey, docNo, docTitle, scope])
+  }, [screen, docKey, docNo, docTitle, scope, position])
 
   /* PC에서 QR을 찍고 휴대폰으로 들어온 경우 — 그 문서·그 칸의 서명 창을 바로 연다 */
   useEffect(() => {
@@ -265,6 +268,76 @@ export function DocApproval({
         signerRole={rolesTextOf(me)}
         onComplete={saveSign}
       />
+    </>
+  )
+}
+
+/** 화면에 결재란 상자를 띄우지 않고, 인쇄물이 쓸 문서 정보만 등록한다 */
+export function useSignSlot(info: {
+  screen: string
+  docKey: string
+  docNo: string
+  docTitle: string
+  scope: string
+  position?: 'top' | 'bottom' | 'none'
+}) {
+  const { screen, docKey, docNo, docTitle, scope, position } = info
+  useEffect(() => {
+    setSignSlot({ screen, docKey, docNo, docTitle, scope, position })
+    return () => clearSignSlot(docKey, scope)
+  }, [screen, docKey, docNo, docTitle, scope, position])
+}
+
+/** 문서 안에서 여는 결재·서명 — 웹 화면에 결재란을 붙이지 않고 버튼으로만 연다.
+ *  (결재란 자체는 출력·미리보기 결과 문서 안, 서식 원본 위치에 인쇄된다) */
+export function DocSignButton({
+  docKey,
+  docNo,
+  docTitle,
+  scope,
+  position,
+}: {
+  docKey: string
+  docNo: string
+  docTitle: string
+  scope: string
+  position?: 'top' | 'bottom' | 'none'
+}) {
+  const { state, screen } = useStore()
+  const [open, setOpen] = useState(false)
+  /* 화면에 상자를 띄우지 않아도, 인쇄물이 이 문서의 결재란을 찾을 수 있게 등록한다 */
+  useSignSlot({ screen, docKey, docNo, docTitle, scope, position })
+  /* 결재 창을 닫으면 그 안의 결재란이 등록을 지우므로, 닫힌 뒤 다시 등록한다 */
+  useEffect(() => {
+    if (open) return
+    setSignSlot({ screen, docKey, docNo, docTitle, scope, position })
+  }, [open, screen, docKey, docNo, docTitle, scope, position])
+  const staffSign = findDocSign(state, docKey, scope, 'staff')
+  const headSign = findDocSign(state, docKey, scope, 'head')
+  const done = (staffSign ? 1 : 0) + (headSign ? 1 : 0)
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        title="결재·서명 — 출력물의 결재란에 그대로 인쇄됩니다"
+        className={cn(
+          'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition',
+          done ? 'border-brand-300 bg-brand-50 text-brand-800 hover:bg-brand-100' : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-50',
+        )}
+      >
+        <Icon.pen className="h-3.5 w-3.5" />
+        결재·서명
+        <span className={cn('num rounded px-1 text-[10.5px] font-extrabold', done ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-500')}>{done}/2</span>
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} size="sm" title={`${docNo} ${docTitle} 결재`} sub="서명하면 이 문서의 출력·미리보기 결재란에 그대로 들어갑니다.">
+        <div className="flex justify-center py-2">
+          <DocApproval docKey={docKey} docNo={docNo} docTitle={docTitle} scope={scope} position={position} />
+        </div>
+        <p className="mt-2 text-[11.5px] leading-relaxed text-ink-500">
+          웹 화면에는 결재란을 띄우지 않습니다. 서식 원본(회의록·공문은 상단 우측, 기록지는 하단 작성자·담당자 서명란) 위치에 인쇄됩니다.
+        </p>
+      </Modal>
     </>
   )
 }

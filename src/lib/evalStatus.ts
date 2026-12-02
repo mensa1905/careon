@@ -292,10 +292,10 @@ export function computeEvalStatus(
           done: legacy.length + cases.length,
           need: 1,
           note: legacy.length + cases.length
-            ? `고충 접수·처리 ${legacy.length + cases.length}건 (6-5 ${cases.length}건 · 9-5 ${legacy.length}건)`
-            : '고충 접수·처리 기록 없음 · 6-5 고충처리에 등록',
+            ? `고충 접수·처리 ${legacy.length + cases.length}건 (7-3 ${cases.length}건 · 10-5 ${legacy.length}건)`
+            : '고충 접수·처리 기록 없음 · 7-3 고충처리에 등록',
           last: list.sort().at(-1),
-          formula: '6-5 고충 + 9-5 고충 기록',
+          formula: '7-3 고충 + 10-5 운영관리 고충 기록',
         }
       }
 
@@ -332,10 +332,10 @@ export function computeEvalStatus(
           done: edu.length + logs.length ? 1 : 0,
           need: 1,
           note: edu.length + logs.length
-            ? `재난 대응훈련·발생 기록 ${edu.length + logs.length}건 (6-6 ${logs.length} · 8-6 ${edu.length})`
-            : '올해 재난·소방 훈련 기록 없음 · 6-6 재해재난에 등록',
+            ? `재난 대응훈련·발생 기록 ${edu.length + logs.length}건 (7-4 ${logs.length} · 8-6 ${edu.length})`
+            : '올해 재난·소방 훈련 기록 없음 · 7-4 재해재난에 등록',
           last,
-          formula: '6-6 재해재난 훈련·발생 + 8-6 재난 교육',
+          formula: '7-4 재해재난 훈련·발생 + 8-6 재난 교육',
         }
       }
 
@@ -353,7 +353,7 @@ export function computeEvalStatus(
             ? `이번 달 정기점검 ${thisMonth.length + sheet}건(점검표 포함) · 올해 ${[...kinds].join('·') || '—'}`
             : `이번 달 정기점검 없음 · 올해 ${[...kinds].join('·') || '기록 없음'}`,
           last: list.map((x) => dateOf(x)).sort().at(-1),
-          formula: '6-3 정기점검(소방·전기·가스·소독)',
+          formula: '7-1 정기점검(소방·전기·가스·소독)',
         }
       }
 
@@ -435,7 +435,7 @@ export function computeEvalStatus(
           need: 7,
           note: `최근 7일 야간 점검 ${days.size}일${missing.length ? ` · 빠진 날 ${missing.slice(0, 3).join(', ')} 외 ${Math.max(0, missing.length - 3)}일` : ''}`,
           last: list.map((x) => dateOf(x)).sort().at(-1),
-          formula: '6-2 점검구분=야간보호(최근 7일)',
+          formula: '4-2 점검구분=야간보호(최근 7일)',
         }
       }
 
@@ -446,7 +446,7 @@ export function computeEvalStatus(
           need: 4,
           note: `게시·공지 ${list.length}건 · 비급여비용·식단표·직원배치·프로그램 일정 4종`,
           last: list.map((x) => dateOf(x)).sort().at(-1),
-          formula: '10-4 공지사항·자료실',
+          formula: '기관 공지사항·자료실',
         }
       }
 
@@ -461,9 +461,9 @@ export function computeEvalStatus(
           need: 1,
           note: list.length + checks.length
             ? `인권·학대예방 교육 ${list.length}회 · 점검·사안 ${checks.length}건 · 이수 ${attended.size}/${staff.length}명`
-            : '올해 인권 교육·예방점검 기록 없음 · 6-5에 등록',
+            : '올해 인권 교육·예방점검 기록 없음 · 7-3에 등록',
           last,
-          formula: '8-6 인권 교육 + 6-5 인권교육·예방점검·학대의심',
+          formula: '8-6 인권 교육 + 7-3 인권교육·예방점검·학대의심',
         }
       }
 
@@ -662,7 +662,7 @@ export function computeEvalStatus(
           done: count,
           need,
           note: `최근 7일 ${types.join('·')} 프로그램 ${count}회 / 주 ${need}회 필요`,
-          formula: '5-1 프로그램 일지(최근 7일)',
+          formula: '6-2 프로그램 일지(최근 7일)',
         }
       }
 
@@ -727,7 +727,7 @@ export function computeEvalStatus(
             ? `응급의료기기·간호비품 점검 ${list.length + sheet}건 (이번 달)`
             : '이번 달 응급의료기기 점검 없음 · 6-2 간호비품 점검에 남겨 주세요',
           last: list.map((x) => dateOf(x)).sort().at(-1),
-          formula: '6-2 점검구분=간호비품(월 1회)',
+          formula: '4-2 점검구분=간호비품(월 1회)',
         }
       }
 
@@ -758,9 +758,9 @@ export function computeEvalStatus(
           need,
           note: thisMonth.length || sheetDays
             ? `이번 달 일일점검 ${thisMonth.length}건 · 점검표 ${sheetDays}일 / 지금까지 ${need}건 필요`
-            : '이번 달 일일점검 기록 없음 · 6-2 일일점검에 환경·안전 점검을 남겨 주세요',
+            : '이번 달 일일점검 기록 없음 · 4-2 일일점검에 환경·안전 점검을 남겨 주세요',
           last: list.map((x) => dateOf(x)).sort().at(-1),
-          formula: '6-2 일일점검(위생·안전·야간)',
+          formula: '4-2 일일점검(위생·안전·야간)',
         }
       }
 
@@ -773,7 +773,7 @@ export function computeEvalStatus(
           done: filled,
           need: 7,
           note: `최근 7일 식단 ${filled}/7일 · 식사량 기록 ${careMeals}/${admitted.length}명`,
-          formula: '6-1 식단표 + 2-1 식사량',
+          formula: '4-1 식단표 + 2-1 식사량',
         }
       }
 
@@ -788,7 +788,7 @@ export function computeEvalStatus(
           done: therapy + careRom,
           need: 1,
           note: `최근 30일 관절운동·치료 ${therapy}회 · 최근 7일 일상동작·물리치료 ${careRom}건`,
-          formula: '4-1 치료 기록 + 2-1 기능회복훈련 체크',
+          formula: '5-2 치료 기록 + 2-1 기능회복훈련 체크',
         }
       }
 
@@ -822,15 +822,15 @@ export function computeEvalStatus(
           return {
             done: 1,
             need: 1,
-            note: '입소 중 발생한 욕창 기록 0건 — 치유율 산정 대상 없음(발생 시 3-2에 단계 기록)',
-            formula: '3-2 욕창 관리(단계) 기록',
+            note: '입소 중 발생한 욕창 기록 0건 — 치유율 산정 대상 없음(발생 시 12-8에 단계 기록)',
+            formula: '12-8 욕창 관리(단계) 기록',
           }
         }
         return {
           done: cases.length,
           need: cases.length,
           note: `욕창 발생·관리 ${cases.length}명(${cases.map((c) => `${c.key.split('|')[0]} ${c.stage}`).join(', ')}) — 최근 단계까지 기록됨. 치유율은 공단 전산에서 산정합니다.`,
-          formula: '3-2 욕창 발생·단계 변화 기록',
+          formula: '12-8 욕창 발생·단계 변화 기록',
         }
       }
 
@@ -906,7 +906,7 @@ export function computeEvalStatus(
           need: admitted.length,
           note: `기능회복훈련 계획 ${admitted.length - miss.length}/${admitted.length}명${miss.length ? ` · 미수립 ${miss.join(', ')}` : ''}`,
           per,
-          formula: '4-1 치료 평가서 + 1-3 계획의 기능회복훈련 항목',
+          formula: '5-1 치료 평가서 + 1-3 계획의 기능회복훈련 항목',
         }
       }
 
@@ -921,7 +921,7 @@ export function computeEvalStatus(
           done: therapy + careTrain,
           need: 1,
           note: `최근 30일 치료·훈련 ${therapy}회 · 최근 7일 일상동작·인지훈련 ${careTrain}건`,
-          formula: '4-1 치료 제공기록 + 2-1 기능회복훈련',
+          formula: '5-2 치료 제공기록 + 2-1 기능회복훈련',
         }
       }
 

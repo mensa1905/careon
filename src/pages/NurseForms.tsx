@@ -8,6 +8,8 @@ import { PrintPage, PrintTable } from '../components/PrintDocs'
 import { cn } from '../lib/cn'
 import { docAction } from '../lib/permissions'
 import { todayISO } from '../lib/date'
+import { assessDateOf, useAdmitDateDefault } from '../lib/admitCheck'
+import { DateWarn, PrintDateWarn } from '../components/DateWarn'
 import type { MenuRecord, NurseFile } from '../lib/types'
 import {
   BRADEN_ROWS,
@@ -252,6 +254,7 @@ export function ContagionPage() {
   const { r, age } = useResident()
   const sheet = useSheet('nurse-checkup', r?.id ?? '')
   const { values, set, editing } = sheet
+  useAdmitDateDefault(r, editing, values.date ?? '', (v) => set('date', v))
   const acc = docAction(state, 'nurse-contagion', sheet.hasData, sheet.row?.values.author)
   const vaccines = (values.vaccines ?? '').split(',').filter(Boolean)
 
@@ -273,6 +276,7 @@ export function ContagionPage() {
             ['작성자', values.author ?? '-'],
           ]}
         />
+        <PrintDateWarn date={values.date} admit={r.admitDate} label="검진일" mustBefore />
         <div className="mt-2 text-[9px] text-neutral-500">첨부: {state.nurseFiles?.[`${r.id}|checkup`]?.name ?? '건강진단서 스캔본 없음'}</div>
       </PrintPage>,
     )
@@ -309,8 +313,10 @@ export function ContagionPage() {
           <FormGate editing={editing}>
             <div className="grid gap-2 p-3 sm:grid-cols-2">
               <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">검진일</span>
+                <span className="text-[11px] font-bold text-ink-500">검진일 <span className="font-normal text-ink-400">(입소일 이전)</span></span>
                 <Inp type="date" value={values.date ?? ''} onChange={(v) => set('date', v)} />
+                <DateWarn date={values.date} admit={r.admitDate} label="검진일" mustBefore />
+                {r.admitDate ? <span className="text-[10.5px] text-ink-400">입소일 {r.admitDate} — 기본값은 입소일로 채웁니다.</span> : null}
               </label>
               <label className="grid gap-1">
                 <span className="text-[11px] font-bold text-ink-500">검진기관</span>
@@ -540,9 +546,13 @@ export function NurseAssessPage({ part }: { part?: 'fall' | 'braden' | 'cog' | '
   return (
     <>
       <PageHead
-        no="3-4"
-        title="간호통합사정"
-        desc="낙상위험도·욕창위험도·인지기능·수급자간호사정 네 가지 통합 사정을 원본 서식 그대로 한 화면에서 작성합니다."
+        no={part ? (ASSESS_TABS.find((t) => t.k === part)?.no ?? '3-4') : '3-4'}
+        title={part ? `${ASSESS_TABS.find((t) => t.k === part)?.label ?? '간호통합사정'}` : '간호통합사정'}
+        desc={
+          part
+            ? '원본 간호기록지의 사정 서식을 그대로 작성합니다. 작성일 기본값은 입소일이며, 욕구사정 이전에 완료해야 합니다.'
+            : '낙상위험도·욕창위험도·인지기능·수급자간호사정 네 가지 통합 사정을 원본 서식 그대로 한 화면에서 작성합니다.'
+        }
       />
       <div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-ink-100 p-1">
         {ASSESS_TABS.map((t) => (
@@ -600,6 +610,8 @@ function FallSheet() {
   const { r } = useResident()
   const s = useSheet('nurse-fall', r.id)
   const { values, set, editing } = s
+  useAdmitDateDefault(r, editing, values.date ?? '', (v) => set('date', v))
+  const assessDay = assessDateOf(state, r.id)
   const acc = docAction(state, 'nurse-fall', s.hasData, s.row?.values.author)
   const total = HUHN_ROWS.reduce((a, row) => a + huhnScore(row.id, values[`h_${row.id}`] ?? ''), 0)
   const answered = HUHN_ROWS.filter((row) => !!values[`h_${row.id}`]).length
@@ -615,6 +627,7 @@ function FallSheet() {
             return [row.label.replace(/\n/g, ' '), row.cells.s4.replace(/\n/g, ' '), row.cells.s3.replace(/\n/g, ' '), row.cells.s2.replace(/\n/g, ' '), row.cells.s1.replace(/\n/g, ' '), col ? `${huhnScore(row.id, col)}점(${col}점란)` : '-']
           }).concat([['점수 합계', '', '', '', '', `${total}점 · ${level}`]])}
         />
+        <PrintDateWarn date={values.date} admit={r.admitDate} label="작성일" />
         <div className="mt-2 text-[9px]">※ {HUHN_NOTE}</div>
         <div className="mt-1 text-[9px]">조치: {actions.join(' / ') || '-'}</div>
       </PrintPage>,
@@ -639,8 +652,9 @@ function FallSheet() {
         <FormGate editing={editing} hint={false}>
           <div className="grid gap-2 border-b border-ink-100 p-3 sm:grid-cols-3">
             <label className="grid gap-1">
-              <span className="text-[11px] font-bold text-ink-500">작성일</span>
+              <span className="text-[11px] font-bold text-ink-500">작성일 <span className="font-normal text-ink-400">(기본: 입소일)</span></span>
               <Inp type="date" value={values.date ?? ''} onChange={(v) => set('date', v)} />
+              <DateWarn date={values.date} admit={r.admitDate} label="작성일" orderDate={assessDay} />
             </label>
             <label className="grid gap-1">
               <span className="text-[11px] font-bold text-ink-500">다음 측정 예정일</span>
@@ -734,6 +748,8 @@ function BradenSheet() {
   const { r } = useResident()
   const s = useSheet('nurse-braden', r.id)
   const { values, set, editing } = s
+  useAdmitDateDefault(r, editing, values.date ?? '', (v) => set('date', v))
+  const assessDay = assessDateOf(state, r.id)
   const acc = docAction(state, 'nurse-braden', s.hasData, s.row?.values.author)
   const total = BRADEN_ROWS.reduce((a, row) => a + Number(values[row.id] || 0), 0)
   const answered = BRADEN_ROWS.filter((row) => !!values[row.id]).length
@@ -745,6 +761,7 @@ function BradenSheet() {
           head={['구분', '선택', '점수']}
           rows={BRADEN_ROWS.map((row) => [row.label, row.options.find((o) => String(o.score) === values[row.id])?.label ?? '-', values[row.id] ?? '-']).concat([['합계', '', `${total}점 · ${lv.label}`]])}
         />
+        <PrintDateWarn date={values.date} admit={r.admitDate} label="작성일" />
       </PrintPage>,
     )
   return (
@@ -771,8 +788,9 @@ function BradenSheet() {
         <FormGate editing={editing} hint={false}>
           <div className="grid gap-2 border-b border-ink-100 p-3 sm:grid-cols-4">
             <label className="grid gap-1">
-              <span className="text-[11px] font-bold text-ink-500">작성일</span>
+              <span className="text-[11px] font-bold text-ink-500">작성일 <span className="font-normal text-ink-400">(기본: 입소일)</span></span>
               <Inp type="date" value={values.date ?? ''} onChange={(v) => set('date', v)} />
+              <DateWarn date={values.date} admit={r.admitDate} label="작성일" orderDate={assessDay} />
             </label>
             <label className="grid gap-1">
               <span className="text-[11px] font-bold text-ink-500">요양등급</span>
@@ -842,6 +860,8 @@ function CogSheet() {
   const { r } = useResident()
   const s = useSheet('nurse-cog', r.id)
   const { values, set, editing } = s
+  useAdmitDateDefault(r, editing, values.date ?? '', (v) => set('date', v))
+  const assessDay = assessDateOf(state, r.id)
   const acc = docAction(state, 'nurse-cog', s.hasData, s.row?.values.author)
   const total = MMSE_ROWS.reduce((a, row) => a + Number(values[row.id] || 0), 0)
   const answered = MMSE_ROWS.filter((row) => values[row.id] !== undefined).length
@@ -853,6 +873,7 @@ function CogSheet() {
           head={['영역', '항목', '질문내용', '배점', '점수']}
           rows={MMSE_ROWS.map((row) => [row.group, row.label, row.question, row.max, values[row.id] ?? '0']).concat([['합계', '', '', 30, `${total}점 · ${vd.label}`]])}
         />
+        <PrintDateWarn date={values.date} admit={r.admitDate} label="작성일" />
       </PrintPage>,
     )
   return (
@@ -874,8 +895,9 @@ function CogSheet() {
         <FormGate editing={editing} hint={false}>
           <div className="grid gap-2 border-b border-ink-100 p-3 sm:grid-cols-3">
             <label className="grid gap-1">
-              <span className="text-[11px] font-bold text-ink-500">작성일</span>
+              <span className="text-[11px] font-bold text-ink-500">작성일 <span className="font-normal text-ink-400">(기본: 입소일)</span></span>
               <Inp type="date" value={values.date ?? ''} onChange={(v) => set('date', v)} />
+              <DateWarn date={values.date} admit={r.admitDate} label="작성일" orderDate={assessDay} />
             </label>
             <label className="grid gap-1 sm:col-span-2">
               <span className="text-[11px] font-bold text-ink-500">특이사항(무학·문맹 교정 등)</span>
@@ -939,6 +961,8 @@ function NeedSheet() {
   const { r } = useResident()
   const s = useSheet('nurse-need', r.id)
   const { values, set, editing } = s
+  useAdmitDateDefault(r, editing, values.date ?? '', (v) => set('date', v))
+  const assessDay = assessDateOf(state, r.id)
   const acc = docAction(state, 'nurse-need', s.hasData, s.row?.values.author)
   const hx = (values.hx ?? '').split(',').filter(Boolean)
   const vitals: [string, string][] = [
@@ -958,6 +982,7 @@ function NeedSheet() {
         <div className="mt-2">
           <PrintTable head={['세부 건강상태', '선택']} widths={['26%', '74%']} rows={HEALTH_ROWS.map((row) => [row.label, values[`t_${row.id}`] ?? '-']).concat([['간호계획', values.plan ?? '-']])} />
         </div>
+        <PrintDateWarn date={values.date} admit={r.admitDate} label="작성일" />
       </PrintPage>,
     )
   return (
@@ -979,8 +1004,9 @@ function NeedSheet() {
         <FormGate editing={editing} hint={false}>
           <div className="grid gap-2 border-b border-ink-100 p-3 sm:grid-cols-3">
             <label className="grid gap-1 sm:col-span-2">
-              <span className="text-[11px] font-bold text-ink-500">상담일자</span>
+              <span className="text-[11px] font-bold text-ink-500">상담일자 <span className="font-normal text-ink-400">(기본: 입소일)</span></span>
               <Inp type="date" value={values.date ?? ''} onChange={(v) => set('date', v)} />
+              <DateWarn date={values.date} admit={r.admitDate} label="작성일" />
             </label>
             <label className="grid gap-1">
               <span className="text-[11px] font-bold text-ink-500">상담자</span>

@@ -16,6 +16,8 @@ export interface SignSlot {
   docTitle: string
   /** 문서 안의 범위(수급자·주간·회차 등) */
   scope: string
+  /** 인쇄물 결재란 자리 — 행정·계획·회의 문서는 상단 우측, 기록지는 하단(자체 서명란) */
+  position?: 'top' | 'bottom' | 'none'
 }
 
 let slot: SignSlot | null = null

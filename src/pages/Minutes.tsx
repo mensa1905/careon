@@ -89,9 +89,9 @@ export function MinutesPage() {
 
   const openDocs = (m: MeetingMinute) =>
     setPreview([
-      { name: '회의 소집 통보', hint: '개최일·장소·안건·참석 요청을 담은 통보문입니다.', node: <MinuteDocs m={m} part="notice" /> },
-      { name: '회의록', hint: '기승전결 4단과 위원 서명란을 포함합니다.', node: <MinuteDocs m={m} part="minutes" /> },
-      { name: '회의 결과 보고', hint: '내부결재·대표자 보고용 공문입니다.', node: <MinuteDocs m={m} part="report" /> },
+      { name: '① 계획 공문(소집 통보)', hint: '개최일·장소·안건·참석 요청을 담은 통보문입니다.', node: <MinuteDocs m={m} part="notice" /> },
+      { name: '② 결과보고서(회의록)', hint: '기승전결 4단과 위원 서명란을 포함합니다.', node: <MinuteDocs m={m} part="minutes" /> },
+      { name: '③ 결과공문(결과 보고)', hint: '수신·제목·본문을 갖춘 결과 공문입니다.', node: <MinuteDocs m={m} part="report" /> },
     ])
 
   const canEdit = (m: MeetingMinute) => access(state, 'm-8-5', m.author).canEdit
@@ -103,7 +103,7 @@ export function MinutesPage() {
       <PageHead
         no="8-5"
         title="회의록(운영위원회, 보호자)"
-        desc="운영위원회·보호자 간담회를 기승전결로 기록하고, 소집 통보·회의록·결과 보고 3단 공문을 바로 출력합니다."
+        desc="운영위원회·보호자 간담회를 기승전결로 기록하고, 계획 공문·결과보고서·결과공문 3단을 바로 출력합니다."
         actions={
           <>
             <Btn onClick={() => list[0] && openDocs(list[0])} disabled={!list.length}>
@@ -207,8 +207,8 @@ export function MinutesPage() {
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Banner tone="blue">
-          운영위원회는 <b>분기 1회 이상</b>, 보호자 소통은 <b>반기 1회 이상</b> 개최하고 회의록과 참석자 서명을 남깁니다. 3단 공문은 소집 통보 → 회의록 →
-          결과 보고 순서로 출력됩니다.
+          운영위원회는 <b>분기 1회 이상</b>, 보호자 소통은 <b>반기 1회 이상</b> 개최하고 회의록과 참석자 서명을 남깁니다. 3단 공문은 계획 공문 → 결과보고서 →
+          결과공문 순서로 출력됩니다.
         </Banner>
         <Banner tone="gray">
           공문·회의록 인쇄에는 9-1에서 등록한 <b>기관 직인·대표자 도장</b>이 자동으로 찍힙니다. 등록 전이면 날인 자리만 비워 둡니다.
@@ -341,7 +341,7 @@ export function MinutesPage() {
                 />
               </Field>
               <div className="rounded-xl bg-ink-50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-500">
-                저장 후 [3단 공문]을 누르면 소집 통보·회의록·결과 보고가 각각 A4 한 장으로 출력됩니다.
+                저장 후 [3단 공문]을 누르면 계획 공문·결과보고서·결과공문이 각각 A4 한 장으로 출력됩니다.
               </div>
             </div>
           </div>
@@ -448,13 +448,13 @@ export function MinutesPage() {
         onClose={() => setPreview(null)}
         docs={preview ?? []}
         title="회의 3단 공문 미리보기"
-        sub="소집 통보 → 회의록 → 결과 보고를 확인하고 인쇄하거나 PDF로 저장하세요."
+        sub="계획 공문 → 결과보고서 → 결과공문를 확인하고 인쇄하거나 PDF로 저장하세요."
       />
     </>
   )
 }
 
-/* ── 3단 공문: 소집 통보 → 회의록 → 결과 보고 ── */
+/* ── 3단 공문: 계획 공문 → 결과보고서 → 결과공문 ── */
 function MinuteDocs({ m, part = 'all' }: { m: MeetingMinute; part?: 'all' | 'notice' | 'minutes' | 'report' }) {
   const { state } = useStore()
   const staffName = (id: string) => state.staff.find((s) => s.id === id)?.name ?? id
@@ -468,13 +468,13 @@ function MinuteDocs({ m, part = 'all' }: { m: MeetingMinute; part?: 'all' | 'not
   return (
     <>
       {/* ① 소집 통보 */}
-      {part === 'all' || part === 'notice' ? <PrintPage title="회의 소집 통보" sub={`${round} ${m.kind}`} seal={['org', 'rep']}>
+      {part === 'all' || part === 'notice' ? <PrintPage title="회의 계획 공문" sub={`${round} ${m.kind}`} seal={['org', 'rep']}>
         <div className="text-[9.5px] leading-relaxed">
           <div className="flex justify-between">
             <div>
               <div>수신: {m.kind === '운영위원회' ? '운영위원회 위원' : '보호자'}</div>
               <div>참조: 시설장</div>
-              <div className="mt-1">제목: {round} {m.kind} 소집 통보</div>
+              <div className="mt-1">제목: {round} {m.kind} 계획 공문(소집 통보)</div>
             </div>
             <div className="text-right text-[8.5px] text-neutral-600">
               <div>아름다운요양원</div>
@@ -515,7 +515,7 @@ function MinuteDocs({ m, part = 'all' }: { m: MeetingMinute; part?: 'all' | 'not
       </PrintPage> : null}
 
       {/* ② 회의록 */}
-      {part === 'all' || part === 'minutes' ? <PrintPage title={`${round} ${m.kind} 회의록`} sub={`${fmtKoFull(m.date)} ${m.time} · ${m.place}`} seal={false}>
+      {part === 'all' || part === 'minutes' ? <PrintPage title={`${round} ${m.kind} 결과보고서(회의록)`} sub={`${fmtKoFull(m.date)} ${m.time} · ${m.place}`} seal={false}>
         <table className="w-full border-collapse text-[9px]">
           <tbody>
             <tr>
@@ -597,13 +597,13 @@ function MinuteDocs({ m, part = 'all' }: { m: MeetingMinute; part?: 'all' | 'not
       </PrintPage> : null}
 
       {/* ③ 결과 보고 */}
-      {part === 'all' || part === 'report' ? <PrintPage title="회의 결과 보고" sub={`${round} ${m.kind}`} seal={['org', 'rep']}>
+      {part === 'all' || part === 'report' ? <PrintPage title="회의 결과공문" sub={`${round} ${m.kind}`} seal={['org', 'rep']}>
         <div className="text-[9.5px] leading-relaxed">
           <div className="flex justify-between">
             <div>
               <div>수신: 내부결재(대표자)</div>
               <div>참조: 시설장</div>
-              <div className="mt-1">제목: {round} {m.kind} 결과 보고</div>
+              <div className="mt-1">제목: {round} {m.kind} 결과공문</div>
             </div>
             <div className="text-right text-[8.5px] text-neutral-600">
               <div>{state.orgInfo.name}</div>

@@ -1,0 +1,310 @@
+import { useMemo, useState } from 'react'
+import { useStore } from '../lib/store'
+import { Badge, Btn, Card, CardHead, Icon, Inp } from './ui'
+import { Area } from './ui'
+import { PrintPage } from './PrintDocs'
+import { todayISO } from '../lib/date'
+import { cn } from '../lib/cn'
+import type { MenuRecord } from '../lib/types'
+
+/* ────────────────────────────────────────────────────────────
+ * 행정·계획·회의·교육 문서의 3단 공문
+ *   ① 계획 공문 → ② 결과보고서 → ③ 결과공문
+ *  · 각 장은 문서번호·수신·참조·제목·본문을 갖추고, 결재란은 서식 원본처럼
+ *    인쇄물 상단 우측(담당 | 원장/시설장)에 들어간다.
+ *  · 저장은 records['tierdocs'] 한 줄(문서키별)로 남겨 화면을 오가도 유지된다.
+ * ──────────────────────────────────────────────────────────── */
+
+export type TierKey = 'plan' | 'report' | 'result'
+
+const TIERS: { k: TierKey; label: string; short: string }[] = [
+  { k: 'plan', label: '① 계획 공문', short: '계획' },
+  { k: 'report', label: '② 결과보고서', short: '결과보고' },
+  { k: 'result', label: '③ 결과공문', short: '결과공문' },
+]
+
+export interface TierSeed {
+  recipient: string
+  planTitle: string
+  planBody: string
+  reportTitle: string
+  reportBody: string
+  resultTitle: string
+  resultBody: string
+}
+
+export function TierDocsCard({
+  docKey,
+  no,
+  title,
+  seed,
+  resultRows,
+  periodLabel,
+}: {
+  docKey: string
+  no: string
+  title: string
+  seed: TierSeed
+  /** 결과보고서에 자동으로 붙는 실시 실적 표 */
+  resultRows?: (string | number)[][]
+  periodLabel?: string
+}) {
+  const { state, update, setFlash } = useStore()
+  const { printDoc } = useStore()
+  const recId = `tier-${docKey}`
+  const row = (state.records?.['tierdocs'] ?? []).find((x) => x.id === recId)
+  const [tab, setTab] = useState<TierKey>('plan')
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<MenuRecord | null>(null)
+
+  const year = todayISO().slice(0, 4)
+  const base = useMemo(
+    () => ({
+      planNo: `${no}-${year}-01`,
+      reportNo: `${no}-${year}-02`,
+      resultNo: `${no}-${year}-03`,
+      recipient: seed.recipient,
+      planTitle: seed.planTitle,
+      planBody: seed.planBody,
+      reportTitle: seed.reportTitle,
+      reportBody: seed.reportBody,
+      resultTitle: seed.resultTitle,
+      resultBody: seed.resultBody,
+      ...(row?.values ?? {}),
+    }),
+    [row, seed, no, year],
+  )
+  const doc: Record<string, string> = draft ? { ...base, ...draft.values } : { ...base }
+  const editing = !!draft
+
+  const begin = () => setDraft({ id: recId, values: { ...base } })
+  const save = () => {
+    if (!draft) return
+    update((d) => {
+      d.records = d.records ?? {}
+      const list = d.records['tierdocs'] ?? []
+      const i = list.findIndex((x) => x.id === recId)
+      if (i >= 0) list[i] = draft
+      else list.unshift(draft)
+      d.records['tierdocs'] = list
+    })
+    setDraft(null)
+    setFlash(`${title} 3단 공문을 저장했습니다.`)
+  }
+  const set = (k: string, v: string) => setDraft((x) => (x ? { ...x, values: { ...x.values, [k]: v } } : x))
+
+  const head = (t: TierKey): { noKey: string; titleKey: string; bodyKey: string; label: string; sub: string } => {
+    const map = {
+      plan: { noKey: 'planNo', titleKey: 'planTitle', bodyKey: 'planBody', label: '계획 공문', sub: `${periodLabel ?? ''} 계획` },
+      report: { noKey: 'reportNo', titleKey: 'reportTitle', bodyKey: 'reportBody', label: '결과보고서', sub: `${periodLabel ?? ''} 실시 결과` },
+      result: { noKey: 'resultNo', titleKey: 'resultTitle', bodyKey: 'resultBody', label: '결과공문', sub: `${periodLabel ?? ''} 결과 보고` },
+    }[t]
+    return map
+  }
+
+  const printTier = (t: TierKey) => {
+    const h = head(t)
+    printDoc(
+      <PrintPage title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top">
+        <table className="w-full border-collapse text-[9.5px]">
+          <tbody>
+            <tr>
+              <th className="w-[54px] border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">수신</th>
+              <td className="border border-neutral-500 px-1.5 py-1">{doc.recipient || '—'}</td>
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">참조</th>
+              <td className="border border-neutral-500 px-1.5 py-1">시설장</td>
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">제목</th>
+              <td className="border border-neutral-500 px-1.5 py-1 font-semibold">{doc[h.titleKey] || h.label}</td>
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">시행</th>
+              <td className="border border-neutral-500 px-1.5 py-1">{doc[h.noKey]} · {todayISO().replace(/-/g, '.')} · {state.orgInfo.name}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div className="mt-3 whitespace-pre-wrap border-t border-neutral-400 pt-2 text-[9.5px] leading-[1.75]">{doc[h.bodyKey] || '—'}</div>
+        {t === 'report' && resultRows?.length ? (
+          <table className="mt-2 w-full border-collapse text-[8.5px]">
+            <thead>
+              <tr className="bg-neutral-100">
+                {resultRows[0].map((_, i) => (
+                  <th key={i} className="border border-neutral-500 px-1 py-0.5 text-left">
+                    {['구분', '일시', '대상', '실시 내용', '참석', '비고'][i] ?? ''}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {resultRows.map((r, i) => (
+                <tr key={i}>
+                  {r.map((c, j) => (
+                    <td key={j} className="border border-neutral-500 px-1 py-0.5">
+                      {c}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+        <div className="mt-8 text-center text-[10px]">
+          <div className="font-bold">{state.orgInfo.name}장</div>
+        </div>
+      </PrintPage>,
+    )
+  }
+
+  const printAll = () => {
+    /* 세 장을 한 번의 인쇄로 — print-layer에 PrintPage 세 개를 세로로 쌓는다 */
+    printDoc(
+      <>
+        {TIERS.map((t) => {
+          const h = head(t.k)
+          return (
+            <PrintPage key={t.k} title={doc[h.titleKey] || h.label} sub={`${state.orgInfo.name} · 문서번호 ${doc[h.noKey]}`} seal={['org']} approval="top">
+              <table className="w-full border-collapse text-[9.5px]">
+                <tbody>
+                  <tr>
+                    <th className="w-[54px] border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">수신</th>
+                    <td className="border border-neutral-500 px-1.5 py-1">{doc.recipient || '—'}</td>
+                  </tr>
+                  <tr>
+                    <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">제목</th>
+                    <td className="border border-neutral-500 px-1.5 py-1 font-semibold">{doc[h.titleKey] || h.label}</td>
+                  </tr>
+                  <tr>
+                    <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">시행</th>
+                    <td className="border border-neutral-500 px-1.5 py-1">{doc[h.noKey]} · {todayISO().replace(/-/g, '.')}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div className="mt-3 whitespace-pre-wrap border-t border-neutral-400 pt-2 text-[9.5px] leading-[1.75]">{doc[h.bodyKey] || '—'}</div>
+              {t.k === 'report' && resultRows?.length ? (
+                <table className="mt-2 w-full border-collapse text-[8.5px]">
+                  <tbody>
+                    {resultRows.map((r, i) => (
+                      <tr key={i}>
+                        {r.map((c, j) => (
+                          <td key={j} className="border border-neutral-500 px-1 py-0.5">
+                            {c}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : null}
+              <div className="mt-8 text-center text-[10px] font-bold">{state.orgInfo.name}장</div>
+            </PrintPage>
+          )
+        })}
+      </>,
+    )
+  }
+
+  const h = head(tab)
+  return (
+    <Card className="mb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5">
+        <span className="text-[13px] font-bold text-ink-900">3단 공문</span>
+        <span className="text-[11px] text-ink-400">계획 공문 → 결과보고서 → 결과공문 · 결재란은 인쇄물 상단 우측</span>
+        <span className="ml-auto flex items-center gap-1.5">
+          <Btn size="sm" onClick={printAll}>
+            <Icon.print className="h-3.5 w-3.5" /> 3장 일괄 출력
+          </Btn>
+          {editing ? (
+            <>
+              <Btn size="sm" onClick={() => setDraft(null)}>
+                취소
+              </Btn>
+              <Btn size="sm" variant="primary" onClick={save}>
+                저장
+              </Btn>
+            </>
+          ) : (
+            <Btn size="sm" onClick={begin}>
+              <Icon.pen className="h-3.5 w-3.5" /> 작성·수정
+            </Btn>
+          )}
+          <Btn size="sm" variant="soft" onClick={() => setOpen((v) => !v)}>
+            {open ? '접기' : '펼치기'}
+          </Btn>
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1 px-3 pt-2">
+        {TIERS.map((t) => (
+          <button key={t.k} onClick={() => setTab(t.k)} className={cn('tab', tab === t.k && 'tab-active')}>
+            {t.label}
+          </button>
+        ))}
+        <Badge tone="gray" className="ml-1">
+          {doc[h.noKey]}
+        </Badge>
+      </div>
+      <div className="p-3">
+        <div className={cn('grid gap-2', !open && 'sm:grid-cols-2')}>
+          <label className="grid gap-1">
+            <span className="text-[11px] font-bold text-ink-500">문서번호</span>
+            <Inp value={doc[h.noKey]} onChange={(v) => editing && set(h.noKey, v)} disabled={!editing} />
+          </label>
+          <label className="grid gap-1">
+            <span className="text-[11px] font-bold text-ink-500">수신</span>
+            <Inp value={doc.recipient} onChange={(v) => editing && set('recipient', v)} disabled={!editing} />
+          </label>
+          <label className="grid gap-1 sm:col-span-2">
+            <span className="text-[11px] font-bold text-ink-500">제목</span>
+            <Inp value={doc[h.titleKey]} onChange={(v) => editing && set(h.titleKey, v)} disabled={!editing} />
+          </label>
+          <label className="grid gap-1 sm:col-span-2">
+            <span className="text-[11px] font-bold text-ink-500">본문</span>
+            {editing ? (
+              <Area value={doc[h.bodyKey]} onChange={(v) => set(h.bodyKey, v)} rows={open ? 12 : 5} />
+            ) : (
+              <div className={cn('whitespace-pre-wrap rounded-lg border border-ink-200 bg-ink-50/40 px-3 py-2 text-[12px] leading-relaxed text-ink-700', !open && 'max-h-[120px] overflow-y-auto')}>
+                {doc[h.bodyKey]}
+              </div>
+            )}
+          </label>
+        </div>
+        {tab === 'report' && resultRows?.length ? (
+          <div className="mt-2 overflow-x-auto rounded-lg border border-ink-200">
+            <table className="w-full min-w-[520px] border-collapse text-[11.5px]">
+              <thead>
+                <tr className="bg-ink-50 text-ink-500">
+                  {['구분', '일시', '대상', '실시 내용', '참석', '비고'].map((x) => (
+                    <th key={x} className="border-b border-ink-200 px-2 py-1 text-left font-semibold">
+                      {x}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {resultRows.map((r, i) => (
+                  <tr key={i} className="border-b border-ink-100 last:border-0">
+                    {r.map((c, j) => (
+                      <td key={j} className="px-2 py-1 text-ink-700">
+                        {c}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-[11px] text-ink-400">
+            결재란은 웹 화면에 띄우지 않고, 출력물 상단 우측(담당 | 원장/시설장)에 서명과 함께 인쇄됩니다.
+          </span>
+          <Btn size="sm" onClick={() => printTier(tab)}>
+            <Icon.print className="h-3.5 w-3.5" /> 이 장 출력
+          </Btn>
+        </div>
+      </div>
+    </Card>
+  )
+}

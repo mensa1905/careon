@@ -10,12 +10,13 @@ import { access, rolesTextOf} from '../lib/permissions'
 import { todayISO } from '../lib/date'
 import type { RightsCase } from '../lib/types'
 import { cn } from '../lib/cn'
+import { TierDocsCard } from '../components/TierDocs'
 
 /* ────────────────────────────────────────────────────────────
- * 6-5 고충처리 · 노인인권 · 학대예방
+ * 7-3 고충처리 · 노인인권 · 학대예방
  *  · 고충 / 인권침해 / 학대의심 / 인권교육 / 예방점검을 한 대장에서
  *  · 접수 → 조사 → 조치 → 통보·종결 단계와 외부 보고를 남긴다
- *  · 6-5 저장 결과가 평가 매뉴얼의 종사자 고충·노인인권 지표에 바로 반영
+ *  · 7-3 저장 결과가 평가 매뉴얼의 종사자 고충·노인인권 지표에 바로 반영
  * ──────────────────────────────────────────────────────────── */
 
 const KINDS = ['고충', '인권침해', '학대의심', '인권교육', '예방점검']
@@ -190,6 +191,23 @@ export function RightsPage() {
         }
       />
 
+      <TierDocsCard
+        docKey="rights"
+        no="7-3"
+        title="고충·인권 운영"
+        periodLabel={`${year === '전체' ? new Date().getFullYear() : year}년`}
+        seed={{
+          recipient: '아름다운요양원 전 직원',
+          planTitle: `${year === '전체' ? new Date().getFullYear() : year}년 노인인권 보호 및 고충처리 계획`,
+          planBody: `1. 목적\n어르신과 종사자의 인권을 보호하고 고충을 신속히 처리합니다.\n\n2. 추진 내용\n· 노인인권·학대예방 교육 분기 1회\n· 고충접수함·운영위원회를 통한 상시 접수\n· 학대의심 사안 즉시 분리·보호 및 지자체 보고\n\n3. 기록\n접수 → 사실 확인·조사 → 조치 → 본인·보호자 통보 → 종결 순으로 남깁니다.`,
+          reportTitle: `${year === '전체' ? new Date().getFullYear() : year}년 노인인권·고충처리 결과보고서`,
+          reportBody: `1. 실시 개요\n인권교육·예방점검과 고충 접수·처리 실적을 정리하였습니다.\n\n2. 주요 실적\n${state.rightsCases.filter((c) => c.date.startsWith(String(year === '전체' ? new Date().getFullYear() : year))).map((c) => `· ${c.date} ${c.kind} — ${c.state}`).join('\n') || '· 기록 없음'}\n\n3. 향후 계획\n처리 중 사안은 기한 내 종결하고, 예방점검을 정례화합니다.`,
+          resultTitle: `${year === '전체' ? new Date().getFullYear() : year}년 노인인권·고충처리 결과 보고`,
+          resultBody: `1. 노인인권 보호 및 고충처리 결과를 붙임과 같이 보고합니다.\n2. 학대의심 ${abuse}건, 처리 중 ${open.length}건\n3. 처리 중 사안은 조사 후 본인·보호자에게 통보하고 종결하겠습니다.\n\n붙임 1. 고충·인권 기록대장 1부. 끝.`,
+        }}
+        resultRows={state.rightsCases.slice(0, 20).map((c) => [c.kind, c.date, nameOf(c.rid), c.content, c.state, c.action])}
+      />
+
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="처리 중" value={open.length} unit="건" tone={open.length ? 'warn' : 'brand'} />
         <Stat label="올해 접수" value={thisYear.filter((c) => c.kind !== '예방점검' && c.kind !== '인권교육').length} unit="건" />
@@ -283,7 +301,7 @@ export function RightsPage() {
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Banner tone="blue">
-          <b>고충처리 절차</b> 접수 → 사실 확인·조사 → 조치 → 본인·보호자 통보 → 종결. 접수일부터 14일 이내 처리를 원칙으로 하고, 처리 결과를 6-5에 남깁니다.
+          <b>고충처리 절차</b> 접수 → 사실 확인·조사 → 조치 → 본인·보호자 통보 → 종결. 접수일부터 14일 이내 처리를 원칙으로 하고, 처리 결과를 7-3에 남깁니다.
         </Banner>
         <Banner tone="gray">
           <b>학대의심</b>은 즉시 피해자 분리·보호, 의료기관 확인, 지자체·공단 신고 후 기록합니다. 신고자 신분은 비공개로 관리합니다.

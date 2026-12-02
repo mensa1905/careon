@@ -10,9 +10,10 @@ import {  access, rolesTextOf } from '../lib/permissions'
 import { todayISO } from '../lib/date'
 import type { DisasterDrill, EmergencyContact } from '../lib/types'
 import { cn } from '../lib/cn'
+import { TierDocsCard } from '../components/TierDocs'
 
 /* ────────────────────────────────────────────────────────────
- * 6-6 재해재난 · 비상연락망
+ * 7-4 재해재난 · 비상연락망
  *  · 화재·지진·태풍·폭설·정전·단수·가스·감염병의 훈련/발생/점검 기록
  *  · 내부 역할별·외부 기관별 비상연락망을 관리하고 A4 한 장으로 출력
  * ──────────────────────────────────────────────────────────── */
@@ -197,6 +198,23 @@ export function DisasterPage() {
             ))}
           </div>
         }
+      />
+
+      <TierDocsCard
+        docKey="disaster"
+        no="7-4"
+        title="재해재난 대응"
+        periodLabel={`${year}년`}
+        seed={{
+          recipient: '아름다운요양원 전 직원',
+          planTitle: `${year}년 재해재난 대응 계획`,
+          planBody: `1. 목적\n화재·지진·태풍·폭설·정전·단수·가스·감염병 등 재난 상황에서 어르신과 직원의 안전을 확보합니다.\n\n2. 추진 내용\n· 분기별 재난 대응훈련(화재·지진 중심)\n· 비상연락망·대피로·소화기 점검\n· 취약 어르신(와상·인지저하) 우선 대피 계획\n\n3. 기록\n훈련·발생·점검을 일지로 남기고 결과를 운영위원회에 보고합니다.`,
+          reportTitle: `${year}년 재해재난 대응 결과보고서`,
+          reportBody: `1. 실시 개요\n${year}년 재난 대응훈련·점검을 실시하였습니다.\n\n2. 실적\n${state.disasters.filter((d) => d.date.startsWith(String(year))).map((d) => `· ${d.date} ${d.type} ${d.kind} — ${d.content}`).join('\n') || '· 기록 없음'}\n\n3. 개선 사항\n훈련 결과 발견된 문제점을 보완하고 다음 훈련에 반영합니다.`,
+          resultTitle: `${year}년 재해재난 대응 결과 보고`,
+          resultBody: `1. ${year}년 재해재난 대응훈련·점검 결과를 붙임과 같이 보고합니다.\n2. 훈련 ${drills.length}회 실시, 비상연락처 ${contacts.length}개 관리\n3. 미흡 사항은 보완하여 재훈련하겠습니다.\n\n붙임 1. 재해재난 일지 1부.\n붙임 2. 비상연락망 1부. 끝.`,
+        }}
+        resultRows={state.disasters.slice(0, 20).map((d) => [d.type, d.date, d.kind, d.content, '', d.author])}
       />
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">

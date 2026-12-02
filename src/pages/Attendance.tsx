@@ -6,6 +6,7 @@ import { InlinePick, type InlineOpt } from '../components/InlinePick'
 import { DocToolbar } from '../components/DocMode'
 import { PrintPage } from '../components/PrintDocs'
 import {  access, rolesTextOf } from '../lib/permissions'
+import { staffingOf } from '../lib/staffing'
 import { ATT_STATES, monthDates, monthStat, netHours, nightHours, planOf, shiftOf, workedHours } from '../lib/attendance'
 
 /** 근태 — 저장 값 그대로, 결근만 붉게 */
@@ -122,6 +123,7 @@ export function AttendancePage() {
     }),
     { planHours: 0, worked: 0, night: 0, overtime: 0, missing: 0 },
   )
+  const staffing = staffingOf(state, monthDates(ym.y, ym.m))
 
   const sel = state.staff.find((s) => s.id === staffId) ?? state.staff[0]
   const selStat = stats.find((x) => x.staff.id === staffId)?.stat
@@ -206,6 +208,17 @@ export function AttendancePage() {
         <Stat label="야간 근무" value={Math.round(total.night * 10) / 10} unit="시간" />
         <Stat label="초과 근무" value={Math.round(total.overtime * 10) / 10} unit="시간" tone={total.overtime ? 'warn' : 'gray'} />
       </div>
+
+      <Card className="mb-3">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-[11.5px]">
+          <span className="text-[12.5px] font-bold text-ink-800">인력배치 판정</span>
+          <Badge tone={staffing.tone}>{staffing.summary}</Badge>
+          <span className="text-ink-400">현원 {staffing.headcount}명 · 요양보호사 {staffing.rows[0].assigned}/{staffing.rows[0].required}명</span>
+          {staffing.emptyDays.length ? <span className="font-semibold text-danger-600">미배치 {staffing.emptyDays.length}일</span> : null}
+          {staffing.shortDays.length ? <span className="font-semibold text-warn-700">기준 미달 {staffing.shortDays.length}일</span> : null}
+          <span className="ml-auto text-[11px] text-ink-400">8-2 근무일정표 기준 · 공동생활가정 9인 기준</span>
+        </div>
+      </Card>
 
       <DocToolbar
         editing={editing}

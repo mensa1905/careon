@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
-import { Banner, Btn, Card, Field, Icon, Modal } from '../components/ui'
+import { Badge, Banner, Btn, Card, Field, Icon, Modal } from '../components/ui'
 import { DOW_ALL, daysInMonth, dowIdx, fmtKo, monthDates, todayISO, weekdayKo } from '../lib/date'
 import { shiftHours } from '../lib/ai'
 import type { ShiftSymbol } from '../lib/types'
@@ -12,6 +12,8 @@ import { access, rolesSuffixOf, rolesTextOf } from '../lib/permissions'
 import { cn } from '../lib/cn'
 import { CHIP_STYLE, SHIFT_META, SYMBOL_ORDER, ShiftCalendar, monthWeeks } from '../components/ShiftCalendar'
 import { SHIFT_LEGEND_TEXT, STAFF_HOURS_TEXT, shiftMetaOf } from '../lib/workhours'
+import { holidaysInMonth, holidayOf, workdaysInMonth } from '../data/holidays'
+import { staffingOf, staffingLine } from '../lib/staffing'
 
 const SYMBOLS: ShiftSymbol[] = ['○', '●', '◉', '◐', '△', 'Ⅹ', '―']
 const STYLE: Record<ShiftSymbol, string> = {
@@ -99,10 +101,10 @@ export function ShiftPage() {
   }
 
   /** 고시 제49조 — 근무인원 1인당 월 기준 근무시간 = (공휴일·토요일 제외 근무가능일수) × 8시간 */
-  const baseHours = useMemo(
-    () => dates.filter((d) => weekdayKo(d) !== '토' && weekdayKo(d) !== '일').length * 8,
-    [dates],
-  )
+  const baseHours = useMemo(() => workdaysInMonth(ym.y, ym.m, dates) * 8, [dates, ym])
+  const monthHolidays = useMemo(() => holidaysInMonth(ym.y, ym.m), [ym])
+  const holidayMap = useMemo(() => Object.fromEntries(monthHolidays.map((h) => [h.date, h.name])), [monthHolidays])
+  const staffing = useMemo(() => staffingOf(state, dates), [state, dates])
   const totalHours = state.staff.reduce((a, s) => a + stat(s.id).hours, 0)
   const nightDays = state.staff.reduce((a, s) => a + dates.filter((d) => ['●', '◉', '◐'].includes(shiftOf(s.id, d))).length, 0)
 
@@ -199,7 +201,7 @@ export function ShiftPage() {
                     <td key={date} className="border border-neutral-400 p-1 align-top" style={{ height: '30mm' }}>
                       <div className="font-bold">
                         {Number(date.slice(8))}일 ({weekdayKo(date)})
-                        {di === 0 ? <span className="ml-1 font-normal">· 휴</span> : null}
+                        {holidayOf(date) ? <span className="ml-1 font-normal text-danger-700">· {holidayOf(date)}</span> : di === 0 ? <span className="ml-1 font-normal">· 휴</span> : null}
                       </div>
                       <div className="leading-[1.5]">
                         {workers.map((s) => (
@@ -232,6 +234,17 @@ export function ShiftPage() {
               ]
             })}
           />
+        </div>
+        <div className="mt-2">
+          <PrintTable
+            head={['직종', '기준', '배치', '판정', '산정 근거']}
+            rows={staffing.rows.map((r) => [r.role, `${r.required}명`, `${r.assigned}명`, r.verdict, r.detail]).concat([
+              ['공휴일', `${monthHolidays.length}일`, monthHolidays.map((h) => `${Number(h.date.slice(8))}일 ${h.name}`).join(', ') || '-', '', ''],
+            ])}
+          />
+          <div className="mt-1 text-[8px] leading-relaxed text-neutral-700">
+            인력배치 판정: {staffing.summary}. 공동생활가정 정원 9인 기준(요양보호사 3명당 1명·간호조무사 1명·조리원 1명)으로 비교한 참고값입니다.
+          </div>
         </div>
       </PrintPage>,
     )
@@ -316,11 +329,49 @@ export function ShiftPage() {
           </span>
           <span>
             월 기준 <b className="num font-bold text-ink-900">{baseHours}시간</b>
-            <span className="ml-1 text-[11px] text-ink-300">평일×8</span>
+            <span className="ml-1 text-[11px] text-ink-300">평일−공휴일×8</span>
+          </span>
+          <span>
+            공휴일 <b className="num font-bold text-ink-900">{monthHolidays.length}일</b>
           </span>
           <span className="ml-auto text-[11px] text-ink-300">기준에 못 미치는 직원은 직원별 보기에서 &lsquo;미달&rsquo;로 표시됩니다.</span>
         </div>
         <div className="border-t border-ink-100 px-4 py-1.5 text-[11px] text-ink-400">{STAFF_HOURS_TEXT}</div>
+      </Card>
+
+      {/* ── 인력배치 판정 — 공동생활가정 9인 기준 대비 가산·감산 ── */}
+      <Card className="mb-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5">
+          <span className="text-[12.5px] font-bold text-ink-800">월간 인력배치 판정</span>
+          <Badge tone={staffing.tone}>{staffing.summary}</Badge>
+          <span className="text-[11px] text-ink-400">현원 {staffing.headcount}명 · 공동생활가정 9인 기준</span>
+          <span className="ml-auto text-[11px] text-ink-400">{staffingLine(staffing)}</span>
+        </div>
+        <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4">
+          {staffing.rows.map((r) => (
+            <div key={r.role} className="rounded-xl border border-ink-200 bg-white px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-bold text-ink-800">{r.role}</span>
+                <Badge tone={r.verdict === '감산' ? 'danger' : r.verdict === '가산' ? 'blue' : 'brand'}>
+                  {r.verdict === '감산' ? `감산 위험 ${r.diff}` : r.verdict === '가산' ? `가산 +${r.diff}` : '충족'}
+                </Badge>
+              </div>
+              <div className="mt-1 flex items-baseline gap-1">
+                <span className="num text-[19px] font-extrabold text-ink-900">{r.assigned}</span>
+                <span className="text-[11.5px] text-ink-400">/ 기준 {r.required}명</span>
+              </div>
+              <div className="text-[10.5px] leading-relaxed text-ink-400">{r.detail}</div>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink-100 px-4 py-1.5 text-[11px] text-ink-500">
+          <span>
+            공휴일 {monthHolidays.length}일
+            {monthHolidays.length ? <span className="text-ink-400"> — {monthHolidays.map((h) => `${Number(h.date.slice(8))}일 ${h.name}`).join(' · ')}</span> : null}
+          </span>
+          {staffing.emptyDays.length ? <span className="font-semibold text-danger-600">요양보호사 미배치 {staffing.emptyDays.length}일</span> : null}
+          {staffing.shortDays.length ? <span className="font-semibold text-warn-700">기준 미달 {staffing.shortDays.length}일</span> : null}
+        </div>
       </Card>
 
       <Card>
@@ -375,6 +426,7 @@ export function ShiftPage() {
             selected={sel}
             onChip={(staffId, date) => cycle(staffId, date)}
             onDay={(date) => setDayOpen(date)}
+            holidays={holidayMap}
           />
         ) : (
           <FormGate editing={editing} className="block overflow-x-auto">
@@ -396,10 +448,11 @@ export function ShiftPage() {
                           d === today && 'bg-brand-50',
                         )}
                       >
-                        <div className={cn('num text-[10px] font-bold', d === today ? 'text-brand-700' : weekend ? 'text-ink-400' : 'text-ink-600')}>
+                        <div className={cn('num text-[10px] font-bold', d === today ? 'text-brand-700' : holidayOf(d) ? 'text-danger-600' : weekend ? 'text-ink-400' : 'text-ink-600')}>
                           {Number(d.slice(8))}
                         </div>
                         <div className="text-[8.5px] text-ink-300">{wd}</div>
+                        {holidayOf(d) ? <div className="truncate text-[7.5px] font-bold text-danger-600" title={holidayOf(d)}>휴</div> : null}
                       </th>
                     )
                   })}
@@ -621,7 +674,7 @@ export function ShiftPage() {
           </Banner>
           <div className="rounded-xl bg-ink-50 p-3 text-[11.5px] text-ink-500">
             오늘({fmtKo(todayISO())}) 근무자: {workingToday.map((s) => s.name).join(' · ') || '없음'} · 이 값이 2-1 요양급여제공 기록의
-            작성자 후보와 6-4 시설운영일지에 바로 반영됩니다.
+            작성자 후보와 7-5 시설운영일지에 바로 반영됩니다.
           </div>
         </div>
       </Modal>

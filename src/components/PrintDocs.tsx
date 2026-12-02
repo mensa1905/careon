@@ -13,6 +13,7 @@ export function PrintPage({
   wide = false,
   seal,
   sign,
+  approval,
 }: {
   title: string
   sub?: string
@@ -24,26 +25,32 @@ export function PrintPage({
   seal?: SealKind[] | false
   /** 결재란을 찍지 않는다(안내문·현황 출력 등) */
   sign?: boolean
+  /** 결재란 자리 — 지정하지 않으면 화면이 남긴 문서 위치(top·bottom·none)를 따른다 */
+  approval?: 'top' | 'bottom' | 'none'
 }) {
   const seals: SealKind[] = seal === false ? [] : (seal ?? (wide ? [] : ['org']))
   /* 화면 위 결재란과 같은 문서·범위의 서명을 종이 양식 오른쪽 위에 그대로 찍는다 */
   const { state, screen } = useStore()
   const slot = sign === false ? null : signSlotFor(screen)
-  const approval = slot ? (
-    <PrintApproval
-      staffSign={findDocSign(state, slot.docKey, slot.scope, 'staff')}
-      headSign={findDocSign(state, slot.docKey, slot.scope, 'head')}
-    />
-  ) : null
+  const printPlace = approval ?? slot?.position ?? 'top'
+  const approvalNode =
+    slot && printPlace !== 'none' ? (
+      <PrintApproval
+        staffSign={findDocSign(state, slot.docKey, slot.scope, 'staff')}
+        headSign={findDocSign(state, slot.docKey, slot.scope, 'head')}
+      />
+    ) : null
+  const approvalTop = printPlace === 'top' ? approvalNode : null
   return (
     <div className={wide ? 'print-page print-wide bg-white px-2 py-1 text-[11px] text-black' : 'print-page bg-white px-2 py-1 text-[11px] text-black'}>
       <div className="relative mb-3 border-b-2 border-black pb-2 text-center">
-        {approval ? <div className="absolute right-0 top-0">{approval}</div> : null}
+        {approvalTop ? <div className="absolute right-0 top-0">{approvalTop}</div> : null}
         <div className="text-[9px] tracking-[0.3em] text-neutral-500">아름다운요양원</div>
         <h1 className="mt-1 text-[16px] font-bold">{title}</h1>
         {sub ? <div className="mt-0.5 text-[10px] text-neutral-600">{sub}</div> : null}
       </div>
       {children}
+      {printPlace === 'bottom' && approvalNode ? <div className="mt-3 flex justify-end">{approvalNode}</div> : null}
       {seals.length ? (
         <div className="mb-1.5 mt-2 flex items-center justify-end gap-5">
           {seals.map((k) => (

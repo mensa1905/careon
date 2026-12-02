@@ -351,7 +351,7 @@ export function migrateV15(parsed: AppState): AppState {
   const next: AppState = { ...parsed, v: 16 }
   next.records = mergeDemoRecords(parsed.records ?? {}, next)
 
-  /* 6-4 시설운영일지 — 오늘 일지가 비어 있으면 샘플을 보태 둔다 */
+  /* 7-5 시설운영일지 — 오늘 일지가 비어 있으면 샘플을 보태 둔다 */
   const today = todayISO()
   if (!next.facility?.[today]) {
     next.facility = {
@@ -513,7 +513,7 @@ export function migrateV21(parsed: AppState): AppState {
  * 기존 입력값(청구액·수납 상태)은 그대로 두고, 비어 있을 때만 기본 원장을 채운다.
  */
 export function migrateV22(parsed: AppState): AppState {
-  /* 10-4 게시 4종이 비어 있던 저장본에는 기본 게시물만 보탠다(직접 쓴 공지는 그대로) */
+  /* 12-16 기관 공지·자료실 게시 4종이 비어 있던 저장본에는 기본 게시물만 보탠다(직접 쓴 공지는 그대로) */
   const records = { ...(parsed.records ?? {}) }
   /* 5-3 그룹 편성이 예전 4명 샘플 그대로면 5-1 일지의 A·B·C 그룹과 맞춰 다시 깐다 */
   const oldGroups = records['m-5-3'] ?? []

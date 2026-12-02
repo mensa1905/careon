@@ -265,6 +265,7 @@ export const NAV: NavGroup[] = [
       { key: 'm-3-7', no: '12-13', label: '욕창간호 제공 리포트', desc: '욕창 간호 제공 리포트 (구 3-7)', resident: false, section: 'report' },
       { key: 'm-3-8', no: '12-14', label: '병의원/계약의사 진료내역 리포트', desc: '진료 내역 리포트 (구 3-8)', resident: false, section: 'report' },
       { key: 'm-3-9', no: '12-15', label: '투약관리(투약제공 리포트)', desc: '기관 전체 처방·체크·이행률·대장 (구 3-9)', resident: false, section: 'report' },
+      { key: 'm-10-4', no: '12-16', label: '기관 공지사항·자료실', desc: '기관 게시판 — 비급여비용·식단표·직원배치·프로그램 일정 게시', resident: false, section: 'report' },
       /* 통합으로 좌측에서 감춘 화면(키·go 호환) */
       { key: 'm-2-1-1', no: '2-1-1', label: '통합식사도움기록', desc: '2-1 [식사 도움] 탭으로 통합(자동 집계)', resident: true, hidden: true },
       { key: 'm-2-1-2', no: '2-1-2', label: '간호급여 제공기록(바이탈,투약)', desc: '3-1 [활력·투약] 탭으로 통합', resident: true, hidden: true },

@@ -162,7 +162,7 @@ export function HqShell() {
       })
       auditAdd(d.hq, '원격 요청', `${m.name}에 원격 지원을 요청했습니다. (회원사 승인 대기)`, m)
     })
-    setFlash(`${m.name}에 원격 지원을 요청했습니다. 회원사가 9-1 시설정보 → 본사 지원·문의에서 허용하면 접속할 수 있습니다.`)
+    setFlash(`${m.name}에 원격 지원을 요청했습니다. 회원사가 10-1 시설정보 → 본사 지원·문의에서 허용하면 접속할 수 있습니다.`)
     setRemoteAsk(null)
   }
 
@@ -724,7 +724,7 @@ export function HqShell() {
               <div className="space-y-3">
                 <div>
                   <h1 className="text-[20px] font-extrabold tracking-tight text-ink-900">문의 · CS</h1>
-                  <p className="mt-0.5 text-[12px] text-ink-500">회원사가 9-1 시설정보 → 본사 지원·문의에 남긴 문의입니다. 답변하고, 필요하면 그 회원사 화면으로 바로 들어가 확인합니다.</p>
+                  <p className="mt-0.5 text-[12px] text-ink-500">회원사가 10-1 시설정보 → 본사 지원·문의에 남긴 문의입니다. 답변하고, 필요하면 그 회원사 화면으로 바로 들어가 확인합니다.</p>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <Stat label="접수" value={`${hq.tickets.filter((t) => t.status === '접수').length}`} unit="건" tone="warn" />
@@ -939,7 +939,7 @@ export function HqShell() {
               <Field label="원격 지원 동의" hint="회원사가 정합니다 — 본사가 바꿀 수 없습니다">
                 <div className="flex items-center gap-1.5">
                   <Badge tone={memberModal.remoteConsent === '허용' ? 'brand' : memberModal.remoteConsent === '중지' ? 'danger' : 'warn'}>{memberModal.remoteConsent}</Badge>
-                  <span className="text-[10.5px] text-ink-400">9-1 시설정보에서 변경</span>
+                  <span className="text-[10.5px] text-ink-400">10-1 시설정보에서 변경</span>
                 </div>
               </Field>
               <Field label="대표자">
@@ -1045,7 +1045,7 @@ export function HqShell() {
         open={!!remoteAsk}
         onClose={() => setRemoteAsk(null)}
         title={`${remoteAsk?.name ?? ''} 원격 지원 요청`}
-        sub="이 회원사는 '요청 시 허용'으로 두었습니다. 회원사가 9-1 시설정보에서 승인해야 접속됩니다."
+        sub="이 회원사는 '요청 시 허용'으로 두었습니다. 회원사가 10-1 시설정보에서 승인해야 접속됩니다."
         size="sm"
         footer={
           <>

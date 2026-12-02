@@ -185,7 +185,7 @@ export function FacilityPage() {
         </Card>
 
         <Card>
-          <CardHead title="금일 식단 · 프로그램" icon={<Icon.check />} right={<Badge tone="gray">6-1 / 5-2 자동</Badge>} />
+          <CardHead title="금일 식단 · 프로그램" icon={<Icon.check />} right={<Badge tone="gray">4-1 / 6-2 자동</Badge>} />
           <div className="space-y-2 p-4 text-[12px]">
             {(
               [

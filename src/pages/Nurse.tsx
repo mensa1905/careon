@@ -17,6 +17,8 @@ import { cn } from '../lib/cn'
 import { crossCheckWeek, pressureOf } from '../lib/crossCheck'
 import { CrossBanner } from '../components/CrossBanner'
 import { VitalPage } from './Vital'
+import { NurseMedGrid, NurseMedPrint } from '../components/NurseMed'
+import { NurseWoundPrint, NurseWoundWeek } from '../components/NurseWound'
 
 const EMPTY_WEEK: NurseWeek = { cells: {}, special: '', author: '직3' }
 
@@ -99,18 +101,25 @@ export function NursePage() {
   const filledDays = days.filter((d) => Object.values(week.cells[d] ?? {}).some((v) => v && v.trim())).length
   /* 서식 교차점검 — 3-1·3-2·2-1이 이번 주 같은 날 같은 어르신으로 어긋난 곳 */
   const issues = useMemo(() => crossCheckWeek(state, rid, weekStart), [state, rid, weekStart])
-  /* 3-2 욕창예방 관리와의 연동 — 이 주의 단계·부위·도구 */
+  /* 12-8 욕창예방 관리와의 연동 — 이 주의 단계·부위·도구 */
   const p32 = pressureOf(state, rid, weekStart)
   const woundDays = days.filter((d) => cell(d, 'pressure') === '유')
 
   const tubes = state.tubes.filter((t) => t.rid === rid && t.kind === (tab === 'ltube' ? '비위관' : '도뇨관'))
 
-  const printLog = () =>
-    printDoc(
+  /* 한 주치 인쇄 — 간호기록 + 투약기록 + 주간 욕창 기록을 한 세트로 */
+  const logPage = (ds: string[], ws: string, key?: string) => {
+    const w = state.nurseWeek[`${rid}|${ws}`] ?? EMPTY_WEEK
+    const wSign = state.docSigns?.['nurse|' + rid + '|' + ws + '|staff']
+    const wAuthorSign = wSign ?? state.signatures['staff:' + w.author]
+    const cellOf = (d: string, k: string) => w.cells[d]?.[k] ?? ''
+    return (
       <PrintPage
-        title={`(${Number(weekStart.slice(5, 7))}월) 수급자 건강관리 기록`}
-        sub={`${resident.name} · ${resident.grade} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])}`}
+        key={key ?? ws}
+        title={`(${Number(ws.slice(5, 7))}월) 수급자 건강관리 기록`}
+        sub={`${resident.name} · ${resident.grade} · ${fmtKo(ds[0])} ~ ${fmtKo(ds[6])}`}
         wide
+        approval="none"
       >
         <table className="w-full border-collapse text-[8.5px]">
           <tbody>
@@ -133,7 +142,7 @@ export function NursePage() {
           <tbody>
             <tr>
               <th className="w-[148px] border border-neutral-500 bg-neutral-100 px-1 py-0.5 text-left font-bold">날짜(요일)</th>
-              {days.map((d) => (
+              {ds.map((d) => (
                 <th key={d} className="border border-neutral-500 bg-neutral-100 px-1 py-0.5 text-center font-bold">
                   ({DOW[dowIdx(d)]}) {Number(d.slice(5, 7))}.{d.slice(8)}
                 </th>
@@ -154,9 +163,9 @@ export function NursePage() {
                         {row.label}
                         {row.unit ? <span className="ml-0.5 text-[7.5px] text-neutral-500">({row.unit})</span> : null}
                       </th>
-                      {days.map((d) => (
+                      {ds.map((d) => (
                         <td key={d} className="border border-neutral-500 px-1 py-0.5 text-center">
-                          {cell(d, row.key)}
+                          {cellOf(d, row.key)}
                         </td>
                       ))}
                     </tr>
@@ -164,22 +173,28 @@ export function NursePage() {
                 </Fragment>
               )
             })}
+          </tbody>
+        </table>
+
+        <NurseMedPrint resident={resident} days={ds} authorName={state.staff.find((x) => x.id === w.author)?.name ?? ''} />
+        <NurseWoundPrint resident={resident} days={ds} />
+
+        <table className="mt-1 w-full border-collapse text-[8.5px]">
+          <tbody>
             <tr>
-              <th className="border border-neutral-500 px-1 py-0.5 text-left font-bold">주간 특이사항 및 조치사항</th>
+              <th className="w-[148px] border border-neutral-500 px-1 py-0.5 text-left font-bold">주간 특이사항 및 조치사항</th>
               <td className="border border-neutral-500 px-1 py-0.5 align-top leading-snug" colSpan={7}>
-                {week.special || ''}
+                {w.special || ''}
               </td>
             </tr>
             <tr>
               <th className="border border-neutral-500 px-1 py-0.5 text-left font-bold">담당자 서명</th>
               <td className="border border-neutral-500 px-1 py-0.5 text-center" colSpan={7}>
                 <span className="inline-flex items-center gap-2">
-                  {weekSign ? weekSign.name : state.staff.find((s) => s.id === week.author)?.name ?? ''}
-                  {authorSign ? <img src={authorSign.dataUrl} alt="서명" style={{ height: 22 }} /> : null}
-                  {weekSign ? (
-                    <span style={{ fontSize: 7.5, color: '#777' }}>
-                      {weekSign.signedAt.slice(0, 10).replace(/-/g, '.')}
-                    </span>
+                  {wSign ? wSign.name : state.staff.find((x) => x.id === w.author)?.name ?? ''}
+                  {wAuthorSign ? <img src={wAuthorSign.dataUrl} alt="서명" style={{ height: 22 }} /> : null}
+                  {wSign ? (
+                    <span style={{ fontSize: 7.5, color: '#777' }}>{wSign.signedAt.slice(0, 10).replace(/-/g, '.')}</span>
                   ) : null}
                 </span>
               </td>
@@ -187,10 +202,25 @@ export function NursePage() {
           </tbody>
         </table>
         <div className="mt-1 text-[8px] text-neutral-500">
-          아름다운요양원 간호기록지(수급자 건강관리 기록) 양식 준용 · 가상 데이터 · 시제품 출력본
+          아름다운요양원 간호기록지(수급자 건강관리 기록) 양식 준용 · 투약기록·주간 욕창 기록 포함 · 가상 데이터 · 시제품 출력본
         </div>
-      </PrintPage>,
+      </PrintPage>
     )
+  }
+  const printLog = () => printDoc(logPage(days, weekStart))
+  /* 월 단위 저장·출력 — 그 달의 주별 기록을 한 번에 */
+  const printMonth = () => {
+    const first = `${weekStart.slice(0, 7)}-01`
+    const lastDay = new Date(Number(weekStart.slice(0, 4)), Number(weekStart.slice(5, 7)), 0).getDate()
+    const last = `${weekStart.slice(0, 7)}-${String(lastDay).padStart(2, '0')}`
+    const weeks: string[] = []
+    let cur = startOfWeek(first)
+    while (cur <= last) {
+      weeks.push(cur)
+      cur = addDays(cur, 7)
+    }
+    printDoc(<>{weeks.map((w) => logPage(weekDates(w), w))}</>)
+  }
 
   return (
     <>
@@ -202,8 +232,11 @@ export function NursePage() {
         desc="아름다운요양원 간호기록지(수급자 건강관리 기록)의 항목·순서 그대로 주간으로 기록합니다. 아래 주간 일지의 요일 칸 안 버튼을 누르면 그 자리에서 바로 찍힙니다."
         actions={
           <>
+            <Btn onClick={printMonth}>
+              <Icon.doc className="h-4 w-4" /> 월간 기록지
+            </Btn>
             <Btn onClick={printLog}>
-              <Icon.print className="h-4 w-4" /> 건강관리 기록지
+              <Icon.print className="h-4 w-4" /> 주간 기록지
             </Btn>
           </>
         }
@@ -288,7 +321,7 @@ export function NursePage() {
 
       {tab === 'log' ? (
         <div className="space-y-3">
-          {/* 3-2 욕창예방 관리 연동 — 3-1의 욕창 여부와 3-2의 단계·부위를 같은 자리에서 보여 준다 */}
+          {/* 12-8 욕창예방 관리 연동 — 3-1의 욕창 여부와 12-8의 단계·부위를 같은 자리에서 보여 준다 */}
           <div
             data-wound-link
             className={cn(
@@ -449,6 +482,16 @@ export function NursePage() {
               </table>
             </div>
           </Card>
+
+          {/* 한 화면 통합 — ② 투약기록 + ③ 주간 욕창 부위·깊이 기록 */}
+          <NurseMedGrid
+            resident={resident}
+            days={days}
+            editing={editing}
+            authorName={state.staff.find((x) => x.id === week.author)?.name ?? ''}
+            onTouch={touch}
+          />
+          <NurseWoundWeek resident={resident} days={days} editing={editing} onTouch={touch} />
 
           <Card>
             <CardHead

@@ -135,7 +135,7 @@ export function TherapyEvalPage() {
           </tbody>
         </table>
         <div className="mt-1.5 text-[8.4px] leading-relaxed">
-          · 주간 일정에 따라 4-1 물리(작업)치료 제공기록에 일자별 기록을 남깁니다.
+          · 주간 일정에 따라 5-2 물리(작업)치료 제공기록에 일자별 기록을 남깁니다.
           <br />· 이 평가서는 시제품 화면에서 출력한 예시이며 실제 평가·청구 제출용이 아닙니다.
         </div>
       </PrintPage>,
@@ -146,7 +146,7 @@ export function TherapyEvalPage() {
       <PageHead
         no="5-1"
         title="평가·일정"
-        desc="평가를 작성해 치료방법을 정하고, 그 방법으로 주간 일정을 만듭니다. 4-1 제공기록은 이 일정에서 생성됩니다."
+        desc="평가를 작성해 치료방법을 정하고, 그 방법으로 주간 일정을 만듭니다. 5-2 제공기록은 이 일정에서 생성됩니다."
         actions={
           <>
             <Btn onClick={print}>
@@ -324,7 +324,7 @@ export function TherapyEvalPage() {
           <Card>
             <CardHead title="선행 사슬" icon={<Icon.alert />} />
             <div className="space-y-1.5 p-4 text-[11.5px] leading-relaxed text-ink-500">
-              {['치료방법 등록', '평가 신규작성', '일정 신규작성', '4-1 제공기록'].map((t, i) => (
+              {['치료방법 등록', '평가 신규작성', '일정 신규작성', '5-2 제공기록'].map((t, i) => (
                 <div key={t} className="flex items-center gap-2">
                   <span className="grid h-5 w-5 place-items-center rounded-full bg-ink-100 text-[10px] font-bold text-ink-500">{i + 1}</span>
                   <span className={i === 3 ? 'text-ink-400' : 'font-semibold text-ink-700'}>{t}</span>

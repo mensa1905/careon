@@ -46,7 +46,7 @@ export function CrossBanner({
         <Icon.check className="h-3.5 w-3.5 shrink-0" />
         <b className="shrink-0 whitespace-nowrap font-bold">서식 교차점검</b>
         <span className="text-brand-700/80">
-          3-1 간호기록지 · 3-2 욕창관리 · 2-1 요양급여가 {scopeLabel} 기준으로 모두 일치합니다.
+          3-1 간호기록지 · 12-8 욕창관리 · 2-1 요양급여가 {scopeLabel} 기준으로 모두 일치합니다.
         </span>
       </div>
     )
@@ -70,7 +70,7 @@ export function CrossBanner({
         {high ? <Badge tone="danger">모순 {high}</Badge> : null}
         {low ? <Badge tone="warn">한쪽 누락 {low}</Badge> : null}
         <span className="ml-auto hidden text-[11px] text-danger-700/80 sm:inline">
-          3-1 간호기록지 ↔ 3-2 욕창관리 ↔ 2-1 요양급여
+          3-1 간호기록지 ↔ 12-8 욕창관리 ↔ 2-1 요양급여
         </span>
       </div>
       <ul className="divide-y divide-danger-100">
@@ -132,7 +132,7 @@ export function CrossBanner({
         onClose={() => setAllOpen(false)}
         size="lg"
         title={`서식 교차점검 — ${scopeLabel} 불일치 ${items.length}건`}
-        sub="3-1 간호기록지 · 3-2 욕창관리 · 2-1 요양급여를 같은 날짜·어르신 기준으로 맞춰 봤습니다."
+        sub="3-1 간호기록지 · 12-8 욕창관리 · 2-1 요양급여를 같은 날짜·어르신 기준으로 맞춰 봤습니다."
         footer={<Btn onClick={() => setAllOpen(false)}>닫기</Btn>}
       >
         <CrossIssueList items={items} onJump={(i, s) => { setAllOpen(false); jump(i, s) }} />
