@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
 import { Badge, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick } from '../components/ui'
 import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
 import { PrintPage, PrintSection, PrintTable } from '../components/PrintDocs'
 import { DocConsentCard, PrintConsentBlock } from '../components/GuardianConsent'
+import { RestraintPrintSection, RestraintRecord } from '../components/RestraintRecord'
 import { BINDER_DOC_ORDER, DOC_SPECS } from '../data/consentDocs'
 import { CertFilePanel } from '../components/CertFile'
 import { STANDARD_TERMS, TERMS_PREFIX, TERMS_TITLE } from '../data/contractTerms'
@@ -1209,15 +1210,18 @@ function StepDocCards({ step, state, r, open }: { step: StepKey; state: AppState
       {BINDER_DOC_ORDER.map((k) => DOC_SPECS.find((d) => d.key === k)).filter((spec): spec is (typeof DOC_SPECS)[number] => !!spec && spec.consent && spec.key !== 'contract').map((spec) => {
         const st = (r.docs ?? []).find((d) => d.key === spec.key)
         return (
-          <DocConsentCard
-            key={spec.key}
-            rid={r.id}
-            doc={`pledges:${spec.key}`}
-            title={spec.label}
-            subtitle={`${st?.state === '제공' ? '수령 확인' : '작성 필요'} · 보호자 동의`}
-            defaultOpen={open && spec.key === 'privacy'}
-            body={<PledgeBody spec={spec} />}
-          />
+          <Fragment key={spec.key}>
+            <DocConsentCard
+              rid={r.id}
+              doc={`pledges:${spec.key}`}
+              title={spec.label}
+              subtitle={`${st?.state === '제공' ? '수령 확인' : '작성 필요'} · 보호자 동의`}
+              defaultOpen={open && spec.key === 'privacy'}
+              body={<PledgeBody spec={spec} state={state} r={r} />}
+            />
+            {/* 1-1-3 안의 '수급자 제재 기록' — 설명서·동의서 바로 뒤에 표(대장)로 둔다 */}
+            {spec.key === 'restraint' ? <RestraintRecord rid={r.id} /> : null}
+          </Fragment>
         )
       })}
     </div>
@@ -1351,7 +1355,11 @@ function PlanBody({ state, r }: { state: AppState; r: Resident }) {
 }
 
 /** 서약서·동의서 본문 — 아름다운요양원 실제 양식 문구 */
-function PledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
+function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; state?: AppState; r?: Resident }) {
+  /* 수급자 제재 동의서 — 동의자(보호자)·확인자(시설장) 전자서명을 본문 서명란에 그대로 찍는다 */
+  const gsig = state && r ? state.signatures?.[`guardian:${r.id}:etc:pledges:restraint`] : undefined
+  const head = state?.staff.find((s) => s.roles.includes('시설장'))
+  const headSig = state && head ? state.signatures?.[`staff:${head.id}`] : undefined
   return (
     <div className="space-y-1.5">
       <div className="text-center text-[13px] font-bold">{spec.label}</div>
@@ -1422,13 +1430,26 @@ function PledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
       <p>· 동의자는 언제든지 동의를 철회할 수 있으며, 철회 시에도 이미 제공한 급여에는 영향을 주지 않습니다.</p>
       {spec.signatures?.length ? (
         <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-ink-300 pt-2 text-[10.5px]">
-          {spec.signatures.map((sg) => (
-            <div key={sg} className="flex items-end gap-1">
-              <span className="shrink-0 font-semibold">{sg}:</span>
-              <span className="min-w-[70px] flex-1 border-b border-ink-500" />
-              <span className="shrink-0 text-ink-500">(서명)</span>
-            </div>
-          ))}
+          {spec.signatures.map((sg) => {
+            const isGuardian = sg.includes('보호자')
+            const sig = spec.key === 'restraint' ? (isGuardian ? gsig : headSig) : undefined
+            return (
+              <div key={sg} className="flex items-end gap-1">
+                <span className="shrink-0 font-semibold">{sg}:</span>
+                {sig?.dataUrl ? (
+                  <span className="flex min-w-0 items-end gap-1">
+                    <img src={sig.dataUrl} alt={`${sg} 서명`} style={{ height: 26 }} className="rounded border border-ink-200 bg-white object-contain px-1" />
+                    <span className="shrink-0 text-[9px] text-ink-500">{sig.signedAt.slice(0, 10).replace(/-/g, '.')}</span>
+                  </span>
+                ) : (
+                  <>
+                    <span className="min-w-[70px] flex-1 border-b border-ink-500" />
+                    <span className="shrink-0 text-ink-500">(서명)</span>
+                  </>
+                )}
+              </div>
+            )
+          })}
         </div>
       ) : null}
       <div className="flex items-end justify-between pt-1">
@@ -1797,6 +1818,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
           })}
         />
       </PrintSection>
+      <RestraintPrintSection rid={r.id} />
       {(() => {
         const coop = DOC_SPECS.find((d) => d.key === 'coop')
         if (!coop) return null

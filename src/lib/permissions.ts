@@ -104,7 +104,7 @@ export const DOCS: DocDef[] = [
   { key: 'm-1-7', no: '1-7', label: '연간 건강현황(보관)', group: '수급자' },
   { key: 'admit', no: '1-3', label: '입·퇴소·계약종료', group: '수급자' },
   { key: 'care', no: '2-1', label: '요양급여제공 기록', group: '요양급여' },
-  { key: 'm-2-4', no: '2-2', label: '신체제재 기록', group: '요양급여' },
+  { key: 'm-2-4', no: '1-1-3', label: '수급자 제재 기록(서약서·동의서)', group: '수급자' },
   { key: 'm-2-1-2', no: '2-1-2', label: '바이탈·체중 기록', group: '요양급여' },
   { key: 'm-2-3', no: '12-1', label: '목욕일정·제공현황', group: '요양급여' },
   { key: 'nurse', no: '3-1', label: '간호급여 제공기록', group: '간호' },

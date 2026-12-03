@@ -183,8 +183,18 @@ const BY_KEY: Record<string, MenuSpec> = {
     note: '수급자별 목욕 요일을 정하면 2-1 요양급여제공 기록의 목욕 칸과 7-5 시설운영일지 목욕자 명단에 반영됩니다.',
   },
   'm-2-4': {
-    columns: [C('date', '사용일'), C('reason', '사유'), C('method', '방법'), C('from', '시작'), C('to', '종료'), C('observe', '관찰'), C('agree', '보호자 동의')],
-    fields: [F('date', '사용일', 'date'), F('reason', '사유', 'area'), F('method', '방법', 'select', ['억제대', '휠체어 벨트', '침상 난간', '기타']), F('from', '시작시간', 'time'), F('to', '종료시간', 'time'), F('observe', '관찰', 'area'), F('agree', '보호자 동의', 'select', ['동의', '미동의'])],
+    /* 1-1-3 각종 서약서 및 동의서 안의 '수급자 제재 기록' 원본 서식(일시·제재사유·제재방법·제재자·통지대상자·통지일시·통지방법) */
+    columns: [C('at', '일시'), C('reason', '제재사유'), C('method', '제재방법'), C('by', '제재자'), C('notifyTo', '통지대상자'), C('notifyAt', '통지일시'), C('notifyWay', '통지방법')],
+    fields: [
+      F('at', '일시'),
+      F('reason', '제재사유'),
+      F('method', '제재방법'),
+      F('by', '제재자'),
+      F('notifyTo', '통지대상자'),
+      F('notifyAt', '통지일시'),
+      F('notifyWay', '통지방법', 'select', ['전화', '문자', '방문', '서면', '기타']),
+    ],
+    note: '좌측 메뉴에서 내린 서식입니다 — 1-1-3 각종 서약서 및 동의서의 [수급자 제재 기록]에서 작성·추가·인쇄합니다.',
   },
   'm-2-5': { columns: [C('date', '일자'), C('care', '요양'), C('meal', '식사 조치사항'), C('toilet', '화장실'), C('author', '작성자')], fields: [], readOnly: true },
   'm-2-6': { columns: [C('date', '일자'), C('name', '수급자'), C('provide', '제공 여부'), C('author', '제공자')], fields: [], readOnly: true },

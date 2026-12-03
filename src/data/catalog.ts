@@ -22,17 +22,6 @@ export interface NavGroup {
   label: string
   full: string
   items: NavItem[]
-  /** 단계 머리줄(계획·실행·결과)을 보일지 — 순서대로 쭉 이어지는 대분류는 끈다 */
-  stages?: boolean
-}
-
-/** 단계 이름 — 사이드바 머리줄. 길게 늘어놓지 않고 세 단어로만 */
-export const SECTION_LABEL: Record<'plan' | 'run' | 'report' | 'sign' | 'aux', string> = {
-  plan: '계획',
-  run: '실행',
-  report: '결과',
-  sign: '서명',
-  aux: '기타',
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -48,15 +37,14 @@ export const NAV: NavGroup[] = [
     id: '1',
     label: '1.수급자관리',
     full: '수급자관리',
-    /* 1-0과 1-1을 하나로 합친 개인 편철(정보관리) 중심 — 순서대로 쭉 이어지므로 단계 머리줄을 두지 않는다 */
-    stages: false,
+    /* 1-0과 1-1을 하나로 합친 개인 편철(정보관리) 중심 — 항목을 순서대로 쭉 이어서 보여준다 */
     items: [
       /* 통합 메뉴 — 개인 편철 + 수급자 정보관리(기본정보·계약) */
       { key: 'binder', no: '1-1', label: '수급자 개인 편철(정보관리)', desc: '어르신 1인 서류철 — 기본정보·계약 + 6단계 편철·보호자 동의·일괄 출력', resident: true, section: 'plan' },
       /* 1-1 하부 구조 — 사용자가 정한 6단계 순서 그대로. 좌측 메뉴에서 한 칸 들여쓰기로 보인다. */
       { key: 'binder-1', no: '1-1-1', label: '입소 계약서', desc: '입소 계약·입소 계약서 확인 + 보호자 동의란', resident: true, section: 'plan' },
       { key: 'binder-2', no: '1-1-2', label: '표준장기요양이용계획서·인정서', desc: '① 장기요양인정서 + ② 표준장기요양이용계획서 — 각각 파일·입력', resident: true, section: 'plan' },
-      { key: 'binder-3', no: '1-1-3', label: '각종 서약서 및 동의서', desc: '개인정보·초상권·응급이송·CCTV 동의서 + 보호자 서명', resident: true, section: 'plan' },
+      { key: 'binder-3', no: '1-1-3', label: '각종 서약서 및 동의서', desc: '개인정보·초상권·응급이송·CCTV·수급자 제재 설명서·동의서 + 제재 기록', resident: true, section: 'plan' },
       { key: 'binder-4', no: '1-1-4', label: '종합적 욕구사정', desc: '낙상·욕창·인지·욕구사정 11영역 기초평가 연동', resident: true, section: 'plan' },
       { key: 'binder-5', no: '1-1-5', label: '장기요양급여 제공계획 및 변경내역', desc: '급여제공계획·변경내역 + 보호자 동의란', resident: true, section: 'plan' },
       { key: 'binder-6', no: '1-1-6', label: '급여제공 결과평가', desc: '반기 결과평가·계획 반영 확인', resident: true, section: 'plan' },
@@ -86,9 +74,8 @@ export const NAV: NavGroup[] = [
     label: '2.요양급여 기록',
     full: '요양급여 기록',
     items: [
-      /* 이 대분류에는 요양급여 제공기록과 그 기록 중 하나인 신체제재만 남긴다. */
+      /* 이 대분류에는 요양급여 제공기록만 남긴다(2-2 신체제재 기록은 좌측 메뉴에서 내리고 화면·키만 유지). */
       { key: 'care', no: '2-1', label: '요양급여제공 기록', desc: '월~일 × 서비스 주간 표 · 주간/월간 기록지 · [식사 도움][특이사항] 탭 · 배설 관찰 기록 · 목욕 제공 기록(원본 양식) · 주간 특이사항', resident: true, section: 'run' },
-      { key: 'm-2-4', no: '2-2', label: '신체제재 기록', desc: '억제대 사용 사유·시간·보호자 동의 (구 12-2)', resident: true, section: 'run' },
       /* 통합으로 좌측에서 감춘 화면(키·go 호환) */
       { key: 'm-2-1-1', no: '2-1-1', label: '통합식사도움기록', desc: '2-1 [식사 도움] 탭으로 통합(자동 집계)', resident: true, hidden: true },
       { key: 'm-2-1-2', no: '2-1-2', label: '간호급여 제공기록(바이탈,투약)', desc: '3-1 [활력·투약] 탭으로 통합', resident: true, hidden: true },
@@ -100,7 +87,6 @@ export const NAV: NavGroup[] = [
     label: '3.간호급여 기록',
     full: '간호급여 기록',
     /* 원본 간호기록지(HWP) 순서 그대로 — 3-1 일지 → 3-2 건강진단 → 3-3 의료서류 → 3-4 통합사정 → 3-5 진료 → 3-6 욕창 → 3-7 도뇨관 */
-    stages: false,
     items: [
       { key: 'nurse', no: '3-1', label: '간호급여 제공기록(간호,투약,진료)', desc: '간호일지·활력·투약·체중·구강·응급 · 건강관리 기록지', resident: true, section: 'run' },
       { key: 'nurse-contagion', no: '3-2', label: '감염병 건강진단', desc: '결핵·잠복결핵·예방접종·건강진단서 스캔/PDF 첨부 + 직접 입력', resident: true, section: 'run' },
@@ -125,7 +111,6 @@ export const NAV: NavGroup[] = [
     id: 'kitchen',
     label: '4.조리실 관리 기록',
     full: '조리실 관리 기록',
-    stages: false,
     items: [
       { key: 'menu', no: '4-1', label: '주간식단표', desc: '일~토 × 아침·점심·저녁·간식', resident: false, section: 'plan' },
       { key: 'm-6-2', no: '4-2', label: '일일점검(급식운영·위생·야간보호)', desc: '급식운영·위생점검·야간보호·간호비품', resident: false, section: 'run' },
@@ -175,18 +160,15 @@ export const NAV: NavGroup[] = [
     id: '7',
     label: '7.본인 부담금관리',
     full: '본인 부담금관리',
+    /* 2026-12-03 사용자 지시 — 7-1·7-2·7-3·7-6·7-9·7-10·7-11만 살리고 7-1~7-7로 다시 번호를 이어 붙임 */
     items: [
       { key: 'm-7-10', no: '7-1', label: '본인부담금 간편계산기', desc: '본인부담금 미리 계산', resident: false, section: 'plan' },
       { key: 'm-7-1', no: '7-2', label: '본인부담금 청구관리', desc: '월별 청구 내역', resident: true, section: 'run' },
       { key: 'm-7-2', no: '7-3', label: '본인부담금 입금관리', desc: '입금 확인·매칭', resident: true, section: 'run' },
-      { key: 'm-7-4', no: '7-4', label: '본인부담금 자동이체 (CMS)', desc: 'CMS 신청·해지', resident: true, section: 'run' },
-      { key: 'm-7-5', no: '7-5', label: '본인부담금 간편결제', desc: '간편결제 내역', resident: true, section: 'run' },
-      { key: 'm-7-3', no: '7-6', label: '본인부담금 미납관리', desc: '미납 현황·독촉', resident: true, section: 'run' },
-      { key: 'm-7-6', no: '7-7', label: '본인부담금 청구대장 리포트', desc: '청구대장 출력', resident: false, section: 'report' },
-      { key: 'm-7-7', no: '7-8', label: '본인부담금 입금대장 리포트', desc: '입금대장 출력', resident: false, section: 'report' },
-      { key: 'm-7-8', no: '7-9', label: '본인부담금 수납대장 리포트', desc: '수납대장 출력', resident: false, section: 'report' },
-      { key: 'm-7-9', no: '7-10', label: '본인부담금 수납,환불내역', desc: '수납·환불 내역', resident: true, section: 'report' },
-      { key: 'm-7-2-1', no: '7-11', label: '의료비공제(연말정산)', desc: '의료비 공제 자료', resident: true, section: 'report' },
+      { key: 'm-7-3', no: '7-4', label: '본인부담금 미납관리', desc: '미납 현황·독촉 (구 7-6)', resident: true, section: 'run' },
+      { key: 'm-7-8', no: '7-5', label: '본인부담금 수납대장 리포트', desc: '수납대장 출력 (구 7-9)', resident: false, section: 'report' },
+      { key: 'm-7-9', no: '7-6', label: '본인부담금 수납,환불내역', desc: '수납·환불 내역 (구 7-10)', resident: true, section: 'report' },
+      { key: 'm-7-2-1', no: '7-7', label: '의료비공제(연말정산)', desc: '의료비 공제 자료 (구 7-11)', resident: true, section: 'report' },
     ],
   },
   {
@@ -235,6 +217,18 @@ export const NAV_RETIRED: NavGroup[] = [
     ],
   },
   {
+    /* 2026-12-03 사용자 지시 — 본인부담금 자동이체·간편결제와 청구·입금대장 리포트를 좌측 메뉴에서 내림 */
+    id: '7-ret',
+    label: '본인 부담금관리',
+    full: '본인 부담금관리',
+    items: [
+      { key: 'm-7-4', no: '7-4', label: '본인부담금 자동이체 (CMS)', desc: 'CMS 신청·해지', resident: true, section: 'run', hidden: true },
+      { key: 'm-7-5', no: '7-5', label: '본인부담금 간편결제', desc: '간편결제 내역', resident: true, section: 'run', hidden: true },
+      { key: 'm-7-6', no: '7-7', label: '본인부담금 청구대장 리포트', desc: '청구대장 출력', resident: false, section: 'report', hidden: true },
+      { key: 'm-7-7', no: '7-8', label: '본인부담금 입금대장 리포트', desc: '입금대장 출력', resident: false, section: 'report', hidden: true },
+    ],
+  },
+  {
     id: '4',
     label: '물리(작업)치료 기록',
     full: '물리(작업)치료 기록',
@@ -256,6 +250,15 @@ export const NAV_RETIRED: NavGroup[] = [
       { key: 'm-6-3-1', no: '7-2', label: '감염병 관리', desc: '감염병 예방·관리 기록', resident: false, section: 'run', hidden: true },
       { key: 'm-6-5', no: '7-3', label: '고충처리·노인인권·학대예방', desc: '고충 접수·조사·조치, 인권침해·학대의심 신고', resident: false, section: 'run', hidden: true },
       { key: 'm-6-6', no: '7-4', label: '재해재난·비상연락망', desc: '화재·정전·폭설 등 훈련·발생·점검과 비상연락망', resident: false, section: 'run', hidden: true },
+    ],
+  },
+  {
+    /* 2026-12-03 사용자 지시 — 2-2 신체제재 기록을 좌측 메뉴에서 내림(화면·go·평가 매뉴얼 링크는 그대로 동작) */
+    id: '2-ret',
+    label: '요양급여 기록',
+    full: '요양급여 기록',
+    items: [
+      { key: 'm-2-4', no: '2-2', label: '신체제재 기록', desc: '억제대 사용 사유·시간·보호자 동의 (구 12-2)', resident: true, section: 'run', hidden: true },
     ],
   },
   {

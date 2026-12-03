@@ -184,10 +184,10 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
     R('dm-23-3', { day: '금', time: '14:00~15:00', provide: '제공 완료', author: '직6' }),
   ]
 
-  /* 2-4 신체제재 기록 */
+  /* 2-4 신체제재 기록 — 1-1-3 각종 서약서 및 동의서 안의 '수급자 제재 기록' 표 */
   out['m-2-4'] = [
-    R('dm-24-1', { date: d(-6), reason: '낙상 위험(야간 자리에서 일어나려 함)', method: '침상 난간', from: '22:00', to: '06:00', observe: '30분 간격 상태 확인', agree: '보호자 동의 완료' }),
-    R('dm-24-2', { date: d(-3), reason: '스스로 이동 중 넘어짐 반복', method: '보행벨트(보조)', from: '09:00', to: '17:00', observe: '이동 시 상시 동행', agree: '보호자 동의 완료' }),
+    RR('dm-24-1', '어1', { at: `${d(-6)} 22:10`, reason: '②, ③, ⑥', method: '⑥, ⑦', by: '직4', notifyTo: '보1(자)', notifyAt: `${d(-6)} 22:30`, notifyWay: '전화' }),
+    RR('dm-24-2', '어2', { at: `${d(-3)} 09:20`, reason: '②', method: '②, ④', by: '직5', notifyTo: '보2(녀)', notifyAt: `${d(-3)} 10:05`, notifyWay: '문자' }),
   ]
 
   /* 2-5 요양/식사(조치사항)/화장실 리포트 */

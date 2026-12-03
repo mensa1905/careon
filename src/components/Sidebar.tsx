@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { NAV, navOf, ALL_ITEMS, SECTION_LABEL, type NavGroup } from '../data/catalog'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { NAV, navOf, ALL_ITEMS, type NavGroup } from '../data/catalog'
 
 /** 좌측 대분류 번호 — 내부 id 대신 표시 번호(라벨 앞 숫자)를 쓴다 */
 const groupNo = (g: NavGroup) => g.label.split('.')[0]
@@ -187,21 +187,18 @@ export function Sidebar({
           const rows = searching ? g.items : g.items.filter((it) => !it.held)
           const heldRows = searching ? [] : g.items.filter((it) => it.held)
           const heldOn = heldOpen.includes(g.id) || (!!current && g.items.some((it) => it.held && it.key === screen))
-          const showStages = g.stages !== false && !searching
 
           const rowOf = (it: NavGroup['items'][number], i: number) => {
             const on = it.key === screen
-            const head = showStages && it.section && it.section !== rows[i - 1]?.section ? it.section : null
             /* 3단 하부 메뉴(1-1-1 …)는 한 칸 밀고 세로 가이드선 + └ 로 상위 메뉴의 하부임을 눈으로 보이게 한다 */
-            /* 3단 번호라도 같은 묶음 안에 상위 메뉴가 앞서 있을 때만 하부로 들여쓴다
-             * (2-1-4처럼 상위 2-1이 뒤 단계에 있는 항목은 들여쓰지 않는다) */
+            /* 상위 메뉴가 같은 묶음 안에 앞서 있을 때만 하부로 들여쓴다 */
             const parentNo = it.no.split('-').slice(0, -1).join('-')
             const sub =
-              it.no.split('-').length >= 3 &&
-              rows.slice(0, i).some((x) => x.no === parentNo && (!showStages || x.section === it.section))
+              it.no.split('-').length >= 3 && rows.slice(0, i).some((x) => x.no === parentNo)
             const kids = g.items.filter((x) => x.no.startsWith(`${it.no}-`)).length
             const btn = (
               <button
+                key={it.key}
                 data-active={on ? '1' : undefined}
                 onClick={() => select(it.key)}
                 title={`${it.no} ${it.label} — ${it.desc}`}
@@ -248,17 +245,7 @@ export function Sidebar({
                 {on ? <Icon.check className={cn('h-3 w-3 shrink-0', it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600')} /> : null}
               </button>
             )
-            return (
-              <Fragment key={it.key}>
-                {head ? (
-                  <div className={cn('flex items-center gap-1.5 pb-[1px] pr-1', i === 0 ? 'pt-1' : 'pt-2')}>
-                    <span className="text-[9.5px] font-extrabold tracking-tight text-ink-400">{SECTION_LABEL[head]}</span>
-                    <span className="h-px min-w-0 flex-1 bg-ink-100" />
-                  </div>
-                ) : null}
-                {sub ? <div className="ml-3 border-l border-ink-200 pl-[3px]">{btn}</div> : btn}
-              </Fragment>
-            )
+            return sub ? <div key={it.key} className="ml-3 border-l border-ink-200 pl-[3px]">{btn}</div> : btn
           }
 
           return (
