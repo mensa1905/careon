@@ -289,7 +289,7 @@ export function RecordsPage({ screen }: { screen: string }) {
                           </button>
                           <button
                             disabled={!rowCanDelete(r)}
-                            title={!rowCanDelete(r) ? `삭제 권한이 없습니다 — 작성자 ${r.values.author ?? '—'} (현재 ${acc.roleText}).` : undefined}
+                            title={!rowCanDelete(r) ? `삭제 권한이 없습니다 — 작성자 ${staffName(state, r.values.author)} (현재 ${acc.roleText}).` : undefined}
                             onClick={() => remove(r.id)}
                             className="rounded-md border border-danger-200 px-1.5 py-0.5 text-[11px] font-semibold text-danger-600 hover:bg-danger-50 disabled:opacity-40"
                           >

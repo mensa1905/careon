@@ -143,15 +143,15 @@ export function WoundCarePage() {
           <thead>
             <tr>
               {[
-                ['날짜', '10%'],
-                ['부위', '9%'],
-                ['크기', '9%'],
-                ['색깔', '8%'],
-                ['깊이(정도)', '12%'],
-                ['배액', '10%'],
-                ['냄새', '9%'],
-                ['처치', '19%'],
-                ['비고', '9%'],
+                ['날짜', '9%'],
+                ['부위', '8%'],
+                ['크기', '8%'],
+                ['색깔', '7%'],
+                ['깊이(정도)', '11%'],
+                ['배액', '9%'],
+                ['냄새', '8%'],
+                ['처치', '17%'],
+                ['비고', '15%'],
                 ['작성/확인', '8%'],
               ].map(([h, w]) => (
                 <th key={h} style={{ width: w }} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-center font-bold">
@@ -174,12 +174,12 @@ export function WoundCarePage() {
                   <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px]">{r.values.depth}</td>
                   <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px]">{r.values.exudate}</td>
                   <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px]">{r.values.odor}</td>
-                  <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px] leading-tight">
+                  <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px] align-top leading-tight">
                     {careListOf(r.values.care).join(' · ')}
                     {r.values.careEtc ? ` · 기타: ${r.values.careEtc}` : ''}
                     {photoCount ? <div className="text-[6px] text-neutral-500">사진 {photoCount}장</div> : null}
                   </td>
-                  <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px] leading-tight">{r.values.memo}</td>
+                  <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px] align-top leading-tight">{r.values.memo}</td>
                   <td className="border border-neutral-500 px-1 py-[2px] text-center text-[6px] leading-tight">
                     {sig ? <img src={sig.dataUrl} alt="작성자 서명" style={{ height: 12, margin: '0 auto' }} /> : authorName(r.values.author)}
                     {head ? (

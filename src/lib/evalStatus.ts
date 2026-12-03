@@ -405,15 +405,33 @@ export function computeEvalStatus(
       }
 
       case 'health': {
+        /* 수급자 건강관리(지표 22) — 입소 시 감염병 건강진단서(3-2)와 연 1회 정기 건강검진(1-7)을
+         * 실제 기록에서 읽는다. 둘 중 하나라도 이 해에 확인되면 그 어르신은 갖춰진 것으로 본다
+         * (건강진단서에는 결핵검진이 포함되고, 정기 검진 결과지는 1-1 제공문서에 함께 보관한다). */
+        const y = today.slice(0, 4)
         const per: Record<string, boolean> = {}
-        for (const r of admitted) per[r.id] = r.docs.every((d) => d.state === '제공')
-        const miss = missingNames(per)
+        const missing: string[] = []
+        let annualN = 0
+        let examN = 0
+        for (const r of admitted) {
+          const a = s.annuals?.[`${y}|${r.id}`]
+          const annualOk = !!a && !!a.checkupDate && a.checkupResult !== '미실시'
+          const exam = (s.records?.['nurse-checkup'] ?? [])
+            .filter((x) => x.rid === r.id)
+            .map((x) => x.values)
+            .filter((v) => (v.date ?? '').trim() && (v.tb ?? '').trim())
+            .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0]
+          per[r.id] = annualOk || !!exam
+          if (annualOk) annualN += 1
+          if (exam) examN += 1
+          if (!per[r.id]) missing.push(r.name || r.id)
+        }
         return {
-          done: admitted.length - miss.length,
+          done: admitted.length - missing.length,
           need: admitted.length,
-          note: `제공문서 4종 완료 ${admitted.length - miss.length}/${admitted.length}명${miss.length ? ` · 미비 ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? ` 외 ${miss.length - 5}명` : ''}` : ''}`,
+          note: `${y}년 건강검진 ${annualN}명 · 건강진단서 ${examN}명 — 확인 ${admitted.length - missing.length}/${admitted.length}명${missing.length ? ` · 미비 ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` 외 ${missing.length - 5}명` : ''}` : ''}`,
           per,
-          formula: '1-1 제공문서 4종(입소 계약서·개인정보·급여제공 안내·응급연락)',
+          formula: '1-7 연간 현황 건강검진 + 3-2 감염병 건강진단(검진일·결핵 결과)',
         }
       }
 

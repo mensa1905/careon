@@ -1296,6 +1296,50 @@ export interface MemberOrg {
   /** 본사 원격 지원 동의 — 회원사가 정한다 */
   remoteConsent: '허용' | '요청 시 허용' | '중지'
   memo: string
+  /** 본사 운영 모니터링 — 데이터 격리·백업·저장용량·접속 (HQ-2 상세) */
+  ops?: MemberOps
+}
+
+/** 회원사별 데이터 격리·저장용량·접속 상태 — 본사(HQ)만 본다 */
+export interface MemberOps {
+  /** 테넌트 분리 방식 — 회원사끼리 자료가 섞이지 않는 구조 */
+  isolation: '전용 스키마' | '공용 스키마(행 분리)' | '준비 중'
+  /** 격리·이전을 마친 날 */
+  isolatedAt?: string
+  /** 최근 백업 상태 */
+  backup: '정상' | '지연' | '실패'
+  backupAt: string
+  /** 첨부파일 저장용량(MB) — 사진·스캔·PDF */
+  storageUsedMb: number
+  storageLimitMb: number
+  /** 최근 7일 활성 직원 수 */
+  activeStaff7d: number
+  /** 오늘 기록 건수(요양·간호·프로그램) */
+  recordsToday: number
+  /** API·트래픽 상태 */
+  traffic: '정상' | '주의' | '지연'
+  /** 이번 달 트래픽 사용률(%) */
+  trafficPct: number
+  /** 평균 응답(ms) */
+  apiLatencyMs: number
+}
+
+/** 본사 정산 — 회원사별 월 구독 청구·수납·세금계산서 1건 */
+export interface HqBilling {
+  id: string
+  memberId: string
+  /** 청구 월 YYYY-MM */
+  month: string
+  plan: MemberPlan
+  /** 월 구독료(원, VAT 별도) — 청구 실행 시점의 요금제 기준 */
+  fee: number
+  method: '카드 자동결제' | '계좌이체'
+  state: '결제 완료' | '결제 예정' | '연체'
+  paidAt?: string
+  invoice: '발행 완료' | '발행 대기' | '해당 없음'
+  invoiceNo?: string
+  issuedAt?: string
+  memo?: string
 }
 
 /** 회원사가 요청했거나 본사가 신청한 원격 지원 1건 */
@@ -1326,6 +1370,8 @@ export type HqAuditAction =
   | '문의 답변'
   | '가입 신청'
   | '서비스 제어'
+  | '정산 · 청구'
+  | '세금계산서'
 
 /** 본사 어드민 감사로그 1건 */
 export interface HqAudit {
@@ -1416,6 +1462,8 @@ export interface HqState {
   audit: HqAudit[]
   /** 전 회원사 서비스 제어 — 본사가 켜고 끄면 회원사 화면에 즉시 반영된다 */
   service: ServiceControl
+  /** 정산·세금계산서 — 회원사·월별 청구 1건씩 (HQ-7) */
+  billing: HqBilling[]
 }
 
 /**

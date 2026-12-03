@@ -186,7 +186,7 @@ export function MinutesPage() {
                     setForm(m)
                   }}
                   disabled={!canEdit(m)}
-                  title={!canEdit(m) ? `작성자 ${m.author}만 수정할 수 있습니다.` : undefined}
+                  title={!canEdit(m) ? `작성자 ${attendeeName(m.author)}만 수정할 수 있습니다.` : undefined}
                 >
                   수정
                 </Btn>

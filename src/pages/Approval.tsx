@@ -172,8 +172,36 @@ export function ApprovalPage() {
 
   const list = (rows: ApprovalDoc[], empty: string) =>
     rows.length ? (
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[840px] border-collapse text-[12.5px]">
+      <>
+        {/* 휴대폰 — 가로로 밀리지 않게 카드로 쭉 읽는다 */}
+        <div className="space-y-1.5 md:hidden">
+          {rows.map((d) => (
+            <div
+              key={d.id}
+              data-approval-row={d.id}
+              className={cn('rounded-xl border border-ink-200 bg-white px-3 py-2', d.state === '반려' && 'border-danger-200 bg-danger-50/30')}
+            >
+              <div className="flex items-center gap-1.5">
+                <Badge tone={approvalStateTone(d.state)}>{STATE_LABEL[d.state]}</Badge>
+                <span className="num text-[10.5px] text-ink-400">{d.no}</span>
+                <span className="ml-auto text-[10.5px] text-ink-400">
+                  {staffName(state, d.author)} · {d.at.slice(5, 10).replace('-', '.')}
+                </span>
+              </div>
+              <button onClick={() => setOpenId(d.id)} className="mt-1 block w-full text-left text-[13px] font-bold leading-snug text-ink-900">
+                {d.title}
+              </button>
+              <div className="mt-0.5 text-[11px] text-ink-500">
+                {d.kind}
+                {d.rid ? ` · ${d.rid}` : ''}
+              </div>
+              {d.state === '반려' && d.rejectReason ? <div className="mt-0.5 text-[11px] text-danger-700">반려 사유 — {d.rejectReason}</div> : null}
+              <div className="mt-1.5 flex flex-wrap items-center gap-1">{rowActions(d)}</div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[840px] border-collapse text-[12.5px]">
           <thead>
             <tr className="border-b border-ink-200 bg-ink-50/70 text-left text-[11.5px] text-ink-500">
               <th className="w-[132px] px-3 py-2 font-semibold">문서번호</th>
@@ -208,7 +236,8 @@ export function ApprovalPage() {
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      </>
     ) : (
       <Empty text={empty} />
     )

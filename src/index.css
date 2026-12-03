@@ -468,7 +468,8 @@
 
 @page wide {
   size: A4 landscape;
-  margin: 10mm 9mm;
+  /* 가로 기록지가 한 장에 들어오도록 여백을 조금 좁힌다(위아래 8mm) */
+  margin: 8mm;
 }
 
 @media print {
@@ -506,6 +507,32 @@
   }
   .print-page {
     page-break-after: always;
+    break-after: page;
+  }
+  /* 마지막 장 뒤에는 빈 장을 만들지 않는다(3장 일괄 출력의 4번째 빈 장 방지) */
+  .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  /* 표·행·서명·직인은 페이지 경계에서 반으로 잘리지 않게 */
+  .print-layer tr,
+  .print-layer td,
+  .print-layer th {
+    break-inside: avoid;
+  }
+  .print-layer thead {
+    display: table-header-group;
+  }
+  .print-layer img,
+  .print-layer svg {
+    break-inside: avoid;
+  }
+  /* 장 제목·영역 제목만 페이지 끝에 홀로 남지 않게 */
+  .print-page > div:first-child {
+    break-after: avoid;
+  }
+  .print-section {
+    break-inside: avoid;
   }
   @page {
     size: A4;

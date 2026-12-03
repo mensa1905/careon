@@ -13,6 +13,7 @@ import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
 import { RecordSign } from '../components/RecordSign'
 import {   docAction, roleLabel, rolesTextOf, hasRole } from '../lib/permissions'
+import { staffName } from '../lib/office'
 import { cn } from '../lib/cn'
 import { crossCheckWeek } from '../lib/crossCheck'
 import { TierDocsForScreen } from '../components/TierDocs'
@@ -187,8 +188,14 @@ export function NursePage() {
               <th className="border border-neutral-500 px-1 py-0.5 text-left font-bold">담당자 서명</th>
               <td className="border border-neutral-500 px-1 py-0.5 text-center" colSpan={7}>
                 <span className="inline-flex items-center gap-2">
-                  {wSign ? wSign.name : state.staff.find((x) => x.id === w.author)?.name ?? ''}
-                  {wAuthorSign ? <img src={wAuthorSign.dataUrl} alt="서명" style={{ height: 22 }} /> : null}
+                  {wAuthorSign ? (
+                    <>
+                      <img src={wAuthorSign.dataUrl} alt={`${wSign?.name ?? ''} 서명`} style={{ height: 22 }} />
+                      {wAuthorSign.name ? <span className="text-[7.5px] text-neutral-600">{wAuthorSign.name}</span> : null}
+                    </>
+                  ) : (
+                    wSign ? wSign.name : (state.staff.find((x) => x.id === w.author)?.name ?? '')
+                  )}
                   {wSign ? (
                     <span style={{ fontSize: 7.5, color: '#777' }}>{wSign.signedAt.slice(0, 10).replace(/-/g, '.')}</span>
                   ) : null}
@@ -592,7 +599,7 @@ export function NursePage() {
                       <div className="flex items-center gap-2">
                         <Badge tone={t.kind === '비위관' ? 'violet' : 'blue'}>{t.kind}</Badge>
                         <span className="num text-[12.5px] font-semibold text-ink-800">{t.date}</span>
-                        <span className="text-[11.5px] text-ink-400">작성 {t.author}</span>
+                        <span className="text-[11.5px] text-ink-400">작성 {staffName(state, t.author)}</span>
                       </div>
                       <div className="flex gap-1">
                         <Btn size="xs" onClick={() => setTubeForm(t)}>

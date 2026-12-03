@@ -11,7 +11,7 @@ import { addDays, dowIdx, startOfWeek, todayISO, weekDates, DOW } from '../lib/d
 import type { MedOrder, MenuRecord, NurseDay, Vitals } from '../lib/types'
 import { cn } from '../lib/cn'
 import { prevPlaceholder, vitalPrev, vitalWarning } from '../lib/vitals'
-import { logEdit } from '../lib/office'
+import { logEdit, staffName } from '../lib/office'
 
 /* ────────────────────────────────────────────────────────────
  * 2-1-2 간호급여 제공기록(바이탈·투약)
@@ -158,7 +158,7 @@ export function VitalPage({
         <div className="mt-2 border border-neutral-400 px-2 py-1.5 text-[9px] leading-relaxed">
           <b>주간 특이사항</b> {week.special || '특이사항 없음'}
         </div>
-        <div className="mt-1 text-[8.5px] text-neutral-600">측정자 {week.author} · 이상 수치(수축기 140 이상 또는 90 이하, 체온 37.3℃ 이상, 혈당 180 이상 또는 70 이하)는 굵게 표시.</div>
+        <div className="mt-1 text-[8.5px] text-neutral-600">측정자 {staffName(state, week.author)} · 이상 수치(수축기 140 이상 또는 90 이하, 체온 37.3℃ 이상, 혈당 180 이상 또는 70 이하)는 굵게 표시.</div>
       </PrintPage>,
     )
 
@@ -342,7 +342,7 @@ export function VitalPage({
                 <p className="whitespace-pre-line rounded-xl bg-ink-50 px-3 py-2.5 text-[12.5px] leading-relaxed text-ink-700">{week.special || '기록된 특이사항이 없습니다.'}</p>
               )}
               <div className="mt-2 flex items-center justify-between text-[11.5px] text-ink-400">
-                <span>측정자 {week.author} · 3-1 건강관리 기록지와 같은 값을 씁니다.</span>
+                <span>측정자 {staffName(state, week.author)} · 3-1 건강관리 기록지와 같은 값을 씁니다.</span>
                 {editing ? (
                   <Btn
                     size="xs"

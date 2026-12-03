@@ -315,7 +315,7 @@ export function AdmissionPage() {
         open={detail !== null}
         onClose={() => setDetail(null)}
         title={detail ? `${detail.kind} 처리 기록` : ''}
-        sub={detail ? `${nameOf(detail.rid)} · ${detail.date} · ${detail.author}` : ''}
+        sub={detail ? `${nameOf(detail.rid)} · ${detail.date} · ${nameOfStaff(detail.author)}` : ''}
         size="lg"
         footer={
           detail ? (

@@ -124,7 +124,7 @@ export function PrintTable({
 
 export function PrintSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mb-2.5">
+    <div className="print-section mb-2.5">
       <div className="mb-1 border-l-[3px] border-black pl-1.5 text-[11px] font-bold">{title}</div>
       <div className="pl-1 text-[10px] leading-relaxed">{children}</div>
     </div>

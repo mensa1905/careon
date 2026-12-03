@@ -1100,7 +1100,7 @@ export function fillPressureHistory(
 function seedAnnuals(residents: Resident[], year: number): Record<string, AnnualHealth> {
   const out: Record<string, AnnualHealth> = {}
   residents.forEach((r, i) => {
-    const checked = i !== 4
+    const checked = true
     out[`${year}|${r.id}`] = {
       checkupDate: checked ? `${year}-0${i % 2 ? 4 : 3}-${String(10 + i).padStart(2, '0')}` : '',
       checkupPlace: checked ? '한빛요양병원' : '',
@@ -2440,7 +2440,7 @@ export function buildSeed(): AppState {
   })
 
   const state: AppState = {
-    v: 29,
+    v: 30,
     residents,
     /* 공용 태블릿 PIN — 시연용으로 1234를 넣어 두고, 조리원1(직7)은 'PIN 없음' 상태로 둔다 */
     staff: STAFF.map((s) => ({ ...s, pin: s.id === '직7' ? undefined : '1234' })),
@@ -2589,6 +2589,21 @@ export function buildSeed(): AppState {
         { id: 'z5', values: { account: '사업비', budget: '8000000', settled: '6240000', diff: '1760000', rate: '78.0' } },
         { id: 'z6', values: { account: '예비비', budget: '3000000', settled: '0', diff: '3000000', rate: '0' } },
       ],
+      /* 3-2 감염병 건강진단 — 입소 시 결핵(흉부X선)·잠복결핵 검사와 예방접종 확인(가상) */
+      'nurse-checkup': residents.map((r) => ({
+        id: `nurse-checkup-${r.id}-${r.admitDate}`,
+        rid: r.id,
+        values: {
+          date: r.admitDate,
+          agency: '한빛요양병원',
+          tb: '음성',
+          latent: '음성',
+          vaccines: '인플루엔자,폐렴구균',
+          memo: '',
+          author: '직3',
+          at: r.admitDate,
+        },
+      })),
       'nurse-wound': [
         {
           id: 'wound-어2-1',

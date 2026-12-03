@@ -12,7 +12,7 @@ import { positionStatus } from '../lib/positionCheck'
 import { collectAdmitIssues } from '../lib/admitCheck'
 import { CrossIssueList } from '../components/CrossBanner'
 import { NotifyAdmin } from '../components/NotifyAdmin'
-import { approveQueue, myOpenRequests, rejectedMine, reviewQueue, unclosedYesterday } from '../lib/office'
+import { approveQueue, myOpenRequests, rejectedMine, reviewQueue, staffName, unclosedYesterday } from '../lib/office'
 import { access } from '../lib/permissions'
 import { medDoseOf } from '../lib/medPlan'
 
@@ -411,7 +411,7 @@ export function HomePage() {
       .map((c): DayEvent => ({
         time: c.start,
         title: `${c.rid} ${c.kind} 상담`,
-        sub: `${c.method} · ${c.staffId}`,
+        sub: `${c.method} · ${staffName(state, c.staffId)}`,
         to: 'counsel',
         tag: '상담',
       }))

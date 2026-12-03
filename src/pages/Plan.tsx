@@ -224,7 +224,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
               <PrintTable
                 head={['세부목표', '급여항목', '장기요양 필요내용', '세부제공내용', '주기', '횟수', '시간(분)', '작성자']}
                 widths={['24%', '11%', '18%', '28%', '7%', '5%', '6%', '6%']}
-                rows={rows.map((i) => [i.goal, i.group, i.need, i.detail, i.cycle, i.count, i.minutes, i.author])}
+                rows={rows.map((i) => [i.goal, i.group, i.need, i.detail, i.cycle, i.count, i.minutes, staffName(state, i.author)])}
               />
             </PrintSection>
           )

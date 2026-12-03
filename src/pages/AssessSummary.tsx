@@ -677,7 +677,7 @@ function DetailModal({
         <div className="mt-3 grid grid-cols-2 gap-0 overflow-hidden rounded-xl border border-ink-200 text-[12px] sm:grid-cols-4 [&>div]:border-b [&>div]:border-r [&>div]:border-ink-100 [&>div]:px-2.5 [&>div]:py-1.5">
           <div><span className="label">평가 기간</span><span className="num">{res.from} ~ {res.to}</span></div>
           <div><span className="label">평가일</span><span className="num">{res.date}</span></div>
-          <div><span className="label">작성자</span>{res.author}</div>
+          <div><span className="label">작성자</span>{staffName(state, res.author)}</div>
           <div><span className="label">계획 수립일</span><span className="num">{res.planDate || '—'}</span></div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11.5px]">
@@ -766,7 +766,7 @@ function DetailModal({
             <div key={x.year} className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-200 px-3 py-2">
               <span className="num rounded-md bg-ink-100 px-1.5 py-[1px] text-[11px] font-bold text-ink-600">{x.year}년</span>
               <span className="num text-[11.5px] text-ink-500">{x.date}</span>
-              <span className="text-[11.5px] text-ink-500">{x.author} · {x.reason}</span>
+              <span className="text-[11.5px] text-ink-500">{staffName(state, x.author)} · {x.reason}</span>
               <span className="text-[11.5px] text-ink-700">낙상 {f}점 · 욕창 {p}점 · 인지 {c}점 · 욕구 {n}/11</span>
               <Btn size="sm" className="ml-auto" onClick={() => onMove(v.r.id, 'assess', 'scale')}>
                 열기

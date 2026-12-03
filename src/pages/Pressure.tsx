@@ -8,6 +8,7 @@ import { access } from '../lib/permissions'
 import { addDays, dowIdx, startOfWeek, todayISO, weekDates, DOW } from '../lib/date'
 import type { NurseWeek } from '../lib/types'
 import { cn } from '../lib/cn'
+import { staffName } from '../lib/office'
 
 /* ────────────────────────────────────────────────────────────
  * 3-2 욕창예방 관리 — 체위변경(2시간 간격) + 욕창 상태
@@ -119,7 +120,7 @@ export function PressurePage() {
         </table>
         <div className="mt-1 flex justify-between text-[8px]">
           <span>주간 체위변경 {total}회 · 이행률 {rate}% (2시간 간격 8회 기준)</span>
-          <span>담당 {week.author} · 욕창위험도(Braden) {highRisk}점</span>
+          <span>담당 {staffName(state, week.author)} · 욕창위험도(Braden) {highRisk}점</span>
         </div>
       </PrintPage>,
     )

@@ -11,6 +11,7 @@ import { DocToolbar } from '../components/DocMode'
 import { FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
 import {  access, rolesTextOf } from '../lib/permissions'
 import { shiftMetaOf } from '../lib/workhours'
+import { staffName } from '../lib/office'
 
 const blank = (date: string): FacilityLog => ({ date, work: '', note: '', author: '직1' })
 
@@ -92,7 +93,7 @@ export function FacilityPage() {
           <p className="whitespace-pre-wrap">{draft.note || '-'}</p>
         </PrintSection>
         <div className="mt-2 flex items-center gap-2 text-[9px]">
-          <span>근거: 노인복지법 시행규칙 제22조 제2항 별표 5의 6항 다 · 작성자 {draft.author}</span>
+          <span>근거: 노인복지법 시행규칙 제22조 제2항 별표 5의 6항 다 · 작성자 {staffName(state, draft.author)}</span>
           {state.signatures[`staff:${draft.author}`] ? (
             <img src={state.signatures[`staff:${draft.author}`].dataUrl} alt="서명" style={{ height: 26 }} />
           ) : null}
@@ -124,7 +125,7 @@ export function FacilityPage() {
         onCancel={cancel}
         canWrite={access(state, 'facility').canWrite}
         canEdit={access(state, 'facility', draft.author).canEdit}
-        lockReason={`${access(state, 'facility').roleText}은(는) 이 일지를 ${hasData ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${draft.author}. 5-4에서 조정합니다.`}
+        lockReason={`${access(state, 'facility').roleText}은(는) 이 일지를 ${hasData ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${staffName(state, draft.author)}. 5-4에서 조정합니다.`}
         meta={<span className="num">{fmtKo(date)}</span>}
       />
 

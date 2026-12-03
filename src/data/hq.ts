@@ -1,4 +1,4 @@
-import type { CsTicket, FacilityType, HqAudit, HqRelease, HqState, MemberOrg, OrgUnit, RemoteRequest, ServiceControl } from '../lib/types'
+import type { CsTicket, FacilityType, HqAudit, HqBilling, HqRelease, HqState, MemberOps, MemberOrg, MemberPlan, OrgUnit, RemoteRequest, ServiceControl } from '../lib/types'
 import { addDays, nowStamp, todayISO } from '../lib/date'
 import { EVAL_SETS, SET_ORDER } from './evalSets'
 
@@ -138,6 +138,128 @@ export function memberOf(hq: HqState | undefined, id?: string): MemberOrg | unde
 
 export function memberName(hq: HqState | undefined, id?: string): string {
   return memberOf(hq, id)?.name ?? '—'
+}
+
+
+/* ────────────────────────────────────────────────────────────
+ * HQ-7 정산 · 세금계산서 — 요금제별 월 구독료와 회원사별 청구
+ *  · 체험 0원 / 베이직 99,000원 / 스탠다드 199,000원 (월, VAT 별도)
+ *  · 청구는 회원사·월마다 1건. 청구 실행 → 결제 예정 → 납부 확인 / 세금계산서 발행.
+ * ──────────────────────────────────────────────────────────── */
+
+export const MEMBER_FEES: Record<MemberPlan, number> = { 체험: 0, 베이직: 99000, 스탠다드: 199000 }
+
+export const feeOfPlan = (plan: MemberPlan): number => MEMBER_FEES[plan] ?? 0
+
+export const won = (n: number): string => `${n.toLocaleString('ko-KR')}원`
+
+/** 이번 달 회원사별 청구 시드 — 시제품 화면이 비어 보이지 않게 */
+export function seedBilling(members: MemberOrg[], today = todayISO()): HqBilling[] {
+  const month = today.slice(0, 7)
+  const lastMonth = addDays(today, -28).slice(0, 7)
+  const rows: HqBilling[] = []
+  members.forEach((m) => {
+    const fee = feeOfPlan(m.plan)
+    if (m.status === '승인대기') {
+      rows.push({
+        id: `bl-${m.id}-${month}`,
+        memberId: m.id,
+        month,
+        plan: m.plan,
+        fee,
+        method: '계좌이체',
+        state: '결제 예정',
+        invoice: '해당 없음',
+        memo: '가입 승인 후 첫 청구',
+      })
+      return
+    }
+    if (m.plan === '체험') {
+      rows.push({
+        id: `bl-${m.id}-${month}`,
+        memberId: m.id,
+        month,
+        plan: m.plan,
+        fee: 0,
+        method: '카드 자동결제',
+        state: '결제 완료',
+        paidAt: `${month}-01`,
+        invoice: '해당 없음',
+        memo: '체험 기간 — 구독료 면제',
+      })
+      return
+    }
+    if (m.status === '이용정지') {
+      rows.push({
+        id: `bl-${m.id}-${month}`,
+        memberId: m.id,
+        month,
+        plan: m.plan,
+        fee,
+        method: '계좌이체',
+        state: '연체',
+        invoice: '발행 완료',
+        invoiceNo: `${month.replace('-', '')}-${String(m.memberNo).padStart(4, '0')}`,
+        issuedAt: `${month}-05`,
+        memo: '미납 2개월 — 이용 정지 중',
+      })
+      rows.push({
+        id: `bl-${m.id}-${lastMonth}`,
+        memberId: m.id,
+        month: lastMonth,
+        plan: m.plan,
+        fee,
+        method: '계좌이체',
+        state: '연체',
+        invoice: '발행 완료',
+        invoiceNo: `${lastMonth.replace('-', '')}-${String(m.memberNo).padStart(4, '0')}`,
+        issuedAt: `${lastMonth}-05`,
+        memo: '미납',
+      })
+      return
+    }
+    rows.push({
+      id: `bl-${m.id}-${month}`,
+      memberId: m.id,
+      month,
+      plan: m.plan,
+      fee,
+      method: m.primary ? '카드 자동결제' : '계좌이체',
+      state: m.primary ? '결제 완료' : '결제 예정',
+      paidAt: m.primary ? `${month}-01` : undefined,
+      invoice: m.primary ? '발행 완료' : '발행 대기',
+      invoiceNo: m.primary ? `${month.replace('-', '')}-${String(m.memberNo).padStart(4, '0')}` : undefined,
+      issuedAt: m.primary ? `${month}-02` : undefined,
+      memo: m.primary ? '카드 자동결제 완료' : '',
+    })
+  })
+  return rows
+}
+
+/** 회원사별 운영 상태 시드 — 격리·백업·저장용량·접속 */
+export function seedOps(m: MemberOrg, today = todayISO()): MemberOps {
+  const base: MemberOps = {
+    isolation: m.primary ? '전용 스키마' : m.status === '승인대기' ? '준비 중' : '공용 스키마(행 분리)',
+    isolatedAt: m.joinedAt,
+    backup: m.status === '이용정지' ? '지연' : '정상',
+    backupAt: `${today} 04:10`,
+    storageUsedMb: Math.round(m.residents * 8 + m.staffCount * 3 + (m.id === 'm-areumdaun' ? 240 : 0)),
+    storageLimitMb: m.plan === '스탠다드' ? 2048 : m.plan === '베이직' ? 1024 : 512,
+    activeStaff7d: Math.max(0, Math.round(m.staffCount * (m.status === '이용정지' ? 0 : 0.86))),
+    recordsToday: m.residents * (m.status === '이용정지' ? 0 : 5) + Math.round(m.staffCount * 0.8),
+    traffic: m.status === '이용정지' ? '지연' : '정상',
+    trafficPct: Math.min(99, Math.round(12 + m.residents * 1.3 + m.staffCount)),
+    apiLatencyMs: m.status === '이용정지' ? 480 : m.residents > 30 ? 186 : 92,
+  }
+  if (m.id === 'm-areumdaun') return { ...base, backup: '정상', traffic: '정상', trafficPct: 24, apiLatencyMs: 88 }
+  return base
+}
+
+/** 오래된 저장본에 정산·운영 값이 없으면 읽을 때 채운다 */
+export function ensureHqData(hq: HqState, today = todayISO()): HqState {
+  const members = (hq.members ?? []).map((m) => (m.ops ? m : { ...m, ops: seedOps(m, today) }))
+  const billing = hq.billing?.length ? hq.billing : seedBilling(members, today)
+  return { ...hq, members, billing }
 }
 
 export function seedHq(today = todayISO()): HqState {
@@ -447,11 +569,12 @@ export function seedHq(today = todayISO()): HqState {
   return {
     session: null,
     remote: null,
-    members: members.map((m) => ({ ...m, orgs: ORGS[m.id] ?? [] })),
+    members: members.map((m) => ({ ...m, orgs: ORGS[m.id] ?? [], ops: seedOps(m, today) })),
     requests,
     releases,
     tickets,
     audit,
     service: seedService(),
+    billing: seedBilling(members, today),
   }
 }

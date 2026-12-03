@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { AppState, ScreenKey, ShiftSymbol, Staff } from './types'
+import type { AppState, MenuRecord, ScreenKey, ShiftSymbol, Staff } from './types'
 import { buildSeed, fillPressureHistory, withCareSheets } from '../data/seed'
 import { jointRecoveryDemo, mergeDemoRecords } from '../data/recordsDemo'
 import { nowStamp, startOfWeek, todayISO, isoOf } from './date'
@@ -8,7 +8,7 @@ import { DOCS, defaultMatrix, ensureMatrix } from './permissions'
 import { DEFAULT_PASSWORD, hashPw } from './accounts'
 import { seedBilling, seedCms } from '../data/billing'
 import { seedBoardPosts, seedRequiredPostings } from '../data/board'
-import { normalizeMembers, seedHq, seedService } from '../data/hq'
+import { ensureHqData, normalizeMembers, seedHq, seedService } from '../data/hq'
 import { ensureOrgs, orgCodeText, orgTypeShort, switchOrgData } from './orgs'
 import { OPERATOR_NOTICES } from '../data/operatorNotices'
 import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
@@ -17,7 +17,8 @@ import { attachKeysIn, offloadInlineAttachments, sweepAttachments } from './file
 import { seedApprovals, seedClosings, seedEditLog, seedMissingReqs } from '../data/office'
 import { feeOfGrade } from '../data/fees'
 
-const STORAGE_KEY = 'areumdaun-care-v29'
+const STORAGE_KEY = 'areumdaun-care-v30'
+const LEGACY_V29 = 'areumdaun-care-v29'
 const LEGACY_V28 = 'areumdaun-care-v28'
 const LEGACY_V27 = 'areumdaun-care-v27'
 const LEGACY_V26 = 'areumdaun-care-v26'
@@ -677,6 +678,48 @@ export function migrateV28(parsed: AppState): AppState {
   }
 }
 
+/*
+ * v29 저장본을 v30으로 올린다 — 지표 22(수급자 건강관리)가 실제 서식과 연결되도록
+ * 1-7 연간 건강검진과 3-2 감염병 건강진단의 빈 시연 기록을 채운다(가상 데이터).
+ *  · 이미 적힌 값은 그대로 둔다. 시연 수급자(어1~어9)에만 적용한다.
+ */
+export function migrateV29(parsed: AppState): AppState {
+  const today = todayISO()
+  const y = today.slice(0, 4)
+  const annuals: AppState['annuals'] = { ...(parsed.annuals ?? {}) }
+  const checkups: MenuRecord[] = [ ...((parsed.records?.['nurse-checkup'] ?? []) as MenuRecord[]) ]
+  for (const r of parsed.residents ?? []) {
+    if (!/^어[1-9]$/.test(r.id)) continue
+    const key = `${y}|${r.id}`
+    const cur = annuals[key]
+    if (!cur || !cur.checkupDate || cur.checkupResult === '미실시') {
+      annuals[key] = {
+        ...(cur ?? { fluDate: '', pneumoDate: '', covidDate: '', rightsDate: '', rightsMethod: '', memo: '' }),
+        checkupDate: cur?.checkupDate || `${y}-03-15`,
+        checkupPlace: cur?.checkupPlace || '한빛요양병원',
+        checkupResult: cur?.checkupResult && cur.checkupResult !== '미실시' ? cur.checkupResult : '정상',
+      }
+    }
+    if (!checkups.some((c) => c.rid === r.id)) {
+      checkups.push({
+        id: `nurse-checkup-${r.id}-${r.admitDate}`,
+        rid: r.id,
+        values: {
+          date: r.admitDate,
+          agency: '한빛요양병원',
+          tb: '음성',
+          latent: '음성',
+          vaccines: '인플루엔자,폐렴구균',
+          memo: '',
+          author: '직3',
+          at: r.admitDate,
+        },
+      })
+    }
+  }
+  return { ...parsed, v: 30, annuals, records: { ...(parsed.records ?? {}), 'nurse-checkup': checkups } }
+}
+
 /** 수급자 정보(1-1)의 등급·본인부담률을 계약서(1-1-1)에 맞춘다 — 한 곳에서 읽고 한 곳에서 고친다 */
 function syncResidentTerms(s: AppState): AppState {
   if (!s.contracts) return s
@@ -716,11 +759,12 @@ function load(): AppState {
     if ((next.v ?? 0) < 27) next = migrateV26(next)
     if ((next.v ?? 0) < 28) next = migrateV27(next)
     if ((next.v ?? 0) < 29) next = migrateV28(next)
+    if ((next.v ?? 0) < 30) next = migrateV29(next)
     /* 본인부담률·등급은 수급자 정보(1-1)가 기준 — 계약서(1-1-1)·본인부담금(6번)이 다른 숫자를
      * 보이지 않도록 저장본을 읽을 때마다 한 번 맞춰 둔다. */
     next = syncResidentTerms(next)
     /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
-    if (next.hq?.members) next = { ...next, hq: { ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() } }
+    if (next.hq?.members) next = { ...next, hq: ensureHqData({ ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() }) }
     next = ensureOrgs(next)
     /* 입소 시 제공문서·서약·동의서 표준 목록(초상권·응급이송·CCTV 포함)에 저장본을 맞춘다 */
     next = {
@@ -736,7 +780,12 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 29 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 30 && usable(parsed)) return finalize(parsed)
+      const v29 = localStorage.getItem(LEGACY_V29)
+      if (v29) {
+        const old = JSON.parse(v29) as AppState
+        if (old && old.v === 29 && usable(old)) return finalize(migrateV29(old))
+      }
     }
     const v28 = localStorage.getItem(LEGACY_V28)
     if (v28) {

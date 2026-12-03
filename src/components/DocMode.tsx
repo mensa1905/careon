@@ -129,12 +129,12 @@ export function DocToolbar({
       )}
       <span className={cn('text-[11.5px] leading-snug', editing ? 'font-semibold text-brand-800' : 'text-ink-500')}>
         {editing
-          ? '입력 중입니다. 모든 항목을 채운 뒤 [저장]을 누르면 반영되고 조회 화면으로 돌아갑니다.'
+          ? '입력 중 — 다 적었으면 [저장]'
           : !allow
             ? lockReason ?? '이 문서를 수정할 권한이 없습니다.'
             : hasData
-              ? '조회 중입니다. 값을 바꾸려면 [수정]을 누르세요.'
-              : '아직 저장된 내용이 없습니다. [작성]을 눌러 첫 기록을 남기세요.'}
+              ? '조회 중 — 값을 바꾸려면 [수정]'
+              : '저장된 내용이 없습니다 — [작성]으로 시작'}
       </span>
       {meta ? <span className="ml-auto hidden items-center gap-2 text-[11.5px] text-ink-500 sm:flex">{meta}</span> : null}
       <div className={cn('flex flex-wrap items-center gap-1.5', meta ? '' : 'ml-auto')}>
@@ -144,7 +144,7 @@ export function DocToolbar({
             <Btn size="sm" onClick={onCancel}>
               취소
             </Btn>
-            <Btn variant="primary" size="sm" onClick={onSave}>
+            <Btn variant="primary" size="sm" className="min-w-[86px] px-4 font-extrabold shadow-md ring-2 ring-brand-200" onClick={onSave}>
               <Icon.save className="h-3.5 w-3.5" /> {saveLabel}
             </Btn>
           </>
@@ -155,7 +155,14 @@ export function DocToolbar({
                 <Icon.print className="h-3.5 w-3.5" /> 출력
               </Btn>
             ) : null}
-            <Btn variant="primary" size="sm" onClick={onEdit} disabled={!allow} title={!allow ? lockReason : undefined}>
+            <Btn
+              variant="primary"
+              size="sm"
+              className="min-w-[78px] px-4 font-extrabold shadow-md"
+              onClick={onEdit}
+              disabled={!allow}
+              title={!allow ? lockReason : undefined}
+            >
               {hasData ? <Icon.pen className="h-3.5 w-3.5" /> : <Icon.plus className="h-3.5 w-3.5" />} {editLabel ?? (hasData ? '수정' : '작성')}
             </Btn>
           </>
