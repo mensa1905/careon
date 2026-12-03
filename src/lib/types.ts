@@ -1553,6 +1553,14 @@ export interface ApprovalDoc {
   rejectReason?: string
   /** 관리자가 한 명뿐이라 자기가 승인한 경우 */
   selfApproved?: boolean
+  /** 이 기안이 어느 화면의 계획·결과 문서인지 — 7-9에서 [원문 열기]로 돌아간다 */
+  screen?: string
+  /** 3단 내부결재의 몇 번째 장인지 — plan(계획 기안문) · report(실행 결과) · result(결과 보고 기안문) */
+  tier?: 'plan' | 'report' | 'result'
+  /** 원문 문서번호(예: 7-1-2026-01) */
+  docNo?: string
+  /** 문서 키 — 같은 문서의 계획·결과를 이어 보기 위한 값 */
+  docKey?: string
   history: ApprovalStep[]
 }
 

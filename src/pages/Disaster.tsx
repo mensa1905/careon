@@ -7,6 +7,7 @@ import { DocPreviewModal, type PreviewDoc } from '../components/DocPreview'
 import { PrintPage, PrintTable } from '../components/PrintDocs'
 import { polish } from '../lib/ai'
 import {  access, rolesTextOf } from '../lib/permissions'
+import { staffName } from '../lib/office'
 import { todayISO } from '../lib/date'
 import type { DisasterDrill, EmergencyContact } from '../lib/types'
 import { cn } from '../lib/cn'
@@ -214,7 +215,7 @@ export function DisasterPage() {
           resultTitle: `${year}년 재해재난 대응 결과 보고`,
           resultBody: `1. ${year}년 재해재난 대응훈련·점검 결과를 붙임과 같이 보고합니다.\n2. 훈련 ${drills.length}회 실시, 비상연락처 ${contacts.length}개 관리\n3. 미흡 사항은 보완하여 재훈련하겠습니다.\n\n붙임 1. 재해재난 일지 1부.\n붙임 2. 비상연락망 1부. 끝.`,
         }}
-        resultRows={state.disasters.slice(0, 20).map((d) => [d.type, d.date, d.kind, d.content, '', d.author])}
+        resultRows={state.disasters.slice(0, 20).map((d) => [d.type, d.date, d.kind, d.content, '', staffName(state, d.author)])}
       />
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -244,7 +245,7 @@ export function DisasterPage() {
           </Card>
 
           <Card>
-            <CardHead title="재해재난 기록" sub="행을 누르면 조회·수정" icon={<Icon.alert />} right={<Badge tone="gray">{list.length}건</Badge>} />
+            <CardHead title="재해재난 기록" sub="행을 누르면 수정" icon={<Icon.alert />} right={<Badge tone="gray">{list.length}건</Badge>} />
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] border-collapse text-[12.5px]">
                 <thead>
@@ -344,7 +345,7 @@ export function DisasterPage() {
         open={detail !== null}
         onClose={() => setDetail(null)}
         title={detail ? `${detail.type} · ${detail.kind}` : ''}
-        sub={detail ? `${detail.date} · ${detail.author}` : ''}
+        sub={detail ? `${detail.date} · ${staffName(state, detail.author)}` : ''}
         size="lg"
         footer={
           detail ? (
@@ -495,8 +496,8 @@ export function DisasterPage() {
             <Field label="역할·기관명" required>
               <Inp value={cForm.role} onChange={(v) => setCForm({ ...cForm, role: v })} placeholder="현장 지휘 · 119" />
             </Field>
-            <Field label="담당자·기관" hint="내부는 직1~직7">
-              <Inp value={cForm.name} onChange={(v) => setCForm({ ...cForm, name: v })} placeholder="직2 · 소방서" />
+            <Field label="담당자·기관" hint="내부 직원은 이름으로 적습니다">
+              <Inp value={cForm.name} onChange={(v) => setCForm({ ...cForm, name: v })} placeholder="이상훈 · 소방서" />
             </Field>
             <Field label="연락처" required>
               <Inp value={cForm.phone} onChange={(v) => setCForm({ ...cForm, phone: v })} placeholder="010-2000-0002 · 119" />

@@ -360,7 +360,7 @@ export function compareSummary(cur: Assessment, prev?: Assessment): string {
     .join('\n')
 }
 
-/* ─────────────── 📄 계획 → 결과보고서 → 결과공문 ─────────────── */
+/* ─────────────── 📄 계획 기안 → 실행 결과 → 결과 보고 ─────────────── */
 
 export interface ReportDoc {
   key: 'plan' | 'result' | 'letter'

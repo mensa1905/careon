@@ -17,6 +17,7 @@ import { consentOf, pledgeConsentSummary } from '../lib/guardian'
 import { ageOf, fmtKoFull, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import type { AppState, ConsentDoc, Resident, ScreenKey } from '../lib/types'
+import { staffName } from '../lib/office'
 
 /* ────────────────────────────────────────────────────────────
  * 1-1 수급자 개인 편철(정보관리) — 어르신 한 분 = 서류철 한 권
@@ -300,7 +301,7 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
         ['적용기간', plan ? `${plan.from} ~ ${plan.to}` : '—'],
         ['급여항목', plan ? `${(plan.items ?? []).length}개` : '—'],
         ['변경내역', `${changes.length}건`],
-        ['총괄확인', plan?.supervisor || '—'],
+        ['총괄확인', plan?.supervisor ? staffName(state, plan.supervisor) : '—'],
       ],
       action: plan ? '수정' : '작성',
     },
@@ -1317,7 +1318,7 @@ function PlanBody({ state, r }: { state: AppState; r: Resident }) {
     <div className="space-y-2">
       <div className="text-center text-[13px] font-bold">장기요양급여 제공계획서</div>
       <p>
-        {r.name}({r.grade}) · 적용기간 {p.from} ~ {p.to} · 작성일 {p.date} · 총괄확인 {p.supervisor}
+        {r.name}({r.grade}) · 적용기간 {p.from} ~ {p.to} · 작성일 {p.date} · 총괄확인 {staffName(state, p.supervisor)}
       </p>
       <p>
         <b>목표</b> {p.goal || '—'}
@@ -1929,7 +1930,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
           <PrintSection title="계획 개요">
             <PrintTable
               head={['작성일', '적용기간', '변경사유', '총괄확인자', '공단 통보일', '변경 건수']}
-              rows={[[plan.date, `${plan.from} ~ ${plan.to}`, plan.changeReason || '해당 없음', plan.supervisor, plan.noticeDate || '—', `${(plan.changes ?? []).length}건`]]}
+              rows={[[plan.date, `${plan.from} ~ ${plan.to}`, plan.changeReason || '해당 없음', staffName(state, plan.supervisor), plan.noticeDate || '—', `${(plan.changes ?? []).length}건`]]}
             />
           </PrintSection>
           <PrintSection title="목표 · 종합의견">

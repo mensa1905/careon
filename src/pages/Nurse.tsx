@@ -68,7 +68,7 @@ export function NursePage() {
   const authorSign = weekSign ?? state.signatures['staff:' + week.author]
 
   const cell = (date: string, rowKey: string) => week.cells[date]?.[rowKey] ?? ''
-  /* 저장된 기록이 있는 주인가 — 없으면 [작성하기], 있으면 [수정] */
+  /* 저장된 기록이 있는 주인가 — 없으면 [작성], 있으면 [수정] */
   const hasWeekData = Object.values(week.cells).some((row) => Object.values(row).some((v) => (v ?? '').trim())) || !!week.special.trim()
   const acc = docAction(state, 'nurse', hasWeekData, week.author)
   /* 찍기 — 조회 모드에서 버튼 한 번이면 수정 모드로 바뀌면서 그 값이 바로 찍힌다 */
@@ -880,7 +880,7 @@ function ExtraTab({
         </div>
       </Card>
 
-      <TierDocsForScreen screen="nurse-oral" headings={false} />
+      <TierDocsForScreen screen="nurse-oral" headings={false} defaultOpen={false} />
 
       {/* 응급 */}
       <Card>

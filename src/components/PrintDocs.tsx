@@ -28,7 +28,7 @@ export function PrintPage({
   sign?: boolean
   /** 결재란 자리 — 지정하지 않으면 화면이 남긴 문서 위치(top·bottom·none)를 따른다 */
   approval?: 'top' | 'bottom' | 'none'
-  /** 결재란을 직접 그려 넣는다(화면에 결재 버튼이 없는 문서 — 3단 공문 등) */
+  /** 결재란을 직접 그려 넣는다(화면에 결재 버튼이 없는 문서 — 내부결재 3단 등) */
   approvalNode?: ReactNode
 }) {
   const seals: SealKind[] = seal === false ? [] : (seal ?? (wide ? [] : ['org']))
@@ -47,11 +47,15 @@ export function PrintPage({
   const approvalTop = printPlace === 'top' ? approvalBox : null
   return (
     <div className={wide ? 'print-page print-wide bg-white px-2 py-1 text-[11px] text-black' : 'print-page bg-white px-2 py-1 text-[11px] text-black'}>
-      <div className="relative mb-3 border-b-2 border-black pb-2 text-center">
-        {approvalTop ? <div className="absolute right-0 top-0">{approvalTop}</div> : null}
-        <div className="text-[9px] tracking-[0.3em] text-neutral-500">아름다운요양원</div>
-        <h1 className="mt-1 text-[16px] font-bold">{title}</h1>
-        {sub ? <div className="mt-0.5 text-[10px] text-neutral-600">{sub}</div> : null}
+      {/* 결재란은 서식 원본처럼 제목 줄 맨 오른쪽에 '자리를 잡고' 놓는다.
+          absolute로 띄우면 긴 제목과 겹치거나 허공에 뜨므로, 흐름 안에서 오른쪽 칸을 차지하게 둔다. */}
+      <div className="mb-3 flex items-start gap-3 border-b-2 border-black pb-2">
+        <div className="min-w-0 flex-1 text-center">
+          <div className="text-[9px] tracking-[0.3em] text-neutral-500">아름다운요양원</div>
+          <h1 className="mt-1 text-[16px] font-bold leading-snug">{title}</h1>
+          {sub ? <div className="mt-0.5 text-[10px] text-neutral-600">{sub}</div> : null}
+        </div>
+        {approvalTop ? <div className="shrink-0">{approvalTop}</div> : null}
       </div>
       {children}
       {printPlace === 'bottom' && approvalBox ? <div className="mt-3 flex justify-end">{approvalBox}</div> : null}

@@ -15,6 +15,7 @@ import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
 import { ensureDocs } from '../data/consentDocs'
 import { attachKeysIn, offloadInlineAttachments, sweepAttachments } from './fileStore'
 import { seedApprovals, seedClosings, seedEditLog, seedMissingReqs } from '../data/office'
+import { feeOfGrade } from '../data/fees'
 
 const STORAGE_KEY = 'areumdaun-care-v29'
 const LEGACY_V28 = 'areumdaun-care-v28'
@@ -676,6 +677,28 @@ export function migrateV28(parsed: AppState): AppState {
   }
 }
 
+/** 수급자 정보(1-1)의 등급·본인부담률을 계약서(1-1-1)에 맞춘다 — 한 곳에서 읽고 한 곳에서 고친다 */
+function syncResidentTerms(s: AppState): AppState {
+  if (!s.contracts) return s
+  let touched = false
+  const contracts: typeof s.contracts = { ...s.contracts }
+  ;(s.residents ?? []).forEach((r) => {
+    const c = contracts[r.id]
+    if (!c) return
+    const rate = String(r.copayRate ?? 20)
+    const gradeChanged = c.grade !== r.grade
+    if (!gradeChanged && String(c.copayRate) === rate) return
+    contracts[r.id] = {
+      ...c,
+      copayRate: rate,
+      grade: r.grade,
+      ...(gradeChanged ? { dailyFee: String(feeOfGrade(r.grade).daily), daysPerMonth: String(feeOfGrade(r.grade).days) } : {}),
+    }
+    touched = true
+  })
+  return touched ? { ...s, contracts } : s
+}
+
 function load(): AppState {
   const finalize = (p: AppState): AppState => {
     let next = alignStaffRoles(p)
@@ -693,6 +716,9 @@ function load(): AppState {
     if ((next.v ?? 0) < 27) next = migrateV26(next)
     if ((next.v ?? 0) < 28) next = migrateV27(next)
     if ((next.v ?? 0) < 29) next = migrateV28(next)
+    /* 본인부담률·등급은 수급자 정보(1-1)가 기준 — 계약서(1-1-1)·본인부담금(6번)이 다른 숫자를
+     * 보이지 않도록 저장본을 읽을 때마다 한 번 맞춰 둔다. */
+    next = syncResidentTerms(next)
     /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
     if (next.hq?.members) next = { ...next, hq: { ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() } }
     next = ensureOrgs(next)

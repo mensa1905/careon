@@ -39,7 +39,7 @@ export function ReportModal({ open, onClose }: { open: boolean; onClose: () => v
       open={open}
       onClose={onClose}
       size="lg"
-      title="📄 계획 → 결과보고서 → 결과공문"
+      title="📄 계획 기안 → 실행 결과 → 결과 보고"
       sub={`${resident.name} 수급자의 1-1-5 급여제공계획과 1-1-6 급여제공결과평가를 그대로 이어받아 문서 3종을 만듭니다.`}
       footer={
         <>
@@ -62,7 +62,7 @@ export function ReportModal({ open, onClose }: { open: boolean; onClose: () => v
             )}
           >
             <span className="mr-1.5 rounded bg-ink-100 px-1.5 py-0.5 text-[10px] font-bold text-ink-500">{i + 1}단계</span>
-            {d.key === 'plan' ? '급여제공계획서' : d.key === 'result' ? '결과보고서' : '결과공문'}
+            {d.key === 'plan' ? '계획 기안문' : d.key === 'result' ? '실행 결과보고서' : '결과 보고 기안문'}
           </button>
         ))}
       </div>
@@ -83,7 +83,7 @@ export function ReportModal({ open, onClose }: { open: boolean; onClose: () => v
 
       <div className="mt-3 flex items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/60 px-3 py-2 text-[11.5px] text-violet-800">
         <Icon.sparkle className="h-4 w-4 shrink-0" />
-        계획의 목표·제공내용과 결과평가의 판정을 이어받아 작성됩니다. 미달성 항목은 공문의 조치 사항으로 자동 반영됩니다.
+        계획의 목표·제공내용과 결과평가의 판정을 이어받아 작성됩니다. 미달성 항목은 결과 보고의 조치 사항으로 자동 반영됩니다.
       </div>
     </Modal>
   )

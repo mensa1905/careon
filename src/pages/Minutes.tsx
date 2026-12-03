@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
+import { ApprovalRequest } from '../components/ApprovalRequest'
 import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, MultiChips, Pick, Sel, Stat } from '../components/ui'
 import { AIDialog } from '../components/AIDialog'
 import { PrintPage } from '../components/PrintDocs'
@@ -16,7 +17,7 @@ import { cn } from '../lib/cn'
 /* ────────────────────────────────────────────────────────────
  * 5-5 회의록 — 운영위원회·보호자 간담회
  *  · 기승전결(起承轉結) 4단 텍스트로 작성 → 세로 A4 회의록 출력
- *  · 입력 내용만으로 「소집 통보 → 회의록 → 결과 보고」 3단 공문 자동 생성
+ *  · 입력 내용만으로 「소집 통보 → 회의록 → 결과 보고」 내부결재 3단(기안문) 자동 생성
  * ──────────────────────────────────────────────────────────── */
 
 const KINDS = ['운영위원회', '보호자 간담회', '종사자 처우개선', '노인학대 예방']
@@ -84,14 +85,14 @@ export function MinutesPage() {
       else d.minutes.unshift(form)
     })
     setForm(null)
-    setFlash(editing ? '회의록을 수정했습니다.' : '회의록을 저장했습니다. 3단 공문으로 출력할 수 있습니다.')
+    setFlash(editing ? '회의록을 수정했습니다.' : '회의록을 저장했습니다. 내부결재 3단으로 출력할 수 있습니다.')
   }
 
   const openDocs = (m: MeetingMinute) =>
     setPreview([
-      { name: '① 계획 공문(소집 통보)', hint: '개최일·장소·안건·참석 요청을 담은 통보문입니다.', node: <MinuteDocs m={m} part="notice" /> },
+      { name: '① 계획 기안문(소집 통보)', hint: '개최일·장소·안건·참석 요청을 담은 통보문입니다.', node: <MinuteDocs m={m} part="notice" /> },
       { name: '② 결과보고서(회의록)', hint: '기승전결 4단과 위원 서명란을 포함합니다.', node: <MinuteDocs m={m} part="minutes" /> },
-      { name: '③ 결과공문(결과 보고)', hint: '수신·제목·본문을 갖춘 결과 공문입니다.', node: <MinuteDocs m={m} part="report" /> },
+      { name: '③ 결과 보고 기안문', hint: '기안일·기안자·제목·본문을 갖춘 결과 보고 기안입니다.', node: <MinuteDocs m={m} part="report" /> },
     ])
 
   const canEdit = (m: MeetingMinute) => access(state, 'm-8-5', m.author).canEdit
@@ -103,11 +104,11 @@ export function MinutesPage() {
       <PageHead
         no="5-5"
         title="회의록(운영위원회, 보호자)"
-        desc="운영위원회·보호자 간담회를 기승전결로 기록하고, 계획 공문·결과보고서·결과공문 3단을 바로 출력합니다."
+        desc="운영위원회·보호자 간담회를 기승전결로 기록하고, 계획 기안문·회의록·결과 보고 기안문 3단을 바로 출력합니다."
         actions={
           <>
             <Btn onClick={() => list[0] && openDocs(list[0])} disabled={!list.length}>
-              <Icon.print className="h-4 w-4" /> 3단 공문 출력
+              <Icon.print className="h-4 w-4" /> 3단 내부결재 출력
             </Btn>
             <Btn
               variant="primary"
@@ -176,7 +177,7 @@ export function MinutesPage() {
                   조회
                 </Btn>
                 <Btn size="sm" onClick={() => openDocs(m)}>
-                  <Icon.print className="h-3.5 w-3.5" /> 3단 공문
+                  <Icon.print className="h-3.5 w-3.5" /> 3단 내부결재
                 </Btn>
                 <Btn
                   size="sm"
@@ -207,11 +208,11 @@ export function MinutesPage() {
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Banner tone="blue">
-          운영위원회는 <b>분기 1회 이상</b>, 보호자 소통은 <b>반기 1회 이상</b> 개최하고 회의록과 참석자 서명을 남깁니다. 3단 공문은 계획 공문 → 결과보고서 →
-          결과공문 순서로 출력됩니다.
+          운영위원회는 <b>분기 1회 이상</b>, 보호자 소통은 <b>반기 1회 이상</b> 개최하고 회의록과 참석자 서명을 남깁니다. 내부결재 3단은 계획 기안문 → 회의록(실행) →
+          결과 보고 기안문 순서로 출력됩니다.
         </Banner>
         <Banner tone="gray">
-          공문·회의록 인쇄에는 7-1에서 등록한 <b>기관 직인·대표자 도장</b>이 자동으로 찍힙니다. 등록 전이면 날인 자리만 비워 둡니다.
+          기안문·회의록 인쇄에는 7-1에서 등록한 <b>기관 직인·대표자 도장</b>이 자동으로 찍힙니다. 등록 전이면 날인 자리만 비워 둡니다.
         </Banner>
       </div>
 
@@ -220,7 +221,7 @@ export function MinutesPage() {
         open={form !== null}
         onClose={() => setForm(null)}
         title={editing ? '회의록 수정' : '회의록 작성'}
-        sub="기승전결 4단으로 입력하면 회의록·공문 본문이 그대로 만들어집니다."
+        sub="기승전결 4단으로 입력하면 회의록·기안문 본문이 그대로 만들어집니다."
         size="xl"
         footer={
           <>
@@ -341,7 +342,7 @@ export function MinutesPage() {
                 />
               </Field>
               <div className="rounded-xl bg-ink-50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-500">
-                저장 후 [3단 공문]을 누르면 계획 공문·결과보고서·결과공문이 각각 A4 한 장으로 출력됩니다.
+                저장 후 [3단 내부결재]를 누르면 계획 기안문·회의록·결과 보고 기안문이 각각 A4 한 장으로 출력됩니다.
               </div>
             </div>
           </div>
@@ -359,8 +360,18 @@ export function MinutesPage() {
           <>
             <Btn onClick={() => setView(null)}>닫기</Btn>
             <Btn onClick={() => view && openDocs(view)}>
-              <Icon.print className="h-4 w-4" /> 3단 공문
+              <Icon.print className="h-4 w-4" /> 3단 내부결재
             </Btn>
+            {view ? (
+              <ApprovalRequest
+                docKey={`minutes-${view.id}`}
+                screen="m-8-5"
+                kind="결과 보고 기안문"
+                no="5-5"
+                title={`${view.round} ${view.kind} 회의 결과 보고`}
+                summary={`${view.date} ${view.time} · ${view.place} · 참석 ${view.attendees.length}명 — ${view.decision || view.agenda || '심의 결과 미작성'}`}
+              />
+            ) : null}
             <Btn
               variant="primary"
               disabled={!view || !canEdit(view)}
@@ -447,14 +458,14 @@ export function MinutesPage() {
         open={preview !== null}
         onClose={() => setPreview(null)}
         docs={preview ?? []}
-        title="회의 3단 공문 미리보기"
-        sub="계획 공문 → 결과보고서 → 결과공문를 확인하고 인쇄하거나 PDF로 저장하세요."
+        title="회의 3단 내부결재 미리보기"
+        sub="계획 기안문 → 회의록 → 결과 보고 기안문을 확인하고 인쇄하거나 PDF로 저장하세요."
       />
     </>
   )
 }
 
-/* ── 3단 공문: 계획 공문 → 결과보고서 → 결과공문 ── */
+/* ── 내부결재 3단: 계획 기안문 → 회의록(실행) → 결과 보고 기안문 ── */
 function MinuteDocs({ m, part = 'all' }: { m: MeetingMinute; part?: 'all' | 'notice' | 'minutes' | 'report' }) {
   const { state } = useStore()
   const staffName = (id: string) => state.staff.find((s) => s.id === id)?.name ?? id
@@ -468,13 +479,13 @@ function MinuteDocs({ m, part = 'all' }: { m: MeetingMinute; part?: 'all' | 'not
   return (
     <>
       {/* ① 소집 통보 */}
-      {part === 'all' || part === 'notice' ? <PrintPage title="회의 계획 공문" sub={`${round} ${m.kind}`} seal={['org', 'rep']}>
+      {part === 'all' || part === 'notice' ? <PrintPage title="회의 계획 기안문" sub={`${round} ${m.kind}`} seal={['org', 'rep']}>
         <div className="text-[9.5px] leading-relaxed">
           <div className="flex justify-between">
             <div>
-              <div>수신: {m.kind === '운영위원회' ? '운영위원회 위원' : '보호자'}</div>
-              <div>참조: 시설장</div>
-              <div className="mt-1">제목: {round} {m.kind} 계획 공문(소집 통보)</div>
+              <div>기안: {staffName(m.author)} (시설장 결재)</div>
+              <div>공람: {m.kind === '운영위원회' ? '운영위원회 위원' : '보호자'}</div>
+              <div className="mt-1">제목: {round} {m.kind} 계획 기안문(소집 통보)</div>
             </div>
             <div className="text-right text-[8.5px] text-neutral-600">
               <div>아름다운요양원</div>
@@ -597,13 +608,13 @@ function MinuteDocs({ m, part = 'all' }: { m: MeetingMinute; part?: 'all' | 'not
       </PrintPage> : null}
 
       {/* ③ 결과 보고 */}
-      {part === 'all' || part === 'report' ? <PrintPage title="회의 결과공문" sub={`${round} ${m.kind}`} seal={['org', 'rep']}>
+      {part === 'all' || part === 'report' ? <PrintPage title="회의 결과 보고 기안문" sub={`${round} ${m.kind}`} seal={['org', 'rep']}>
         <div className="text-[9.5px] leading-relaxed">
           <div className="flex justify-between">
             <div>
               <div>수신: 내부결재(대표자)</div>
               <div>참조: 시설장</div>
-              <div className="mt-1">제목: {round} {m.kind} 결과공문</div>
+              <div className="mt-1">제목: {round} {m.kind} 결과 보고 기안문</div>
             </div>
             <div className="text-right text-[8.5px] text-neutral-600">
               <div>{state.orgInfo.name}</div>

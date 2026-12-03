@@ -18,6 +18,8 @@ import type { Assessment, CareItemPlan, CarePlan, PlanChange, Resident } from '.
 import { GuardianSignButton, SigImage } from '../components/Signature'
 import { docSnapshot } from '../lib/signDoc'
 import { access, rolesTextOf} from '../lib/permissions'
+import { staffName } from '../lib/office'
+import { ApprovalRequest } from '../components/ApprovalRequest'
 import { cn } from '../lib/cn'
 
 /* ── 빈 항목 ── */
@@ -199,7 +201,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
     printDoc(
       <PrintPage
         title="장기요양급여 제공계획서"
-        sub={`${resident.name} (${resident.birth} / ${resident.gender}) · ${resident.grade} · ${resident.room} · 작성일 ${p.date} · 작성자 ${p.author}`}
+        sub={`${resident.name} (${resident.birth} / ${resident.gender}) · ${resident.grade} · ${resident.room} · 작성일 ${p.date} · 작성자 ${staffName(state, p.author)}`}
         wide
       >
         <PrintSection title="기관·수급자 정보">
@@ -238,7 +240,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
         <PrintSection title="수립 · 통보 · 동의">
           <PrintTable
             head={['총괄확인자', '공단 통보일', '동의일', '동의자', '관계', '기관장(대표자)']}
-            rows={[[p.supervisor, p.noticeDate || '—', p.agreeDate || '—', p.agreeBy || '—', p.agreeRel || '—', p.director]]}
+            rows={[[staffName(state, p.supervisor), p.noticeDate || '—', p.agreeDate || '—', p.agreeBy || '—', p.agreeRel || '—', staffName(state, p.director)]]}
           />
           <p className="mt-1 flex items-center gap-1 text-[9.5px]">
             위의 급여제공계획에 대해 상세히 설명 들었음을 확인합니다. 동의자 : {p.agreeBy || '(서명)'} (서명 또는 인)
@@ -317,23 +319,37 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
         onPrint={printForm}
         canWrite={access(state, 'plan').canWrite}
         canEdit={access(state, 'plan', p.author).canEdit}
-        lockReason={`${access(state, 'plan').roleText}은(는) 이 계획서를 ${found ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${p.author}. 5-4에서 조정합니다.`}
+        lockReason={`${access(state, 'plan').roleText}은(는) 이 계획서를 ${found ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${staffName(state, p.author)}. 5-4에서 조정합니다.`}
         meta={
           <>
             <span>
               적용기간 <b className="num text-ink-700">{p.from} ~ {p.to}</b>
             </span>
             <span>
-              작성자 <b className="text-ink-700">{p.author}</b>
+              작성자 <b className="text-ink-700">{staffName(state, p.author)}</b>
             </span>
           </>
         }
         extra={
-          editing ? (
-            <Btn size="sm" onClick={fillFromAssess} variant="ai">
-              <Icon.sparkle className="h-3.5 w-3.5" /> 욕구사정으로 자동 채우기
-            </Btn>
-          ) : null
+          <>
+            {editing ? (
+              <Btn size="sm" onClick={fillFromAssess} variant="ai">
+                <Icon.sparkle className="h-3.5 w-3.5" /> 욕구사정으로 자동 채우기
+              </Btn>
+            ) : (
+              <ApprovalRequest
+                docKey={`plan-${rid}-${p.from}`}
+                screen="plan"
+                kind="계획 기안문"
+                no="1-1-5"
+                title={`${resident.name} 장기요양급여 제공계획`}
+                summary={`${resident.grade} · ${p.from} ~ ${p.to} · ${p.items.length}개 제공내역 — ${p.goal || p.opinion || '목표 미작성'}`}
+                rid={rid}
+                disabled={!p.items.length}
+                lockReason="제공내역을 먼저 작성한 뒤 결재에 올릴 수 있습니다."
+              />
+            )}
+          </>
         }
       />
 
@@ -353,9 +369,9 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
           </Field>
           <Field label="작성자명" required>
             {editing ? (
-              <Sel value={p.author} onChange={(v) => dm.patch({ author: v })} options={state.staff.map((s) => ({ value: s.id, label: `${s.id} ${rolesTextOf(s)}` }))} />
+              <Sel value={p.author} onChange={(v) => dm.patch({ author: v })} options={state.staff.map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))} />
             ) : (
-              <Ro value={`${p.author} (${rolesTextOf(state.staff.find((s) => s.id === p.author))})`} />
+              <Ro value={`${staffName(state, p.author)} (${rolesTextOf(state.staff.find((s) => s.id === p.author))})`} />
             )}
           </Field>
           <Field label="급여제공 변경 사유">
@@ -376,13 +392,17 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
           </Field>
           <Field label="총괄확인자">
             {editing ? (
-              <Sel value={p.supervisor} onChange={(v) => dm.patch({ supervisor: v })} options={state.staff.map((s) => ({ value: s.id, label: `${s.id} ${rolesTextOf(s)}` }))} />
+              <Sel value={p.supervisor} onChange={(v) => dm.patch({ supervisor: v })} options={state.staff.map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))} />
             ) : (
-              <Ro value={`${p.supervisor} (${rolesTextOf(state.staff.find((s) => s.id === p.supervisor))})`} />
+              <Ro value={`${staffName(state, p.supervisor)} (${rolesTextOf(state.staff.find((s) => s.id === p.supervisor))})`} />
             )}
           </Field>
           <Field label="기관장(대표자)">
-            {editing ? <Inp value={p.director} onChange={(v) => dm.patch({ director: v })} /> : <Ro value={p.director} />}
+            {editing ? (
+              <Pick value={p.director} onPick={(v) => dm.patch({ director: v })} ariaLabel="기관장(대표자)" size="sm" options={state.staff.map((s) => ({ value: s.id, label: s.name }))} />
+            ) : (
+              <Ro value={staffName(state, p.director)} />
+            )}
           </Field>
         </div>
       </Card>
@@ -548,7 +568,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
                         <td className="px-2 py-1.5 font-semibold text-ink-800">{c.target}</td>
                         <td className="px-2 py-1.5 text-ink-500">{c.before}</td>
                         <td className="px-2 py-1.5 text-ink-700">{c.after}</td>
-                        <td className="px-2 py-1.5">{c.author}</td>
+                        <td className="px-2 py-1.5">{staffName(state, c.author)}</td>
                         {editing ? (
                           <td className="px-2 py-1.5">
                             <button
@@ -589,7 +609,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
                     <Inp value={changeDraft.target} onChange={(v) => setChangeDraft({ ...changeDraft, target: v })} placeholder="예) 신체활동지원(1) · 세면하기" />
                   </Field>
                   <Field label="작성자">
-                    <Sel value={changeDraft.author} onChange={(v) => setChangeDraft({ ...changeDraft, author: v })} options={state.staff.map((s) => ({ value: s.id, label: `${s.id} ${rolesTextOf(s)}` }))} />
+                    <Sel value={changeDraft.author} onChange={(v) => setChangeDraft({ ...changeDraft, author: v })} options={state.staff.map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))} />
                   </Field>
                   <Field label="변경 전" className="sm:col-span-2">
                     <Inp value={changeDraft.before} onChange={(v) => setChangeDraft({ ...changeDraft, before: v })} />
@@ -627,7 +647,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
           areaLabel={tab}
           items={byArea(tab)}
           editing={editing}
-          staffOptions={state.staff.map((s) => ({ value: s.id, label: `${s.id} ${rolesTextOf(s)}` }))}
+          staffOptions={state.staff.map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))}
           onAdd={() => setPickGroup({ area: tab, group: PLAN_AREAS.find((a) => a.label === tab)?.groups[0].label ?? '' })}
           onSet={setItem}
           onDelete={(key) => dm.patch({ items: p.items.filter((i) => i.key !== key) })}

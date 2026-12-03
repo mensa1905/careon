@@ -10,6 +10,7 @@ import { assessDone, cogLevelOf, fallLevelOf, pressLevelOf, sectionFilled } from
 import { computeEvalStatus, endOfPeriod } from '../lib/evalStatus'
 import { EVAL_SETS } from '../data/evalSets'
 import { addDays, fmtKo, todayISO } from '../lib/date'
+import { staffName } from '../lib/office'
 import { cn } from '../lib/cn'
 import type { Assessment, CarePlan, CareResult, Resident } from '../lib/types'
 
@@ -440,16 +441,17 @@ function ScoreCell({
   score: number
   onOpen: () => void
 }) {
+  const { state } = useStore()
   const badge = { brand: 'bg-brand-50 text-brand-700', warn: 'bg-warn-50 text-warn-700', danger: 'bg-danger-50 text-danger-700', gray: 'bg-ink-100 text-ink-400' }[tone]
   const a = v.cur
   return (
     <td className={cn('text-center align-middle', a && score > 0 && 'bg-brand-50/60')}>
-      <button onClick={onOpen} className="w-full" title={a ? `${label} · ${a.author} ${a.date}` : '미작성 — 눌러서 작성'}>
+      <button onClick={onOpen} className="w-full" title={a ? `${label} · ${staffName(state, a.author)} ${a.date}` : '미작성 — 눌러서 작성'}>
         {a && score > 0 ? (
           <>
             <span className="num text-[12.5px] font-bold text-ink-800">{score}점</span>
             <span className={cn('ml-1 rounded px-1 py-[1px] text-[10px] font-bold', badge)}>{label}</span>
-            <span className="block num text-[10px] text-ink-400">{a.author} ({a.date.slice(5).replace('-', '.')})</span>
+            <span className="block num text-[10px] text-ink-400">{staffName(state, a.author)} ({a.date.slice(5).replace('-', '.')})</span>
           </>
         ) : (
           <span className="text-[11px] text-ink-300">미작성</span>
@@ -460,17 +462,18 @@ function ScoreCell({
 }
 
 function HalfCell({ v, on, plan, complete, onOpen }: { v: View; on: boolean; plan?: CarePlan; complete: boolean; onOpen: () => void }) {
+  const { state } = useStore()
   const filled = on && complete && !!plan
   return (
     <td className={cn('text-center align-middle', filled && 'bg-brand-50/60')}>
-      <button onClick={onOpen} className="w-full" title={filled ? `${plan?.author} ${plan?.date} · ${plan?.from}~${plan?.to}` : '작성 기록 없음'}>
+      <button onClick={onOpen} className="w-full" title={filled ? `${staffName(state, plan?.author)} ${plan?.date} · ${plan?.from}~${plan?.to}` : '작성 기록 없음'}>
         {filled ? (
           <>
             <span className="text-[11.5px] font-bold text-brand-800">작성완료</span>
             <span className="block num text-[10px] text-ink-500">
               {plan?.from.slice(2).replace(/-/g, '.')}~{plan?.to.slice(2).replace(/-/g, '.')}
             </span>
-            <span className="block text-[10px] text-ink-400">{plan?.author} ({plan?.date.slice(5).replace('-', '.')})</span>
+            <span className="block text-[10px] text-ink-400">{staffName(state, plan?.author)} ({plan?.date.slice(5).replace('-', '.')})</span>
           </>
         ) : on ? (
           <span className="text-[11px] font-semibold text-danger-500">미작성</span>
@@ -607,7 +610,7 @@ function DetailModal({
         ) : null}
       </>
     ) : (
-      <EmptyDoc text="이 회차의 기초평가가 아직 작성되지 않았습니다. [신규작성]으로 1-1-4에서 바로 작성할 수 있습니다." />
+      <EmptyDoc text="이 회차의 기초평가가 아직 작성되지 않았습니다. [작성]으로 1-1-4에서 바로 작성할 수 있습니다." />
     )
   } else if (kind === 'needs') {
     body = a ? (
@@ -647,7 +650,7 @@ function DetailModal({
           <div><span className="label">적용기간</span><span className="num">{p.from} ~ {p.to}</span></div>
           <div><span className="label">작성일</span><span className="num">{p.date}</span></div>
           <div><span className="label">동의일</span><span className="num">{p.agreeDate || '미동의'}</span></div>
-          <div><span className="label">작성자</span>{p.author}</div>
+          <div><span className="label">작성자</span>{staffName(state, p.author)}</div>
         </div>
         <div className="mt-3 text-[12px]">
           <div className="label">목표</div>
@@ -661,7 +664,7 @@ function DetailModal({
         </div>
       </>
     ) : (
-      <EmptyDoc text="급여제공계획이 아직 없습니다. [신규작성]으로 1-1-5에서 수립할 수 있습니다." />
+      <EmptyDoc text="급여제공계획이 아직 없습니다. [작성]으로 1-1-5에서 수립할 수 있습니다." />
     )
   } else if (kind === 'result') {
     const res = v.result
@@ -686,7 +689,7 @@ function DetailModal({
         {res.opinion ? <p className="mt-2 whitespace-pre-line rounded-lg bg-ink-50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">{res.opinion}</p> : null}
       </>
     ) : (
-      <EmptyDoc text="급여제공결과평가가 아직 없습니다. [신규작성]으로 1-1-6에서 평가할 수 있습니다." />
+      <EmptyDoc text="급여제공결과평가가 아직 없습니다. [작성]으로 1-1-6에서 평가할 수 있습니다." />
     )
   } else if (kind === 'program') {
     const logs = Object.entries(state.programLogs)
@@ -797,7 +800,7 @@ function DetailModal({
             variant="primary"
             onClick={() => onMove(r.id, screen, section, true)}
           >
-            <Icon.doc className="h-4 w-4" /> {`${docNo}에서 ${hasDoc ? '수정' : '신규작성'}`}
+            <Icon.doc className="h-4 w-4" /> {`${docNo}에서 ${hasDoc ? '수정' : '작성'}`}
           </Btn>
         </>
       }

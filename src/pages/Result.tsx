@@ -12,6 +12,8 @@ import type { CareResult, CareResultRow } from '../lib/types'
 import { GuardianSignButton, SigImage } from '../components/Signature'
 import { docSnapshot } from '../lib/signDoc'
 import {  access, rolesTextOf } from '../lib/permissions'
+import { staffName } from '../lib/office'
+import { ApprovalRequest } from '../components/ApprovalRequest'
 import { cn } from '../lib/cn'
 import { InlinePick, type InlineOpt } from '../components/InlinePick'
 
@@ -149,7 +151,7 @@ export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
     printDoc(
       <PrintPage
         title="장기요양급여 제공결과 평가서"
-        sub={`${resident.name} (${resident.birth} / ${resident.gender}) · ${resident.grade} · 평가일 ${r.date} · 작성자 ${r.author}`}
+        sub={`${resident.name} (${resident.birth} / ${resident.gender}) · ${resident.grade} · 평가일 ${r.date} · 작성자 ${staffName(state, r.author)}`}
         wide
       >
         <PrintSection title="기관·수급자 정보">
@@ -192,10 +194,10 @@ export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
         </PrintSection>
         <div className="mt-3 flex items-end justify-between border-t border-black pt-2 text-[10px]">
           <span className="inline-flex items-center gap-1">
-            작성자 : {r.author}
+            작성자 : {staffName(state, r.author)}
             {state.signatures[`staff:${r.author}`] ? <img src={state.signatures[`staff:${r.author}`].dataUrl} alt="작성자 서명" style={{ height: 26 }} /> : '(인)'}
           </span>
-          <span>총괄확인자 : {plan?.supervisor ?? '직1'} (인)</span>
+          <span>총괄확인자 : {plan?.supervisor ? staffName(state, plan.supervisor) : '—'} (인)</span>
         </div>
         {state.signatures[`guardian:${rid}:result`] ? (
           <div className="mt-1 flex items-center justify-end gap-2 text-[9px]">
@@ -237,14 +239,14 @@ export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
         onCancel={dm.cancel}
         onPrint={printForm}
         editable={found ? access(state, 'result', r.author).canEdit : access(state, 'result').canWrite}
-        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${r.author} (현재 ${access(state, 'result').me?.name}).`}
+        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${staffName(state, r.author)} (현재 ${access(state, 'result').me?.name}).`}
         meta={
           <>
             <span>
               평가일 <b className="num text-ink-700">{r.date}</b>
             </span>
             <span>
-              작성자 <b className="text-ink-700">{r.author}</b>
+              작성자 <b className="text-ink-700">{staffName(state, r.author)}</b>
             </span>
             {r.reflected ? <Badge tone="brand">계획 반영됨 {r.reflectedDate}</Badge> : null}
           </>
@@ -259,7 +261,19 @@ export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
                 계획에 반영
               </Btn>
             </>
-          ) : null
+          ) : (
+            <ApprovalRequest
+              docKey={`result-${rid}-${r.date}`}
+              screen="result"
+              kind="결과 보고 기안문"
+              no="1-1-6"
+              title={`${resident.name} 급여제공 결과평가`}
+              summary={`${resident.grade} · ${r.from} ~ ${r.to} · 평가 ${r.rows.length}건`}
+              rid={rid}
+              disabled={!r.rows.length}
+              lockReason="평가항목을 먼저 작성한 뒤 결재에 올릴 수 있습니다."
+            />
+          )
         }
       />
 
@@ -285,9 +299,9 @@ export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
               </Field>
               <Field label="작성자명" required>
                 {editing ? (
-                  <Choice options={state.staff.map((s) => ({ value: s.id, label: s.id }))} value={r.author} onChange={(v) => dm.patch({ author: v })} size="sm" />
+                  <Choice options={state.staff.map((s) => ({ value: s.id, label: s.name }))} value={r.author} onChange={(v) => dm.patch({ author: v })} size="sm" />
                 ) : (
-                  <Ro value={`${r.author} (${rolesTextOf(state.staff.find((s) => s.id === r.author))})`} />
+                  <Ro value={`${staffName(state, r.author)} (${rolesTextOf(state.staff.find((s) => s.id === r.author))})`} />
                 )}
               </Field>
               <Field label="평가기간 시작">

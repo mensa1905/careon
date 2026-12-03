@@ -254,7 +254,7 @@ export function BoardPage() {
                 </div>
                 <div className="mt-0.5 line-clamp-1 text-[11.5px] text-ink-500">{r.values.content}</div>
                 <div className="mt-0.5 text-[10px] text-ink-400">
-                  {r.values.until ? `${r.values.until}까지` : '계속 게시'} · 작성 {r.values.author ?? '—'}
+                  {r.values.until ? `${r.values.until}까지` : '계속 게시'} · 작성 {state.staff.find((s) => s.id === r.values.author)?.name ?? r.values.author ?? '—'}
                 </div>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
@@ -310,7 +310,7 @@ export function BoardPage() {
           <>
             <div className="whitespace-pre-line text-[13px] leading-[1.8] text-ink-700">{read.values.content || '내용이 없습니다.'}</div>
             <div className="mt-3 border-t border-ink-100 pt-2 text-[10.5px] text-ink-400">
-              게시기간 {read.values.until ? `${read.values.until}까지` : '계속'} · 작성 {read.values.author ?? '—'}
+              게시기간 {read.values.until ? `${read.values.until}까지` : '계속'} · 작성 {state.staff.find((s) => s.id === read.values.author)?.name ?? read.values.author ?? '—'}
               {read.values.version ? ` · 버전 ${read.values.version}` : ''}
             </div>
           </>

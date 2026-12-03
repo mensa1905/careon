@@ -122,7 +122,7 @@ export function CarePage() {
    * 한 번 누르면 그 값이 찍힌다. */
 
   const getDay = (date: string): CareDay => state.care[`${rid}|${date}`] ?? EMPTY
-  /** 이번 주에 저장된 기록이 있는가 — [작성하기]와 [수정]을 가른다 */
+  /** 이번 주에 저장된 기록이 있는가 — [작성]과 [수정]을 가른다 */
   const hasWeekData = days.some((d) => {
     const x = getDay(d)
     return Object.keys(x.marks).length > 0 || Object.keys(x.texts).length > 0 || Object.keys(x.notes).length > 0

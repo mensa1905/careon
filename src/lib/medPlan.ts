@@ -230,4 +230,31 @@ export function fmtCount(c: number | null): string {
   return c === null ? '' : String(c)
 }
 
+/**
+ * 2-8 하루 마감 · 홈이 쓰는 「그날 투약 현황」 — 3-2 투약기록(처방과 줄)에서 그대로 센다.
+ *  · 그날 남은 개수가 0보다 큰 처방과(시간대)가 제공 대상이다.
+ *  · 그 시간대에 투약시간이나 제공자가 적혀 있으면 제공으로 본다.
+ *  · 3-2에 적은 처방이 없으면(예전 저장본) null — 부르는 쪽이 예전 meds·medChecks 로 대신 센다.
+ */
+export function medDoseOf(state: AppState, rid: string, date: string): { total: number; checked: number } | null {
+  const ym = date.slice(0, 7)
+  const plan = medPlanOf(state, rid)
+  const rows = rowsOf(plan, ym)
+  if (!rows.length) return null
+  const day = monthData(state, rid, ym, date).days.find((d) => d.date === date)
+  if (!day) return null
+  let total = 0
+  let checked = 0
+  MED_GROUPS.forEach((g) => {
+    const has = rowsInGroup(rows, g.key).some((r) => {
+      const c = day.counts[r.id]
+      return c !== null && c !== undefined && c > 0
+    })
+    if (!has) return
+    total += 1
+    if ((day.times[g.key] ?? '').trim() || (day.bys[g.key] ?? '').trim()) checked += 1
+  })
+  return { total, checked }
+}
+
 export const todayOf = () => todayISO()

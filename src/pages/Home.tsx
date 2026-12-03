@@ -14,6 +14,7 @@ import { CrossIssueList } from '../components/CrossBanner'
 import { NotifyAdmin } from '../components/NotifyAdmin'
 import { approveQueue, myOpenRequests, rejectedMine, reviewQueue, unclosedYesterday } from '../lib/office'
 import { access } from '../lib/permissions'
+import { medDoseOf } from '../lib/medPlan'
 
 /* ────────────────────────────────────────────────────────────
    첫 화면(홈) — 케어포 일일현황판과 같은 구성
@@ -199,13 +200,25 @@ export function HomePage() {
     .filter((x) => !x.values.backDate && x.values.outDate < today)
     .forEach((x) => missing.push({ rid: x.rid, screen: 'm-1-5', label: `${x.rid} 외출·외박 복귀 미확인`, desc: `${x.values.outDate} ${x.values.kind} — 귀원 확인 필요` }))
 
-  /* 오늘 투약 체크가 빠진 어르신 — 2-1-2 투약 체크리스트 */
+  /* 오늘 투약 제공이 빠진 어르신 — 3-2 투약기록(처방과·시간대) 기준.
+   *  3-2에 적은 처방이 없는 예전 저장본만 3-1 [활력·투약]의 medChecks로 센다. */
   admittedNow.forEach((r) => {
+    const dose = medDoseOf(state, r.id, today)
+    if (dose) {
+      if (dose.total && dose.checked < dose.total)
+        missing.push({
+          rid: r.id,
+          screen: 'nurse-med',
+          label: '투약 제공 미확인(3-2)',
+          desc: `오늘 ${dose.total - dose.checked}개 시간대 미기록 (${dose.checked}/${dose.total} 확인)`,
+        })
+      return
+    }
     const orders = (state.meds ?? []).filter((m) => m.rid === r.id && (!m.from || m.from <= today) && (!m.to || m.to >= today))
     const total = orders.reduce((a, o) => a + o.times.length, 0)
     if (!total) return
     const checked = orders.reduce((a, o) => a + (state.medChecks[`${o.id}|${today}`] ?? []).length, 0)
-    if (checked < total) missing.push({ rid: r.id, screen: 'm-2-1-2', label: '투약 체크 미완료', desc: `오늘 ${total - checked}/${total}회분 미체크` })
+    if (checked < total) missing.push({ rid: r.id, screen: 'nurse-med', label: '투약 체크 미완료(3-2)', desc: `오늘 ${total - checked}/${total}회분 미체크` })
   })
 
   /* ── 입소일 역전(3-2·3-4-1~4·1-1-4) — 시설장이 먼저 봐야 하는 날짜 경고 ── */
@@ -231,6 +244,15 @@ export function HomePage() {
     const nd = state.nurse[`${r.id}|${today}`]
     if (nd?.special?.trim()) handoverRows.push({ rid: r.id, tag: '간호', text: nd.special, screen: 'nurse' })
     if (nd?.detail?.trim()) handoverRows.push({ rid: r.id, tag: '간호', text: nd.detail, screen: 'nurse' })
+    /* 투약 — 오늘 남은 시간대가 있으면 인수인계에 한 줄 남긴다(3-2로 바로감) */
+    const dose = medDoseOf(state, r.id, today)
+    if (dose && dose.total && dose.checked < dose.total)
+      handoverRows.push({
+        rid: r.id,
+        tag: '투약',
+        text: `3-2 투약기록 ${dose.checked}/${dose.total}시간대 확인 — 남은 시간대 투약 여부 확인 필요`,
+        screen: 'nurse-med',
+      })
   })
   ;(state.records['m-1-5'] ?? [])
     .filter((x) => x.values.outDate === today || (!x.values.backDate && x.values.outDate < today))
@@ -279,7 +301,7 @@ export function HomePage() {
             {handoverRows.length ? (
               handoverRows.map((h, i) => (
                 <tr key={i}>
-                  <td className="border border-neutral-500 px-1.5 py-1 text-center">{h.rid}</td>
+                  <td className="border border-neutral-500 px-1.5 py-1 text-center">{state.residents.find((r) => r.id === h.rid)?.name ?? h.rid}</td>
                   <td className="border border-neutral-500 px-1.5 py-1 text-center">{h.tag}</td>
                   <td className="border border-neutral-500 px-1.5 py-1">{h.text}</td>
                 </tr>

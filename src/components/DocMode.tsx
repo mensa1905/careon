@@ -4,9 +4,11 @@ import { Btn, Icon } from './ui'
 import { registerDocEdit } from './EditGate'
 
 /* ────────────────────────────────────────────────────────────
- * 문서형 화면의 [조회 모드] ↔ [수정 모드] 전환
+ * 문서형 화면의 [조회 모드] ↔ [작성·수정 모드] 전환
  * - 기본은 조회 모드: 저장된 내용을 문서 형태로 보여주고 값이 바뀌지 않는다.
- * - `수정`(미작성 시 `작성하기`)을 눌러야 입력칸이 열리고, 저장/취소로만 빠져나온다.
+ * - 저장본이 없으면 `작성`, 있으면 `수정` — 이 두 버튼만 기본으로 두고,
+ *   입력이 끝나면 `저장`(취소는 옆에) 하나로 마친다.
+ * - `완료`·`입력하기`·`작성하기`처럼 같은 뜻을 나눠 쓰던 이름은 쓰지 않는다.
  * ──────────────────────────────────────────────────────────── */
 
 export interface DocMode<T> {
@@ -112,7 +114,7 @@ export function DocToolbar({
       {editing ? (
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-2 py-1 text-[11.5px] font-bold text-white">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-          수정 중
+          {hasData ? '수정 중' : '작성 중'}
         </span>
       ) : (
         <span
@@ -127,12 +129,12 @@ export function DocToolbar({
       )}
       <span className={cn('text-[11.5px] leading-snug', editing ? 'font-semibold text-brand-800' : 'text-ink-500')}>
         {editing
-          ? '입력 중입니다. 모든 항목을 채운 뒤 [저장]을 누르면 반영되고 조회 모드로 돌아갑니다.'
+          ? '입력 중입니다. 모든 항목을 채운 뒤 [저장]을 누르면 반영되고 조회 화면으로 돌아갑니다.'
           : !allow
             ? lockReason ?? '이 문서를 수정할 권한이 없습니다.'
             : hasData
-              ? '조회 중입니다. 값을 바꾸려면 [수정]을 누르거나 표·칸을 그냥 누르세요.'
-              : '저장된 내용이 없습니다. [작성하기]를 누르거나 칸을 누르면 입력을 시작합니다.'}
+              ? '조회 중입니다. 값을 바꾸려면 [수정]을 누르세요.'
+              : '아직 저장된 내용이 없습니다. [작성]을 눌러 첫 기록을 남기세요.'}
       </span>
       {meta ? <span className="ml-auto hidden items-center gap-2 text-[11.5px] text-ink-500 sm:flex">{meta}</span> : null}
       <div className={cn('flex flex-wrap items-center gap-1.5', meta ? '' : 'ml-auto')}>
@@ -154,7 +156,7 @@ export function DocToolbar({
               </Btn>
             ) : null}
             <Btn variant="primary" size="sm" onClick={onEdit} disabled={!allow} title={!allow ? lockReason : undefined}>
-              <Icon.check className="h-3.5 w-3.5" /> {editLabel ?? (hasData ? '수정' : '작성하기')}
+              {hasData ? <Icon.pen className="h-3.5 w-3.5" /> : <Icon.plus className="h-3.5 w-3.5" />} {editLabel ?? (hasData ? '수정' : '작성')}
             </Btn>
           </>
         )}

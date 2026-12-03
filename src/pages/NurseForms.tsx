@@ -1036,7 +1036,7 @@ export function VisitPage() {
         }
       />
 
-      <TierDocsForScreen screen="nurse-visit" />
+      <TierDocsForScreen screen="nurse-visit" defaultOpen={false} />
       <Card>
         <CardHead title="진료기록" sub="▣ [평가지표-34] 간호 및 의료서비스" icon={<Icon.check />} right={<Badge tone="gray">{rows.length}건</Badge>} />
         <div className="overflow-x-auto">

@@ -2,8 +2,9 @@ import type { AppState, ApprovalDoc, ClosingEntry, EditLogEntry, MissingRequest,
 import type { ScreenKey } from './types'
 import { addDays, isoOf, nowStamp, todayISO } from './date'
 import { recordedCount, positionSince, POS_HOURS, dueHours } from './positionCheck'
-import { docKeyOfScreen, permForRoles } from './permissions'
+import { docKeyOfScreen, permForRoles, rolesText } from './permissions'
 import { hasValue } from './vitals'
+import { medDoseOf } from './medPlan'
 
 /* ────────────────────────────────────────────────────────────
  * 2-8 하루 마감 — 그날의 필수 기록을 한눈에 보고 닫는다.
@@ -96,28 +97,43 @@ export function requiredItems(state: AppState, rid: string, date: string, nowHM?
     })
   }
 
-  /* ⑤ 투약 — 그날 처방이 있는 어르신만 */
-  const orders = (state.meds ?? []).filter((m) => m.rid === rid && (!m.from || m.from <= date) && (!m.to || m.to >= date))
-  const total = orders.reduce((a, o) => a + o.times.length, 0)
-  if (total) {
-    const checked = orders.reduce((a, o) => a + (state.medChecks[`${o.id}|${date}`] ?? []).length, 0)
+  /* ⑤ 투약 — 그날 처방이 있는 어르신만.
+   *    3-2 투약기록(처방과 줄·시간대)에 적힌 그날 처방을 먼저 보고,
+   *    3-2에 적은 처방이 없는 예전 저장본만 meds·medChecks 로 센다. */
+  const dose = medDoseOf(state, rid, date)
+  if (dose && dose.total) {
     out.push({
       key: 'med',
       label: '투약 체크(3-2)',
       screen: 'nurse-med',
-      done: checked >= total,
-      detail: `${checked}/${total}회 체크`,
+      done: dose.checked >= dose.total,
+      detail: `${dose.checked}/${dose.total}시간대 제공 확인`,
     })
+  } else if (!dose) {
+    const orders = (state.meds ?? []).filter((m) => m.rid === rid && (!m.from || m.from <= date) && (!m.to || m.to >= date))
+    const total = orders.reduce((a, o) => a + o.times.length, 0)
+    if (total) {
+      const checked = orders.reduce((a, o) => a + (state.medChecks[`${o.id}|${date}`] ?? []).length, 0)
+      out.push({
+        key: 'med',
+        label: '투약 체크(3-2)',
+        screen: 'nurse-med',
+        done: checked >= total,
+        detail: `${checked}/${total}회 체크`,
+      })
+    }
   }
 
   /* ⑥ 2-2 식이형태 및 섭취량 · 2-4 배설 · 2-3 구강 */
   const diet = state.careDiet?.[closingKey(rid, date)]
+  /* 2-1 주간 기록지의 식사 종류·섭취량 칸도 같은 사실을 적는 자리다 — 둘 중 하나라도 있으면 기록됨 */
+  const diet21 = [(care?.texts?.mealKind ?? '').trim(), (care?.texts?.intake ?? '').trim()].filter(Boolean).length > 0
   out.push({
     key: 'diet',
     label: '식이형태·섭취량(2-2)',
     screen: 'care-diet',
-    done: nonEmpty(diet),
-    detail: nonEmpty(diet) ? '식사 기록 있음' : '오늘 식사 기록이 비어 있습니다',
+    done: nonEmpty(diet) || diet21,
+    detail: nonEmpty(diet) ? '식이형태·섭취량 기록 있음' : diet21 ? '2-1 주간 기록지에 식사 기록 있음' : '오늘 식사 기록이 비어 있습니다',
     substitute: 'diet',
   })
   const ex = state.careExcretion?.[closingKey(rid, date)]
@@ -138,7 +154,25 @@ export function requiredItems(state: AppState, rid: string, date: string, nowHM?
     detail: nonEmpty(oral) ? '구강관리 기록 있음' : '오늘 구강관리 기록이 비어 있습니다',
     substitute: 'oral',
   })
+
+  /* ⑦ 목욕(2-5) — 그 어르신의 목욕 요일인 날만. 2-1 주간 표의 목욕 칸과 저장값이 같다 */
+  const dowKo = '일월화수목금토'[new Date(`${date}T00:00:00`).getDay()]
+  if ((res.bathDay ?? '').includes(dowKo) && res.admitDate <= date) {
+    const bathDone = (care?.marks?.bath ?? '').trim() || bathHasDetailOf(care)
+    out.push({
+      key: 'bath',
+      label: '목욕기록(2-5)',
+      screen: 'care-bath',
+      done: !!bathDone,
+      detail: bathDone ? '오늘 목욕 기록 있음' : `목욕 요일(${res.bathDay})인데 목욕 기록이 비어 있습니다`,
+    })
+  }
   return out
+}
+
+/** 2-5 목욕 상세(상태관찰·특이사항)가 한 칸이라도 적혔는가 */
+function bathHasDetailOf(day?: { texts?: Record<string, string> }) {
+  return Object.entries(day?.texts ?? {}).some(([k, v]) => k.startsWith('bath') && (v ?? '').trim() !== '')
 }
 
 function weekStartOf(date: string) {
@@ -258,6 +292,22 @@ export function lineOf(state: AppState) {
 }
 
 const rolesOf = (s?: Staff) => (s?.roles ?? []).slice()
+
+/**
+ * 기안을 올릴 때의 상태 — 검토 단계를 거칠 사람이 작성자 말고 있는지 본다.
+ *  · 검토 직책이 없거나, 그 직책이 작성자뿐이면 검토를 건너뛰고 바로 승인 대기로 올린다.
+ *    (시설장이 쓰는 문서가 자기 검토를 기다리며 멈춰 있는 일을 막는다)
+ */
+export function submitStateOf(state: AppState, author: string): { state: ApprovalDoc['state']; note: string } {
+  const line = lineOf(state)
+  if (!line.reviewRoles.length) return { state: '검토완료', note: '검토 직책 없음 — 바로 승인 요청' }
+  const reviewers = state.staff.filter(
+    (s) => !s.locked && s.id !== author && rolesOf(s).some((r) => line.reviewRoles.includes(r)),
+  )
+  if (!reviewers.length)
+    return { state: '검토완료', note: `작성자 외 ${rolesText(line.reviewRoles)} 없음 — 바로 승인 요청` }
+  return { state: '검토요청', note: `${rolesText(line.reviewRoles)} 검토 요청` }
+}
 
 /** 그 직원이 이 문서를 검토할 수 있는가 — 작성자는 자기 서류를 검토하지 못한다 */
 export function canReview(state: AppState, doc: ApprovalDoc, staffId: string): boolean {

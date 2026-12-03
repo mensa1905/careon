@@ -20,7 +20,7 @@ import { cn } from '../lib/cn'
 /* ────────────────────────────────────────────────────────────
  * 1-1 수급자 정보관리 — 입소 계약서 / 급여변경 사유서 / 제공문서 탭
  *  · 케어포 1-1 의 「입소 계약서 · 계약서 이력 · 입소시 제공문서」 구성을 따른다.
- *  · 모든 값은 조회 모드에서 읽기 전용, [수정]/[작성하기] → [저장]/[취소].
+ *  · 모든 값은 조회 모드에서 읽기 전용, [작성]/[수정] → [저장]/[취소].
  * ──────────────────────────────────────────────────────────── */
 
 const SERVICE_TYPES = ['시설급여(노인요양시설)', '시설급여(노인요양공동생활가정)', '단기보호']
@@ -958,7 +958,7 @@ export function ChangePanel({ resident }: { resident: Resident }) {
         }}
         onSave={() => undefined}
         onCancel={() => undefined}
-        editLabel="급여변경 사유서 작성"
+        editLabel="작성"
         editable={canEdit}
         lockReason={`본인 담당 문서만 작성할 수 있습니다 — 담당 ${resident.staffId}.`}
         onPrint={list.length ? () => printOne(list[0]) : undefined}
@@ -1177,7 +1177,7 @@ function ChangeDoc({ resident, c }: { resident: Resident; c: ChangeRequest }) {
               {c.noticeDate} · {c.agreed ? '동의 완료' : '동의 회수 전'}
             </td>
             <th className="border border-neutral-500 bg-neutral-100 px-2 py-1.5 text-left">작성자</th>
-            <td className="border border-neutral-500 px-2 py-1.5">{c.author}</td>
+            <td className="border border-neutral-500 px-2 py-1.5">{state.staff.find((s) => s.id === c.author)?.name ?? c.author}</td>
           </tr>
         </tbody>
       </table>

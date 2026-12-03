@@ -178,9 +178,6 @@ export function ChecklistPage({ screen }: { screen: string }) {
             <Btn onClick={print}>
               <Icon.print className="h-4 w-4" /> 점검표 출력
             </Btn>
-            <Btn variant="primary" onClick={doc.begin} disabled={doc.editing || !canEdit}>
-              <Icon.check className="h-4 w-4" /> {doc.editing ? '수정 중' : '수정'}
-            </Btn>
           </>
         }
       />

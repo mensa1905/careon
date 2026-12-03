@@ -163,7 +163,7 @@ export function TherapyEvalPage() {
         onEdit={() => gate.begin()}
         onSave={saveEval}
         onCancel={cancelEval}
-        editLabel={savedEval ? '수정' : '작성하기'}
+        editLabel={savedEval ? '수정' : '작성'}
         editable={savedEval ? access(state, 'therEval', draft.author).canEdit : access(state, 'therEval').canWrite}
         lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${draft.author} (현재 ${access(state, 'therEval').me?.name}).`}
         meta={<span>{resident.name} · {resident.grade}</span>}

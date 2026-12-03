@@ -56,6 +56,7 @@ export function AdmissionPage() {
   const [detail, setDetail] = useState<AdmissionEvent | null>(null)
 
   const nameOf = (id?: string) => state.residents.find((r) => r.id === id)?.name ?? id ?? '—'
+  const nameOfStaff = (id?: string) => state.staff.find((s) => s.id === id)?.name ?? id ?? '—'
   const residentOf = (id?: string) => state.residents.find((r) => r.id === id)
   const admitted = state.residents.filter((r) => r.status !== '퇴소')
 
@@ -171,7 +172,7 @@ export function AdmissionPage() {
               ['보호자 통보일', e.noticeDate || '-'],
               ['제공문서·물품 인계', e.handover || '-'],
               ['특이사항', e.note || '-'],
-              ['처리자', e.author],
+              ['처리자', nameOfStaff(e.author)],
             ]}
           />
           <div className="mt-3 text-[9.5px] leading-relaxed">
@@ -248,12 +249,12 @@ export function AdmissionPage() {
               className="w-[150px] rounded-lg border border-ink-200 bg-white py-1.5 pl-8 pr-2 text-[12px] focus:border-brand-400 focus:outline-none"
             />
           </div>
-          <span className="ml-auto text-[11.5px] text-ink-400">{list.length}건 · 처리자 {author}</span>
+          <span className="ml-auto text-[11.5px] text-ink-400">{list.length}건 · 처리자 {nameOfStaff(author)}</span>
         </div>
       </Card>
 
       <Card>
-        <CardHead title="입·퇴소 및 계약 처리 대장" sub="행을 누르면 조회·수정" icon={<Icon.doc />} right={<Badge tone="gray">{list.length}건</Badge>} />
+        <CardHead title="입·퇴소 및 계약 처리 대장" sub="행을 누르면 수정" icon={<Icon.doc />} right={<Badge tone="gray">{list.length}건</Badge>} />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse text-[12.5px]">
             <thead>
@@ -289,7 +290,7 @@ export function AdmissionPage() {
                     <span className={cn('text-[11.5px] font-semibold', e.settleState === '미납' ? 'text-danger-600' : 'text-ink-600')}>{e.settleState}</span>
                     {Number(e.settle) ? <span className="num block text-[10.5px] text-ink-400">{Number(e.settle).toLocaleString('ko-KR')}원</span> : null}
                   </td>
-                  <td className="px-2 py-1.5 text-[11.5px] text-ink-600">{e.author}</td>
+                  <td className="px-2 py-1.5 text-[11.5px] text-ink-600">{nameOfStaff(e.author)}</td>
                   <td className="px-2 py-1.5 text-center">
                     <button onClick={() => openDetail(e)} className="rounded-md border border-ink-200 px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 hover:bg-ink-50">
                       조회

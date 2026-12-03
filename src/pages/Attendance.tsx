@@ -178,7 +178,7 @@ export function AttendancePage() {
           <br />· 이 표는 시제품 화면에서 출력한 예시이며 실제 근로계약·급여 정산은 근로기준법과 취업규칙에 따릅니다.
         </div>
         <div className="mt-5 flex items-end justify-end gap-8 text-[9.5px]">
-          <span>작성자 {state.session?.userId ?? '직2'}</span>
+          <span>작성자 {state.staff.find((s) => s.id === state.session?.userId)?.name ?? '—'}</span>
           <span>확인자 {state.orgInfo.director}</span>
         </div>
       </PrintPage>,
@@ -449,7 +449,7 @@ export function AttendancePage() {
 
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
-          출퇴근 기록은 이 브라우저에 저장되는 시제품 기준이며, 직원은 모두 가상(직1~직7)입니다. 초과·야간 시간은 근로기준법과 취업규칙에 따라 가산
+          출퇴근 기록은 이 브라우저에 저장되는 시제품 기준이며, 직원은 모두 가상 인물입니다. 초과·야간 시간은 근로기준법과 취업규칙에 따라 가산
           여부를 정해야 하므로 참고 집계로만 사용하세요.
         </Banner>
       </div>

@@ -306,7 +306,7 @@ export function RestraintRecord({ rid }: { rid: string }) {
                     <td className="border border-ink-200 px-1.5 py-1" title={restraintText(v.method, 'method')}>
                       {v.method || '—'}
                     </td>
-                    <td className="whitespace-nowrap border border-ink-200 px-1.5 py-1">{v.by || '—'}</td>
+                    <td className="whitespace-nowrap border border-ink-200 px-1.5 py-1">{state.staff.find((s) => s.id === v.by)?.name ?? (v.by || '—')}</td>
                     <td className="border border-ink-200 px-1.5 py-1">{v.notifyTo || '—'}</td>
                     <td className="num whitespace-nowrap border border-ink-200 px-1.5 py-1">{v.notifyAt || '—'}</td>
                     <td className="whitespace-nowrap border border-ink-200 px-1.5 py-1">{v.notifyWay || '—'}</td>

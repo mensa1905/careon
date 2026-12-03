@@ -18,7 +18,7 @@ const KINDS: SealKind[] = ['org', 'rep', 'director']
 
 /* ────────────────────────────────────────────────────────────
  * 7-1 기관정보 관리 — 기관 기본정보 + 직인·도장 등록
- *  · 등록한 직인·도장은 1-1 입소 계약서, 5-5·5-1 3단 공문,
+ *  · 등록한 직인·도장은 1-1 입소 계약서, 5-5·5-1 내부결재 3단,
  *    각종 기관 서식 PDF 인쇄의 날인 자리에 자동으로 찍힌다.
  * ──────────────────────────────────────────────────────────── */
 
@@ -187,7 +187,7 @@ export function OrgPage() {
           />
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
             <Card>
-              <CardHead title="기관 기본정보" sub="공단 신고·계약서·공문에 쓰는 값" icon={<Icon.home />} />
+              <CardHead title="기관 기본정보" sub="공단 신고·계약서·내부 기안에 쓰는 값" icon={<Icon.home />} />
               <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="기관명" required>
                   {org.editing ? <Inp value={org.draft.name} onChange={(v) => org.patch({ name: v })} /> : <Ro value={org.doc.name} />}
@@ -234,8 +234,8 @@ export function OrgPage() {
                 <div className="space-y-2 p-4 text-[12px] leading-relaxed text-ink-600">
                   {[
                     ['1-1 입소 계약서', '장기요양급여 이용계약서 계약 당사자 날인', () => go('basic')],
-                    ['5-5 회의록', '운영위원회 회의록·결과 공문', () => go('m-8-5')],
-                    ['5-2 프로그램', '계획서·결과보고서·결과공문 3단', () => go('progRec')],
+                    ['5-5 회의록', '운영위원회 회의록·결과 보고 기안', () => go('m-8-5')],
+                    ['5-2 프로그램', '계획 기안문·실행 결과·결과 보고 3단', () => go('progRec')],
                     ['7-1 계산기', '본인부담금 산출 내역서', () => go('m-7-10')],
                   ].map(([name, desc, fn]) => (
                     <button
@@ -455,7 +455,7 @@ export function OrgPage() {
           </Card>
 
           <Card className="mt-3">
-            <CardHead title="서식 적용 미리보기" sub="계약서·공문 날인 자리" icon={<Icon.doc />} />
+            <CardHead title="서식 적용 미리보기" sub="계약서·기안문 날인 자리" icon={<Icon.doc />} />
             <div className="grid gap-3 p-4 sm:grid-cols-2">
               <div className="rounded-xl border border-ink-200 bg-white p-4">
                 <div className="text-center text-[12.5px] font-bold text-ink-800">장기요양급여 이용계약서</div>

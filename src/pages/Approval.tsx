@@ -15,12 +15,15 @@ import {
   reviewQueue,
   staffName,
   approvalStateTone,
+  submitStateOf,
 } from '../lib/office'
 import { ROLES, rolesText, rolesTextOf } from '../lib/permissions'
 import type { ApprovalDoc, ApprovalState } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
- * 7-9 전자결재 — 작성 → 검토 → 승인 / 반려
+ * 7-9 전자결재 — 기안(작성) → 검토 → 승인 / 반려
+ *  · 각 화면의 내부결재 3단(계획 기안문·실행 결과·결과 보고)에서 [결재 요청]한 문서가
+ *    이 결재함에 그대로 올라온다. [원문 열기]로 그 화면의 기안으로 돌아간다.
  *  · 작성자가 [검토 요청]을 누르면 결재선의 검토 직책 사람에게 간다.
  *  · 검토가 끝나야 승인할 수 있고, 반려하면 사유와 함께 작성자에게 돌아간다.
  *  · 자기 서류는 자기가 검토·승인하지 못한다(관리자가 한 명뿐이면 자기 승인으로 표시).
@@ -43,7 +46,7 @@ export function ApprovalPage() {
   const [tab, setTab] = useState<Tab>('inbox')
   const [openId, setOpenId] = useState<string | null>(null)
   const [newOpen, setNewOpen] = useState(false)
-  const [form, setForm] = useState({ title: '', kind: '급여제공계획서', rid: '', summary: '' })
+  const [form, setForm] = useState({ title: '', kind: '계획 기안문', rid: '', summary: '' })
 
   const docs = state.approvals ?? []
   const review = reviewQueue(state, me)
@@ -78,9 +81,13 @@ export function ApprovalPage() {
   }
 
   const submit = (doc: ApprovalDoc) => {
-    const hasReview = line.reviewRoles.length > 0
-    push(doc, { state: '검토요청' }, '검토 요청', hasReview ? `${rolesText(line.reviewRoles)} 검토 요청` : '검토 직책 없음 — 바로 승인 요청')
-    setFlash(hasReview ? '검토 요청을 보냈습니다. 검토가 끝나면 승인자에게 넘어갑니다.' : '검토 단계가 없어 승인 요청으로 바로 넘겼습니다.')
+    const next = submitStateOf(state, me)
+    push(doc, { state: next.state }, '검토 요청', next.note)
+    setFlash(
+      next.state === '검토요청'
+        ? '검토 요청을 보냈습니다. 검토가 끝나면 승인자에게 넘어갑니다.'
+        : '검토할 사람이 작성자뿐이라 검토를 건너뛰고 승인 대기로 올렸습니다.',
+    )
   }
 
   const doReview = (doc: ApprovalDoc) => {
@@ -152,6 +159,11 @@ export function ApprovalPage() {
           고쳐서 다시 올리기
         </Btn>
       ) : null}
+      {doc.screen ? (
+        <Btn size="xs" variant="soft" onClick={() => go(doc.screen as never)} title="이 기안이 올라온 화면의 계획·결과 문서로 돌아갑니다">
+          원문
+        </Btn>
+      ) : null}
       <Btn size="xs" onClick={() => setOpenId(doc.id)}>
         보기
       </Btn>
@@ -206,14 +218,14 @@ export function ApprovalPage() {
       <PageHead
         no="7-9"
         title="전자결재"
-        desc="서류를 작성해 검토를 요청하면, 결재선의 검토자가 확인한 뒤 대표가 승인하거나 반려합니다. 반려 사유는 작성자에게 그대로 전달됩니다."
+        desc="기안문을 작성해 결재를 올리면, 결재선의 검토자가 확인한 뒤 대표가 승인하거나 반려합니다. 반려 사유는 작성자에게 그대로 전달되고, 각 화면의 계획·결과 기안도 이곳으로 모입니다."
         actions={
           <>
             <Btn size="sm" onClick={() => setTab('line')}>
               <Icon.grid className="h-3.5 w-3.5" /> 결재선
             </Btn>
             <Btn size="sm" variant="primary" onClick={() => setNewOpen(true)}>
-              <Icon.plus className="h-3.5 w-3.5" /> 새 결재 문서
+              <Icon.plus className="h-3.5 w-3.5" /> 새 기안 작성
             </Btn>
           </>
         }
@@ -261,7 +273,7 @@ export function ApprovalPage() {
             <b className="text-[13.5px] font-bold text-ink-900">내가 쓴 서류</b>
             <span className="ml-2 text-[11.5px] text-ink-500">임시저장·검토 대기·승인·반려를 한 목록에서 봅니다.</span>
           </div>
-          {list(mine, '내가 쓴 서류가 없습니다. [새 결재 문서]로 작성해 보세요.')}
+          {list(mine, '내가 쓴 서류가 없습니다. [새 기안 작성]으로 올려 보세요.')}
         </Card>
       ) : null}
 
@@ -343,6 +355,16 @@ export function ApprovalPage() {
         footer={
           open ? (
             <>
+              {open.screen ? (
+                <Btn
+                  onClick={() => {
+                    go(open.screen as never)
+                    setOpenId(null)
+                  }}
+                >
+                  원문 화면 열기
+                </Btn>
+              ) : null}
               {open.rid ? (
                 <Btn
                   onClick={() => {
@@ -433,8 +455,8 @@ export function ApprovalPage() {
       <Modal
         open={newOpen}
         onClose={() => setNewOpen(false)}
-        title="새 결재 문서"
-        sub="작성한 뒤 [검토 요청]을 누르면 결재선의 검토자에게 넘어갑니다. 임시저장 상태로 남겨 두어도 됩니다."
+        title="새 기안 작성"
+        sub="기안을 저장한 뒤 [검토 요청]을 누르면 결재선의 검토자에게 넘어갑니다. 저장만 해 두면 임시저장으로 남습니다."
         footer={
           <>
             <Btn onClick={() => setNewOpen(false)}>취소</Btn>
@@ -461,12 +483,12 @@ export function ApprovalPage() {
                   d.approvals = [doc, ...(d.approvals ?? [])]
                 })
                 setNewOpen(false)
-                setForm({ title: '', kind: '급여제공계획서', rid: '', summary: '' })
+                setForm({ title: '', kind: '계획 기안문', rid: '', summary: '' })
                 setTab('mine')
-                setFlash('결재 문서를 작성했습니다. [검토 요청]을 누르면 결재선으로 넘어갑니다.')
+                setFlash('기안을 저장했습니다. [검토 요청]을 누르면 결재선으로 넘어갑니다.')
               }}
             >
-              <Icon.save className="h-4 w-4" /> 작성 저장
+              <Icon.save className="h-4 w-4" /> 저장
             </Btn>
           </>
         }
@@ -479,7 +501,7 @@ export function ApprovalPage() {
             <Sel
               value={form.kind}
               onChange={(v) => setForm({ ...form, kind: v })}
-              options={['급여제공계획서', '상담일지', '욕구사정', '결과평가', '운영규정', '회의록', '기타'].map((x) => ({ value: x, label: x }))}
+              options={['계획 기안문', '실행 결과보고서', '결과 보고 기안문', '급여제공계획서', '상담일지', '욕구사정', '결과평가', '운영규정', '회의록', '기타'].map((x) => ({ value: x, label: x }))}
             />
           </Field>
           <Field label="어르신(선택)">

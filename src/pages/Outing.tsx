@@ -302,7 +302,7 @@ export function OutingPage() {
       </Card>
 
       <Card>
-        <CardHead title={`${month.replace('-', '.')} 외출·외박 기록`} sub="행을 누르면 조회·수정" icon={<Icon.doc />} right={<Badge tone="gray">{list.length}건</Badge>} />
+        <CardHead title={`${month.replace('-', '.')} 외출·외박 기록`} sub="행을 누르면 수정" icon={<Icon.doc />} right={<Badge tone="gray">{list.length}건</Badge>} />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[780px] border-collapse text-[12.5px]">
             <thead>

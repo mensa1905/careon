@@ -2,8 +2,8 @@ import type { AppState } from '../lib/types'
 import { todayISO } from '../lib/date'
 
 /* ────────────────────────────────────────────────────────────
- * 3단 공문 문서 정의 — MYBOX `2026_평가_아름다운`·`00_ 프로그램일지`에서
- * [계획 공문 → 결과보고서(실시내역) → 결과공문] 3단으로 관리하는 문서를
+ * 내부결재 3단 문서 정의 — MYBOX `2026_평가_아름다운`·`00_ 프로그램일지`에서
+ * [계획 기안문 → 실행 결과보고서(실시내역) → 결과 보고 기안문] 3단으로 관리하는 문서를
  * 화면별로 모아 둔다. 화면에는 `TierDocsForScreen screen="키"` 한 줄로 붙는다.
  *  · 문서번호는 메뉴 번호를 그대로 쓰고, 한 메뉴에 여러 문서가 있으면 offset으로
  *    번호를 이어 붙인다(예: 10-1-2026-01 계획 / 10-1-2026-04 업무분장 계획).
@@ -384,7 +384,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.year}년 질향상노력 계획`,
+            planTitle: `${c.year}년 질향상노력 계획`,
             planBody:
               `1. 관련 근거\n` +
               `  ○ 2025년 노인요양공동생활가정 평가매뉴얼 지표 8(질향상노력)\n\n` +
@@ -396,14 +396,14 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  다. 개선 결과를 직원 회의에서 공유하고 다음 해 계획에 반영\n\n` +
               `4. 일정 — 상반기 자체 평가, 하반기 개선 확인\n\n` +
               `붙임 1. 자체 평가표 1부.  끝.`,
-            reportTitle: `[공문] ${c.year}년 질향상노력 결과보고서`,
+            reportTitle: `${c.year}년 질향상노력 결과보고서`,
             reportBody:
               `1. 자체 평가 — 지표별 기록 점검 결과 정리\n` +
               `2. 개선 활동 — 선정한 2건의 개선 내용과 담당·기한\n` +
               `3. 확인 결과 — 개선 과제별 이행 여부 확인\n` +
               `4. 향후 계획 — 미흡 사항은 다음 해 QI 과제로 이어서 추진\n\n` +
               `붙임 1. QI 활동 기록 1부.  끝.`,
-            resultTitle: `[공문] ${c.year}년 질향상노력 결과`,
+            resultTitle: `${c.year}년 질향상노력 결과`,
             resultBody:
               `1. ${c.year}년 질향상노력 추진 결과를 붙임과 같이 보고합니다.\n` +
               `2. 자체 평가와 개선 과제 2건을 완료하였으며, 직원 회의에서 결과를 공유하였습니다.\n` +
@@ -429,7 +429,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.year}년 인권지킴이 계획`,
+            planTitle: `${c.year}년 인권지킴이 계획`,
             planBody:
               `1. 관련 근거\n` +
               `  ○ 노인복지법 제6조(노인 학대 예방), 2025년 노인요양공동생활가정 평가매뉴얼 지표 8\n\n` +
@@ -443,14 +443,14 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  다. 신고 접수 시 24시간 이내 사실 확인, 필요 시 외부 기관 연계\n\n` +
               `4. 일정 — 월 1회 점검, 연 1회 종사자 인권 교육\n\n` +
               `붙임 1. 인권 보호 점검표 1부 2. 임명장 1부.  끝.`,
-            reportTitle: `[공문] ${c.year}년 인권지킴이 점검 결과보고서`,
+            reportTitle: `${c.year}년 인권지킴이 점검 결과보고서`,
             reportBody:
               `1. 점검 개요 — 월 1회 자체 점검, 총 12회\n` +
               `2. 점검 결과 — 수급자 권리 침해 사례 없음, 개인정보 보관함 잠금 유지\n` +
               `3. 교육 — 전 직원 인권·학대예방 교육 연 1회 실시\n` +
               `4. 향후 계획 — 점검 항목을 보완하여 계속 실시\n\n` +
               `붙임 1. 월별 점검표 1부.  끝.`,
-            resultTitle: `[공문] ${c.year}년 인권지킴이 점검 결과`,
+            resultTitle: `${c.year}년 인권지킴이 점검 결과`,
             resultBody:
               `1. ${c.year}년 인권지킴이 점검 결과를 붙임과 같이 보고합니다.\n` +
               `2. 월 1회 점검을 모두 실시하였으며, 중대한 인권 침해는 없었습니다.\n` +
@@ -476,7 +476,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.year}년 ESG·친환경 실천 계획`,
+            planTitle: `${c.year}년 ESG·친환경 실천 계획`,
             planBody:
               `1. 관련 근거 — 2025년 노인요양공동생활가정 평가매뉴얼 지표 8(친환경 구매 등 ESG)\n\n` +
               `2. 목적\n` +
@@ -487,14 +487,14 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  다. 지역사회 봉사·후원 연계\n\n` +
               `4. 일정 — 연중 실천, 반기 1회 점검\n\n` +
               `붙임 1. 친환경 구매 내역 1부.  끝.`,
-            reportTitle: `[공문] ${c.year}년 ESG·친환경 실천 결과보고서`,
+            reportTitle: `${c.year}년 ESG·친환경 실천 결과보고서`,
             reportBody:
               `1. 실천 개요 — 친환경 제품 구매, 에너지 절감, 지역사회 연계\n` +
               `2. 실적 — 친환경 구매 영수증 보관, 음식물 쓰레기 감량\n` +
               `3. 확인 — 반기 1회 점검 결과 이상 없음\n` +
               `4. 향후 계획 — 실천 항목을 늘려 계속 추진\n\n` +
               `붙임 1. 친환경 구매 영수증 사본 1부.  끝.`,
-            resultTitle: `[공문] ${c.year}년 ESG·친환경 실천 결과`,
+            resultTitle: `${c.year}년 ESG·친환경 실천 결과`,
             resultBody:
               `1. ${c.year}년 ESG·친환경 실천 결과를 붙임과 같이 보고합니다.\n` +
               `2. 친환경 제품 구매와 에너지 절감 활동을 실시하고 증빙을 보관하였습니다.\n` +
@@ -619,7 +619,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     {
       key: 'prog-month',
       no: '5-2',
-      label: '프로그램 월간 공문',
+      label: '프로그램 월간 기안',
       offset: 0,
       monthly: true,
       build: (s, c) => {
@@ -640,7 +640,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.monthLabel} 프로그램 운영 계획`,
+            planTitle: `${c.monthLabel} 프로그램 운영 계획`,
             planBody:
               `1. 관련 근거 — 2025년 노인요양공동생활가정 평가매뉴얼 지표 29·30·31\n\n` +
               `2. 운영 방침\n` +
@@ -652,7 +652,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  ○ 외부 강사·자원봉사자는 사전 서약과 신분 확인 후 참여합니다.\n\n` +
               `4. 기록 — 회차별 일지는 5-2에 작성하고 참여 수급자를 남깁니다.\n\n` +
               `붙임 1. ${c.monthLabel} 프로그램 운영 일정 1부.  끝.`,
-            reportTitle: `[공문] ${c.monthLabel} 프로그램 실시 결과보고서`,
+            reportTitle: `${c.monthLabel} 프로그램 실시 결과보고서`,
             reportBody:
               `1. 실시 개요\n` +
               `  ○ 기간 : ${c.monthLabel}\n` +
@@ -662,7 +662,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  ○ 참여 수급자 평균 ${rows.length ? Math.round(logs.reduce((a, [, v]) => a + (v.participants ?? []).length, 0) / rows.length) : 0}명\n` +
               `  ○ 참여 후 정서 안정과 활동 의욕이 높아졌습니다.\n\n` +
               `4. 향후 계획 — 다음 달 일정에 수급자 의견을 반영하겠습니다.`,
-            resultTitle: `[공문] ${c.monthLabel} 프로그램 운영 결과`,
+            resultTitle: `${c.monthLabel} 프로그램 운영 결과`,
             resultBody:
               `1. ${c.monthLabel} 프로그램 운영 결과를 붙임과 같이 보고합니다.\n` +
               `2. 신체·인지·여가 프로그램을 주별 일정에 따라 실시하였습니다.\n` +
@@ -780,7 +780,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
             `  가. 전 수급자 대상 선호도 조사(연 1회 이상, 월 1회 확인)\n` +
             `  나. 조사 결과를 식단표(4-1)와 간식 구성에 반영\n` +
             `  다. 연하곤란·당뇨·저염 등 치료식은 영양 기준을 우선 적용\n` +
-            `  라. 반영 결과는 4-3 화면과 월간 결과 공문으로 남깁니다.\n\n` +
+            `  라. 반영 결과는 4-3 화면과 월간 결과 보고로 남깁니다.\n\n` +
             `4. 일정 — 1월 조사, 매월 반영·확인\n\n` +
             `붙임 1. 선호도 조사지 1부.  끝.`,
           reportTitle: `${c.year}년 식사(간식) 선호·비선호 반영 결과보고서`,
@@ -813,7 +813,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.monthLabel} 식사(간식) 선호·비선호 반영 계획`,
+            planTitle: `${c.monthLabel} 식사(간식) 선호·비선호 반영 계획`,
             planBody:
               `1. ${c.monthLabel} 식단에 전월 조사 결과를 반영합니다.\n\n` +
               `2. 반영 내용\n` +
@@ -822,13 +822,13 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  ○ 치료식 대상자는 영양 기준을 우선 적용\n\n` +
               `3. 확인 — 매 식사 후 섭취량과 잔반을 확인하고 특이사항을 기록합니다.\n\n` +
               `붙임 1. ${c.monthLabel} 식단표 1부.  끝.`,
-            reportTitle: `[공문] ${c.monthLabel} 식사(간식) 선호·비선호 반영 결과보고서`,
+            reportTitle: `${c.monthLabel} 식사(간식) 선호·비선호 반영 결과보고서`,
             reportBody:
               `1. 반영 내역 — ${recs.length}건 조사·반영 기록\n` +
               `2. 섭취 확인 — 잔반량 감소, 비선호 식품 조리법 변경 후 섭취 증가\n` +
               `3. 특이사항 — 연하곤란 대상자는 다진 음식으로 제공\n` +
               `4. 향후 계획 — 다음 달 조사 결과를 이어서 반영`,
-            resultTitle: `[공문] ${c.monthLabel} 식사(간식) 선호·비선호 반영 결과`,
+            resultTitle: `${c.monthLabel} 식사(간식) 선호·비선호 반영 결과`,
             resultBody:
               `1. ${c.monthLabel} 식사(간식) 선호·비선호 반영 결과를 붙임과 같이 보고합니다.\n` +
               `2. 조사 결과를 식단에 반영하고 섭취량을 확인하였습니다.\n` +
@@ -857,7 +857,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.monthLabel} 식단 반영 및 조리실 위생 점검 계획`,
+            planTitle: `${c.monthLabel} 식단 반영 및 조리실 위생 점검 계획`,
             planBody:
               `1. 목적\n` +
               `  조사된 선호·비선호를 식단에 반영하고, 조리실 위생·온도 관리를 매일 확인합니다.\n\n` +
@@ -868,13 +868,13 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  라. 선호도 조사 결과가 주간 식단에 반영되었는지 확인\n\n` +
               `3. 기록 — 4-4 조리실 관리일지에 매일 남기고 월말에 집계합니다.\n\n` +
               `붙임 1. ${c.monthLabel} 식단표 1부.  끝.`,
-            reportTitle: `[공문] ${c.monthLabel} 조리실 위생 점검 결과보고서`,
+            reportTitle: `${c.monthLabel} 조리실 위생 점검 결과보고서`,
             reportBody:
               `1. 점검 실적 — ${recs.length}일 점검(적합 ${ok}일)\n` +
               `2. 온도 관리 — 조리실·냉장·냉동 온도 기준 유지\n` +
               `3. 검수·위생 — 식재료 검수 적합, 조리인 위생 양호\n` +
               `4. 보완 사항 — 지적 사항은 즉시 조치하고 재확인`,
-            resultTitle: `[공문] ${c.monthLabel} 조리실 위생 점검 결과`,
+            resultTitle: `${c.monthLabel} 조리실 위생 점검 결과`,
             resultBody:
               `1. ${c.monthLabel} 조리실 위생 점검 결과를 붙임과 같이 보고합니다.\n` +
               `2. 매일 온도·검수·위생을 확인하여 이상 없이 운영하였습니다.\n` +
@@ -901,7 +901,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.year}년 장기요양서비스 연계 기록지 제공 계획`,
+            planTitle: `${c.year}년 장기요양서비스 연계 기록지 제공 계획`,
             planBody:
               `1. 관련 근거\n` +
               `  ○ 노인장기요양보험법 시행규칙 제24조, 2025년 평가매뉴얼 지표 34(간호 및 의료서비스)\n\n` +
@@ -915,13 +915,13 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  라. 제공한 기록지는 사본을 보관하고 이력을 남깁니다.\n\n` +
               `4. 일정 — 연중(방문진찰 월 2회 이상)\n\n` +
               `붙임 1. 연계 기록지 서식 1부.  끝.`,
-            reportTitle: `[공문] ${c.year}년 장기요양서비스 연계 기록지 제공 결과보고서`,
+            reportTitle: `${c.year}년 장기요양서비스 연계 기록지 제공 결과보고서`,
             reportBody:
               `1. 실시 개요 — 진료·연계 기록 ${recs.length}건\n` +
               `2. 방문진찰 — 계약의사 방문진찰 실시(월 2회 이상)\n` +
               `3. 연계 결과 — 진료 결과를 급여제공계획·간호일지에 반영\n` +
               `4. 향후 계획 — 전원 시 기록지 제공 절차를 계속 유지`,
-            resultTitle: `[공문] ${c.year}년 장기요양서비스 연계 기록지 제공 결과`,
+            resultTitle: `${c.year}년 장기요양서비스 연계 기록지 제공 결과`,
             resultBody:
               `1. ${c.year}년 장기요양서비스 연계 기록지 제공 결과를 붙임과 같이 보고합니다.\n` +
               `2. 촉탁의 방문진찰과 병원 연계 시 기록지를 작성·제공하였습니다.\n` +
@@ -949,7 +949,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.monthLabel} 의약품 점검 계획`,
+            planTitle: `${c.monthLabel} 의약품 점검 계획`,
             planBody:
               `1. 관련 근거 — 2025년 노인요양공동생활가정 평가매뉴얼 지표 28(투약 및 약품관리)\n\n` +
               `2. 점검 내용\n` +
@@ -960,7 +960,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `3. 점검 방법 — 월 1회 시설장·간호 인력이 함께 확인하고 서명합니다.\n\n` +
               `4. 기록 — 점검 결과를 12-15에 남기고 미비 사항은 즉시 시정합니다.\n\n` +
               `붙임 1. 의약품 점검표 1부.  끝.`,
-            reportTitle: `[공문] ${c.monthLabel} 의약품 점검 결과보고서`,
+            reportTitle: `${c.monthLabel} 의약품 점검 결과보고서`,
             reportBody:
               `1. 점검 개요 — ${c.monthLabel}, 처방 ${meds.length}건\n` +
               `2. 점검 결과\n` +
@@ -969,7 +969,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  ○ 처방전과 투약기록 일치\n` +
               `3. 조치 사항 — 유효기간 경과 약품은 분리 폐기\n` +
               `4. 향후 계획 — 매월 1회 점검을 계속 실시`,
-            resultTitle: `[공문] ${c.monthLabel} 의약품 점검 결과`,
+            resultTitle: `${c.monthLabel} 의약품 점검 결과`,
             resultBody:
               `1. ${c.monthLabel} 의약품 점검 결과를 붙임과 같이 보고합니다.\n` +
               `2. 보관·투약 관리 상태가 적정함을 확인하였습니다.\n` +
@@ -996,7 +996,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
         return {
           seed: {
             recipient: `${s.orgInfo.name} 전 직원`,
-            planTitle: `[공문] ${c.year}년 구강관리 계획`,
+            planTitle: `${c.year}년 구강관리 계획`,
             planBody:
               `1. 관련 근거 — 2025년 노인요양공동생활가정 평가매뉴얼 지표 25(구강관리)\n\n` +
               `2. 목적\n` +
@@ -1009,13 +1009,13 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  라. 점검 결과를 3-1 [체중·구강·응급] 탭에 기록\n\n` +
               `4. 일정 — 매일(식사 후), 월 1회 점검\n\n` +
               `붙임 1. 구강 점검표 1부.  끝.`,
-            reportTitle: `[공문] ${c.year}년 구강관리 결과보고서`,
+            reportTitle: `${c.year}년 구강관리 결과보고서`,
             reportBody:
               `1. 실시 개요 — 매 식사 후 구강 위생 제공, 월 1회 점검 ${recs.length}건\n` +
               `2. 점검 결과 — 구강건조증·틀니 관리 상태 확인, 필요 시 조치\n` +
               `3. 연계 — 치과 진료가 필요한 대상자는 보호자와 상의하여 연계\n` +
               `4. 향후 계획 — 틀니 세척 교육을 분기 1회 실시`,
-            resultTitle: `[공문] ${c.year}년 구강관리 결과`,
+            resultTitle: `${c.year}년 구강관리 결과`,
             resultBody:
               `1. ${c.year}년 구강관리 결과를 붙임과 같이 보고합니다.\n` +
               `2. 매 식사 후 구강 위생을 제공하고 월 1회 점검을 실시하였습니다.\n` +
@@ -1029,7 +1029,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 }
 
-/** 이 화면에 붙일 3단 공문 문서 목록 */
+/** 이 화면에 붙일 내부결재 3단 문서 목록 */
 export function tierDocsOf(screen: string): TierDocSpec[] {
   return TIER_DOCS[screen] ?? []
 }

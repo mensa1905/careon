@@ -168,7 +168,7 @@ export function AnnualPlanPage() {
               </>
             ) : (
               <Btn variant="primary" onClick={begin} disabled={!canEdit} title={!canEdit ? '작성 권한이 없습니다.' : undefined}>
-                <Icon.check className="h-4 w-4" /> {plan.goal ? '수정' : '작성하기'}
+                <Icon.check className="h-4 w-4" /> {plan.goal ? '수정' : '작성'}
               </Btn>
             )}
           </>
@@ -216,7 +216,7 @@ export function AnnualPlanPage() {
           {editing ? (
             <Area value={draft.goal} onChange={(v) => setDraft({ ...draft, goal: v })} rows={3} placeholder="예) 기록의 적시성과 개별 급여의 질을 높이고, 안전·인권 중심 운영을 유지한다." />
           ) : (
-            <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink-700">{plan.goal || '연간 운영 목표가 아직 없습니다. [작성하기]를 눌러 적어 주세요.'}</p>
+            <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink-700">{plan.goal || '연간 운영 목표가 아직 없습니다. [작성]을 눌러 적어 주세요.'}</p>
           )}
         </div>
       </Card>

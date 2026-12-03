@@ -1133,7 +1133,7 @@ function seedContracts(residents: Resident[]): Record<string, CareContract> {
       grade: r.grade,
       dailyFee: String(fee.daily),
       daysPerMonth: String(fee.days),
-      copayRate: i % 7 === 3 ? '12' : '20',
+      copayRate: String(r.copayRate ?? 20),
       extraFee: String(extra),
       payDay: '매월 5일',
       payMethod: i % 2 === 0 ? '자동이체' : '카드',

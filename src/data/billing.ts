@@ -1,6 +1,21 @@
-import type { BillRow, CareContract, CmsAccount, Resident } from '../lib/types'
+import type { AppState, BillRow, CareContract, CmsAccount, Resident } from '../lib/types'
 import { addDays, todayISO } from '../lib/date'
 import { feeBreakdown, feeOfGrade, won } from './fees'
+
+/**
+ * 본인부담률·등급은 「1-1 수급자 기본정보」가 기준이다.
+ * 계약서(1-1-1)에도 같은 값이 적혀 있지만, 어르신 정보를 고쳤을 때
+ * 본인부담금(6번)·계약서·편철이 서로 다른 숫자를 보이지 않도록 한 곳에서 읽는다.
+ */
+export function copayRateOf(state: AppState, rid: string): number {
+  const r = state.residents.find((x) => x.id === rid)
+  if (r?.copayRate !== undefined && Number.isFinite(Number(r.copayRate))) return Number(r.copayRate)
+  return Number(state.contracts?.[rid]?.copayRate) || 20
+}
+
+export function gradeOf(state: AppState, rid: string): string {
+  return state.residents.find((x) => x.id === rid)?.grade ?? state.contracts?.[rid]?.grade ?? '3등급'
+}
 
 /* ────────────────────────────────────────────────────────────
  * 7 본인부담금 — 월별 청구·수납 원장
@@ -39,7 +54,8 @@ export interface DueOf {
 
 /** 계약(입소 계약서)으로 그 달 청구액을 계산한다. 계약이 없으면 등급 수가로 대신한다. */
 export function dueOf(contract: CareContract | undefined, grade?: string, residentRate?: number): DueOf {
-  const fee = feeOfGrade(contract?.grade ?? grade ?? '3등급')
+  /* 등급은 어르신 정보(1-1)가 기준 — 계약서 등급은 예전 저장본을 읽기 위한 대체값 */
+  const fee = feeOfGrade(grade ?? contract?.grade ?? '3등급')
   const daily = Number(contract?.dailyFee) || fee.daily
   const days = Number(contract?.daysPerMonth) || fee.days
   const rate = residentRate !== undefined && Number.isFinite(residentRate) ? residentRate : Number(contract?.copayRate) || 20

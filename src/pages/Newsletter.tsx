@@ -17,7 +17,7 @@ import { cn } from '../lib/cn'
 
 /* ────────────────────────────────────────────────────────────
  * 1-6 가정통신문 — 작성 · 템플릿 · 발송 이력 · 보호자 전달/수신 확인
- *  · 기본은 조회 모드, [작성하기]/[수정] → [저장]/[취소]로만 값이 바뀐다.
+ *  · 기본은 조회 모드, [작성]/[수정] → [저장]/[취소]로만 값이 바뀐다.
  *  · 전체/개별 발송을 나눠 이력을 남기고, 수신자별 전달·확인을 기록한다.
  *  · A4 미리보기(수신자별 1장) 후 인쇄·PDF 저장. 입·퇴소·계약 안내는 1-3.
  * ──────────────────────────────────────────────────────────── */
@@ -196,7 +196,7 @@ export function NewsletterPage() {
               <Icon.chevron className="h-4 w-4 rotate-180" /> 입·퇴소·계약 안내(1-3)
             </Btn>
             <Btn variant="primary" onClick={beginNew} disabled={!canWrite}>
-              <Icon.plus className="h-4 w-4" /> 새 통신문 작성
+              <Icon.plus className="h-4 w-4" /> 작성
             </Btn>
           </>
         }
@@ -259,7 +259,7 @@ export function NewsletterPage() {
                 </button>
               )
             })}
-            {!list.length ? <div className="px-2 py-8 text-center text-[12px] text-ink-400">통신문 이력이 없습니다. 「새 통신문 작성」으로 시작하세요.</div> : null}
+            {!list.length ? <div className="px-2 py-8 text-center text-[12px] text-ink-400">통신문 이력이 없습니다. 「작성」으로 시작하세요.</div> : null}
           </div>
         </Card>
 
@@ -272,7 +272,7 @@ export function NewsletterPage() {
             onSave={save}
             onCancel={cancel}
             onPrint={doc && targets.length ? () => printDoc(<>{targets.map((r) => <div key={r.id}>{letterDoc(r)}</div>)}</>) : undefined}
-            editLabel={doc ? '수정' : '작성하기'}
+            editLabel={doc ? '수정' : '작성'}
             editable={canWrite}
             lockReason="가정통신문 작성 권한이 없습니다."
             meta={
@@ -303,7 +303,7 @@ export function NewsletterPage() {
                 <Icon.doc className="h-8 w-8 text-ink-300" />
                 <div className="text-[13px] font-bold text-ink-600">작성 중인 통신문이 없습니다</div>
                 <p className="max-w-[420px] text-[12px] leading-relaxed text-ink-400">
-                  오른쪽 위 「새 통신문 작성」을 누르면 이번 달({thisMonth.replace('-', '.')}) 통신문이 열리고, 월별 템플릿으로 문안을 바로 채울 수 있습니다.
+                  오른쪽 위 「작성」을 누르면 이번 달({thisMonth.replace('-', '.')}) 통신문이 열리고, 월별 템플릿으로 문안을 바로 채울 수 있습니다.
                 </p>
               </div>
             </Card>

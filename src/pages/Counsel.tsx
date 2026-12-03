@@ -105,7 +105,7 @@ export function CounselPage() {
         actions={
           <>
             <Btn onClick={startNew}>
-              <Icon.plus className="h-4 w-4" /> 신규 작성
+              <Icon.plus className="h-4 w-4" /> 작성
             </Btn>
           </>
         }
@@ -119,7 +119,7 @@ export function CounselPage() {
         onEdit={() => gate.begin()}
         onSave={save}
         onCancel={cancel}
-        editLabel={isNew ? '작성하기' : '수정'}
+        editLabel={isNew ? '작성' : '수정'}
         editable={isNew ? access(state, 'counsel').canWrite : access(state, 'counsel', draft.staffId).canEdit}
         lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${draft.staffId} (현재 ${access(state, 'counsel').me?.name}).`}
         meta={<span>{resident.name} · {draft.date}</span>}

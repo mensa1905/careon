@@ -4,6 +4,7 @@ import { TierDocsForScreen } from '../components/TierDocs'
 import { PageHead } from '../components/PageHead'
 import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Sel } from '../components/ui'
 import { AIDialog } from '../components/AIDialog'
+import { staffName } from '../lib/office'
 import { polish } from '../lib/ai'
 import {  access, rolesTextOf } from '../lib/permissions'
 import { navOf } from '../data/catalog'
@@ -27,7 +28,7 @@ export function RecordsPage({ screen }: { screen: string }) {
   const [room, setRoom] = useState('전체')
   const [editing, setEditing] = useState(false)
   const [aiField, setAiField] = useState<string | null>(null)
-  const myId = state.session?.userId ?? '직7'
+  const myId = state.session?.userId ?? state.staff[0]?.id ?? ''
 
   const rooms = useMemo(() => Array.from(new Set(state.residents.map((r) => r.room.split(' ')[0]))), [state.residents])
   const grades = ['1등급', '2등급', '3등급', '4등급', '5등급', '인지지원등급']
@@ -139,9 +140,12 @@ export function RecordsPage({ screen }: { screen: string }) {
       <PageHead
         no={item.no}
         title={item.label}
-        desc={item.desc || `${group.full} 메뉴입니다. 케어포 화면 구성(필터·표·신규작성·출력) 그대로 동작합니다.`}
+        desc={item.desc || `${group.full} 메뉴입니다. 표에서 [수정]을 누르면 고치고, [작성]으로 새 기록을 남깁니다.`}
         actions={
           <>
+            <Btn onClick={print}>
+              <Icon.print className="h-4 w-4" /> 출력
+            </Btn>
             {!spec.readOnly ? (
               <Btn
                 variant="primary"
@@ -149,12 +153,9 @@ export function RecordsPage({ screen }: { screen: string }) {
                 disabled={!acc.canWrite}
                 title={!acc.canWrite ? `${acc.roleText}은(는) 이 문서를 새로 작성할 권한이 없습니다. 5-4 권한 설정에서 조정합니다.` : undefined}
               >
-                <Icon.plus className="h-4 w-4" /> 신규작성
+                <Icon.plus className="h-4 w-4" /> 작성
               </Btn>
             ) : null}
-            <Btn onClick={print}>
-              <Icon.print className="h-4 w-4" /> 양식 출력
-            </Btn>
           </>
         }
       />
@@ -261,7 +262,7 @@ export function RecordsPage({ screen }: { screen: string }) {
                       {c.label}
                     </th>
                   ))}
-                  {!spec.readOnly ? <th className="w-[92px] px-2 py-2 text-center font-semibold">조회/삭제</th> : null}
+                  {!spec.readOnly ? <th className="w-[92px] px-2 py-2 text-center font-semibold">수정/삭제</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -270,7 +271,7 @@ export function RecordsPage({ screen }: { screen: string }) {
                     <td className="num px-2 py-1.5 text-center text-[11.5px] text-ink-400">{visible.length - i}</td>
                     {spec.columns.map((c) => (
                       <td key={c.key} className="px-2 py-1.5 text-ink-700">
-                        {r.values[c.key] || <span className="text-ink-300">-</span>}
+                        {(c.key === 'author' ? staffName(state, r.values[c.key]) : r.values[c.key]) || <span className="text-ink-300">-</span>}
                       </td>
                     ))}
                     {!spec.readOnly ? (
@@ -282,8 +283,9 @@ export function RecordsPage({ screen }: { screen: string }) {
                               setModal(r)
                             }}
                             className="rounded-md border border-ink-200 px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 hover:bg-ink-50"
+                            title={`${staffName(state, r.values.author)} 기록 — 눌러서 수정`}
                           >
-                            조회
+                            수정
                           </button>
                           <button
                             disabled={!rowCanDelete(r)}
@@ -301,7 +303,7 @@ export function RecordsPage({ screen }: { screen: string }) {
                 {!visible.length ? (
                   <tr>
                     <td colSpan={spec.columns.length + (spec.readOnly ? 1 : 2)} className="px-3 py-10 text-center text-[12px] text-ink-400">
-                      등록된 기록이 없습니다.{spec.readOnly ? '' : ' 「신규작성」으로 첫 기록을 남겨 보세요.'}
+                      등록된 기록이 없습니다.{spec.readOnly ? '' : ' [작성]으로 첫 기록을 남겨 보세요.'}
                     </td>
                   </tr>
                 ) : null}
@@ -313,7 +315,7 @@ export function RecordsPage({ screen }: { screen: string }) {
 
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
-          케어포 {item.no} 화면의 메뉴명·표 구성·버튼 흐름(조회 · 신규작성 · 저장 · 삭제 · 양식 출력)을 그대로 옮겼습니다. 입력값은 이 브라우저에
+          {item.no} 화면의 메뉴명·표 구성·버튼 흐름(작성 · 수정 · 저장 · 삭제 · 출력)을 그대로 옮겼습니다. 입력값은 이 브라우저에
           저장되며, 대상자는 모두 가상(어1~어9)입니다.
         </Banner>
       </div>
@@ -321,7 +323,7 @@ export function RecordsPage({ screen }: { screen: string }) {
       <Modal
         open={modal !== null}
         onClose={() => setModal(null)}
-        title={`${item.label} ${editing ? '조회·수정' : '신규작성'}`}
+        title={`${item.label} ${editing ? '수정' : '작성'}`}
         sub={`${item.no} · ${group.full}${item.resident ? ` · ${resident.name}` : ''}`}
         footer={
           <>
@@ -332,7 +334,7 @@ export function RecordsPage({ screen }: { screen: string }) {
             ) : null}
             <Btn onClick={() => setModal(null)}>취소</Btn>
             <Btn variant="primary" onClick={save} disabled={editing && modal ? !rowCanEdit(modal) : false}>
-              {editing ? '저장' : '저장'}
+              <Icon.save className="h-4 w-4" /> 저장
             </Btn>
           </>
         }

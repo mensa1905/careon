@@ -17,6 +17,7 @@ export function MissingRequestBand() {
   if (!list.length) return null
   const first = list[0]
   const firstItems = first.items.join(' · ')
+  const resName = (id: string) => state.residents.find((r) => r.id === id)?.name ?? id
 
   const done = (id: string) => {
     update((d) => {
@@ -40,7 +41,7 @@ export function MissingRequestBand() {
         빠진 기록 요청 <span className="num rounded bg-warn-600 px-1.5 py-[1px] text-white">{list.length}건</span>
       </span>
       <span className="min-w-0 flex-1 truncate">
-        <b>{first.rid}</b> · {first.date.slice(5).replace('-', '.')} · {firstItems}
+        <b>{resName(first.rid)}</b> · {first.date.slice(5).replace('-', '.')} · {firstItems}
         {first.memo ? <span className="text-warn-800"> — {first.memo}</span> : null}
         <span className="ml-1.5 text-warn-700">({staffName(state, first.fromId)} 요청)</span>
       </span>
@@ -79,7 +80,7 @@ export function MissingRequestBand() {
         <ul className="divide-y divide-ink-100">
           {list.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-2 py-2.5">
-              <Badge tone="warn">{r.rid}</Badge>
+              <Badge tone="warn">{resName(r.rid)}</Badge>
               <span className="num text-[12px] font-semibold text-ink-700">{r.date}</span>
               <span className="min-w-0 flex-1 text-[12px] text-ink-700">
                 {r.items.join(' · ')}

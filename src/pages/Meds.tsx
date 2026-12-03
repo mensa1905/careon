@@ -175,7 +175,7 @@ export function MedsPage() {
         }
       />
 
-      <TierDocsForScreen screen="m-3-9" />
+      <TierDocsForScreen screen="m-3-9" defaultOpen={false} />
 
       <div className="mb-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
         <Stat label="처방 약품" value={state.meds.length} unit="건" />

@@ -11,6 +11,7 @@ import {  access, rolesTextOf } from '../lib/permissions'
 import { polish } from '../lib/ai'
 import { ageOf, fmtKo } from '../lib/date'
 import { STAFF_ROLES } from '../data/catalog'
+import { feeOfGrade } from '../data/fees'
 import type { Resident } from '../lib/types'
 import { useDraft } from '../lib/useDraft'
 import { ContractPanel, ChangePanel, DocsPanel } from './BasicContract'
@@ -65,9 +66,20 @@ export function BasicPage({
     update((d) => {
       const i = d.residents.findIndex((r) => r.id === rid)
       if (i >= 0) d.residents[i] = draft
+      /* 계약서(1-1-1)·본인부담금(6번)도 같은 등급·본인부담률을 보도록 함께 맞춘다.
+       * 등급이 바뀌면 1일 수가도 그 등급 기준으로 다시 잡는다(계약서에서 따로 고칠 수 있다). */
+      const c = d.contracts?.[rid]
+      if (c) {
+        c.copayRate = String(draft.copayRate ?? 20)
+        if (c.grade !== draft.grade) {
+          c.grade = draft.grade
+          c.dailyFee = String(feeOfGrade(draft.grade).daily)
+          c.daysPerMonth = String(feeOfGrade(draft.grade).days)
+        }
+      }
     })
     gate.save()
-    setFlash('수급자 정보를 저장했습니다.')
+    setFlash('수급자 정보를 저장했습니다. 계약서·본인부담금에도 같은 등급·본인부담률이 반영됩니다.')
   }
 
   const cancel = () => {

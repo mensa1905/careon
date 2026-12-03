@@ -200,7 +200,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
     printDoc(
       <PrintPage
         title="욕구사정 기록지"
-        sub={`${resident.name} · ${resident.gender} / ${resident.birth} · ${resident.grade} · ${a.year}년 · 작성일 ${a.date} · 작성자 ${a.author}`}
+        sub={`${resident.name} · ${resident.gender} / ${resident.birth} · ${resident.grade} · ${a.year}년 · 작성일 ${a.date} · 작성자 ${state.staff.find((s) => s.id === a.author)?.name ?? a.author}`}
         wide
       >
         <PrintSection title="기본 정보">
@@ -258,7 +258,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
         </PrintSection>
         <div className="mt-3 flex items-end justify-between border-t border-black pt-2 text-[10px]">
           <span className="inline-flex items-center gap-1">
-            작성자 : {a.author}
+            작성자 : {state.staff.find((s) => s.id === a.author)?.name ?? a.author}
             {state.signatures[`staff:${a.author}`] ? <img src={state.signatures[`staff:${a.author}`].dataUrl} alt="작성자 서명" style={{ height: 28 }} /> : '(인)'}
           </span>
           <span className="inline-flex items-center gap-1">
@@ -296,14 +296,14 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
         onCancel={dm.cancel}
         onPrint={printForm}
         editable={found ? access(state, 'assess', a.author).canEdit : access(state, 'assess').canWrite}
-        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${a.author} (현재 ${access(state, 'assess').me?.name}). 대표는 5-10에서 권한을 조정할 수 있습니다.`}
+        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${state.staff.find((s) => s.id === a.author)?.name ?? a.author} (현재 ${access(state, 'assess').me?.name}). 대표는 5-10에서 권한을 조정할 수 있습니다.`}
         meta={
           <>
             <span>
               작성일 <b className="num text-ink-700">{a.date}</b>
             </span>
             <span>
-              작성자 <b className="text-ink-700">{a.author}</b>
+              작성자 <b className="text-ink-700">{state.staff.find((s) => s.id === a.author)?.name ?? a.author}</b>
             </span>
           </>
         }
@@ -404,10 +404,10 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
                   <Sel
                     value={a.author}
                     onChange={(v) => dm.patch({ author: v })}
-                    options={state.staff.map((s) => ({ value: s.id, label: `${s.id} ${rolesTextOf(s)}` }))}
+                    options={state.staff.map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))}
                   />
                 ) : (
-                  <Ro value={`${a.author} (${rolesTextOf(state.staff.find((s) => s.id === a.author))})`} />
+                  <Ro value={`${state.staff.find((s) => s.id === a.author)?.name ?? a.author} (${rolesTextOf(state.staff.find((s) => s.id === a.author))})`} />
                 )}
               </div>
               {([
@@ -661,7 +661,7 @@ function CaseStatus({
               <td className="px-2 py-2.5 num text-[12px] font-bold text-ink-600">{yearRounds.length || 1}</td>
               <td className="px-2 py-2.5">
                 {cell(
-                  cur ? `${cur.date} · ${cur.author}` : '',
+                  cur ? `${cur.date} · ${state.staff.find((s) => s.id === cur.author)?.name ?? cur.author}` : '',
                   <span className="flex items-center gap-1">
                     {sumOf(FALL_ITEMS, cur?.fall ?? {})}점
                     <Badge tone={fallLevelOf(sumOf(FALL_ITEMS, cur?.fall ?? {})).tone}>{fallLevelOf(sumOf(FALL_ITEMS, cur?.fall ?? {})).label}</Badge>
@@ -671,7 +671,7 @@ function CaseStatus({
               </td>
               <td className="px-2 py-2.5">
                 {cell(
-                  cur ? `${cur.date} · ${cur.author}` : '',
+                  cur ? `${cur.date} · ${state.staff.find((s) => s.id === cur.author)?.name ?? cur.author}` : '',
                   <span className="flex items-center gap-1">
                     {sumOf(BRADEN_ITEMS, cur?.pressure ?? {})}점
                     <Badge tone={pressLevelOf(sumOf(BRADEN_ITEMS, cur?.pressure ?? {})).tone}>{pressLevelOf(sumOf(BRADEN_ITEMS, cur?.pressure ?? {})).label}</Badge>
@@ -681,7 +681,7 @@ function CaseStatus({
               </td>
               <td className="px-2 py-2.5">
                 {cell(
-                  cur ? `${cur.date} · ${cur.author}` : '',
+                  cur ? `${cur.date} · ${state.staff.find((s) => s.id === cur.author)?.name ?? cur.author}` : '',
                   <span className="flex items-center gap-1">
                     {sumOf(COG_ITEMS, cur?.cognition ?? {})}점
                     <Badge tone={cogLevelOf(sumOf(COG_ITEMS, cur?.cognition ?? {})).tone}>{cogLevelOf(sumOf(COG_ITEMS, cur?.cognition ?? {})).label}</Badge>
@@ -691,7 +691,7 @@ function CaseStatus({
               </td>
               <td className="px-2 py-2.5">
                 {cell(
-                  cur ? `${cur.date} · ${cur.author}` : '',
+                  cur ? `${cur.date} · ${state.staff.find((s) => s.id === cur.author)?.name ?? cur.author}` : '',
                   <span className="inline-flex items-center gap-1">
                     <Badge tone={assessDone(cur?.form) === 11 ? 'brand' : 'warn'}>{assessDone(cur?.form)}/11 작성완료</Badge>
                   </span>,
@@ -704,12 +704,12 @@ function CaseStatus({
                   <button onClick={onOpenPlan} className="text-left text-[12px] font-bold text-brand-800 underline decoration-brand-300 underline-offset-2">
                     {plan.from.replaceAll('-', '.')}~{plan.to.replaceAll('-', '.')}
                     <span className="block text-[10.5px] font-normal text-ink-400">
-                      {plan.date} · {plan.author} · {plan.items.length}개 항목
+                      {plan.date} · {state.staff.find((s) => s.id === plan.author)?.name ?? plan.author} · {plan.items.length}개 항목
                     </span>
                   </button>
                 ) : (
                   <button onClick={onOpenPlan} className="rounded-md border border-brand-300 bg-brand-50 px-2 py-1 text-[11px] font-bold text-brand-700">
-                    + 신규작성
+                    + 작성
                   </button>
                 )}
               </td>
@@ -719,12 +719,12 @@ function CaseStatus({
                   <button onClick={onOpenResult} className="text-left text-[12px] font-bold text-brand-800 underline decoration-brand-300 underline-offset-2">
                     {result.date} 작성완료
                     <span className="block text-[10.5px] font-normal text-ink-400">
-                      {result.author} · {result.rows.filter((r) => r.verdict === '달성').length}/{result.rows.length} 달성
+                      {state.staff.find((s) => s.id === result.author)?.name ?? result.author} · {result.rows.filter((r) => r.verdict === '달성').length}/{result.rows.length} 달성
                     </span>
                   </button>
                 ) : (
                   <button onClick={onOpenResult} className="rounded-md border border-brand-300 bg-brand-50 px-2 py-1 text-[11px] font-bold text-brand-700">
-                    + 신규작성
+                    + 작성
                   </button>
                 )}
               </td>
@@ -747,7 +747,7 @@ function CaseStatus({
                       onClick={onNew}
                       className="rounded-md border border-ink-200 bg-white px-2 py-1 text-[11px] font-semibold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
                     >
-                      {label} 신규작성
+                      {label} 작성
                     </button>
                   ))}
                 </div>
