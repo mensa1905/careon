@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AppState, ScreenKey, ShiftSymbol, Staff } from './types'
-import { buildSeed, fillPressureHistory } from '../data/seed'
+import { buildSeed, fillPressureHistory, withCareSheets } from '../data/seed'
 import { jointRecoveryDemo, mergeDemoRecords } from '../data/recordsDemo'
 import { nowStamp, startOfWeek, todayISO, isoOf } from './date'
 import { DOCS, defaultMatrix, ensureMatrix } from './permissions'
@@ -662,7 +662,7 @@ function load(): AppState {
         Object.entries(next.orgData ?? {}).map(([k, v]) => [k, { ...v, residents: (v.residents ?? []).map(ensureDocs) }]),
       ),
     }
-    return normalizeStaff(next)
+    return withCareSheets(normalizeStaff(next))
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)

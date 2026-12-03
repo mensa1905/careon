@@ -807,6 +807,21 @@ function seedCareSheets(
   void bathIdx
 }
 
+/** 2-2 ~ 2-4 기본값을 저장본에 보탠다 — 새 화면이 처음 열릴 때 빈 화면이 아니라 시연용 기록으로 채워진다.
+ *  · 이미 값이 있는 저장본(직접 적은 기록)은 건드리지 않는다.
+ */
+export function withCareSheets(state: AppState): AppState {
+  if (state.careDiet || state.careOral || state.careExcretion) return state
+  const today = todayISO()
+  const days = weekDates(today)
+  const weekStart = startOfWeek(today)
+  const diet: Record<string, Record<string, string>> = {}
+  const oral: Record<string, Record<string, string>> = {}
+  const ex: Record<string, Record<string, string>> = {}
+  ;(state.residents ?? []).forEach((r) => seedCareSheets(r, days, { diet, oral, ex }, weekStart))
+  return { ...state, careDiet: diet, careOral: oral, careExcretion: ex }
+}
+
 /** 기록지 머리말 수급자 상태 — 가상 데이터 기준 */
 function seedCareStatus(r: Omit<Resident, 'docs'>): CareStatus {
   const conditions: string[] = []
