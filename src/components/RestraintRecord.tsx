@@ -45,12 +45,30 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** 예전 2-2 양식(date·from·to·observe·agree)으로 저장된 기록도 읽히게 맞춘다 */
+export function normRecord(v: Record<string, string>) {
+  const at = v.at || [v.date, v.from].filter(Boolean).join(' ')
+  return {
+    at,
+    reason: v.reason ?? '',
+    method: v.method ?? '',
+    by: v.by || v.author || '',
+    notifyTo: v.notifyTo ?? '',
+    notifyAt: v.notifyAt ?? '',
+    notifyWay: v.notifyWay ?? '',
+  }
+}
+
+/** 표에 넣을 값 — 열 순서(일시·사유·방법·제재자·통지대상자·통지일시·통지방법) 그대로 */
+function recRow(v: ReturnType<typeof normRecord>): string[] {
+  return [v.at, v.reason, v.method, v.by, v.notifyTo, v.notifyAt, v.notifyWay]
+}
+
 /** 저장값 → 편집값 */
 function toDraft(rec: MenuRecord) {
-  const v = rec.values
+  const v = normRecord(rec.values)
   const codes = (s: string) => CIRCLE.filter((c) => (s ?? '').includes(c))
-  const at = v.at ?? ''
-  const notifyAt = v.notifyAt ?? ''
+  const at = v.at
   return {
     id: rec.id,
     atDate: at.slice(0, 10) || today(),
@@ -60,8 +78,8 @@ function toDraft(rec: MenuRecord) {
     etc: (v.method ?? '').match(/⑧\s*기타\(([^)]*)\)/)?.[1] ?? '',
     by: v.by ?? '',
     notifyTo: v.notifyTo ?? '',
-    notifyAtDate: notifyAt.slice(0, 10),
-    notifyAtTime: notifyAt.slice(11, 16),
+    notifyAtDate: v.notifyAt.slice(0, 10),
+    notifyAtTime: v.notifyAt.slice(11, 16),
     notifyWay: v.notifyWay ?? '전화',
   }
 }
@@ -92,7 +110,7 @@ export function RestraintRecord({ rid }: { rid: string }) {
       (state.records?.[REC_KEY] ?? [])
         .filter((x) => x.rid === rid)
         .slice()
-        .sort((a, b) => (b.values.at ?? '').localeCompare(a.values.at ?? '')),
+        .sort((a, b) => normRecord(b.values).at.localeCompare(normRecord(a.values).at)),
     [state.records, rid],
   )
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -191,7 +209,7 @@ export function RestraintRecord({ rid }: { rid: string }) {
           <PrintTable
             head={['일시', '제재사유', '제재방법', '제재자', '통지대상자', '통지일시', '통지방법']}
             widths={['14%', '22%', '22%', '10%', '14%', '14%', '8%']}
-            rows={rows.length ? rows.map((x) => [x.values.at, x.values.reason, x.values.method, x.values.by, x.values.notifyTo, x.values.notifyAt, x.values.notifyWay]) : [['기록 없음', '', '', '', '', '', '']]}
+            rows={rows.length ? rows.map((x) => recRow(normRecord(x.values))) : [['기록 없음', '', '', '', '', '', '']]}
           />
         </PrintSection>
         <p className="mt-2 text-[9px] leading-relaxed text-neutral-600">
@@ -277,19 +295,21 @@ export function RestraintRecord({ rid }: { rid: string }) {
             </thead>
             <tbody>
               {rows.length ? (
-                rows.map((x) => (
+                rows.map((x) => {
+                  const v = normRecord(x.values)
+                  return (
                   <tr key={x.id} className="align-top">
-                    <td className="num whitespace-nowrap border border-ink-200 px-1.5 py-1">{x.values.at || '—'}</td>
-                    <td className="border border-ink-200 px-1.5 py-1" title={restraintText(x.values.reason ?? '', 'reason')}>
-                      {x.values.reason || '—'}
+                    <td className="num whitespace-nowrap border border-ink-200 px-1.5 py-1">{v.at || '—'}</td>
+                    <td className="border border-ink-200 px-1.5 py-1" title={restraintText(v.reason, 'reason')}>
+                      {v.reason || '—'}
                     </td>
-                    <td className="border border-ink-200 px-1.5 py-1" title={restraintText(x.values.method ?? '', 'method')}>
-                      {x.values.method || '—'}
+                    <td className="border border-ink-200 px-1.5 py-1" title={restraintText(v.method, 'method')}>
+                      {v.method || '—'}
                     </td>
-                    <td className="whitespace-nowrap border border-ink-200 px-1.5 py-1">{x.values.by || '—'}</td>
-                    <td className="border border-ink-200 px-1.5 py-1">{x.values.notifyTo || '—'}</td>
-                    <td className="num whitespace-nowrap border border-ink-200 px-1.5 py-1">{x.values.notifyAt || '—'}</td>
-                    <td className="whitespace-nowrap border border-ink-200 px-1.5 py-1">{x.values.notifyWay || '—'}</td>
+                    <td className="whitespace-nowrap border border-ink-200 px-1.5 py-1">{v.by || '—'}</td>
+                    <td className="border border-ink-200 px-1.5 py-1">{v.notifyTo || '—'}</td>
+                    <td className="num whitespace-nowrap border border-ink-200 px-1.5 py-1">{v.notifyAt || '—'}</td>
+                    <td className="whitespace-nowrap border border-ink-200 px-1.5 py-1">{v.notifyWay || '—'}</td>
                     <td className="whitespace-nowrap border border-ink-200 px-1 py-1 text-right">
                       <button
                         onClick={() => setDraft(toDraft(x))}
@@ -305,7 +325,8 @@ export function RestraintRecord({ rid }: { rid: string }) {
                       </button>
                     </td>
                   </tr>
-                ))
+                  )
+                })
               ) : (
                 <tr>
                   <td colSpan={8} className="border border-ink-200 px-2 py-4 text-center text-[11px] text-ink-400">
@@ -451,7 +472,7 @@ export function RestraintPrintSection({ rid }: { rid: string }) {
       <PrintTable
         head={['일시', '제재사유', '제재방법', '제재자', '통지대상자', '통지일시', '통지방법']}
         widths={['14%', '22%', '22%', '10%', '14%', '14%', '8%']}
-        rows={rows.map((x) => [x.values.at, x.values.reason, x.values.method, x.values.by, x.values.notifyTo, x.values.notifyAt, x.values.notifyWay])}
+        rows={rows.map((x) => recRow(normRecord(x.values)))}
       />
     </PrintSection>
   )
