@@ -13,7 +13,7 @@ import { RecordsPage } from './pages/RecordsPage'
 import { GuardianSignPage } from './pages/GuardianSign'
 import { ALL_ITEMS } from './data/catalog'
 import { computeEvalStatus, summarize, activeEvalItems } from './lib/evalStatus'
-import { access, DOC_MAP, rolesOf, rolesTextOf, roleLabel, rolesOfStaff, staffLabel } from './lib/permissions'
+import { access, DOC_MAP, rolesOf, rolesTextOf, rolesSuffixOf, staffLabel } from './lib/permissions'
 import { LoginPage } from './pages/Login'
 import { JoinPage } from './pages/Join'
 import { ApplyPage } from './pages/Apply'
@@ -266,13 +266,17 @@ function UserSwitcher() {
         aria-label="접속 직원·직책 전환"
         title="접속 직원·직책 전환 (같은 휴대폰 로그인으로 다시 들어갑니다)"
       >
-        {state.staff.map((s) => (
-          <option key={s.id} value={s.id} disabled={!!s.locked}>
-            {s.name}
-            {rolesOfStaff(s).length ? ` · ${roleLabel(rolesOfStaff(s)[0])}` : ''}
-            {s.locked ? ' (잠금)' : ''}
-          </option>
-        ))}
+        {state.staff.map((s) => {
+          /* 헤더가 좁아도 잘리지 않게 이름 + 첫 직책만 — 전체 직책은 옵션을 펼쳤을 때 보인다 */
+          const first = rolesSuffixOf(s).split('·')[0]
+          return (
+            <option key={s.id} value={s.id} disabled={!!s.locked}>
+              {s.name}
+              {first ? ` · ${first}` : ''}
+              {s.locked ? ' (잠금)' : ''}
+            </option>
+          )
+        })}
       </select>
       {/* 복수 직책(겸직)은 select에 첫 직책만 보이고, 전체 직책은 마우스를 올리면 보인다 */}
       <button
