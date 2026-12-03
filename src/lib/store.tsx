@@ -781,11 +781,11 @@ function load(): AppState {
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
       if (parsed && parsed.v === 30 && usable(parsed)) return finalize(parsed)
-      const v29 = localStorage.getItem(LEGACY_V29)
-      if (v29) {
-        const old = JSON.parse(v29) as AppState
-        if (old && old.v === 29 && usable(old)) return finalize(migrateV29(old))
-      }
+    }
+    const v29 = localStorage.getItem(LEGACY_V29)
+    if (v29) {
+      const parsed = JSON.parse(v29) as AppState
+      if (parsed && parsed.v === 29 && usable(parsed)) return finalize(migrateV29(parsed))
     }
     const v28 = localStorage.getItem(LEGACY_V28)
     if (v28) {
