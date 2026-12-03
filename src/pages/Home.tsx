@@ -707,7 +707,7 @@ export function HomePage() {
                   key={d}
                   onClick={() => pickDate(d)}
                   className={cn(
-                    'relative mx-auto mb-1 flex h-9 w-9 items-center justify-center rounded-full text-[12.5px] transition',
+                    'relative mx-auto mb-1 flex h-9 w-9 justify-self-center items-center justify-center rounded-full text-[12.5px] transition',
                     sel && !isToday ? 'ring-2 ring-brand-300' : '',
                     sel && !isToday ? 'bg-brand-50' : '',
                     isToday

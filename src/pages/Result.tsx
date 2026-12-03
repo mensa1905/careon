@@ -270,7 +270,8 @@ export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
         <Stat label="달성률" value={stats.u === stats.t && stats.t > 0 ? '—' : `${stats.rate}%`} unit={stats.u ? `미평가 ${stats.u}건` : undefined} tone={stats.rate >= 80 ? 'brand' : 'warn'} />
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_286px]">
+      {/* 평가 표가 7~8열이라 오른쪽 체크리스트를 옆에 두면 표가 잘린다 — 체크리스트는 아래로 내린다 */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div className="space-y-2">
           <Card>
             <CardHead

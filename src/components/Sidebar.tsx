@@ -84,7 +84,7 @@ export function Sidebar({
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
 
   return (
-    <aside className={cn('flex h-full w-[248px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
+    <aside className={cn('flex h-full w-[232px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
       <div className="px-2 pb-1 pt-2">
         <div className="mb-1 flex items-center gap-1.5 px-1">
           <span className="text-[12px] font-extrabold tracking-tight text-ink-900">케어온</span>

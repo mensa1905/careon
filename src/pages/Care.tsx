@@ -924,7 +924,7 @@ export function CarePage() {
                       </div>
                       <div className="mt-[3px] flex flex-wrap items-center justify-center gap-[2px]">
                         {staffOn.length ? (
-                          staffOn.map((p, pi) => (
+                          staffOn.slice(0, 3).map((p, pi) => (
                             <span
                               key={p.id}
                               title={`${p.name}(${p.role}) · ${p.label}`}
@@ -947,6 +947,15 @@ export function CarePage() {
                             className="rounded bg-ink-100 px-1 py-[1px] text-[8.5px] font-bold leading-tight text-ink-600 sm:hidden"
                           >
                             +{staffOn.length - 1}
+                          </span>
+                        ) : null}
+                        {/* 데스크톱에서도 근무자가 4명을 넘으면 머리글이 여러 줄로 늘어나므로 나머지는 +n으로 접는다 */}
+                        {staffOn.length > 3 ? (
+                          <span
+                            title={staffOn.map((p) => `${p.name}(${p.role})`).join(' · ')}
+                            className="hidden rounded bg-ink-100 px-1 py-[1px] text-[8.5px] font-bold leading-tight text-ink-600 sm:inline-block"
+                          >
+                            +{staffOn.length - 3}
                           </span>
                         ) : null}
                       </div>
@@ -1412,7 +1421,7 @@ export function CarePage() {
             </div>
           }
         />
-        <div className="grid gap-1.5 p-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-1.5 p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {linkedDays.length ? (
             linkedDays.map((l) => (
               <div key={l.date} className="rounded-xl border border-brand-200 bg-brand-50/40 px-2.5 py-2">
@@ -1433,7 +1442,7 @@ export function CarePage() {
                     </div>
                   ) : null}
                   {l.vitals.length ? (
-                    <div className="truncate" title={l.vitals.map((v) => `${v.time} ${v.bp}/${v.temp}`).join(' · ')}>
+                    <div className="line-clamp-2 break-keep" title={l.vitals.map((v) => `${v.time} ${v.bp}/${v.temp}`).join(' · ')}>
                       <b className="text-ink-700">3-1 활력 측정</b>{' '}
                       {l.vitals.map((v) => `${v.time ? `${v.time} ` : ''}${[v.bp, v.temp].filter(Boolean).join('/')}`).join(' · ')}
                     </div>
@@ -1444,12 +1453,12 @@ export function CarePage() {
                     </div>
                   ) : null}
                   {l.conditions.length ? (
-                    <div className="truncate" title={l.conditions.join(' · ')}>
+                    <div className="line-clamp-2 break-keep" title={l.conditions.join(' · ')}>
                       <b className="text-ink-700">간호</b> {l.conditions.join(' · ')}
                     </div>
                   ) : null}
                   {medText(l) ? (
-                    <div className="truncate" title={medText(l)}>
+                    <div className="line-clamp-2 break-keep" title={medText(l)}>
                       <b className="text-ink-700">투약</b> {medText(l)}
                     </div>
                   ) : null}

@@ -133,7 +133,7 @@ export function ProgRecPage() {
 
         {rows.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] border-collapse">
+            <table className="w-full min-w-[860px] border-collapse">
               <thead>
                 <tr className="border-b border-ink-200 text-left text-[11.5px] text-ink-500">
                   <th className="w-[92px] px-3 py-2 font-semibold">제공일</th>

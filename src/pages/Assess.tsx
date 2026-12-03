@@ -356,7 +356,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
                   >
                     {ok ? '✓' : s.no}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{s.label.split(' (')[0]}</span>
+                  <span className="line-clamp-2 min-w-0 flex-1 break-keep leading-snug">{s.label.split(' (')[0]}</span>
                 </button>
               )
             })}

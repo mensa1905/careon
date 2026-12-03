@@ -168,11 +168,11 @@ function EvalProgress({ item, st }: { item: EvalPrepItem; st: EvalStatus }) {
             <span className="text-[10.5px] font-semibold text-brand-700">대상 {ids.length}명 모두 완료</span>
           )
         ) : st.count ? (
-          <span className="min-w-0 flex-1 truncate text-[10.5px] font-semibold text-ink-500" title={st.note}>
+          <span className="line-clamp-2 min-w-0 flex-1 break-keep text-[10.5px] font-semibold text-ink-500" title={st.note}>
             남은 것 {st.count}건 · {st.note}
           </span>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-[10.5px] text-ink-500" title={st.note}>
+          <span className="line-clamp-2 min-w-0 flex-1 break-keep text-[10.5px] text-ink-500" title={st.note}>
             {st.note}
           </span>
         )}

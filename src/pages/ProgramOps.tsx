@@ -593,7 +593,9 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
                         <td className="text-[11px] text-ink-500">{s.place}</td>
                         <td className="text-[11px] text-ink-500">{s.lead}</td>
                         <td className="num text-[11px] text-ink-600">{log?.done ? `${log.participants?.length ?? 0}명` : '—'}</td>
-                        <td className="max-w-[240px] truncate text-[11px] text-ink-500">{log?.content ?? '—'}</td>
+                        <td className="max-w-[280px] text-[11px] text-ink-500">
+                          <div className="line-clamp-2 break-keep" title={log?.content ?? ''}>{log?.content ?? '—'}</div>
+                        </td>
                         <td>
                           <button onClick={() => go('progRec')} className={cn('rounded px-1.5 py-0.5 text-[10.5px] font-bold', log?.done ? 'text-brand-700 hover:bg-brand-50' : 'bg-warn-100 text-warn-800 hover:bg-warn-200')}>
                             {log?.done ? '보기' : '작성'}

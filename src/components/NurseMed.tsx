@@ -74,7 +74,7 @@ export function NurseMedGrid({ resident, days, editing, authorName, onTouch }: {
         }
       />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-[11px]">
+        <table className="w-full min-w-[720px] table-fixed border-collapse text-[11px]">
           <thead>
             <tr className="bg-ink-50 text-[10.5px] text-ink-500">
               <th className="w-[76px] border border-ink-200 px-1 py-1 text-left font-semibold">투약시각</th>
@@ -110,7 +110,7 @@ export function NurseMedGrid({ resident, days, editing, authorName, onTouch }: {
                                   )}
                                 >
                                   <span className="text-[9px]">{on ? '☑' : '☐'}</span>
-                                  <span className="max-w-[86px] truncate">{m.drug}</span>
+                                  <span className="max-w-[80px] truncate">{m.drug}</span>
                                   <span className="text-[8.5px] text-ink-400">{t}</span>
                                 </button>
                               )

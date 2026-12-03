@@ -191,7 +191,7 @@ export function BoardPage() {
                   </span>
                   <b className="min-w-0 flex-1 truncate text-[12.5px] text-ink-900">{req.label}</b>
                 </div>
-                <div className="mt-1 truncate text-[10.5px] text-ink-500">{m ? `${m.values.date} · ${m.values.title}` : req.hint}</div>
+                <div className="mt-1 line-clamp-2 break-keep text-[10.5px] leading-snug text-ink-500" title={m ? `${m.values.date} · ${m.values.title}` : req.hint}>{m ? `${m.values.date} · ${m.values.title}` : req.hint}</div>
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {m ? (
                     <Btn size="xs" onClick={() => setRead(m)}>

@@ -34,7 +34,6 @@ const VISIBLE_COUNT = ALL_ITEMS.filter((i) => !i.hidden).length
 /* ───────── 상단 얇은 헤더: 로고·시설명·현황·계정 ───────── */
 function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail: () => void }) {
   const { state, lastSaved, reset, railOpen, setRailOpen, today, setFlash, go, screen } = useStore()
-  const admitted = state.residents.filter((r) => r.status !== '퇴소').length
   const out = state.residents.filter((r) => r.status === '외출중').length
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
   const org = activeOrgOf(state)
@@ -73,15 +72,12 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
       {/* 지금 기관기호(사업체) — 2개 이상이면 눌러서 전환한다 */}
       <OrgSwitcher />
 
-      <span className="mx-1 hidden h-6 w-px bg-ink-200 lg:block" />
+      <span className="mx-1 hidden h-6 w-px bg-ink-200 min-[1400px]:block" />
 
-      <div className="hidden items-center gap-2 text-[12px] text-ink-500 xl:flex">
-        <span className="font-semibold text-ink-700">{fmtKoFull(today)}</span>
-        <span className="text-ink-300">|</span>
-        <span>
-          입소 <b className="num text-ink-800">{admitted}</b>명
-        </span>
-        {out ? <Badge tone="warn">외출 {out}</Badge> : null}
+      {/* 날짜만 남긴다 — 입소·외출 인원은 일일 현황판과 우측 수급자 패널이 이미 보여 준다(헤더 중복 제거) */}
+      <div className="hidden shrink-0 items-center gap-2 text-[12px] text-ink-500 min-[1400px]:flex">
+        <span className="whitespace-nowrap font-semibold text-ink-700">{fmtKoFull(today)}</span>
+        {out ? <Badge tone="warn" className="shrink-0 whitespace-nowrap">외출 {out}</Badge> : null}
       </div>
 
       <div className="ml-auto flex items-center gap-1.5">
@@ -92,7 +88,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           onClick={() => go('evalPrep')}
           title={`평가 매뉴얼 — ${prep.total}지표 중 충족 ${prep.done} · 부족 ${prep.short} · 주의 ${prep.warn}`}
           className={cn(
-            'hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-bold transition sm:flex',
+            'hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[12px] font-bold transition sm:flex',
             screen === 'evalPrep'
               ? 'border-manual-800 bg-manual-800 text-white shadow-sm'
               : 'border-manual-700 bg-manual-700 text-white hover:bg-manual-800',
@@ -115,7 +111,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           ) : null}
         </button>
         ) : null}
-        <span className="hidden items-center gap-1.5 rounded-lg bg-ink-50 px-2.5 py-1 text-[11.5px] font-medium text-ink-500 md:flex">
+        <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-ink-50 px-2.5 py-1 text-[11.5px] font-medium text-ink-500 min-[1760px]:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-brand-400" />
           자동 저장 {lastSaved ? lastSaved.slice(11) : '—'}
         </span>
@@ -266,7 +262,7 @@ function UserSwitcher() {
             d.session = { userId: e.target.value, at: new Date().toISOString(), phone: s.phone }
           })
         }}
-        className="hidden max-w-[86px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-ink-700 outline-none sm:block sm:max-w-[116px]"
+        className="hidden max-w-[96px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-ink-700 outline-none sm:block sm:max-w-[150px]"
         aria-label="접속 직원·직책 전환"
         title="접속 직원·직책 전환 (같은 휴대폰 로그인으로 다시 들어갑니다)"
       >
@@ -277,10 +273,10 @@ function UserSwitcher() {
           </option>
         ))}
       </select>
-      {/* 복수 직책 배지 — 겸직이면 두 직책을 한눈에 보여 준다 */}
+      {/* 복수 직책 배지 — 직책은 옆 select가 이미 이름과 함께 보여 주므로 넓은 화면에서만 덧붙인다 */}
       <span
         className={cn(
-          'hidden max-w-[170px] items-center gap-1 truncate rounded-md px-1.5 py-[2px] text-[10.5px] font-bold 2xl:inline-flex',
+          'hidden max-w-[150px] items-center gap-1 truncate rounded-md px-1.5 py-[2px] text-[10.5px] font-bold min-[1700px]:inline-flex',
           roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600',
         )}
         title={`${me?.name ?? ''} · ${rolesTextOf(me)}`}
@@ -336,9 +332,9 @@ function TabBar() {
               on ? 'border-ink-300 bg-white font-bold text-brand-700 shadow-[inset_0_2px_0_0_#03C75A]' : 'border-transparent text-ink-500 hover:bg-white/70 hover:text-ink-800',
             )}
           >
-            <button onClick={() => go(t)} className="flex items-center gap-1.5">
+            <button onClick={() => go(t)} className="flex items-center gap-1.5" title={`${item.no} ${item.label}`}>
               <span className={cn('num text-[10.5px] font-bold', on ? 'rounded bg-brand-50 px-1 text-brand-700' : 'text-ink-400')}>{item.no}</span>
-              <span className="max-w-[150px] truncate">{item.label}</span>
+              <span className="max-w-[220px] truncate">{item.label}</span>
             </button>
             {tabs.length > 1 ? (
               <button
@@ -352,7 +348,7 @@ function TabBar() {
           </div>
         )
       })}
-      <div className="ml-auto hidden shrink-0 items-center gap-1 pr-1 text-[11px] text-ink-400 md:flex">
+      <div className="ml-auto hidden shrink-0 items-center gap-1 pr-1 text-[11px] text-ink-400 2xl:flex">
         <span className="kbd">전체 {VISIBLE_COUNT}개 화면</span>
         <span>좌측 메뉴에서 대분류를 펼쳐 화면을 엽니다</span>
       </div>
@@ -403,14 +399,15 @@ function Shell() {
   const Page = PAGES[screen]
 
   const openRail = () => {
-    if (window.innerWidth < 1024) setDrawer(true)
+    if (window.innerWidth < 1440) setDrawer(true)
     else setRailOpen(!railOpen)
   }
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-ink-50">
-      {/* 네이버처럼 좌우 여백을 두고 가운데로 모은 작업 영역 — 큰 화면에서도 본문이 끝없이 퍼지지 않는다 */}
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1320px] flex-col overflow-hidden bg-ink-50 lg:border-x lg:border-ink-200">
+      {/* 네이버처럼 좌우 여백을 두고 가운데로 모은 작업 영역 — 큰 화면에서도 본문이 끝없이 퍼지지 않는다
+          · 1400px: 1440·1280 화면에서 양쪽 여백이 남고, 1600px 이상에서는 1520px까지 넓혀 표를 살린다 */}
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1400px] flex-col overflow-hidden bg-ink-50 min-[1600px]:max-w-[1520px] lg:border-x lg:border-ink-200">
       {state.hq?.remote ? <RemoteBanner /> : null}
       <Header onOpenMenu={() => setMenuDrawer(true)} onOpenRail={openRail} />
       <ServiceBanner />
@@ -424,7 +421,7 @@ function Shell() {
           <TabBar />
           <div className="flex min-h-0 flex-1">
             <main className="min-w-0 flex-1 overflow-y-auto">
-              <div className="mx-auto w-full max-w-[1240px] px-3 py-3.5 sm:px-5 sm:py-4">
+              <div className="mx-auto w-full px-4 py-4 sm:px-5">
                 {blockedGroup ? (
                   <ServiceOff label={blockedGroup} />
                 ) : blockedFeature ? (
@@ -439,7 +436,7 @@ function Shell() {
               </div>
             </main>
             {railOpen && screen !== 'm-1-2' && !screen.startsWith('m-11-') ? (
-              <aside className="hidden w-[248px] shrink-0 border-l border-ink-200 bg-white lg:block">
+              <aside className="hidden w-[224px] shrink-0 border-l border-ink-200 bg-white min-[1440px]:block">
                 <ResidentRail />
               </aside>
             ) : null}
@@ -458,7 +455,7 @@ function Shell() {
       ) : null}
 
       {drawer ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 min-[1440px]:hidden">
           <div className="absolute inset-0 bg-ink-900/40" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 right-0 flex w-[286px] max-w-[86vw] flex-col bg-white shadow-lift">
             <div className="flex items-center justify-between border-b border-ink-100 px-3 py-2">
