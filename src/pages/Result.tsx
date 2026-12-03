@@ -89,7 +89,7 @@ export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
 
   const loadPlanRows = () => {
     if (!plan) {
-      setFlash('급여제공계획이 없습니다. 1-3 급여제공계획을 먼저 수립하세요.')
+      setFlash('급여제공계획이 없습니다. 1-1-5 급여제공계획을 먼저 수립하세요.')
       return
     }
     const rows: CareResultRow[] = plan.items.map((i, idx) => {
@@ -215,7 +215,7 @@ export function ResultPage({ embedded = false }: { embedded?: boolean } = {}) {
       {embedded ? null : <EvalTabs />}
       {embedded ? null : (
         <PageHead
-          no="1-3"
+          no="1-1-6"
           title="급여제공결과평가"
           desc="반기 1회, 계획 대비 제공 결과를 항목별로 평가하고 체크사항·총평을 남긴 뒤 급여제공계획에 반영합니다."
           actions={

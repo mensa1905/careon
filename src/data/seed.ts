@@ -309,7 +309,7 @@ const R: Omit<Resident, 'docs'>[] = [
 /* ────────────────────────────────────────────────────────────
  * 직원 명부 — 7명(겸직 포함). 공개 저장소이므로 이름 외 정보는 비식별 샘플이다.
  *  · 직책은 복수(roles) — 이상훈은 대표(원장)와 간호조무사를 겸직한다.
- *  · 근무형태(workType)는 8-1에서 고치고 8-2 근무일정표에 그대로 이어진다.
+ *  · 근무형태(workType)는 6-1에서 고치고 6-2 근무일정표에 그대로 이어진다.
  * ──────────────────────────────────────────────────────────── */
 const STAFF: Staff[] = [
   {
@@ -502,7 +502,7 @@ function needsFor(rid: string, variant: number): Record<string, string[]> {
   return out
 }
 
-/* ── 욕구사정 기록지(1-3) 상세 입력값 초기 데이터 ── */
+/* ── 욕구사정 기록지(1-1-4) 상세 입력값 초기 데이터 ── */
 function buildAssessForm(r: Resident, sev: number, variant: number): AssessForm {
   const vals: Record<string, string> = {}
   const lists: Record<string, string[]> = {}
@@ -1009,7 +1009,7 @@ function seedMinutes(today: string): MeetingMinute[] {
   ]
 }
 
-/* ───────── 입·퇴소 및 계약종료 (1-13) ───────── */
+/* ───────── 입·퇴소 및 계약종료 (1-3) ───────── */
 
 function seedAdmissions(today: string): AdmissionEvent[] {
   return [
@@ -1088,7 +1088,7 @@ function seedAdmissions(today: string): AdmissionEvent[] {
   ]
 }
 
-/* ───────── 고충처리·노인인권·학대예방 (6-5) ───────── */
+/* ───────── 고충처리·노인인권·학대예방 (7-3) ───────── */
 
 function seedRights(today: string): RightsCase[] {
   return [
@@ -1143,7 +1143,7 @@ function seedRights(today: string): RightsCase[] {
   ]
 }
 
-/* ───────── 재해재난·비상연락망 (6-6) ───────── */
+/* ───────── 재해재난·비상연락망 (7-4) ───────── */
 
 function seedDisasters(today: string): DisasterDrill[] {
   return [
@@ -1214,7 +1214,7 @@ function seedAnnualPlan(today: string): AnnualPlan {
     },
     goal: `${y}년에는 기록의 적시성과 개별 급여의 질을 높이고, 안전·인권 중심 운영을 유지한다. (가상 계획)`,
     author: '직2',
-    /* 8-3 초기 일정 — 사용자의 구글 캘린더에서 옮긴 평가 점검·교육·안전점검 27건 */
+    /* 6-3 초기 일정 — 사용자의 구글 캘린더에서 옮긴 평가 점검·교육·안전점검 27건 */
     events: EVAL_SCHEDULE.map((e) => ({ ...e })),
   }
 }
@@ -1562,7 +1562,7 @@ function fillEvalDemo(s: AppState, today: string): AppState {
 
 
 /* ────────────────────────────────────────────────────────────
- * 시제품 기본 전자서명 — 8-1에서 휴대폰으로 한 번 등록한 서명을 흉내 낸다.
+ * 시제품 기본 전자서명 — 6-1에서 휴대폰으로 한 번 등록한 서명을 흉내 낸다.
  *  · 이 서명이 있으면 결재란 [서명하기]를 누를 때 로그인 계정의 서명이 바로 날인된다.
  *  · 실제 인물의 필체가 아니라 글자로 만든 가상 서명(SVG)이다.
  * ──────────────────────────────────────────────────────────── */
@@ -1673,7 +1673,7 @@ export function buildSeed(): AppState {
     shifts[s.id] = map
   })
 
-  /* 8-4 출퇴근 — 지난 날짜는 계획 근무(8-2) 기준으로 실제 출·퇴근을 채워 둔다
+  /* 6-4 출퇴근 — 지난 날짜는 계획 근무(6-2) 기준으로 실제 출·퇴근을 채워 둔다
      (오늘·이후는 미체크로 남겨 [출근 체크]로 기록하는 흐름을 보여 준다) */
   const attendance: Record<string, AttendanceDay> = {}
   {
@@ -1688,7 +1688,7 @@ export function buildSeed(): AppState {
         const absent = (di + si * 7) % 31 === 9
         const inT = fromMin(toMin(plan.in) + (late ? 12 : ((di * 7 + si * 3) % 5) - 2))
         /* 퇴근이 다음 날인 근무(●·◉·◐)는 시각만 저장하므로 퇴근 시각을 계획 그대로 둔다
-           — 8-4는 퇴근이 출근보다 이르면 다음 날로 계산한다(◉ 09:00→09:00 = 체류 24시간). */
+           — 6-4는 퇴근이 출근보다 이르면 다음 날로 계산한다(◉ 09:00→09:00 = 체류 24시간). */
         const outT =
           plan.out <= plan.in ? plan.out : fromMin(toMin(plan.out) + (early ? -65 : ((di * 5 + si) % 7) - 3))
         attendance[`${s.id}|${d}`] = {
@@ -2162,7 +2162,7 @@ export function buildSeed(): AppState {
   const contracts = seedContracts(residents)
   const { meds, medChecks } = seedMeds(residents)
 
-  /* ── 11 직원 급여관리 기본값 — 8-1 직원명부·8-2 근무형태에 맞춘 가상 계약 ── */
+  /* ── 11 직원 급여관리 기본값 — 6-1 직원명부·6-2 근무형태에 맞춘 가상 계약 ── */
   const payroll: AppState['payroll'] = {
     contracts: {
       직1: { staffId: '직1', kind: '월급', wage: 3600000, duty: 200000, meal: 200000, other: 0, payDay: '25', start: '2019-03-02', inclusive: false, memo: '시설장 — 월급제 · 관리직' },
@@ -2380,7 +2380,7 @@ export function buildSeed(): AppState {
             date: addDays(today, -4),
             kind: '공지사항',
             title: '11월 운영위원회 회의록 마감 안내',
-            content: '11월 운영위원회 회의록과 위원 서명본을 이번 주 금요일까지 8-5 회의록 메뉴에 등록해 주세요.',
+            content: '11월 운영위원회 회의록과 위원 서명본을 이번 주 금요일까지 6-5 회의록 메뉴에 등록해 주세요.',
           },
         },
         {

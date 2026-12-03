@@ -347,7 +347,7 @@ export function PressureTrendPage() {
                 </div>
               ))}
               <p className="rounded-lg bg-ink-50 px-2.5 py-2 text-[11px] leading-relaxed text-ink-500">
-                위험도는 기초평가(1-3) Braden 항목 합계입니다. 18점 이하는 2-7 욕창위험 수급자 명단에 함께 올라갑니다.
+                위험도는 기초평가(1-1-4) Braden 항목 합계입니다. 18점 이하는 2-7 욕창위험 수급자 명단에 함께 올라갑니다.
               </p>
             </div>
           </Card>

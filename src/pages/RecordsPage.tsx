@@ -147,7 +147,7 @@ export function RecordsPage({ screen }: { screen: string }) {
                 variant="primary"
                 onClick={openNew}
                 disabled={!acc.canWrite}
-                title={!acc.canWrite ? `${acc.roleText}은(는) 이 문서를 새로 작성할 권한이 없습니다. 8-11 권한 설정에서 조정합니다.` : undefined}
+                title={!acc.canWrite ? `${acc.roleText}은(는) 이 문서를 새로 작성할 권한이 없습니다. 6-11 권한 설정에서 조정합니다.` : undefined}
               >
                 <Icon.plus className="h-4 w-4" /> 신규작성
               </Btn>

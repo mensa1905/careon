@@ -292,7 +292,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
       {embedded ? null : <EvalTabs />}
       {embedded ? null : (
         <PageHead
-          no="1-3"
+          no="1-1-5"
           title="급여제공계획"
           signScope={`${rid}|${p.from}`}
           desc="욕구사정 결과를 근거로 필요영역별 세부목표·필요내용·세부제공내용·주기·횟수·시간을 수립하고, 보호자 동의와 공단 통보까지 기록합니다."
@@ -317,7 +317,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
         onPrint={printForm}
         canWrite={access(state, 'plan').canWrite}
         canEdit={access(state, 'plan', p.author).canEdit}
-        lockReason={`${access(state, 'plan').roleText}은(는) 이 계획서를 ${found ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${p.author}. 8-11에서 조정합니다.`}
+        lockReason={`${access(state, 'plan').roleText}은(는) 이 계획서를 ${found ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${p.author}. 6-11에서 조정합니다.`}
         meta={
           <>
             <span>

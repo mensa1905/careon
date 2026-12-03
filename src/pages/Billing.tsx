@@ -15,16 +15,16 @@ import type { BillRow, CmsAccount } from '../lib/types'
  *  · 입소 계약서(1-1)의 일일 수가·일수·본인부담률·비급여로 그 달 청구액을 계산한다.
  *  · 청구서를 발행하면 그 달 금액을 원장(state.billing)에 고정해 두고,
  *    수납·독촉·자동이체는 그 원장 한 장을 계속 고쳐 쓴다.
- *  · 9-2·9-3·9-6·9-7·9-8·9-9·9-10 화면은 모두 이 원장을 같은 기준으로 본다.
+ *  · 7-2·7-3·7-6·7-7·7-8·7-9·7-10 화면은 모두 이 원장을 같은 기준으로 본다.
  * ──────────────────────────────────────────────────────────── */
 
 type Tab = 'bill' | 'unpaid' | 'cms' | 'report'
 
 const TABS: { key: Tab; label: string; hint: string }[] = [
-  { key: 'bill', label: '월별 청구·수납', hint: '9-2 청구 · 9-3 입금 · 9-10 수납/환불' },
-  { key: 'unpaid', label: '미납·독촉', hint: '9-6 미납관리' },
-  { key: 'cms', label: '자동이체·수납내역', hint: '9-4 CMS · 9-5 간편결제 · 9-11 의료비' },
-  { key: 'report', label: '리포트·마감', hint: '9-7·9-8·9-9 대장 출력' },
+  { key: 'bill', label: '월별 청구·수납', hint: '7-2 청구 · 7-3 입금 · 7-10 수납/환불' },
+  { key: 'unpaid', label: '미납·독촉', hint: '7-6 미납관리' },
+  { key: 'cms', label: '자동이체·수납내역', hint: '7-4 CMS · 7-5 간편결제 · 7-11 의료비' },
+  { key: 'report', label: '리포트·마감', hint: '7-7·7-8·7-9 대장 출력' },
 ]
 
 const STATE_TONE: Record<BillRow['state'], 'gray' | 'blue' | 'brand' | 'warn' | 'danger'> = {
@@ -560,12 +560,12 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
               <CardHead title="9번 화면 안내" sub="같은 원장을 보는 화면" icon={<Icon.doc />} />
               <div className="grid gap-1 p-2.5">
                 {[
-                  { no: '9-2', label: '본인부담금 청구관리', to: 'm-7-1' },
-                  { no: '9-3', label: '본인부담금 입금관리', to: 'm-7-2' },
-                  { no: '9-6', label: '본인부담금 미납관리', to: 'm-7-3' },
-                  { no: '9-4', label: '본인부담금 자동이체(CMS)', to: 'm-7-4' },
-                  { no: '9-10', label: '본인부담금 수납·환불내역', to: 'm-7-9' },
-                  { no: '9-1', label: '본인부담금 간편계산기', to: 'm-7-10' },
+                  { no: '7-2', label: '본인부담금 청구관리', to: 'm-7-1' },
+                  { no: '7-3', label: '본인부담금 입금관리', to: 'm-7-2' },
+                  { no: '7-6', label: '본인부담금 미납관리', to: 'm-7-3' },
+                  { no: '7-4', label: '본인부담금 자동이체(CMS)', to: 'm-7-4' },
+                  { no: '7-10', label: '본인부담금 수납·환불내역', to: 'm-7-9' },
+                  { no: '7-1', label: '본인부담금 간편계산기', to: 'm-7-10' },
                 ].map((m) => (
                   <button
                     key={m.to}
@@ -895,10 +895,10 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              { title: '월별 청구대장', sub: '수급자별 청구·수납·잔액', run: printCharges, no: '9-2·9-7' },
-              { title: '수납대장', sub: '수납일·방법·금액', run: printReceipts, no: '9-8·9-9' },
-              { title: '미납 현황', sub: '연체일·독촉 단계', run: printUnpaid, no: '9-6' },
-              { title: '의료비 공제 자료', sub: `${year}년 납부액`, run: printMedical, no: '9-11' },
+              { title: '월별 청구대장', sub: '수급자별 청구·수납·잔액', run: printCharges, no: '7-2·7-7' },
+              { title: '수납대장', sub: '수납일·방법·금액', run: printReceipts, no: '7-8·7-9' },
+              { title: '미납 현황', sub: '연체일·독촉 단계', run: printUnpaid, no: '7-6' },
+              { title: '의료비 공제 자료', sub: `${year}년 납부액`, run: printMedical, no: '7-11' },
             ].map((c) => (
               <Card key={c.title}>
                 <div className="p-3.5">

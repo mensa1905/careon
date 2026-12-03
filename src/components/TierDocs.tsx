@@ -62,7 +62,7 @@ function TierDocsView({
   const { printDoc } = useStore()
   /* 결재란 — 3단 공문은 장(계획·결과보고·결과공문)마다 따로 결재한다.
    *  ① 이 카드에서 [결재·서명]으로 서명한 기록(tier:문서키 | 장)
-   *  ② 없으면 화면 위 결재란(1-4·6-2처럼 화면 자체에 결재가 있는 경우)의 서명을 그대로 쓴다.
+   *  ② 없으면 화면 위 결재란(1-4·5-2처럼 화면 자체에 결재가 있는 경우)의 서명을 그대로 쓴다.
    * 화면 위에 결재란을 띄우지 않고, 인쇄물 상단 우측에만 서명과 함께 찍는다. */
   const pageKey = docKeyOfScreen(screen)
   const slot = signSlotFor(screen)

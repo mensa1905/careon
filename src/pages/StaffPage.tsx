@@ -16,7 +16,7 @@ import { InvitePanel, StaffAccountPanel } from '../components/Accounts'
 export const WORK_TYPES = ['주간', '퐁당당', '오후', '야간', '교대', '격일', '시간제']
 
 /**
- * 8-1 직원 정보관리
+ * 6-1 직원 정보관리
  *  · 직책은 복수(겸직) — 체크하는 즉시 저장본에 반영되어 상단 배지·메뉴 권한이 함께 바뀐다.
  *  · 권한은 가진 직책의 합집합(OR)으로 계산한다.
  */
@@ -32,7 +32,7 @@ export function StaffPage() {
   useResetEditOn(sid, editing, gate.cancel)
   const [sigOpen, setSigOpen] = useState(false)
   const [sigData, setSigData] = useState('')
-  /* 8-1 안에서 명부·초대·계정 잠금을 탭으로 오간다(대표님 어드민 메뉴를 없앤 자리) */
+  /* 6-1 안에서 명부·초대·계정 잠금을 탭으로 오간다(대표님 어드민 메뉴를 없앤 자리) */
   const [tab, setTab] = useState<'list' | 'invite' | 'lock'>('list')
   const pending = (state.joinReqs ?? []).filter((r) => r.status === '대기')
   const decided = (state.joinReqs ?? []).filter((r) => r.status !== '대기').slice(-6).reverse()
@@ -71,7 +71,7 @@ export function StaffPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sid])
 
-  /* 직책 체크는 누르는 즉시 저장본에 반영한다 — 상단 배지·8-11 권한·메뉴가 바로 바뀐다 */
+  /* 직책 체크는 누르는 즉시 저장본에 반영한다 — 상단 배지·6-11 권한·메뉴가 바로 바뀐다 */
   const toggleRole = (r: string) => {
     if (!editing) return
     const cur = draft.roles ?? []
@@ -126,7 +126,7 @@ export function StaffPage() {
   return (
     <>
       <PageHead
-        no="8-1"
+        no="6-1"
         title="직원 정보관리"
         desc="직원의 인적사항과 직책(겸직 포함)·근무형태·전자서명을 관리합니다. 직책을 여러 개 체크하면 그 직책들의 권한을 합쳐서 적용합니다."
         actions={
@@ -139,7 +139,7 @@ export function StaffPage() {
                 <Icon.plus className="h-3.5 w-3.5" /> 직원 초대
               </Btn>
             ) : null}
-            <Btn size="sm" onClick={() => go('perms')} title="8-11 직책별 권한 설정">
+            <Btn size="sm" onClick={() => go('perms')} title="6-11 직책별 권한 설정">
               <Icon.grid className="h-3.5 w-3.5" /> 권한 설정
             </Btn>
           </>
@@ -149,12 +149,12 @@ export function StaffPage() {
       {isCeoLogin(state) ? (
         <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50/50 px-3 py-1.5 text-[11.5px] text-ink-600">
           <span className="rounded bg-brand-600 px-1.5 py-[1px] text-[10px] font-extrabold text-white">대표(원장) 모드</span>
-          직원 초대·가입 승인·퇴사자 잠금과 <b className="text-ink-800">8-11 권한 매트릭스</b>가 이 계정에 모두 열려 있습니다 — 별도
-          ‘대표님 어드민’ 메뉴 없이 이 화면과 8-11에서 그대로 처리합니다.
+          직원 초대·가입 승인·퇴사자 잠금과 <b className="text-ink-800">6-11 권한 매트릭스</b>가 이 계정에 모두 열려 있습니다 — 별도
+          ‘대표님 어드민’ 메뉴 없이 이 화면과 6-11에서 그대로 처리합니다.
         </div>
       ) : null}
 
-      {/* 8-1 상단 탭 — 명부 / 초대·가입 승인 / 계정 잠금 */}
+      {/* 6-1 상단 탭 — 명부 / 초대·가입 승인 / 계정 잠금 */}
       <div className="mb-3 flex flex-wrap items-center gap-1 rounded-xl bg-ink-100 p-1">
         {(
           [
@@ -177,16 +177,16 @@ export function StaffPage() {
         <button
           onClick={() => go('perms')}
           className="ml-auto flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-bold text-ink-600 hover:bg-white hover:text-brand-700"
-          title="8-11 직책별 권한 설정 — 문서×직책 권한 매트릭스"
+          title="6-11 직책별 권한 설정 — 문서×직책 권한 매트릭스"
         >
-          <Icon.grid className="h-3.5 w-3.5" /> 8-11 권한 설정
+          <Icon.grid className="h-3.5 w-3.5" /> 6-11 권한 설정
         </button>
       </div>
 
       {tab !== 'list' && !canManage ? (
         <Banner tone="warn">
           직원 초대·가입 승인·계정 잠금은 <b>대표(원장)</b> 또는 그 권한을 받은 시설장만 할 수 있습니다. 지금 로그인은{' '}
-          {rolesTextOf(state.staff.find((x) => x.id === state.session?.userId))}입니다. 권한은 대표가 8-11 권한 설정에서 줍니다.
+          {rolesTextOf(state.staff.find((x) => x.id === state.session?.userId))}입니다. 권한은 대표가 6-11 권한 설정에서 줍니다.
         </Banner>
       ) : tab === 'invite' ? (
         <InvitePanel pending={pending} decided={decided} />
@@ -263,7 +263,7 @@ export function StaffPage() {
               <Field label="성명" required>
                 <Inp value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
               </Field>
-              <Field label="근무형태" required hint="8-2 근무일정표·출퇴근 관리에 함께 표시됩니다">
+              <Field label="근무형태" required hint="6-2 근무일정표·출퇴근 관리에 함께 표시됩니다">
                 <Pick
                   value={draft.workType}
                   ariaLabel="근무형태"
@@ -513,7 +513,7 @@ export function StaffPage() {
         open={sigOpen}
         onClose={() => setSigOpen(false)}
         title="직원 전자서명"
-        sub={`${staffLabel(draft)} · 8-1 등록 서명은 서류 결재란·10-12 증빙에 함께 쓰입니다.`}
+        sub={`${staffLabel(draft)} · 6-1 등록 서명은 서류 결재란·10-12 증빙에 함께 쓰입니다.`}
         link={signDocLink('staff', 'staff-8-1', `staff/staff:${sid}`)}
         signerName={draft.name}
         signerRole={rolesText(draft.roles)}

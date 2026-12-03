@@ -265,9 +265,9 @@ export function ShiftPage() {
   return (
     <>
       <PageHead
-        no="8-2"
+        no="6-2"
         title="근무일정표"
-        desc="달력으로 보기와 직원별 보기 두 가지로 같은 근무일정을 봅니다. 어느 쪽에서 고쳐도 2-1 요양급여·8-4 출퇴근에 그대로 반영됩니다."
+        desc="달력으로 보기와 직원별 보기 두 가지로 같은 근무일정을 봅니다. 어느 쪽에서 고쳐도 2-1 요양급여·6-4 출퇴근에 그대로 반영됩니다."
         actions={
           <Btn onClick={print}>
             <Icon.print className="h-4 w-4" /> 월간 출력

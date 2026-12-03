@@ -82,7 +82,7 @@ export const SCREEN_ALIAS: Record<string, ScreenKey> = {
   basic: 'binder',
 }
 
-/** 화면 간 이동 요청 — 1-2 현황에서 1-3의 특정 어르신·영역으로 넘어갈 때 쓴다 */
+/** 화면 간 이동 요청 — 1-2 현황에서 1-1-4의 특정 어르신·영역으로 넘어갈 때 쓴다 */
 export interface FocusIntent {
   screen: ScreenKey
   rid: string
@@ -232,7 +232,7 @@ export function alignStaffRoles(input: AppState): AppState {
  * v17 저장본을 v18로 올린다 — 직원 명부를 7명(겸직 포함)으로 재세팅하고
  * 근무형태(workType)·복수 직책(roles)을 붙인다.
  *  · 예전 명부에만 있던 직8·직9가 남긴 기록 참조는 살아 있는 직원(직7·직1)으로 옮긴다.
- *  · 8-2 근무일정표도 새 명부(요양보호사1 주간, 요양보호사2·3·4 퐁당당 교대)로 다시 깐다.
+ *  · 6-2 근무일정표도 새 명부(요양보호사1 주간, 요양보호사2·3·4 퐁당당 교대)로 다시 깐다.
  */
 export function migrateV17(parsed: AppState): AppState {
   const seed = buildSeed()
@@ -258,7 +258,7 @@ export function migrateV17(parsed: AppState): AppState {
 }
 
 /**
- * v13 저장본을 v14로 올린다 — 입·퇴소(1-13)·고충·인권(6-5)·재난·비상연락망(6-6)·연간계획(8-3) 자리를 만든다.
+ * v13 저장본을 v14로 올린다 — 입·퇴소(1-3)·고충·인권(7-3)·재난·비상연락망(7-4)·연간계획(6-3) 자리를 만든다.
  */
 export function migrateV13(parsed: AppState): AppState {
   const seed = buildSeed()
@@ -391,7 +391,7 @@ export function migrateV16(parsed: AppState): AppState {
   }
 }
 
-/** 새로 생긴 메뉴(1-5·8-8)의 예시 기록이 비어 있으면 저장본에 보태 준다. */
+/** 새로 생긴 메뉴(1-5·6-8)의 예시 기록이 비어 있으면 저장본에 보태 준다. */
 function addNewMenuSamples(cur: AppState['records'], seed: AppState['records']): AppState['records'] {
   const out = { ...(cur ?? {}) }
   ;['m-1-5', 'm-8-8'].forEach((k) => {
@@ -401,7 +401,7 @@ function addNewMenuSamples(cur: AppState['records'], seed: AppState['records']):
 }
 
 /**
- * v18 저장본을 v19로 올린다 — 8-2 퐁당당 순환을 '24시간 근무(◉) → 휴무(―) → 휴무(―)'로 바로잡는다.
+ * v18 저장본을 v19로 올린다 — 6-2 퐁당당 순환을 '24시간 근무(◉) → 휴무(―) → 휴무(―)'로 바로잡는다.
  *  · 사용자가 직접 고친 적이 없는 기본 더미(예전 ● → ◐ → ― 패턴 그대로)만 새 패턴으로 다시 깐다.
  *  · 한 칸이라도 다른 값이 있으면 그 직원의 근무표는 그대로 둔다(현장 편집을 덮어쓰지 않는다).
  */
@@ -514,7 +514,7 @@ export function migrateV21(parsed: AppState): AppState {
  * 기존 입력값(청구액·수납 상태)은 그대로 두고, 비어 있을 때만 기본 원장을 채운다.
  */
 export function migrateV22(parsed: AppState): AppState {
-  /* 12-16 기관 공지·자료실 게시 4종이 비어 있던 저장본에는 기본 게시물만 보탠다(직접 쓴 공지는 그대로) */
+  /* 8-8 기관 공지·자료실 게시 4종이 비어 있던 저장본에는 기본 게시물만 보탠다(직접 쓴 공지는 그대로) */
   const records = { ...(parsed.records ?? {}) }
   /* 5-3 그룹 편성이 예전 4명 샘플 그대로면 5-1 일지의 A·B·C 그룹과 맞춰 다시 깐다 */
   const oldGroups = records['m-5-3'] ?? []
@@ -585,7 +585,7 @@ export function migrateV25(parsed: AppState): AppState {
 /*
  * v26 저장본을 v27로 올린다 — 3번 간호 원본 서식(3-2~3-7)·4번 조리실·첨부 저장 자리를 만들고,
  * 현장 직책(요양보호사·간호조무사·조리원)의 기본 권한을 「자기 대분류만」으로 다시 잠근다.
- *  · 대표·시설장·그 밖의 직책이 8-11에서 조정해 둔 값은 건드리지 않는다.
+ *  · 대표·시설장·그 밖의 직책이 6-11에서 조정해 둔 값은 건드리지 않는다.
  */
 export function migrateV26(parsed: AppState): AppState {
   const seed = buildSeed()
@@ -606,7 +606,7 @@ export function migrateV26(parsed: AppState): AppState {
 }
 
 /*
- * v27 저장본을 v28로 올린다 — 12-9 욕창 추이·12-16 게시판이 빈 화면으로 보이지 않도록
+ * v27 저장본을 v28로 올린다 — 12-9 욕창 추이·8-8 게시판이 빈 화면으로 보이지 않도록
  * 기본 기록을 보탠다. 직접 입력한 값과 게시물은 그대로 두고, 비어 있는 자리만 채운다.
  */
 export function migrateV27(parsed: AppState): AppState {

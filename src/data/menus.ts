@@ -138,7 +138,7 @@ const BY_KEY: Record<string, MenuSpec> = {
   'm-1-6': {
     columns: [C('month', '발송월'), C('title', '제목'), C('content', '내용'), C('sent', '발송'), C('author', '작성자')],
     fields: [F('month', '발송월'), F('title', '제목'), F('content', '내용', 'area'), F('sent', '발송 여부', 'select', ['미발송', '발송 완료']), 작성자],
-    note: '월별 가정통신문 작성·발송 기록입니다. 입소·퇴소·계약갱신·계약종료 처리는 1-13 입·퇴소 및 계약종료 관리에서 합니다.',
+    note: '월별 가정통신문 작성·발송 기록입니다. 입소·퇴소·계약갱신·계약종료 처리는 1-3 입·퇴소 및 계약종료 관리에서 합니다.',
   },
   'm-1-7': {
     columns: [C('year', '연도'), C('name', '수급자'), C('checkup', '건강검진'), C('elderRights', '노인인권 교육'), C('staffRights', '직원인권 교육')],

@@ -26,7 +26,7 @@ import type { AppState, ConsentDoc, Resident, ScreenKey } from '../lib/types'
  *      1-1-4 종합적 욕구사정
  *      1-1-5 장기요양급여 제공계획 및 변경내역    (보호자 동의란)
  *      1-1-6 급여제공 결과평가
- *  · 각 단계는 원래 서식(1-1·1-3·1-3-1·1-3-2)의 저장 데이터를 그대로 읽고,
+ *  · 각 단계는 원래 서식(1-1·1-1-4·1-1-5·1-1-6)의 저장 데이터를 그대로 읽고,
  *    좌측 메뉴의 1-1-1~1-1-6 하부 메뉴로 그 단계만 따로 열 수 있다.
  *  · 보호자 동의가 필요한 서류에는 보호자 동의란(성명·관계·상태·일시·방법)을 두고
  *    원클릭 동의 처리 / 모바일 전자서명 / 인쇄 서명란까지 한 흐름으로 잇는다.
@@ -82,29 +82,29 @@ export const BINDER_STEPS: StepMeta[] = [
     key: 'assess',
     no: '1-1-4',
     title: '종합적 욕구사정',
-    sub: '1-3 기초평가 관리 연동',
+    sub: '1-1-4 기초평가 관리 연동',
     desc: '낙상(허헌식)·욕창(Braden)·인지(CIST) 기초평가와 욕구사정 11개 영역의 판단 근거를 모은 종합 사정 기록입니다.',
     screen: 'assess',
-    link: '1-3',
+    link: '1-1-4',
   },
   {
     key: 'plan',
     no: '1-1-5',
     title: '장기요양급여 제공계획 및 변경내역',
-    sub: '1-3-1 급여제공계획 연동',
+    sub: '1-1-5 급여제공계획 연동',
     desc: '욕구사정에 따른 필요영역별 제공계획과 그동안 바뀐 내역을 함께 두고, 보호자 동의(동의일·동의자·서명)를 받습니다.',
     screen: 'plan',
-    link: '1-3-1',
+    link: '1-1-5',
     consent: 'plan',
   },
   {
     key: 'result',
     no: '1-1-6',
     title: '급여제공 결과평가',
-    sub: '1-3-2 결과평가 연동',
+    sub: '1-1-6 결과평가 연동',
     desc: '반기 1회 급여제공 결과를 항목별로 평가하고, 그 결과가 다음 계획에 반영됐는지 확인합니다.',
     screen: 'result',
-    link: '1-3-2',
+    link: '1-1-6',
   },
 ]
 
@@ -421,15 +421,6 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
   const nurseLast = nurseDays.slice().sort().at(-1)?.split('|')[1] ?? ''
   const meds = (state.meds ?? []).filter((m) => m.rid === r.id && (!m.to || m.to >= today))
 
-  const therScheds = (state.therapyScheds ?? []).filter((s) => s.rid === r.id)
-  const therRecords = therScheds.flatMap((s) =>
-    Object.entries(state.therapyRecords ?? {})
-      .filter(([k, v]) => k.startsWith(`${s.id}|`) && v.present === '제공')
-      .map(([k, v]) => ({ date: k.split('|')[1], content: v.content, method: s.method })),
-  )
-  const therMonth = therRecords.filter((t) => t.date.startsWith(ym)).length
-  const therLast = therRecords.map((t) => t.date).sort().at(-1) ?? ''
-
   const progLogs = Object.entries(state.programLogs ?? {})
     .filter(([, v]) => (v.participants ?? []).includes(r.id) && v.done)
     .map(([k, v]) => ({ date: k.split('|')[1], content: v.content }))
@@ -458,18 +449,8 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
       screen: 'nurse',
     },
     {
-      key: 'therapy',
-      no: '4-1',
-      title: '물리(작업)치료',
-      count: therMonth,
-      unit: '회',
-      last: therLast,
-      detail: therScheds.length ? `주간 일정 ${therScheds.length}회 (계획 4-2)` : '치료 일정 없음',
-      screen: 'therRec',
-    },
-    {
       key: 'program',
-      no: '5-1',
+      no: '5-2',
       title: '프로그램 참여',
       count: progMonth,
       unit: '회',
@@ -1017,7 +998,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
           <button
             onClick={() => scrollTo('s7')}
             className="flex w-full items-center gap-2 px-4 py-1.5 text-left hover:bg-ink-50"
-            title="요양·간호·물리치료·프로그램 제공 현황"
+            title="요양·간호·프로그램 제공 현황"
           >
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-500" />
             <span className="num w-[42px] shrink-0 text-[10.5px] font-bold text-ink-400">2-1~</span>
@@ -1118,10 +1099,10 @@ export function BinderPage({ part }: { part?: StepKey }) {
             title={
               <span className="flex items-center gap-1.5">
                 <span className="text-[13px] text-brand-600">⑦</span>
-                요양 · 간호 · 물리치료 · 프로그램 제공 현황
+                요양 · 간호 · 프로그램 제공 현황
               </span>
             }
-            sub="2-1 · 3-1 · 5-2 · 6-2 기록 연동 · 이번 달 기준"
+            sub="2-1 · 3-1 · 5-2 기록 연동 · 이번 달 기준"
             icon={<Icon.history />}
             right={<span className="text-[11.5px] font-semibold text-ink-400">{today.slice(0, 7)}</span>}
           />
@@ -1673,7 +1654,7 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
         <div className="mt-1.5">
           <PrintTable
             head={['연동', '제공 현황(이번 달)']}
-            rows={[['2-1 외', '요양·간호·물리치료·프로그램 제공 기록 — 상세는 제공 현황 장 참조']]}
+            rows={[['2-1 외', '요양·간호·프로그램 제공 기록 — 상세는 제공 현황 장 참조']]}
           />
         </div>
         <div className="mt-3 flex items-end justify-between">
@@ -2073,14 +2054,14 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
   )
 
   const supplyDoc = (
-    <PrintPage title="요양 · 간호 · 물리치료 · 프로그램 제공 현황" sub={`${head} · ${today.slice(0, 7)} 기준`} wide sign={false}>
+    <PrintPage title="요양 · 간호 · 프로그램 제공 현황" sub={`${head} · ${today.slice(0, 7)} 기준`} wide sign={false}>
       <PrintTable
         head={['구분', '연결 서식', '이번 달 기록', '최근 기록일', '내용']}
         widths={['24%', '12%', '14%', '16%', '34%']}
         rows={b.supply.map((s) => [s.title, s.no, `${s.count}${s.unit}`, s.last || '—', s.detail])}
       />
       <p className="mt-2 text-[9px] leading-relaxed text-neutral-600">
-        ※ 제공 기록은 일자별 대장으로, 상세 내용은 2-1 요양급여제공 기록·3-1 간호급여 제공기록·5-2 물리(작업)치료 제공기록·6-2 프로그램
+        ※ 제공 기록은 일자별 대장으로, 상세 내용은 2-1 요양급여제공 기록·3-1 간호급여 제공기록·5-2 프로그램
         제공기록에서 확인합니다.
       </p>
     </PrintPage>
@@ -2098,6 +2079,6 @@ function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
     { name: '부록 · 외출·외박', node: outingDoc, hint: '1-5 외출·외박·병원 입퇴원 기록입니다.' },
     { name: '부록 · 가정통신문', node: letterDoc, hint: '1-6 발송 이력과 개별 안내 문구입니다.' },
     { name: '부록 · 연간 현황', node: annualDoc, hint: '1-7 건강검진·예방접종·인권교육 현황입니다.' },
-    { name: '제공 현황', node: supplyDoc, hint: '2-1·3-1·5-2·6-2 이번 달 제공 기록 요약입니다.' },
+    { name: '제공 현황', node: supplyDoc, hint: '2-1·3-1·5-2 이번 달 제공 기록 요약입니다.' },
   ]
 }

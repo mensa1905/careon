@@ -19,7 +19,7 @@ import { cn } from '../lib/cn'
  * 1-6 가정통신문 — 작성 · 템플릿 · 발송 이력 · 보호자 전달/수신 확인
  *  · 기본은 조회 모드, [작성하기]/[수정] → [저장]/[취소]로만 값이 바뀐다.
  *  · 전체/개별 발송을 나눠 이력을 남기고, 수신자별 전달·확인을 기록한다.
- *  · A4 미리보기(수신자별 1장) 후 인쇄·PDF 저장. 입·퇴소·계약 안내는 1-13.
+ *  · A4 미리보기(수신자별 1장) 후 인쇄·PDF 저장. 입·퇴소·계약 안내는 1-3.
  * ──────────────────────────────────────────────────────────── */
 
 const CHANNELS: Newsletter['channel'][] = ['가정통신문 인쇄', '문자', '카카오톡', '보호자 앱']
@@ -192,8 +192,8 @@ export function NewsletterPage() {
         desc="월별 안내문을 작성해 전체·개별로 발송하고, 보호자 전달·수신 확인까지 기록합니다. 작성한 통신문은 A4 한 장으로 출력됩니다."
         actions={
           <>
-            <Btn onClick={() => go('admit')} title="입소·퇴소·계약갱신·계약종료 안내는 1-13에서 처리합니다.">
-              <Icon.chevron className="h-4 w-4 rotate-180" /> 입·퇴소·계약 안내(1-13)
+            <Btn onClick={() => go('admit')} title="입소·퇴소·계약갱신·계약종료 안내는 1-3에서 처리합니다.">
+              <Icon.chevron className="h-4 w-4 rotate-180" /> 입·퇴소·계약 안내(1-3)
             </Btn>
             <Btn variant="primary" onClick={beginNew} disabled={!canWrite}>
               <Icon.plus className="h-4 w-4" /> 새 통신문 작성
@@ -590,7 +590,7 @@ export function NewsletterPage() {
                 <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
                   입소·퇴소·계약갱신·계약종료에 따른 개별 안내는{' '}
                   <button onClick={() => go('admit')} className="font-semibold text-brand-700 hover:underline">
-                    1-13 입·퇴소 및 계약종료 관리
+                    1-3 입·퇴소 및 계약종료 관리
                   </button>
                   에서 처리하고, 이 화면은 월별 안내문 발송 이력으로 남깁니다.
                 </div>

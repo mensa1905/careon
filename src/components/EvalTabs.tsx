@@ -1,7 +1,7 @@
 import { useStore } from '../lib/store'
 import { cn } from '../lib/cn'
 
-/** 1-3 기초평가 관리 안의 세 화면(기초평가 · 급여제공계획 · 결과평가) 전환 탭 — 케어포 1-3 매트릭스 구성 */
+/** 1-1-4 기초평가 관리 안의 세 화면(기초평가 · 급여제공계획 · 결과평가) 전환 탭 — 케어포 1-1-4 매트릭스 구성 */
 const TABS = [
   { key: 'assess', label: '기초평가 관리' },
   { key: 'm-1-2', label: '전체 현황' },
@@ -18,7 +18,7 @@ export function EvalTabs() {
           {t.label}
         </button>
       ))}
-      <span className="ml-auto mr-1 text-[10.5px] text-ink-400">1-3 한 흐름 — 사정 → 계획 → 결과평가</span>
+      <span className="ml-auto mr-1 text-[10.5px] text-ink-400">1-1-4 · 1-1-5 · 1-1-6 한 흐름 — 사정 → 계획 → 결과평가</span>
     </div>
   )
 }

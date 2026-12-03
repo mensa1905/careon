@@ -57,12 +57,12 @@ const inMonth = (s: AppState, screen: string, month: string) =>
 
 export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   /* ══════════════════════════════════════════════════════════
-   * 10-1 기관정보 관리 — 지표 1 운영규정·업무분장
+   * 8-1 기관정보 관리 — 지표 1 운영규정·업무분장
    * ══════════════════════════════════════════════════════════ */
   'm-9-1': [
     {
       key: 'op-rule',
-      no: '10-1',
+      no: '8-1',
       label: '운영규정 제·개정 및 공람',
       offset: 0,
       build: (s, c) => {
@@ -119,7 +119,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'op-duty',
-      no: '10-1',
+      no: '8-1',
       label: '업무분장(연간)',
       offset: 3,
       build: (s, c) => {
@@ -174,12 +174,12 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 
   /* ══════════════════════════════════════════════════════════
-   * 10-5 운영관리 — 지표 7 직원인권보호
+   * 8-5 운영관리 — 지표 7 직원인권보호
    * ══════════════════════════════════════════════════════════ */
   'm-9-5': [
     {
       key: 'staff-rights',
-      no: '10-5',
+      no: '8-5',
       label: '직원 권익 보호',
       offset: 0,
       build: (s, c) => {
@@ -235,12 +235,12 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 
   /* ══════════════════════════════════════════════════════════
-   * 8-8 연간관리현황 — 지표 5 직원건강관리
+   * 6-8 연간관리현황 — 지표 5 직원건강관리
    * ══════════════════════════════════════════════════════════ */
   'm-8-8': [
     {
       key: 'hc',
-      no: '8-8',
+      no: '6-8',
       label: '건강검진 안내·결과',
       offset: 0,
       build: (s, c) => {
@@ -260,7 +260,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  나. 야간 근로자(교대 근무자)는 특수건강검진 대상 여부를 함께 확인합니다.\n` +
               `  다. 감염성 질환이 의심되면 급여 제공 전에 검사하고, 결과에 따라 업무를 조정합니다.\n\n` +
               `4. 제출 방법\n` +
-              `  ○ 검진기관 방문 후 결과서 사본을 시설장에게 제출하고 8-8 화면에 등록합니다.\n` +
+              `  ○ 검진기관 방문 후 결과서 사본을 시설장에게 제출하고 6-8 화면에 등록합니다.\n` +
               `  ○ 미실시자는 사유를 확인하여 추가 일정을 안내합니다.\n\n` +
               `붙임 1. 건강검진 안내문 1부.  끝.`,
             reportTitle: `${c.year}년 직원 건강검진 결과보고서`,
@@ -288,7 +288,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'musculo',
-      no: '8-8',
+      no: '6-8',
       label: '근골격계 부담작업 관리',
       offset: 3,
       build: (s, c) => ({
@@ -330,7 +330,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'stress',
-      no: '8-8',
+      no: '6-8',
       label: '직무스트레스 해소 프로그램',
       offset: 6,
       build: (s, c) => ({
@@ -371,12 +371,12 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 
   /* ══════════════════════════════════════════════════════════
-   * 8-9 질향상노력 — 지표 8 (질향상·인권지킴이·ESG)
+   * 6-9 질향상노력 — 지표 8 (질향상·인권지킴이·ESG)
    * ══════════════════════════════════════════════════════════ */
   'm-8-9': [
     {
       key: 'qi',
-      no: '8-9',
+      no: '6-9',
       label: '질향상(QI) 노력',
       offset: 0,
       build: (s, c) => {
@@ -421,7 +421,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'rk',
-      no: '8-9',
+      no: '6-9',
       label: '인권지킴이',
       offset: 3,
       build: (s, c) => {
@@ -468,7 +468,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'esg',
-      no: '8-9',
+      no: '6-9',
       label: 'ESG·친환경 실천',
       offset: 6,
       build: (s, c) => {
@@ -613,12 +613,12 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 
   /* ══════════════════════════════════════════════════════════
-   * 6-2 프로그램 제공기록 — 지표 29·30·31
+   * 5-2 프로그램 제공기록 — 지표 29·30·31
    * ══════════════════════════════════════════════════════════ */
   progRec: [
     {
       key: 'prog-month',
-      no: '6-2',
+      no: '5-2',
       label: '프로그램 월간 공문',
       offset: 0,
       monthly: true,
@@ -648,9 +648,9 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `    여가활동 프로그램 주 2회 이상 실시합니다.\n` +
               `  ○ 수급자의 잔존 기능과 욕구를 반영하여 그룹을 나누어 진행합니다.\n\n` +
               `3. ${c.monthLabel} 일정\n` +
-              `  ○ 주별 일정은 6-1 프로그램 계획·일정에 따라 운영합니다.\n` +
+              `  ○ 주별 일정은 5-1 프로그램 계획·일정에 따라 운영합니다.\n` +
               `  ○ 외부 강사·자원봉사자는 사전 서약과 신분 확인 후 참여합니다.\n\n` +
-              `4. 기록 — 회차별 일지는 6-2에 작성하고 참여 수급자를 남깁니다.\n\n` +
+              `4. 기록 — 회차별 일지는 5-2에 작성하고 참여 수급자를 남깁니다.\n\n` +
               `붙임 1. ${c.monthLabel} 프로그램 운영 일정 1부.  끝.`,
             reportTitle: `[공문] ${c.monthLabel} 프로그램 실시 결과보고서`,
             reportBody:
@@ -675,7 +675,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'prog-voice',
-      no: '6-2',
+      no: '5-2',
       label: '보호자 의견수렴(분기)',
       offset: 3,
       build: (s, c) => ({
@@ -715,12 +715,12 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 
   /* ══════════════════════════════════════════════════════════
-   * 6-2-2 가족 및 지역사회 교류 — 지표 14
+   * 5-2-2 가족 및 지역사회 교류 — 지표 14
    * ══════════════════════════════════════════════════════════ */
   'm-5-1-2': [
     {
       key: 'family',
-      no: '6-2-2',
+      no: '5-2-2',
       label: '가족·지역사회 교류',
       offset: 0,
       build: (s, c) => {

@@ -13,7 +13,7 @@ import { EVAL_SCHEDULE } from '../data/evalSchedule'
 import { TierDocsCard } from '../components/TierDocs'
 
 /* ────────────────────────────────────────────────────────────
- * 8-3 연간 일정계획
+ * 6-3 연간 일정계획
  *  · 12개월 중점 계획을 적고, 교육·회의·점검·프로그램·상담 실적을 자동 집계
  *  · 연간 일정계획표를 A4 한 장으로 출력
  * ──────────────────────────────────────────────────────────── */
@@ -36,7 +36,7 @@ export function AnnualPlanPage() {
   const plan = state.annualPlan ?? { months: {}, goal: '', author: '직2' }
   const [year, setYear] = useState(todayISO().slice(0, 4))
   const [evYear, setEvYear] = useState<'전체' | '2026' | '2027'>('전체')
-  /* 8-3 초기 일정 — 저장본에 없으면 캘린더에서 옮긴 원본을 그대로 보여 준다 */
+  /* 6-3 초기 일정 — 저장본에 없으면 캘린더에서 옮긴 원본을 그대로 보여 준다 */
   const events = plan.events?.length ? plan.events : EVAL_SCHEDULE
   const shownEvents = events.filter((e) => evYear === '전체' || e.date.startsWith(evYear))
   const [editing, setEditing] = useState(false)
@@ -113,7 +113,7 @@ export function AnnualPlanPage() {
           ]).concat([['합계', '', total.edu, total.meet, total.check, total.prog, total.counsel]])}
         />
         <div className="mt-2 text-[9px] leading-relaxed">
-          교육·회의·점검·프로그램·상담 수치는 이 시제품에 저장된 기록에서 자동으로 집계한 값입니다. 월별 중점 계획은 8-3에서 직접 적습니다.
+          교육·회의·점검·프로그램·상담 수치는 이 시제품에 저장된 기록에서 자동으로 집계한 값입니다. 월별 중점 계획은 6-3에서 직접 적습니다.
         </div>
         <div className="mt-2 text-[10px] font-bold">평가 점검 일정</div>
         <PrintTable
@@ -148,7 +148,7 @@ export function AnnualPlanPage() {
   return (
     <>
       <PageHead
-        no="8-3"
+        no="6-3"
         title="연간 일정계획"
         desc="월별 중점 계획을 세우고, 교육·회의·점검·프로그램·상담 실적을 자동으로 모아 연간 일정계획표로 출력합니다."
         actions={
@@ -177,7 +177,7 @@ export function AnnualPlanPage() {
 
       <TierDocsCard
         docKey="annual-plan"
-        no="8-3"
+        no="6-3"
         title="연간 사업계획"
         periodLabel={`${year}년`}
         seed={{
@@ -310,7 +310,7 @@ export function AnnualPlanPage() {
 
       <div className="mt-3">
         <Banner tone="gray">
-          점검 일수는 4-2 일일점검·7-1 정기점검·7-2 감염병 관리에 값이 찍힌 날짜를 셉니다. 교육은 8-6 교육일지, 회의는 8-5 회의록, 프로그램은 6-2 일지, 상담은 1-4 상담일지에서 자동으로 모읍니다.
+          점검 일수는 4-2 일일점검·7-1 정기점검·7-2 감염병 관리에 값이 찍힌 날짜를 셉니다. 교육은 6-6 교육일지, 회의는 6-5 회의록, 프로그램은 5-2 일지, 상담은 1-4 상담일지에서 자동으로 모읍니다.
         </Banner>
       </div>
 

@@ -15,8 +15,8 @@ import type { Assessment, CarePlan, CareResult, Resident } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────────
  * 1-2 전체 기초평가 현황
- *  · 1-3(기초평가 관리·급여제공계획·급여제공결과평가)와 같은 저장본을 그대로 집계한다.
- *    별도 더미나 분리된 state를 두지 않는다 — 여기서 고치면 1-3에, 1-3에서 저장하면 즉시 여기에 반영된다.
+ *  · 1-1-4(기초평가 관리·급여제공계획·급여제공결과평가)와 같은 저장본을 그대로 집계한다.
+ *    별도 더미나 분리된 state를 두지 않는다 — 여기서 고치면 1-1-4에, 1-1-4에서 저장하면 즉시 여기에 반영된다.
  *  · 케어포 1-2 화면의 표 구성(수급자·기초평가 4항목·계획·결과·변경)과 셀 클릭 동작을 따른다.
  * ──────────────────────────────────────────────────────────────── */
 
@@ -143,9 +143,9 @@ export function AssessSummaryPage() {
     <>
       <EvalTabs />
       <PageHead
-        no="1-2"
+        no="1-1-4"
         title="전체 기초평가 현황"
-        desc="수급자별 낙상·욕창·인지·욕구사정과 급여제공계획·결과평가 작성 현황을 한 표에서 확인합니다. 칸을 누르면 그 내용이 열리고, [1-3에서 수정]으로 바로 이어집니다."
+        desc="수급자별 낙상·욕창·인지·욕구사정과 급여제공계획·결과평가 작성 현황을 한 표에서 확인합니다. 칸을 누르면 그 내용이 열리고, [1-1-4에서 수정]으로 바로 이어집니다."
         actions={
           <>
             <Choice options={[2026, 2025].map((y) => ({ value: String(y), label: `${y}년` }))} value={String(year)} onChange={(v) => setYear(Number(v))} size="sm" />
@@ -387,7 +387,7 @@ export function AssessSummaryPage() {
         <div className="border-t border-ink-200 bg-ink-50/60 px-3 py-2 text-[11.5px] leading-relaxed text-ink-500">
           ※ 수급자별로 평가를 추가하거나 이전 평가를 확인하려면{' '}
           <button onClick={() => go('assess')} className="font-bold text-brand-700 underline decoration-brand-300 underline-offset-2">
-            1-3. 기초평가 관리
+            1-1-4. 기초평가 관리
           </button>
           를 이용하세요.
         </div>
@@ -607,7 +607,7 @@ function DetailModal({
         ) : null}
       </>
     ) : (
-      <EmptyDoc text="이 회차의 기초평가가 아직 작성되지 않았습니다. [신규작성]으로 1-3에서 바로 작성할 수 있습니다." />
+      <EmptyDoc text="이 회차의 기초평가가 아직 작성되지 않았습니다. [신규작성]으로 1-1-4에서 바로 작성할 수 있습니다." />
     )
   } else if (kind === 'needs') {
     body = a ? (
@@ -661,7 +661,7 @@ function DetailModal({
         </div>
       </>
     ) : (
-      <EmptyDoc text="급여제공계획이 아직 없습니다. [신규작성]으로 1-3에서 수립할 수 있습니다." />
+      <EmptyDoc text="급여제공계획이 아직 없습니다. [신규작성]으로 1-1-5에서 수립할 수 있습니다." />
     )
   } else if (kind === 'result') {
     const res = v.result
@@ -686,7 +686,7 @@ function DetailModal({
         {res.opinion ? <p className="mt-2 whitespace-pre-line rounded-lg bg-ink-50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">{res.opinion}</p> : null}
       </>
     ) : (
-      <EmptyDoc text="급여제공결과평가가 아직 없습니다. [신규작성]으로 1-3에서 평가할 수 있습니다." />
+      <EmptyDoc text="급여제공결과평가가 아직 없습니다. [신규작성]으로 1-1-6에서 평가할 수 있습니다." />
     )
   } else if (kind === 'program') {
     const logs = Object.entries(state.programLogs)
@@ -721,7 +721,7 @@ function DetailModal({
         </table>
       </div>
     ) : (
-      <EmptyDoc text="최근 프로그램 참여 기록이 없습니다. 6-2 프로그램 제공기록에서 남길 수 있습니다." />
+      <EmptyDoc text="최근 프로그램 참여 기록이 없습니다. 5-2 프로그램 제공기록에서 남길 수 있습니다." />
     )
   } else if (kind === 'change') {
     const changes = v.plan?.changes ?? []
@@ -749,7 +749,7 @@ function DetailModal({
         </table>
       </div>
     ) : (
-      <EmptyDoc text="급여제공 변경 기록이 없습니다. 1-3 급여제공계획의 [급여제공 변경]에서 남길 수 있습니다." />
+      <EmptyDoc text="급여제공 변경 기록이 없습니다. 1-1-5 급여제공계획의 [급여제공 변경]에서 남길 수 있습니다." />
     )
   } else {
     body = v.rounds.length ? (
@@ -771,7 +771,7 @@ function DetailModal({
             </div>
           )
         })}
-        <p className="text-[11px] text-ink-400">새 회차를 작성하려면 1-3에서 연도를 고른 뒤 [수정]을 눌러 작성합니다.</p>
+        <p className="text-[11px] text-ink-400">새 회차를 작성하려면 1-1-4에서 연도를 고른 뒤 [수정]을 눌러 작성합니다.</p>
       </div>
     ) : (
       <EmptyDoc text="기초평가 기록이 없습니다." />
@@ -779,6 +779,7 @@ function DetailModal({
   }
 
   const screen: 'assess' | 'plan' | 'result' = kind === 'plan' ? 'plan' : kind === 'result' ? 'result' : 'assess'
+  const docNo = kind === 'plan' ? '1-1-5' : kind === 'result' ? '1-1-6' : '1-1-4'
   const section = kind === 'needs' ? 'body' : kind === 'fall' || kind === 'pressure' || kind === 'cog' || kind === 'history' ? 'scale' : undefined
   const hasDoc = kind === 'plan' ? !!v.plan : kind === 'result' ? !!v.result : kind === 'needs' ? !!a : true
 
@@ -792,16 +793,12 @@ function DetailModal({
       footer={
         <>
           <Btn onClick={onClose}>창닫기</Btn>
-          {kind === 'program' || kind === 'change' ? (
-            <Btn onClick={() => onGo(kind === 'program' ? 'assess' : 'plan')}>1-3 화면 열기</Btn>
-          ) : (
-            <Btn
-              variant="primary"
-              onClick={() => onMove(r.id, screen, section, true)}
-            >
-              <Icon.doc className="h-4 w-4" /> {hasDoc ? '1-3에서 수정' : '1-3에서 신규작성'}
-            </Btn>
-          )}
+          <Btn
+            variant="primary"
+            onClick={() => onMove(r.id, screen, section, true)}
+          >
+            <Icon.doc className="h-4 w-4" /> {`${docNo}에서 ${hasDoc ? '수정' : '신규작성'}`}
+          </Btn>
         </>
       }
     >

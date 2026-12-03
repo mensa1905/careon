@@ -1,7 +1,7 @@
 import type { ShiftSymbol, Staff } from './types'
 
 /* ────────────────────────────────────────────────────────────
- * 8-2 근무일정표 · 8-4 출퇴근이 함께 쓰는 근무시간 기준
+ * 6-2 근무일정표 · 6-4 출퇴근이 함께 쓰는 근무시간 기준
  *  2026-12-01 사용자 확정값
  *   · 주간 근무자  09:00~18:00 · 휴게 1시간 → 공단인정 8시간
  *   · 조리원       07:00~16:00 · 휴게 1시간 → 공단인정 8시간
@@ -137,7 +137,7 @@ export const SHIFT_HOURS: Record<ShiftSymbol, number> = {
   '―': 0,
 }
 
-/** 근무형태 안내 문구 — 8-2 범례·인쇄본·8-4 안내줄이 같은 문장을 쓴다 */
+/** 근무형태 안내 문구 — 6-2 범례·인쇄본·6-4 안내줄이 같은 문장을 쓴다 */
 export const SHIFT_LEGEND_TEXT =
   '○ 주간(09:00~18:00, 휴게 1h, 인정 8h) · ● 야간(17:00~09:00, 16h) · ◉ 24시간 근무(09:00~익일 09:00, 휴게 7h=주간 6h+야간 1h, 인정 17h) · ◐ 전일야간(21:00~06:00, 8h) · △ 반차(4h) · Ⅹ 휴가 · ― 휴무'
 
@@ -158,7 +158,7 @@ export interface PlanHours {
   breakText: string
 }
 
-/** 8-4 계획 근무 — 직원·기호로 시각·인정시간·휴게를 함께 돌려준다 */
+/** 6-4 계획 근무 — 직원·기호로 시각·인정시간·휴게를 함께 돌려준다 */
 export function planOfStaff(staff: Pick<Staff, 'roles'> | undefined | null, sym: ShiftSymbol): PlanHours | null {
   const m = shiftMetaOf(staff, sym)
   if (!m.hours) return null

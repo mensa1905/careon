@@ -177,7 +177,7 @@ export function MenuPage() {
             선호도 조사
           </Btn>
           <Btn size="xs" onClick={() => go('facility')} title="7-5 시설운영일지 — 오늘 식단이 자동으로 들어갑니다">
-            6-4 운영일지
+            5-4 운영일지
           </Btn>
         </div>
 

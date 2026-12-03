@@ -81,7 +81,7 @@ export function EduPage() {
     },
     {
       name: '참석자 서명목록',
-      hint: '교육별로 참석자와 8-1에 등록된 전자서명을 나란히 붙입니다.',
+      hint: '교육별로 참석자와 6-1에 등록된 전자서명을 나란히 붙입니다.',
       node: (
         <PrintPage title="교육 참석자 서명목록" sub={`${new Date().getFullYear()}년 ${state.orgInfo.name}`} seal={['org']}>
           {state.educations.slice(0, 12).map((e) => (
@@ -128,7 +128,7 @@ export function EduPage() {
   return (
     <>
       <PageHead
-        no="8-6"
+        no="6-6"
         title="교육일지"
         desc="인권·재난·구강·직무·임종 교육과 개인정보·성희롱·아동학대·장애인학대·감염병 법정 의무교육의 주기별 이행과 참석자 서명을 관리합니다."
         actions={
@@ -145,7 +145,7 @@ export function EduPage() {
 
       <TierDocsCard
         docKey="edu"
-        no="8-6"
+        no="6-6"
         title="직원 교육"
         periodLabel={`${new Date().getFullYear()}년`}
         seed={{
@@ -284,7 +284,7 @@ export function EduPage() {
                 }
               />
             </Field>
-            <Field label={`참석자 서명 (${form.signed}/${form.attendees.length})`} className="sm:col-span-2" hint="8-1·10-12에 전자서명이 등록된 직원은 서명목록 출력물에 서명 이미지가 들어갑니다.">
+            <Field label={`참석자 서명 (${form.signed}/${form.attendees.length})`} className="sm:col-span-2" hint="6-1·10-12에 전자서명이 등록된 직원은 서명목록 출력물에 서명 이미지가 들어갑니다.">
               <div className="flex flex-wrap gap-1.5 pb-1.5">
                 {form.attendees.map((id) => {
                   const ev = state.signatures[`staff:${id}`]

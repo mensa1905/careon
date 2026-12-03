@@ -292,7 +292,7 @@ export function CounselPage() {
           </FormGate>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 bg-ink-50/50 px-5 py-3">
             <span className="text-[11.5px] text-ink-400">
-              저장 후 '급여제공 반영'을 체크하면 1-3 급여제공계획의 근거로 표시됩니다. 오늘 {fmtKo(today)}
+              저장 후 '급여제공 반영'을 체크하면 1-1-5 급여제공계획의 근거로 표시됩니다. 오늘 {fmtKo(today)}
             </span>
             {editing ? (
               <div className="flex gap-1.5">

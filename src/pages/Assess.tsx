@@ -276,7 +276,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
       {embedded ? null : <EvalTabs />}
       {embedded ? null : (
         <PageHead
-          no="1-3"
+          no="1-1-4"
           title="기초평가 관리"
           desc="낙상·욕창·인지 척도와 욕구사정 11개 영역을 공단 양식 그대로 사정합니다. 저장한 내용은 급여제공계획·결과평가·평가항목(10-10)에 그대로 이어집니다."
           actions={
@@ -296,7 +296,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
         onCancel={dm.cancel}
         onPrint={printForm}
         editable={found ? access(state, 'assess', a.author).canEdit : access(state, 'assess').canWrite}
-        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${a.author} (현재 ${access(state, 'assess').me?.name}). 대표는 8-10에서 권한을 조정할 수 있습니다.`}
+        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${a.author} (현재 ${access(state, 'assess').me?.name}). 대표는 6-10에서 권한을 조정할 수 있습니다.`}
         meta={
           <>
             <span>
@@ -314,7 +314,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
         }
       />
 
-      {/* 수급자 기초평가 현황 — 케어포 1-3 하단부(회차·신규작성) 구조 */}
+      {/* 수급자 기초평가 현황 — 케어포 1-1-4 하단부(회차·신규작성) 구조 */}
       <CaseStatus
         rid={rid}
         year={year}

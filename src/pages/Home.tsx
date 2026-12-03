@@ -371,9 +371,6 @@ export function HomePage() {
         sub: `${s.group} · ${s.place}`,
         to: 'progRec',
       }))
-    const ther = state.therapyScheds
-      .filter((s) => s.dowIdx === di)
-      .map((s): DayEvent => ({ time: s.time, title: `${s.rid} ${s.method}`, sub: `물리(작업)치료 · ${s.staffId}`, to: 'therRec' }))
     const cs = state.counsel
       .filter((c) => c.date === d)
       .map((c): DayEvent => ({
@@ -386,10 +383,10 @@ export function HomePage() {
     const vs = (state.records['m-10-7'] ?? [])
       .filter((r) => r.values.date === d && r.values.state !== '취소')
       .map((r): DayEvent => ({ time: r.values.time ?? '', title: `면회 ${r.values.name ?? ''}`, sub: r.values.visitor ?? '', to: 'm-10-7' }))
-    return [...progs, ...ther, ...cs, ...vs].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
+    return [...progs, ...cs, ...vs].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
   }
 
-  /** 달력 점 — 매주 반복되는 프로그램·치료는 빼고, 날짜가 지정된 상담·면회만 표시 */
+  /** 달력 점 — 매주 반복되는 프로그램은 빼고, 날짜가 지정된 상담·면회만 표시 */
   const monthEvents = useMemo(() => {
     const map: Record<string, number> = {}
     grid.forEach((d) => {

@@ -62,7 +62,7 @@ export function NursePage() {
   const key = `${rid}|${weekStart}`
   const week = state.nurseWeek[key] ?? EMPTY_WEEK
   const days = useMemo(() => weekDates(weekStart), [weekStart])
-  /* 주간 기록 담당자 서명 — 이 주에 찍은 서명이 우선, 없으면 8-1에 등록된 그 사람 서명 */
+  /* 주간 기록 담당자 서명 — 이 주에 찍은 서명이 우선, 없으면 6-1에 등록된 그 사람 서명 */
   const weekSign = state.docSigns?.['nurse|' + rid + '|' + weekStart + '|staff']
   const authorSign = weekSign ?? state.signatures['staff:' + week.author]
 
@@ -522,7 +522,7 @@ export function NursePage() {
                 </FormGate>
                 <div className="rounded-[10px] border border-ink-200 bg-ink-50/60 px-2.5 py-2.5">
                   <p className="text-[11px] font-bold leading-tight text-ink-700">담당자 서명 날인</p>
-                  <p className="mb-2 mt-0.5 text-[10px] leading-snug text-ink-400">8-1에 등록한 서명으로 한 번에 날인되고, 서명 일시·직책·기기가 함께 남습니다.</p>
+                  <p className="mb-2 mt-0.5 text-[10px] leading-snug text-ink-400">6-1에 등록한 서명으로 한 번에 날인되고, 서명 일시·직책·기기가 함께 남습니다.</p>
                   <RecordSign
                     screen="nurse"
                     docKey="nurse"

@@ -26,7 +26,7 @@ import type { CsTicket, FacilityType, HqAudit, HqRelease, MemberOrg } from '../l
 
 /* ────────────────────────────────────────────────────────────
  * HQ 본사 슈퍼어드민 — 플랫폼 운영사가 회원사(요양원) 전체를 관리한다
- *  · 요양원 내부의 직원·권한 관리(8-1·8-11)와 완전히 다른 층위다.
+ *  · 요양원 내부의 직원·권한 관리(6-1·6-11)와 완전히 다른 층위다.
  *    요양원 = 한 기관의 직원·권한 / HQ = 가입한 모든 기관.
  *  · 회원사 관리 · 원격 지원(동의+감사로그) · 공통 배포 · CS 문의를 한 화면에 모은다.
  * ──────────────────────────────────────────────────────────── */
@@ -162,7 +162,7 @@ export function HqShell() {
       })
       auditAdd(d.hq, '원격 요청', `${m.name}에 원격 지원을 요청했습니다. (회원사 승인 대기)`, m)
     })
-    setFlash(`${m.name}에 원격 지원을 요청했습니다. 회원사가 10-1 시설정보 → 본사 지원·문의에서 허용하면 접속할 수 있습니다.`)
+    setFlash(`${m.name}에 원격 지원을 요청했습니다. 회원사가 8-1 시설정보 → 본사 지원·문의에서 허용하면 접속할 수 있습니다.`)
     setRemoteAsk(null)
   }
 
@@ -448,7 +448,7 @@ export function HqShell() {
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
                     <h1 className="text-[20px] font-extrabold tracking-tight text-ink-900">회원사 관리</h1>
-                    <p className="mt-0.5 text-[12px] text-ink-500">가입한 요양원의 승인·정지·요금제·원격 지원을 관리합니다. 요양원 내부 직원 관리는 각 기관의 8-1 직원 정보에서 합니다.</p>
+                    <p className="mt-0.5 text-[12px] text-ink-500">가입한 요양원의 승인·정지·요금제·원격 지원을 관리합니다. 요양원 내부 직원 관리는 각 기관의 6-1 직원 정보에서 합니다.</p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <Btn size="sm" onClick={() => (window.location.hash = '#apply')} title="홈페이지 가입 신청 화면 열기">
@@ -724,7 +724,7 @@ export function HqShell() {
               <div className="space-y-3">
                 <div>
                   <h1 className="text-[20px] font-extrabold tracking-tight text-ink-900">문의 · CS</h1>
-                  <p className="mt-0.5 text-[12px] text-ink-500">회원사가 10-1 시설정보 → 본사 지원·문의에 남긴 문의입니다. 답변하고, 필요하면 그 회원사 화면으로 바로 들어가 확인합니다.</p>
+                  <p className="mt-0.5 text-[12px] text-ink-500">회원사가 8-1 시설정보 → 본사 지원·문의에 남긴 문의입니다. 답변하고, 필요하면 그 회원사 화면으로 바로 들어가 확인합니다.</p>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <Stat label="접수" value={`${hq.tickets.filter((t) => t.status === '접수').length}`} unit="건" tone="warn" />
@@ -939,7 +939,7 @@ export function HqShell() {
               <Field label="원격 지원 동의" hint="회원사가 정합니다 — 본사가 바꿀 수 없습니다">
                 <div className="flex items-center gap-1.5">
                   <Badge tone={memberModal.remoteConsent === '허용' ? 'brand' : memberModal.remoteConsent === '중지' ? 'danger' : 'warn'}>{memberModal.remoteConsent}</Badge>
-                  <span className="text-[10.5px] text-ink-400">10-1 시설정보에서 변경</span>
+                  <span className="text-[10.5px] text-ink-400">8-1 시설정보에서 변경</span>
                 </div>
               </Field>
               <Field label="대표자">
@@ -1045,7 +1045,7 @@ export function HqShell() {
         open={!!remoteAsk}
         onClose={() => setRemoteAsk(null)}
         title={`${remoteAsk?.name ?? ''} 원격 지원 요청`}
-        sub="이 회원사는 '요청 시 허용'으로 두었습니다. 회원사가 10-1 시설정보에서 승인해야 접속됩니다."
+        sub="이 회원사는 '요청 시 허용'으로 두었습니다. 회원사가 8-1 시설정보에서 승인해야 접속됩니다."
         size="sm"
         footer={
           <>
@@ -1179,7 +1179,7 @@ export function HqShell() {
 
 /* ───────────────────────── HQ-6 서비스 제어 ─────────────────────────
  * 본사가 회원사 화면의 메뉴·기능을 일괄로 켜고 끈다.
- *  · 12번 실버케어존 재무회계처럼 요금제별로 숨기는 메뉴를 여기서 정한다.
+ *  · 재무회계처럼 요금제별로 숨기는 메뉴를 여기서 정한다.
  *  · 요금제를 골라 두면 그 요금제 회원사에만 적용되고(빈 값 = 전체),
  *    회원사 화면은 다시 로그인하지 않아도 다음 화면부터 바로 반영된다.
  *  · 홈페이지 공지 띠는 회원사 첫 화면 위에 그대로 뜬다.
@@ -1229,8 +1229,8 @@ function HqControl() {
       </div>
 
       <Banner tone="blue">
-        지금 <b>제1호 {primary?.name ?? '회원사'}</b>(요금제 <b>{primary?.plan ?? plan}</b>) 화면에 적용되는 값입니다. 12번 재무회계를 끄면 그
-        회원사 좌측 메뉴에서 12번이 통째로 사라지고, 열려 있던 화면은 ‘사용하지 않는 메뉴’ 안내로 바뀝니다.
+        지금 <b>제1호 {primary?.name ?? '회원사'}</b>(요금제 <b>{primary?.plan ?? plan}</b>) 화면에 적용되는 값입니다. 재무회계를 끄면 그
+        회원사 좌측 메뉴에서 그 대분류가 통째로 사라지고, 열려 있던 화면은 ‘사용하지 않는 메뉴’ 안내로 바뀝니다.
       </Banner>
 
       <Card>
@@ -1453,7 +1453,7 @@ function HqNav({
       <div className="shrink-0 border-t border-white/10 px-3 py-2.5 text-[9.5px] leading-relaxed text-hq-400">
         본사 계정은 요양원 직원 명부와 별개입니다.
         <br />
-        요양원 내부 직원·권한 = 각 기관의 <b className="text-hq-200">8-1 직원 정보 · 8-11 권한 설정</b>
+        요양원 내부 직원·권한 = 각 기관의 <b className="text-hq-200">6-1 직원 정보 · 6-11 권한 설정</b>
       </div>
     </>
   )
@@ -1620,7 +1620,7 @@ function Dash({
       </Card>
 
       <Banner tone="gray">
-        <b>요양원 안의 직원 관리와 다릅니다.</b> 요양원 직원·권한은 각 기관의 8-1·8-11에서 관리하고, 이 본사 어드민은 그 위에서
+        <b>요양원 안의 직원 관리와 다릅니다.</b> 요양원 직원·권한은 각 기관의 6-1·6-11에서 관리하고, 이 본사 어드민은 그 위에서
         가입한 모든 요양원(회원사)의 승인·정지·배포·원격 지원을 관리합니다.
       </Banner>
     </div>

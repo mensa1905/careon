@@ -40,7 +40,7 @@ export function ReportModal({ open, onClose }: { open: boolean; onClose: () => v
       onClose={onClose}
       size="lg"
       title="📄 계획 → 결과보고서 → 결과공문"
-      sub={`${resident.name} 수급자의 1-3 급여제공계획과 1-3 급여제공결과평가를 그대로 이어받아 문서 3종을 만듭니다.`}
+      sub={`${resident.name} 수급자의 1-1-5 급여제공계획과 1-1-6 급여제공결과평가를 그대로 이어받아 문서 3종을 만듭니다.`}
       footer={
         <>
           <span className="mr-auto text-[11.5px] text-ink-400">생성문은 기관에서 필히 최종 확인 후 사용하세요.</span>

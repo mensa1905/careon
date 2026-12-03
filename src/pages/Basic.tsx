@@ -399,7 +399,7 @@ export function BasicPage({
                   <Icon.chevron className="h-3.5 w-3.5" /> 3-1 간호급여 제공기록 작성
                 </Btn>
                 <Btn size="sm" onClick={() => go('plan')}>
-                  <Icon.chevron className="h-3.5 w-3.5" /> 1-3 급여제공계획
+                  <Icon.chevron className="h-3.5 w-3.5" /> 1-1-5 급여제공계획
                 </Btn>
               </div>
             </div>
@@ -467,13 +467,13 @@ export function BasicPage({
           </Card>
 
           <Card>
-            <CardHead title="프로그램 권한 참고" sub="직원 8-1 연동" icon={<Icon.user />} />
+            <CardHead title="프로그램 권한 참고" sub="직원 6-1 연동" icon={<Icon.user />} />
             <div className="p-4 text-[11.5px] leading-relaxed text-ink-500">
               담당 직원{' '}
               <b className="text-ink-800">
                 {state.staff.find((s) => s.id === draft.staffId)?.name} ({rolesTextOf(state.staff.find((s) => s.id === draft.staffId))})
               </b>
-              가 이 수급자의 요양급여·간호 기록 작성자 후보로 표시됩니다. 직책별 권한은 8-1에서 바꿀 수 있습니다.
+              가 이 수급자의 요양급여·간호 기록 작성자 후보로 표시됩니다. 직책별 권한은 6-1에서 바꿀 수 있습니다.
               <div className="mt-2 flex flex-wrap gap-1">
                 {STAFF_ROLES.slice(0, 5).map((r) => (
                   <Badge key={r}>{r}</Badge>

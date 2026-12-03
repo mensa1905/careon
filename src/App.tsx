@@ -40,7 +40,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
   const org = activeOrgOf(state)
   const evalMenuOn = featureOn(state, 'evalPrep')
   return (
-    <header className="z-30 flex h-[50px] shrink-0 items-center gap-2 border-b border-ink-200 bg-white px-2.5 sm:gap-3 sm:px-4">
+    <header className="z-30 flex h-[46px] shrink-0 items-center gap-2 border-b border-ink-200 bg-white px-2.5 sm:gap-3 sm:px-4">
       <button
         onClick={onOpenMenu}
         title="메뉴 열기"
@@ -57,8 +57,8 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
         className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg py-1 pl-0.5 pr-2 text-left transition hover:bg-brand-50/70 active:translate-y-[0.5px]"
       >
         <CareOnTile size={32} className="transition group-hover:shadow-md group-hover:brightness-105" />
-        <span className="leading-tight">
-          <span className="flex items-center gap-1.5 text-[14.5px] font-bold tracking-tight text-ink-900 transition group-hover:text-brand-800">
+        <span className="hidden leading-tight xl:block">
+          <span className="flex items-center gap-1.5 text-[13.5px] font-bold tracking-tight text-ink-900 transition group-hover:text-brand-800">
             <span className="hidden max-w-[86px] truncate sm:inline sm:max-w-none">{org?.name ?? '아름다운요양원'}</span>
             <span className="hidden rounded-md bg-brand-50 px-1.5 py-[1px] text-[10.5px] font-extrabold tracking-wide text-brand-700 transition group-hover:bg-brand-100 sm:inline-block">
               CareOn
@@ -75,7 +75,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
 
       <span className="mx-1 hidden h-6 w-px bg-ink-200 lg:block" />
 
-      <div className="hidden items-center gap-2 text-[12px] text-ink-500 lg:flex">
+      <div className="hidden items-center gap-2 text-[12px] text-ink-500 xl:flex">
         <span className="font-semibold text-ink-700">{fmtKoFull(today)}</span>
         <span className="text-ink-300">|</span>
         <span>
@@ -224,7 +224,7 @@ function ServiceOff({ label, feature }: { label: string; feature?: boolean }) {
       <h2 className="mt-2 text-[16px] font-bold text-ink-900">{feature ? '지금 사용하지 않는 기능입니다' : '지금 사용하지 않는 메뉴입니다'}</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
         운영사 케어온이 이 회원사 요금제에서 <b className="text-ink-800">{label}</b> 메뉴를 잠시 닫았습니다. 필요하시면 아래
-        <b className="text-ink-800"> 10-1 시설정보 → 본사 지원·문의</b>로 요청해 주세요. 본사에서 켜면 이 화면이 바로 열립니다.
+        <b className="text-ink-800"> 8-1 시설정보 → 본사 지원·문의</b>로 요청해 주세요. 본사에서 켜면 이 화면이 바로 열립니다.
       </p>
       <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
         일일 현황으로
@@ -251,7 +251,7 @@ function UserSwitcher() {
       className="ml-1 flex cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white py-1 pl-1 pr-2 transition hover:border-brand-300"
       title="접속 직원·직책을 바꿔 권한을 테스트합니다"
     >
-      <span className={cn('hidden h-6 w-6 place-items-center rounded-md text-[11px] font-bold sm:grid', roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600')}>
+      <span className={cn('grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold', roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600')}>
         {roles.includes('대표') ? '대' : '직'}
       </span>
       <select
@@ -266,7 +266,7 @@ function UserSwitcher() {
             d.session = { userId: e.target.value, at: new Date().toISOString(), phone: s.phone }
           })
         }}
-        className="max-w-[86px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-ink-700 outline-none sm:max-w-[116px]"
+        className="hidden max-w-[86px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-ink-700 outline-none sm:block sm:max-w-[116px]"
         aria-label="접속 직원·직책 전환"
         title="접속 직원·직책 전환 (같은 휴대폰 로그인으로 다시 들어갑니다)"
       >
@@ -280,7 +280,7 @@ function UserSwitcher() {
       {/* 복수 직책 배지 — 겸직이면 두 직책을 한눈에 보여 준다 */}
       <span
         className={cn(
-          'hidden max-w-[190px] items-center gap-1 truncate rounded-md px-1.5 py-[2px] text-[10.5px] font-bold sm:inline-flex',
+          'hidden max-w-[170px] items-center gap-1 truncate rounded-md px-1.5 py-[2px] text-[10.5px] font-bold 2xl:inline-flex',
           roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600',
         )}
         title={`${me?.name ?? ''} · ${rolesTextOf(me)}`}
@@ -311,7 +311,7 @@ function NoAccess() {
       <h2 className="mt-2 text-[16px] font-bold text-ink-900">접근 권한이 없습니다</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
         현재 직책 <b className="text-ink-800">{roleText}</b>에는 {doc ? `[${doc.no} ${doc.label}]` : '이 화면'} 조회 권한이 없습니다.
-        권한은 대표(원장)와 시설장이 8-11 권한 설정에서 부여합니다. 지금 로그인: {state.staff.find((s) => s.id === state.session?.userId)?.name}
+        권한은 대표(원장)와 시설장이 6-11 권한 설정에서 부여합니다. 지금 로그인: {state.staff.find((s) => s.id === state.session?.userId)?.name}
       </p>
       <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
         일일 현황으로
@@ -324,7 +324,7 @@ function NoAccess() {
 function TabBar() {
   const { tabs, screen, go, closeTab } = useStore()
   return (
-    <div className="flex h-[38px] shrink-0 items-center gap-1 overflow-x-auto border-b border-ink-200 bg-ink-50 px-2 sm:px-4">
+    <div className="flex h-[34px] shrink-0 items-center gap-1 overflow-x-auto border-b border-ink-200 bg-ink-50 px-2 sm:px-4">
       {tabs.map((t) => {
         const { item } = t === 'home' ? { item: { no: '홈', label: '일일 현황' } } : navOf(t)
         const on = t === screen
@@ -409,6 +409,8 @@ function Shell() {
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-ink-50">
+      {/* 네이버처럼 좌우 여백을 두고 가운데로 모은 작업 영역 — 큰 화면에서도 본문이 끝없이 퍼지지 않는다 */}
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1320px] flex-col overflow-hidden bg-ink-50 lg:border-x lg:border-ink-200">
       {state.hq?.remote ? <RemoteBanner /> : null}
       <Header onOpenMenu={() => setMenuDrawer(true)} onOpenRail={openRail} />
       <ServiceBanner />
@@ -422,7 +424,7 @@ function Shell() {
           <TabBar />
           <div className="flex min-h-0 flex-1">
             <main className="min-w-0 flex-1 overflow-y-auto">
-              <div className="mx-auto w-full max-w-[1560px] px-3 py-4 sm:px-5 sm:py-5">
+              <div className="mx-auto w-full max-w-[1240px] px-3 py-3.5 sm:px-5 sm:py-4">
                 {blockedGroup ? (
                   <ServiceOff label={blockedGroup} />
                 ) : blockedFeature ? (
@@ -437,18 +439,19 @@ function Shell() {
               </div>
             </main>
             {railOpen && screen !== 'm-1-2' && !screen.startsWith('m-11-') ? (
-              <aside className="hidden w-[268px] shrink-0 border-l border-ink-200 bg-white lg:block">
+              <aside className="hidden w-[248px] shrink-0 border-l border-ink-200 bg-white lg:block">
                 <ResidentRail />
               </aside>
             ) : null}
           </div>
         </div>
       </div>
+      </div>
 
       {menuDrawer ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink-900/40" onClick={() => setMenuDrawer(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[276px] max-w-[86vw] flex-col bg-white shadow-lift">
+          <div className="absolute inset-y-0 left-0 flex w-[252px] max-w-[86vw] flex-col bg-white shadow-lift">
             <Sidebar className="w-full" onNavigate={() => setMenuDrawer(false)} onClose={() => setMenuDrawer(false)} />
           </div>
         </div>

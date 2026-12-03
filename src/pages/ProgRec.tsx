@@ -88,9 +88,9 @@ export function ProgRecPage() {
   return (
     <>
       <PageHead
-        no="6-2"
+        no="5-2"
         title="프로그램 제공기록"
-        desc="6-1 일정에서 생성된 회차별로 참여 수급자와 일지를 기록합니다. 일지가 없으면 운영기록지에 미작성으로 남습니다."
+        desc="5-1 일정에서 생성된 회차별로 참여 수급자와 일지를 기록합니다. 일지가 없으면 운영기록지에 미작성으로 남습니다."
         actions={
           <>
             <Btn onClick={print}>
@@ -295,7 +295,7 @@ export function ProgRecPage() {
 }
 
 
-/* ── 6-2 프로그램 3단 문서: 계획서 → 수행일지 → 결과평가서 ── */
+/* ── 5-2 프로그램 3단 문서: 계획서 → 수행일지 → 결과평가서 ── */
 function programDocs(state: AppState, days: string[]): PreviewDoc[] {
   const programOf = (id: string) => state.programs.find((p) => p.id === id)
   const rows = state.programScheds

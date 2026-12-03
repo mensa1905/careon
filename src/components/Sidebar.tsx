@@ -84,10 +84,10 @@ export function Sidebar({
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
 
   return (
-    <aside className={cn('flex h-full w-[276px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
-      <div className="px-2.5 pb-1 pt-2.5">
-        <div className="mb-1.5 flex items-center gap-1.5 px-1.5">
-          <span className="text-[12.5px] font-extrabold tracking-tight text-ink-900">케어온</span>
+    <aside className={cn('flex h-full w-[248px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
+      <div className="px-2 pb-1 pt-2">
+        <div className="mb-1 flex items-center gap-1.5 px-1">
+          <span className="text-[12px] font-extrabold tracking-tight text-ink-900">케어온</span>
           <span className="rounded bg-brand-50 px-1 py-[1px] text-[9px] font-extrabold tracking-wide text-brand-700">CareOn</span>
           <span className="ml-auto max-w-[104px] truncate text-[9.5px] font-medium text-ink-400" title={org ? `${org.name} · ${orgTypeShort(org.type)} · ${orgCodeText(org.code)}` : undefined}>
             {org?.name ?? '아름다운요양원'}
@@ -100,7 +100,7 @@ export function Sidebar({
           }}
           title="일일 현황(홈)"
           className={cn(
-            'flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[12.5px] font-bold transition',
+            'flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[12px] font-bold transition',
             isHome
               ? 'border-brand-300 bg-brand-50 text-brand-700 shadow-[inset_0_0_0_1px_rgba(3,199,90,0.12)]'
               : 'border-ink-200 bg-white text-ink-700 hover:border-brand-200 hover:bg-ink-50',
@@ -119,7 +119,7 @@ export function Sidebar({
           }}
           title="평가 매뉴얼 — 기관 유형별 지표 기준·배점·증빙"
           className={cn(
-            'mt-1.5 flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[12.5px] font-bold transition',
+            'mt-1.5 flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[12px] font-bold transition',
             screen === 'evalPrep'
               ? 'border-manual-800 bg-manual-800 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
               : 'border-manual-200 bg-manual-50 text-manual-800 hover:border-manual-400 hover:bg-manual-100',
@@ -139,7 +139,7 @@ export function Sidebar({
         ) : null}
       </div>
 
-      <div className="flex items-center justify-between px-3.5 pb-1.5 pt-1.5">
+      <div className="flex items-center justify-between px-3 pb-1 pt-1">
         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-400">
           <Icon.grid className="h-3.5 w-3.5" />
           업무 메뉴
@@ -164,8 +164,8 @@ export function Sidebar({
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="메뉴 검색 (1-3, 상담, 근무…)"
-            className="w-full rounded-lg border border-ink-200 bg-ink-50/60 py-1.5 pl-8 pr-7 text-[12px] font-medium placeholder:text-ink-400 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100"
+            placeholder="메뉴 검색 (1-1-4, 상담, 근무…)"
+            className="w-full rounded-lg border border-ink-200 bg-ink-50/60 py-1 pl-7 pr-6 text-[11.5px] font-medium placeholder:text-ink-400 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100"
           />
           {q ? (
             <button
@@ -206,7 +206,7 @@ export function Sidebar({
                 onClick={() => select(it.key)}
                 title={`${it.no} ${it.label} — ${it.desc}`}
                 className={cn(
-                  'relative flex w-full items-start gap-1.5 rounded-lg py-[5.5px] pr-1.5 text-left transition',
+                  'relative flex w-full items-start gap-1.5 rounded-lg py-[4px] pr-1.5 text-left transition',
                   sub ? 'pl-1' : 'pl-2',
                   it.key === 'evalPrep'
                     ? on
@@ -230,7 +230,7 @@ export function Sidebar({
                 <span
                   className={cn(
                     'num shrink-0 font-bold',
-                    sub ? 'w-[35px] pt-[1px] text-[9.5px]' : 'w-[31px] text-[10.5px]',
+                    sub ? 'w-[33px] pt-[1px] text-[9px]' : 'w-[29px] text-[10px]',
                     on ? (it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600') : it.key === 'evalPrep' ? 'text-manual-500' : 'text-ink-400',
                   )}
                 >
@@ -239,7 +239,7 @@ export function Sidebar({
                 <span
                   className={cn(
                     'min-w-0 flex-1 whitespace-normal break-keep leading-[1.35]',
-                    sub ? 'text-[11px]' : 'pt-[1px] text-[12.5px]',
+                    sub ? 'text-[10.5px]' : 'pt-[1px] text-[12px]',
                     on ? 'font-bold' : sub ? 'font-medium' : 'font-semibold',
                   )}
                 >
@@ -266,14 +266,14 @@ export function Sidebar({
               <button
                 onClick={() => (searching ? undefined : toggle(g.id))}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-xl px-2 py-[7px] text-left transition',
+                  'flex w-full items-center gap-2 rounded-xl px-2 py-[5px] text-left transition',
                   isCurrent && !expanded ? 'bg-brand-50' : 'hover:bg-ink-50',
                 )}
                 title={g.label}
               >
                 <span
                   className={cn(
-                    'num grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] text-[11px] font-extrabold',
+                    'num grid h-[20px] w-[20px] shrink-0 place-items-center rounded-[6px] text-[10.5px] font-extrabold',
                     isCurrent ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-500',
                   )}
                 >
@@ -281,7 +281,7 @@ export function Sidebar({
                 </span>
                 <span
                   className={cn(
-                    'min-w-0 flex-1 truncate text-[12.5px] font-bold',
+                    'min-w-0 flex-1 truncate text-[12px] font-bold',
                     isCurrent ? 'text-brand-800' : 'text-ink-800',
                   )}
                 >
@@ -340,7 +340,7 @@ export function Sidebar({
           <Icon.bell className="h-3.5 w-3.5" /> 고객지원 · 본사 문의
         </button>
         <div className="text-[10.5px] leading-relaxed text-ink-400">
-          케어포·실버케어존 1~12 대분류 · {total}개 화면
+          케어포·실버케어존 1~9 대분류 · {total}개 화면
           <br />
           {access(state, screen).roleText} 로그인 · 열람 권한 없는 메뉴 {hiddenCount}개 숨김
           <br />

@@ -224,7 +224,7 @@ export interface DocSign {
   name: string
   role: string
   phone: string
-  /** 8-1에 등록된 서명을 그대로 기입한 이미지 */
+  /** 6-1에 등록된 서명을 그대로 기입한 이미지 */
   dataUrl: string
   signedAt: string
   device: string
@@ -623,7 +623,7 @@ export interface ChangeRequest {
   author: string
 }
 
-/* ───────── 운영위원회·보호자 회의록 (8-5) ───────── */
+/* ───────── 운영위원회·보호자 회의록 (6-5) ───────── */
 
 /** 기승전결 4단 구성 — 사용자 선호 텍스트 양식 */
 export interface MeetingMinute {
@@ -651,7 +651,7 @@ export interface MeetingMinute {
   author: string
 }
 
-/* ───────── 월간 점검표 (6-2 일일점검 · 6-3 정기점검 · 6-3-1 감염병) ───────── */
+/* ───────── 월간 점검표 (4-2 일일점검 · 7-1 정기점검 · 7-2 감염병) ───────── */
 
 /** `${screen}|${YYYY-MM}` → 점검표 */
 export interface CheckSheet {
@@ -682,7 +682,7 @@ export interface MedOrder {
   author: string
 }
 
-/* ───────── 입·퇴소 및 계약종료 (1-13) ───────── */
+/* ───────── 입·퇴소 및 계약종료 (1-3) ───────── */
 
 export interface AdmissionEvent {
   id: string
@@ -712,7 +712,7 @@ export interface AdmissionEvent {
   author: string
 }
 
-/* ───────── 고충처리·노인인권·학대예방 (6-5) ───────── */
+/* ───────── 고충처리·노인인권·학대예방 (7-3) ───────── */
 
 export interface RightsCase {
   id: string
@@ -742,7 +742,7 @@ export interface RightsCase {
   author: string
 }
 
-/* ───────── 재해재난 일지·비상연락망 (6-6) ───────── */
+/* ───────── 재해재난 일지·비상연락망 (7-4) ───────── */
 
 export interface DisasterDrill {
   id: string
@@ -779,7 +779,7 @@ export interface EmergencyContact {
   note: string
 }
 
-/* ───────── 연간 일정계획 (8-3) ───────── */
+/* ───────── 연간 일정계획 (6-3) ───────── */
 
 export interface AnnualPlan {
   /** 월(1~12) → 이달의 중점 계획 */
@@ -787,7 +787,7 @@ export interface AnnualPlan {
   /** 연간 운영 목표 */
   goal: string
   author: string
-  /** 평가 점검 일정 — 8-3에 탑재한 구글 캘린더 일정(월간·분기·반기·연간 점검·교육·안전점검) */
+  /** 평가 점검 일정 — 6-3에 탑재한 구글 캘린더 일정(월간·분기·반기·연간 점검·교육·안전점검) */
   events?: PlanEvent[]
 }
 
@@ -806,7 +806,7 @@ export interface PlanEvent {
   detail?: string
 }
 
-/* ───────── 기관 정보·직인·도장 (9-1) ───────── */
+/* ───────── 기관 정보·직인·도장 (7-1) ───────── */
 
 export interface OrgInfo {
   /** 기관명 */
@@ -887,7 +887,7 @@ export interface EvalPrint {
 }
 
 /**
- * 8-2 근무일정표 기호
+ * 6-2 근무일정표 기호
  *  · ○ 주간(8h) · ● 야간(16h) · ◉ 24시간 근무·당직(24h) · ◐ 전일야간(8h)
  *  · △ 반차(4h) · Ⅹ 휴가 · ― 휴무
  */
@@ -925,7 +925,7 @@ export interface Newsletter {
   author: string
 }
 
-/* ───────── 8-4 출퇴근·근무관리 ───────── */
+/* ───────── 6-4 출퇴근·근무관리 ───────── */
 
 export type AttState = '정상' | '지각' | '조퇴' | '결근' | '휴무'
 
@@ -998,7 +998,7 @@ export interface PayAdjust {
   paidAt?: string
 }
 
-/** 퇴직적립금 (11-2) */
+/** 퇴직적립금 (9-3) */
 export interface RetireFund {
   /** 이전 누적 적립액 */
   opening: number
@@ -1010,7 +1010,7 @@ export interface RetireFund {
 export interface Payroll {
   /** staffId → 급여계약 */
   contracts: Record<string, PayContract>
-  /** 수당·공제 요율 — 11-4에서 고친다 */
+  /** 수당·공제 요율 — 9-1에서 고친다 */
   rates: Record<string, number>
   /** `${staffId}|${YYYY-MM}` → 지급 조정 */
   adjusts: Record<string, PayAdjust>
@@ -1401,7 +1401,7 @@ export interface AppState {
   shifts: Record<string, Record<string, ShiftSymbol>>
   /** 1-6 가정통신문 발송 이력 */
   letters: Newsletter[]
-  /** 8-4 출퇴근 — `${staffId}|${YYYY-MM-DD}` */
+  /** 6-4 출퇴근 — `${staffId}|${YYYY-MM-DD}` */
   attendance: Record<string, AttendanceDay>
   /** 1-7 연간 현황 — `${year}|${rid}` */
   annuals: Record<string, AnnualHealth>
@@ -1410,17 +1410,17 @@ export interface AppState {
   contracts: Record<string, CareContract>
   /** 급여변경 사유서 */
   changeReqs: ChangeRequest[]
-  /** 운영위원회·보호자 회의록(8-5) */
+  /** 운영위원회·보호자 회의록(6-5) */
   minutes: MeetingMinute[]
-  /** 입·퇴소·계약갱신·계약종료 (1-13) */
+  /** 입·퇴소·계약갱신·계약종료 (1-3) */
   admissions: AdmissionEvent[]
-  /** 고충·인권·학대예방 기록 (6-5) */
+  /** 고충·인권·학대예방 기록 (7-3) */
   rightsCases: RightsCase[]
-  /** 재해재난 훈련·발생·점검 (6-6) */
+  /** 재해재난 훈련·발생·점검 (7-4) */
   disasters: DisasterDrill[]
-  /** 비상연락망 (6-6) */
+  /** 비상연락망 (7-4) */
   emergencyContacts: EmergencyContact[]
-  /** 연간 일정계획 (8-3) */
+  /** 연간 일정계획 (6-3) */
   annualPlan: AnnualPlan
   /** 월간 점검표 — `${screen}|${YYYY-MM}` */
   checklists: Record<string, CheckSheet>
@@ -1428,7 +1428,7 @@ export interface AppState {
   meds: MedOrder[]
   /** 투약 체크 — `${orderId}|${date}` → 체크한 시각 배열 */
   medChecks: Record<string, string[]>
-  /** 기관 기본정보 (9-1) */
+  /** 기관 기본정보 (7-1) */
   orgInfo: OrgInfo
   /** 등록된 직인·도장 */
   seals: Seals
@@ -1476,7 +1476,7 @@ export interface AppState {
   invites: Invite[]
   /** 직원 가입 신청(대기·승인·반려) */
   joinReqs: JoinRequest[]
-  /** 문서 × 직책 × 열람/작성/본인수정/타인수정/삭제/서명 — 대표·시설장이 8-11에서 변경 */
+  /** 문서 × 직책 × 열람/작성/본인수정/타인수정/삭제/서명 — 대표·시설장이 6-11에서 변경 */
   permMatrix: Record<
     string,
     Record<

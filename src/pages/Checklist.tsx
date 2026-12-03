@@ -395,7 +395,7 @@ export function ChecklistPage({ screen }: { screen: string }) {
       <div className="mt-3">
         <Banner tone="blue">
           이 점검표는 <b>{set.indicators}</b>의 근거 자료로 쓰입니다. 보완(△)·미실시(×) 칸은 특이사항에 사유와 조치를 남겨 주세요. 출력물에는
-          9-1에서 등록한 기관 직인이 함께 찍힙니다.
+          7-1에서 등록한 기관 직인이 함께 찍힙니다.
         </Banner>
       </div>
 

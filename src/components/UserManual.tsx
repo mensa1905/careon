@@ -18,7 +18,7 @@ const TABS: { k: Tab; label: string; hint: string }[] = [
   { k: 'record', label: '② 기록 작성·서명', hint: '2-1 · 3-1 · 서명' },
   { k: 'binder', label: '③ 개인편철 1-1', hint: '입소 서류 6단계' },
   { k: 'viewer', label: '④ 평가자 열람모드', hint: '공단 제출 화면' },
-  { k: 'perm', label: '⑤ 직책별 권한', hint: '8-11 권한표' },
+  { k: 'perm', label: '⑤ 직책별 권한', hint: '6-11 권한표' },
 ]
 
 export function UserManualButton() {
@@ -39,7 +39,7 @@ export function UserManualButton() {
         className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2.5 text-[12px] font-semibold text-ink-600 transition hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-800"
       >
         <Icon.doc className="h-3.5 w-3.5 text-brand-600" />
-        <span className="hidden sm:inline">사용 매뉴얼</span>
+        <span className="hidden 2xl:inline">사용 매뉴얼</span>
         <span className="grid h-4 w-4 place-items-center rounded-full bg-brand-500 text-[9px] font-extrabold text-white">?</span>
       </button>
 
@@ -120,7 +120,7 @@ function StartTab({ jump }: { jump: (s: ScreenKey) => void }) {
     <div className="space-y-3">
       <h4 className="text-[14px] font-extrabold text-ink-900">처음 시작 — 휴대폰 번호로 들어오기</h4>
       <Step n={1} title="로그인">
-        대표(원장)가 <Jump to="staff" label="8-1 직원 정보관리" jump={jump} />에 직원을 등록하면, 직원은 <b>8-1에 등록된 휴대폰 번호</b>와 기본 비밀번호로
+        대표(원장)가 <Jump to="staff" label="6-1 직원 정보관리" jump={jump} />에 직원을 등록하면, 직원은 <b>6-1에 등록된 휴대폰 번호</b>와 기본 비밀번호로
         로그인합니다. 아이디·비밀번호 로그인도 함께 됩니다.
       </Step>
       <Step n={2} title="첫 화면 = 일일현황판">
@@ -128,12 +128,12 @@ function StartTab({ jump }: { jump: (s: ScreenKey) => void }) {
         <b> 사용 매뉴얼</b>은 언제든 이 창을 엽니다.
       </Step>
       <Step n={3} title="기관 정보와 직인">
-        대표는 <Jump to="m-9-1" label="10-1 시설정보설정" jump={jump} />에서 기관명·대표자·시설장·주소·직인을 등록합니다. 직인은 계약서·회의록·공문 출력에
+        대표는 <Jump to="m-9-1" label="8-1 시설정보설정" jump={jump} />에서 기관명·대표자·시설장·주소·직인을 등록합니다. 직인은 계약서·회의록·공문 출력에
         자동으로 날인됩니다.
       </Step>
       <Step n={4} title="직원과 근무표">
-        <Jump to="staff" label="8-1 직원" jump={jump} />에 서명을 등록하고, <Jump to="shift" label="8-2 근무일정표" jump={jump} />에 월 근무를 편성하면 2-1 작성자 후보와
-        8-4 출퇴근·11 급여 계산에 그대로 이어집니다.
+        <Jump to="staff" label="6-1 직원" jump={jump} />에 서명을 등록하고, <Jump to="shift" label="6-2 근무일정표" jump={jump} />에 월 근무를 편성하면 2-1 작성자 후보와
+        6-4 출퇴근·9 급여 계산에 그대로 이어집니다.
       </Step>
       <Note>이 시제품은 브라우저(localStorage)에만 저장됩니다. 실제 개인정보·실제 서류는 넣지 말고, 화면의 가상 자료(어1~어9)로 먼저 익혀 주세요.</Note>
     </div>
@@ -157,7 +157,7 @@ function RecordTab({ jump }: { jump: (s: ScreenKey) => void }) {
         ③ <b>주간 욕창 부위·깊이·크기·처치</b>(발생 시 주 1회) ④ 주간 특이사항·담당자 서명을 함께 적고 한 번에 인쇄합니다.
       </Step>
       <Step n={4} title="서명 — 직원은 자동, 보호자는 링크">
-        직원 서명은 <Jump to="staff" label="8-1" jump={jump} />에 등록한 서명이 결재란에 자동으로 들어갑니다. 보호자 서명은
+        직원 서명은 <Jump to="staff" label="6-1" jump={jump} />에 등록한 서명이 결재란에 자동으로 들어갑니다. 보호자 서명은
         <Jump to="sign" label="10-12 전자서명" jump={jump} />에서 <b>[서명 요청]</b>을 보내고, 보호자가 휴대폰 링크에서 서명하면 문서에 기입됩니다.
       </Step>
       <Step n={5} title="월 단위·기간 출력">
@@ -225,7 +225,7 @@ function PermTab({ jump }: { jump: (s: ScreenKey) => void }) {
     <div className="space-y-3">
       <h4 className="text-[14px] font-extrabold text-ink-900">직책별 권한 — 최소 권한이 원칙</h4>
       <p>
-        <Jump to="perms" label="8-11 직책별 권한 설정" jump={jump} />은 <b>대표(원장)</b>만 엽니다. 문서 × 직책 표에서 조회·작성·본인수정·타인수정을
+        <Jump to="perms" label="6-11 직책별 권한 설정" jump={jump} />은 <b>대표(원장)</b>만 엽니다. 문서 × 직책 표에서 조회·작성·본인수정·타인수정을
         따로 켜고 끕니다.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -243,7 +243,7 @@ function PermTab({ jump }: { jump: (s: ScreenKey) => void }) {
           </div>
         ))}
       </div>
-      <Note>권한이 없으면 화면에 «접근 권한이 없습니다»가 뜨고, 버튼은 잠깁니다. 직원이 퇴사하면 8-1에서 <b>계정 잠금</b>을 켜 즉시 차단합니다.</Note>
+      <Note>권한이 없으면 화면에 «접근 권한이 없습니다»가 뜨고, 버튼은 잠깁니다. 직원이 퇴사하면 6-1에서 <b>계정 잠금</b>을 켜 즉시 차단합니다.</Note>
     </div>
   )
 }

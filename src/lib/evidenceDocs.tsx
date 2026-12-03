@@ -109,7 +109,7 @@ export function evidenceSheetOf(state: AppState, item: EvalPrepItem): EvidenceSh
       return {
         head: ['프로그램', '실시', '연인원', '최근 내용'],
         rows: rows.length ? rows : [['—', `${logs.length}건 기록`, '', '']],
-        note: '6-2 프로그램 제공기록의 완료 회차 기준입니다.',
+        note: '5-2 프로그램 제공기록의 완료 회차 기준입니다.',
       }
     }
     case 'meal': {
