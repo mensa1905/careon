@@ -13,7 +13,7 @@ import { RecordsPage } from './pages/RecordsPage'
 import { GuardianSignPage } from './pages/GuardianSign'
 import { ALL_ITEMS } from './data/catalog'
 import { computeEvalStatus, summarize, activeEvalItems } from './lib/evalStatus'
-import { access, DOC_MAP, rolesOf, rolesTextOf, staffLabel } from './lib/permissions'
+import { access, DOC_MAP, rolesOf, rolesTextOf, roleLabel, rolesOfStaff, staffLabel } from './lib/permissions'
 import { LoginPage } from './pages/Login'
 import { JoinPage } from './pages/Join'
 import { ApplyPage } from './pages/Apply'
@@ -111,7 +111,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           ) : null}
         </button>
         ) : null}
-        <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-ink-50 px-2.5 py-1 text-[11.5px] font-medium text-ink-500 min-[1760px]:flex">
+        <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-ink-50 px-2.5 py-1 text-[11.5px] font-medium text-ink-500 min-[1600px]:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-brand-400" />
           자동 저장 {lastSaved ? lastSaved.slice(11) : '—'}
         </span>
@@ -268,21 +268,13 @@ function UserSwitcher() {
       >
         {state.staff.map((s) => (
           <option key={s.id} value={s.id} disabled={!!s.locked}>
-            {staffLabel(s)}
+            {s.name}
+            {rolesOfStaff(s).length ? ` · ${roleLabel(rolesOfStaff(s)[0])}` : ''}
             {s.locked ? ' (잠금)' : ''}
           </option>
         ))}
       </select>
-      {/* 복수 직책 배지 — 직책은 옆 select가 이미 이름과 함께 보여 주므로 넓은 화면에서만 덧붙인다 */}
-      <span
-        className={cn(
-          'hidden max-w-[150px] items-center gap-1 truncate rounded-md px-1.5 py-[2px] text-[10.5px] font-bold min-[1700px]:inline-flex',
-          roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600',
-        )}
-        title={`${me?.name ?? ''} · ${rolesTextOf(me)}`}
-      >
-        {rolesTextOf(me)}
-      </span>
+      {/* 복수 직책(겸직)은 select에 첫 직책만 보이고, 전체 직책은 마우스를 올리면 보인다 */}
       <button
         onClick={logout}
         title="로그아웃 — 휴대폰 번호로 다시 로그인"

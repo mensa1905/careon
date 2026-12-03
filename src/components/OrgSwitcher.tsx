@@ -51,7 +51,7 @@ export function OrgSwitcher() {
         aria-expanded={multi ? open : undefined}
         data-org-switch="1"
         className={cn(
-          'flex max-w-[188px] items-center gap-1.5 rounded-lg border px-1.5 py-1 text-left transition xl:max-w-[268px] xl:px-2',
+          'flex max-w-[188px] items-center gap-1.5 rounded-lg border px-1.5 py-1 text-left transition xl:max-w-[300px] xl:px-2',
           multi ? 'border-ink-200 bg-white hover:border-brand-300 hover:bg-brand-50/40' : 'border-ink-100 bg-ink-50/60',
         )}
       >
@@ -60,7 +60,7 @@ export function OrgSwitcher() {
         </span>
         <span className="min-w-0 leading-tight">
           <span className="flex items-center gap-1">
-            <span className="max-w-[96px] truncate text-[11.5px] font-bold text-ink-800 xl:max-w-[150px]">{org.name}</span>
+            <span className="max-w-[96px] shrink-0 truncate text-[11.5px] font-bold text-ink-800 xl:max-w-[150px]">{org.name}</span>
             <span className="hidden rounded bg-ink-100 px-1 py-[1px] text-[9.5px] font-bold text-ink-500 xl:inline">{orgTypeShort(org.type)}</span>
             <span className="num hidden text-[10px] font-semibold text-ink-400 xl:inline">{orgCodeText(org.code)}</span>
             {multi ? <Icon.chevronDown className={cn('h-3 w-3 text-ink-400 transition', open ? 'rotate-0' : '-rotate-90')} /> : null}
