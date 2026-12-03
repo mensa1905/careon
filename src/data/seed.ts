@@ -744,6 +744,69 @@ function seedCare(rid: string, posture: string, bathDay: string, days: string[],
   return out
 }
 
+/* ── 2-2 식이형태 및 섭취량 · 2-3 구강관리 · 2-4 배설관찰기록 — 시연용 기본값 ──
+ *  · 가상 수급자(어1~어9)의 이번 주 기록을 화면이 비어 보이지 않게 채운다.
+ *  · 저장 형식은 화면과 같다(빈 값은 남기지 않는다).
+ */
+function seedCareSheets(
+  r: Omit<Resident, 'docs'>,
+  days: string[],
+  out: { diet: Record<string, Record<string, string>>; oral: Record<string, Record<string, string>>; ex: Record<string, Record<string, string>> },
+  weekStart: string,
+) {
+  const today = todayISO()
+  const tube = r.mealForm.includes('경관')
+  const dietKindKey = r.dietKind.includes('죽') ? 'k2' : r.dietKind.includes('경관') ? 'k3' : 'k1'
+  const bathIdx = ['월', '화', '수', '목', '금', '토', '일'].indexOf(r.bathDay)
+  days.forEach((date, di) => {
+    if (date > today) return
+    const k = `${r.id}|${date}`
+
+    /* 2-2 — 끼니별 섭취량·물, 식사종류 */
+    const diet: Record<string, string> = {}
+    diet[dietKindKey] = '✓'
+    if (dietKindKey === 'k3') diet.tube = '200'
+    const meals = ['am', 'no', 'ev'] as const
+    meals.forEach((m, mi) => {
+      const low = (di + mi) % 5 === 4
+      diet[`${m}.i`] = low ? '½미만' : mi === 2 && di % 6 === 5 ? '½이상' : '1'
+      diet[`${m}.w`] = tube ? '' : String(120 + mi * 30 + (di % 3) * 10)
+    })
+    diet['sn.i'] = di % 4 === 2 ? '½이상' : '1'
+    if ((di + 2) % 7 === 0) diet.note = '저녁 식사량 감소 — 죽으로 변경 제공'
+    out.diet[k] = diet
+
+    /* 2-3 — 구강관리 */
+    const oral: Record<string, string> = { m1: '✓', m2: '✓', count: '3' }
+    if (r.teeth.includes('틀니')) oral.m4 = '✓'
+    else if (di % 2 === 0) oral.m3 = '✓'
+    out.oral[k] = oral
+
+    /* 2-4 — 시간대별 배설(소변 위주, 대변은 이틀에 한 번) */
+    const ex: Record<string, string> = {}
+    const hours: [string, string, string][] = [
+      ['06', '20', '○'],
+      ['09', '10', '○'],
+      ['12', tube ? '' : '35', tube ? '' : '△'],
+      ['15', '05', '○'],
+      ['18', '40', '○'],
+      ['21', '15', '△'],
+      ['24', '50', '○'],
+    ]
+    hours.forEach(([h, min, u], hi) => {
+      const stool = (di + hi) % 9 === 0 ? '○' : ''
+      const change = hi === 1 || hi === 4 ? '✓' : ''
+      const parts = [min, u, stool, change]
+      if (parts.some(Boolean)) ex[h] = parts.join('|')
+    })
+    out.ex[k] = ex
+  })
+  const wk = `${r.id}|W|${weekStart}`
+  out.ex[wk] = { method: r.foley ? '유치도뇨관삽입' : r.posture === '활동' ? '스스로' : '기저귀' }
+  /* 목욕한 날은 작성자 서명을 기본 지정해 두지 않는다(전자서명은 직접 한다) */
+  void bathIdx
+}
+
 /** 기록지 머리말 수급자 상태 — 가상 데이터 기준 */
 function seedCareStatus(r: Omit<Resident, 'docs'>): CareStatus {
   const conditions: string[] = []
@@ -1613,10 +1676,14 @@ export function buildSeed(): AppState {
   const care: Record<string, CareDay> = {}
   const careStatus: Record<string, CareStatus> = {}
   const nurseWeek: Record<string, NurseWeek> = {}
+  const careDiet: Record<string, Record<string, string>> = {}
+  const careOral: Record<string, Record<string, string>> = {}
+  const careExcretion: Record<string, Record<string, string>> = {}
   residents.forEach((r) => {
     Object.assign(care, seedCare(r.id, r.posture, r.bathDay, days, r.foley))
     careStatus[r.id] = seedCareStatus(r)
     nurseWeek[`${r.id}|${weekStart}`] = seedNurseWeek(r.id, days, r.foley, r.posture)
+    seedCareSheets(r, days, { diet: careDiet, oral: careOral, ex: careExcretion }, weekStart)
   })
 
   /* 3-3 욕창 추이 — 최근 8주치 체위변경·욕창 단계를 위험도에 따라 채운다 */
@@ -2215,6 +2282,9 @@ export function buildSeed(): AppState {
     care,
     careStatus,
     careWriters: {},
+    careDiet,
+    careOral,
+    careExcretion,
     nurse,
     nurseWeek,
     records: {

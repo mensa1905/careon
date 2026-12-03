@@ -75,7 +75,12 @@ export const NAV: NavGroup[] = [
     full: '요양급여 기록',
     items: [
       /* 이 대분류에는 요양급여 제공기록만 남긴다(2-2 신체제재 기록은 좌측 메뉴에서 내리고 화면·키만 유지). */
-      { key: 'care', no: '2-1', label: '요양급여제공 기록', desc: '월~일 × 서비스 주간 표 · 주간/월간 기록지 · [식사 도움][특이사항] 탭 · 배설 관찰 기록 · 목욕 제공 기록(원본 양식) · 주간 특이사항', resident: true, section: 'run' },
+      { key: 'care', no: '2-1', label: '요양급여제공 기록', desc: '별지 제16호서식 주간 표 · 주간/월간 기록지 · [식사 도움][특이사항] 탭 · 주간 특이사항 및 조치사항', resident: true, section: 'run' },
+      /* 2026-12-03 사용자 지시 — 뒷면 4개 기록지를 2-2~2-5로 나누어 원본 양식 그대로 */
+      { key: 'care-diet', no: '2-2', label: '식이형태 및 섭취량', desc: '요일별 식사종류(①~⑦)·섭취량(1/½이상/½미만/X)·물(ml)·간식·비고', resident: true, section: 'run' },
+      { key: 'care-oral', no: '2-3', label: '구강관리', desc: '관리방법(양치·가글·거즈/구강면봉·틀니세척) 복수 선택 · 제공회수 · 비고', resident: true, section: 'run' },
+      { key: 'care-excretion', no: '2-4', label: '배설관찰기록', desc: '01~24시 × 요일별 시간(분)·소변(○/△)·대변(○/△/□)·교환(✓)', resident: true, section: 'run' },
+      { key: 'care-bath', no: '2-5', label: '목욕기록', desc: '목욕 전/후 상태관찰 7항목 · 목욕 불가 사유 · 제공자 서명', resident: true, section: 'run' },
       /* 통합으로 좌측에서 감춘 화면(키·go 호환) */
       { key: 'm-2-1-1', no: '2-1-1', label: '통합식사도움기록', desc: '2-1 [식사 도움] 탭으로 통합(자동 집계)', resident: true, hidden: true },
       { key: 'm-2-1-2', no: '2-1-2', label: '간호급여 제공기록(바이탈,투약)', desc: '3-1 [활력·투약] 탭으로 통합', resident: true, hidden: true },
@@ -962,9 +967,9 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '식사(간식) 제공',
     check: '식사량·식사형태·선호도 반영 기록',
     period: '월 1회',
-    menu: '2-1',
-    menuKey: 'care',
-    output: '통합식사도움기록',
+    menu: '2-2',
+    menuKey: 'care-diet',
+    output: '식이형태 및 섭취량',
     source: 'meal',
   },
   // 직원
@@ -1102,8 +1107,8 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '목욕 제공',
     check: '목욕 일정·제공 기록',
     period: '월 1회',
-    menu: '2-1',
-    menuKey: 'care',
+    menu: '2-5',
+    menuKey: 'care-bath',
     output: '목욕도움 리포트',
     source: 'bath',
   },

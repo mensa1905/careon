@@ -411,6 +411,16 @@ export interface CareDay {
   links?: Record<string, { at: string; from: string }>
 }
 
+/**
+ * 2-2 식이형태 및 섭취량 · 2-3 구강관리 · 2-4 배설관찰기록의 하루 기록.
+ * 2-1의 CareDay와 같은 방식으로 `항목 키 → 값`만 담는다(빈 값은 저장하지 않는다).
+ * 키는 `${rid}|${date}`, 값은 아래 화면별 항목 키.
+ *   2-2  k1~k7(식사종류 ✓) · am/no/ev/sn 의 i(섭취량)·w(물 ml) · note
+ *   2-3  m1~m4(관리방법 ✓) · count(제공회수) · note
+ *   2-4  '01'~'24' → '분|소변|대변|교환' · method · etc
+ */
+export type CareSheet = Record<string, string>
+
 /** 기록지 머리말의 수급자 상태(와상·질환·욕창 등) */
 export interface CareStatus {
   conditions: string[]
@@ -1301,6 +1311,9 @@ export type OrgSnapshot = Pick<
   | 'care'
   | 'careStatus'
   | 'careWriters'
+  | 'careDiet'
+  | 'careOral'
+  | 'careExcretion'
   | 'nurse'
   | 'nurseWeek'
   | 'tubes'
@@ -1339,6 +1352,7 @@ export type OrgSnapshot = Pick<
 /** 기관기호별 기록 묶음의 필드 이름 — 저장·복원할 때 그대로 쓴다 */
 export const ORG_KEYS = [
   'residents', 'assessments', 'counsel', 'plans', 'results', 'care', 'careStatus', 'careWriters',
+  'careDiet', 'careOral', 'careExcretion',
   'nurse', 'nurseWeek', 'tubes', 'therapyEvals', 'therapyScheds', 'therapyRecords',
   'programs', 'programScheds', 'programLogs', 'menus', 'dietNotes', 'facility', 'letters', 'annuals',
   'contracts', 'changeReqs', 'minutes', 'admissions', 'rightsCases', 'disasters', 'emergencyContacts',
@@ -1378,6 +1392,12 @@ export interface AppState {
   careStatus: Record<string, CareStatus>
   /** 영역별 주간 작성자 — `${rid}|${area}` */
   careWriters: Record<string, string>
+  /** 2-2 식이형태 및 섭취량 — `${rid}|${date}` → CareSheet */
+  careDiet?: Record<string, CareSheet>
+  /** 2-3 구강관리 — `${rid}|${date}` → CareSheet */
+  careOral?: Record<string, CareSheet>
+  /** 2-4 배설관찰기록 — `${rid}|${date}` → CareSheet (시간대별 '분|소변|대변|교환') */
+  careExcretion?: Record<string, CareSheet>
   nurse: Record<string, NurseDay>
   /** `${rid}|${weekStart}` — 수급자 건강관리 기록지 */
   nurseWeek: Record<string, NurseWeek>

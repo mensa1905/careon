@@ -150,7 +150,11 @@ function RecordTab({ jump }: { jump: (s: ScreenKey) => void }) {
       </Step>
       <Step n={2} title="요양보호사 — 2-1 요양급여제공 기록">
         <Jump to="care" label="2-1 요양급여제공 기록" jump={jump} />에서 월~일 주간 표의 요일 칸 버튼을 눌러 제공 여부를 찍습니다. 위쪽 <b>수급자 상태</b> 카드는
-        모바일에서 접혀 있고 <b>[상세 펼치기]</b>로 엽니다. 3-1 간호기록의 혈압·체온·투약은 <b>[건강·간호 자동 연계]</b>로 같은 주에 채워집니다.
+        모바일에서 접혀 있고 <b>[상세 펼치기]</b>로 엽니다. 3-1 간호기록의 혈압·체온·투약은 <b>[건강·간호 자동 연계]</b>로 같은 주에 채워집니다.<br />
+        요양기록지 뒷면의 네 기록지는 <Jump to="care-diet" label="2-2 식이형태 및 섭취량" jump={jump} /> ·
+        <Jump to="care-oral" label="2-3 구강관리" jump={jump} /> ·
+        <Jump to="care-excretion" label="2-4 배설관찰기록" jump={jump} /> ·
+        <Jump to="care-bath" label="2-5 목욕기록" jump={jump} /> 화면에서 원본 양식 그대로 적습니다.
       </Step>
       <Step n={3} title="간호조무사 — 3-1 간호급여 제공기록">
         <Jump to="nurse" label="3-1 간호급여 제공기록" jump={jump} /> 한 화면에서 ① 주간 간호·활력·배설·호흡·통증 ② <b>투약기록</b>(아침·점심·저녁·취침·필요시)

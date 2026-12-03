@@ -1,0 +1,506 @@
+import { Fragment, useMemo, useState } from 'react'
+import { useStore } from '../lib/store'
+import { PageHead } from '../components/PageHead'
+import { Badge, Btn, Card, CardHead, Icon, Sel } from '../components/ui'
+import { InlinePick } from '../components/InlinePick'
+import { DocToolbar } from '../components/DocMode'
+import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
+import { docAction, rolesSuffixOf, rolesTextOf } from '../lib/permissions'
+import { addDays, fmtKo, isWeekend, startOfWeek, todayISO, weekDates, DOW, dowIdx } from '../lib/date'
+import { PrintPage } from '../components/PrintDocs'
+import { findDocSign, PrintApproval } from '../components/DocSign'
+import { RecordSign } from '../components/RecordSign'
+import { WeekBar } from '../components/CareWeekBar'
+import { sheetInput } from '../components/CareCells'
+import type { CareSheet } from '../lib/types'
+import { cn } from '../lib/cn'
+
+/* ────────────────────────────────────────────────────────────
+ * 2-2 식이형태 및 섭취량 — 아름다운요양원 요양기록지(2026) 뒷면 첫 번째 표
+ *  · 월~일 7일 · 식사종류 ①~⑦ · 섭취량 1/½이상/½미만/X · 아침·점심·저녁(물 ml) · 간식 · 비고
+ *  · 저장: state.careDiet[`${rid}|${date}`] — 빈 값은 남기지 않는다.
+ * ──────────────────────────────────────────────────────────── */
+
+/** 식사종류 ①~⑦ — 원본 표의 순서 그대로 */
+const KINDS: { key: string; no: string; label: string; tube?: boolean }[] = [
+  { key: 'k1', no: '①', label: '일반식' },
+  { key: 'k2', no: '②', label: '죽' },
+  { key: 'k3', no: '③', label: '경관식', tube: true },
+  { key: 'k4', no: '④', label: '보충식' },
+  { key: 'k5', no: '⑤', label: '100ml ↓' },
+  { key: 'k6', no: '⑥', label: '100ml ~ 200ml' },
+  { key: 'k7', no: '⑦', label: '200ml ↑' },
+]
+/** 섭취량 — 1 / ½이상 / ½미만 / X */
+const INTAKE: { value: string; label: string }[] = [
+  { value: '1', label: '1' },
+  { value: '½이상', label: '½이상' },
+  { value: '½미만', label: '½미만' },
+  { value: 'X', label: 'X' },
+]
+const MEALS: { key: string; label: string; water: boolean }[] = [
+  { key: 'am', label: '아침', water: true },
+  { key: 'no', label: '점심', water: true },
+  { key: 'ev', label: '저녁', water: true },
+  { key: 'sn', label: '간식', water: false },
+]
+
+export function CareDietPage() {
+  const { state, rid, update, setFlash, printDoc, today } = useStore()
+  const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()))
+  const days = useMemo(() => weekDates(weekStart), [weekStart])
+  const gate = useEditGate()
+  const editing = gate.editing
+  useResetEditOn(rid, editing, gate.cancel)
+
+  const map = state.careDiet ?? {}
+  const get = (date: string): CareSheet => map[`${rid}|${date}`] ?? {}
+  const cell = (date: string, key: string) => get(date)[key] ?? ''
+
+  const patch = (date: string, fn: (v: CareSheet) => void) =>
+    update((s) => {
+      if (!s.careDiet) s.careDiet = {}
+      const k = `${rid}|${date}`
+      const cur: CareSheet = { ...(s.careDiet[k] ?? {}) }
+      fn(cur)
+      for (const key of Object.keys(cur)) if (!cur[key]) delete cur[key]
+      if (Object.keys(cur).length) s.careDiet[k] = cur
+      else delete s.careDiet[k]
+    })
+
+  const hasWeekData = days.some((d) => Object.keys(get(d)).length > 0)
+  const acc = docAction(state, 'care-diet', hasWeekData, resident.staffId)
+
+  /* 조회 모드에서 칸을 그냥 눌러도 수정 모드로 바뀌며 값이 찍힌다 */
+  const touch = () => {
+    if (!editing) {
+      if (!acc.canWrite && !acc.canEdit) {
+        setFlash(acc.lockReason)
+        return
+      }
+      gate.begin()
+      setFlash('수정 모드로 바뀌었습니다 — 찍은 값은 [저장]을 눌러야 반영됩니다.')
+    }
+  }
+  const set = (date: string, key: string, v: string) => {
+    touch()
+    patch(date, (o) => {
+      o[key] = v
+    })
+  }
+  const toggleKind = (date: string, key: string) => set(date, key, cell(date, key) ? '' : '✓')
+
+  /* 작성자 — 주 단위 한 명(2-2 표는 비고 옆 작성자 칸이 없어 맨 아래에 둔다) */
+  const writerKey = `${rid}|diet|${weekStart}`
+  const writerId = state.careWriters[writerKey] ?? resident.staffId ?? state.session?.userId ?? ''
+  const writer = state.staff.find((s) => s.id === writerId)
+  const setWriter = (id: string) =>
+    update((s) => {
+      s.careWriters[writerKey] = id
+    })
+  const staffOpts = state.staff.filter((s) => !s.locked).map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))
+
+  const filledDays = days.filter((d) => Object.keys(get(d)).length > 0).length
+
+  const sheet = (weekDays: string[], title: string, sub: string) => {
+    const sign = findDocSign(state, 'care-diet', `${rid}|${weekStart}`, 'staff')
+    const val = (d: string, key: string) => {
+      const v = cell(d, key)
+      return v === '✓' ? '✓' : v
+    }
+    return (
+      <PrintPage
+        title={title}
+        sub={sub}
+        wide
+        approvalNode={<PrintApproval staffSign={sign} />}
+        approval="top"
+      >
+        <table className="w-full border-collapse text-[9px]">
+          <tbody>
+            <tr>
+              <th className="w-[64px] border border-neutral-500 bg-neutral-100 px-1 py-[3px] text-left font-bold">수급자명</th>
+              <td className="border border-neutral-500 px-1 py-[3px]">{resident.name}</td>
+              <th className="w-[56px] border border-neutral-500 bg-neutral-100 px-1 py-[3px] text-left font-bold">생년월일</th>
+              <td className="border border-neutral-500 px-1 py-[3px]">{resident.birth}</td>
+              <th className="w-[64px] border border-neutral-500 bg-neutral-100 px-1 py-[3px] text-left font-bold">등급</th>
+              <td className="border border-neutral-500 px-1 py-[3px]">{resident.grade}</td>
+              <th className="w-[72px] border border-neutral-500 bg-neutral-100 px-1 py-[3px] text-left font-bold">인정번호</th>
+              <td className="border border-neutral-500 px-1 py-[3px]">{resident.certNo}</td>
+              <th className="w-[40px] border border-neutral-500 bg-neutral-100 px-1 py-[3px] text-left font-bold">침실</th>
+              <td className="border border-neutral-500 px-1 py-[3px]">{resident.room}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        {/* 식사종류 */}
+        <div className="mt-1.5 text-[8.5px] font-bold">■ 식이형태 및 섭취량 — 식사종류</div>
+        <table className="w-full table-fixed border-collapse text-[8.5px]">
+          <tbody>
+            <tr>
+              <th className="w-[96px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-left font-bold">식사종류</th>
+              {weekDays.map((d) => (
+                <th key={`k-${d}`} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-center font-bold">
+                  ({DOW[dowIdx(d)]}) {Number(d.slice(5, 7))}.{d.slice(8)}
+                </th>
+              ))}
+            </tr>
+            {KINDS.map((k) => (
+              <tr key={k.key}>
+                <th className="border border-neutral-500 px-1 py-[1px] text-left font-medium">
+                  {k.no}
+                  {k.label}
+                  {k.tube ? ' ( ml)' : ''}
+                </th>
+                {weekDays.map((d) => (
+                  <td key={`${k.key}-${d}`} className="num border border-neutral-500 py-[1px] text-center">
+                    {val(d, k.key) ? '✓' : ''}
+                    {k.tube && cell(d, 'tube') ? <span className="ml-[2px] text-[7.5px]">{cell(d, 'tube')}</span> : null}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* 아침/점심/저녁/간식 × 요일 — 원본처럼 요일마다 5칸(1·½이상·½미만·X·물) */}
+        <table className="mt-1 w-full border-collapse text-[8.5px]">
+          <thead>
+            <tr>
+              <th rowSpan={2} className="w-[44px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-center font-bold">
+                구분
+              </th>
+              {weekDays.map((d) => (
+                <th key={`h-${d}`} colSpan={5} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-center font-bold">
+                  ({DOW[dowIdx(d)]}) {Number(d.slice(5, 7))}.{d.slice(8)}
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {weekDays.map((d) =>
+                ['1', '½이상', '½미만', 'X', '물'].map((h) => (
+                  <th key={`h2-${d}-${h}`} className="border border-neutral-500 bg-neutral-50 px-[1px] py-[1px] text-center text-[7.5px] font-bold">
+                    {h}
+                  </th>
+                )),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {MEALS.map((m) => (
+              <tr key={`r-${m.key}`}>
+                <th className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] text-center font-bold">{m.label}</th>
+                {weekDays.map((d) => (
+                  <Fragment key={`c-${m.key}-${d}`}>
+                    {INTAKE.map((i) => (
+                      <td key={`c-${m.key}-${d}-${i.value}`} className="h-[15px] border border-neutral-500 text-center text-[8px]">
+                        {cell(d, `${m.key}.i`) === i.value ? '●' : ''}
+                      </td>
+                    ))}
+                    <td className="num border border-neutral-500 text-center text-[8px]">
+                      {m.water ? cell(d, `${m.key}.w`) || '' : ''}
+                    </td>
+                  </Fragment>
+                ))}
+              </tr>
+            ))}
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] text-center font-bold">비고</th>
+              {weekDays.map((d) => (
+                <td key={`n-${d}`} colSpan={5} className="border border-neutral-500 px-1 py-[1px] text-[8px]">
+                  {cell(d, 'note')}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+        <table className="mt-1 w-full border-collapse text-[8.5px]">
+          <tbody>
+            <tr>
+              <th className="w-[70px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-left font-bold">작성자 성명</th>
+              <td className="border border-neutral-500 px-1 py-[2px]">{writer?.name ?? ''} {rolesSuffixOf(writer)}</td>
+              <th className="w-[52px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-left font-bold">서명</th>
+              <td className="h-[24px] border border-neutral-500 px-1 py-[1px]">
+                {sign ? <img src={sign.dataUrl} alt="서명" style={{ height: 18 }} /> : ''}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div className="mt-1 flex justify-between text-[7.5px] text-neutral-500">
+          <span>■ 아름다운요양원 요양기록지(2026) 「식이형태 및 섭취량」 양식 준용(가상 데이터)</span>
+          <span>{fmtKo(weekDays[0])} ~ {fmtKo(weekDays[6])}</span>
+        </div>
+      </PrintPage>
+    )
+  }
+
+  const doPrint = () =>
+    printDoc(
+      sheet(
+        days,
+        '식이형태 및 섭취량',
+        `${resident.name} · ${resident.grade} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])} · ${resident.mealForm} / ${resident.dietKind}`,
+      ),
+    )
+
+  return (
+    <>
+      <PageHead
+        no="2-2"
+        title="식이형태 및 섭취량"
+        sign={false}
+        desc="아름다운요양원 요양기록지(2026) 뒷면 「식이형태 및 섭취량」 표 그대로입니다 — 요일별 식사종류(①~⑦)와 섭취량(1·½이상·½미만·X), 아침·점심·저녁의 물(ml), 간식, 비고를 한 화면에서 찍습니다."
+        actions={
+          <Btn onClick={doPrint}>
+            <Icon.print className="h-4 w-4" /> 기록지 출력
+          </Btn>
+        }
+      />
+
+      <DocToolbar
+        editing={editing}
+        hasData={hasWeekData}
+        onEdit={() => {
+          if (!acc.canWrite && !acc.canEdit) {
+            setFlash(acc.lockReason)
+            return
+          }
+          gate.begin()
+        }}
+        onSave={() => {
+          gate.save()
+          setFlash('식이형태 및 섭취량을 저장했습니다.')
+        }}
+        onCancel={() => gate.cancel()}
+        canWrite={acc.canWrite}
+        canEdit={acc.canEdit}
+        lockReason={acc.lockReason}
+        meta={
+          <>
+            <span>{resident.name} · {resident.grade}</span>
+            <span className="num">{days[0].replace(/-/g, '.')} ~ {days[6].replace(/-/g, '.')}</span>
+          </>
+        }
+      />
+
+      <Card>
+        <WeekBar days={days} weekStart={weekStart} onChange={setWeekStart}>
+          <Badge tone="brand">{resident.name} · {resident.grade}</Badge>
+          <Badge tone="gray">{resident.mealForm}</Badge>
+          <Badge tone="blue">{resident.dietKind}</Badge>
+          <span className="text-[11.5px] font-semibold text-ink-500">
+            기록 <b className="num text-brand-700">{filledDays}</b>/7일
+          </span>
+        </WeekBar>
+
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-brand-100 bg-brand-50/40 px-3 py-1.5 text-[11px] font-semibold text-brand-800 sm:px-4">
+          <Icon.pen className="h-3 w-3" />
+          <span>조회 중에도 칸을 그냥 누르면 수정 모드로 바뀌며 그 값이 찍힙니다. 고른 값을 한 번 더 누르면 지워집니다.</span>
+          <span className="text-ink-500">· 물(ml)은 숫자로 적습니다.</span>
+        </div>
+
+        <FormGate editing={editing} hint={false} className="overflow-x-auto">
+          <table className="w-full min-w-[980px] border-collapse">
+            <thead>
+              <tr>
+                <th className="w-[120px] border-b border-r border-ink-200 bg-white px-2 py-2 text-left text-[11.5px] font-bold text-ink-600">
+                  식사종류
+                </th>
+                {days.map((d) => (
+                  <th
+                    key={`kh-${d}`}
+                    className={cn('border-b border-l border-ink-100 px-1 py-1.5 text-center', isWeekend(d) ? 'bg-ink-50' : 'bg-white')}
+                  >
+                    <div className="text-[11.5px] font-bold text-ink-700">{DOW[dowIdx(d)]}</div>
+                    <div className="num text-[10px] text-ink-400">{d.slice(5).replace('-', '.')}</div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {KINDS.map((k) => (
+                <tr key={k.key} className="border-b border-ink-100">
+                  <th className="border-r border-ink-100 bg-ink-50/60 px-2 py-1 text-left text-[11px] font-semibold text-ink-600">
+                    <span className="mr-1 text-ink-400">{k.no}</span>
+                    {k.label}
+                    {k.tube ? <span className="ml-1 text-[10px] text-ink-400">(ml)</span> : null}
+                  </th>
+                  {days.map((d) => (
+                    <td key={`${k.key}-${d}`} className="border-l border-ink-100 px-1 py-[3px]">
+                      <div className="flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={!!cell(d, k.key)}
+                          aria-label={`${d} ${k.label}`}
+                          data-pickgrp={`diet-${k.key}-${d}`}
+                          data-pickv={cell(d, k.key) ? '' : '✓'}
+                          onClick={() => toggleKind(d, k.key)}
+                          className={cn(
+                            'grid h-[27px] w-full min-w-[28px] select-none place-items-center rounded-[5px] border text-[13px] font-bold leading-none transition active:scale-[.96]',
+                            cell(d, k.key)
+                              ? 'border-brand-500 bg-brand-50 text-brand-700'
+                              : 'border-ink-200 bg-white text-ink-300 hover:border-brand-300 hover:bg-brand-50/50 hover:text-brand-600',
+                          )}
+                        >
+                          {cell(d, k.key) ? '✓' : '□'}
+                        </button>
+                        {k.tube ? (
+                          <input
+                            value={cell(d, 'tube')}
+                            readOnly={!editing}
+                            onChange={(e) => set(d, 'tube', e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+                            placeholder="ml"
+                            aria-label={`${d} 경관식 용량(ml)`}
+                            className="num h-[27px] w-[38px] shrink-0 rounded-[5px] border border-ink-200 bg-white text-center text-[10.5px] text-ink-800 placeholder:text-ink-300 read-only:border-transparent read-only:bg-transparent focus:border-brand-400 focus:outline-none"
+                          />
+                        ) : null}
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* 섭취량 · 물 — 요일마다 1/½이상/½미만/X + 물(ml) */}
+          <table className="w-full min-w-[980px] border-collapse">
+            <thead>
+              <tr>
+                <th rowSpan={2} className="w-[120px] border-b border-r border-ink-200 bg-white px-2 py-2 text-left text-[11.5px] font-bold text-ink-600">
+                  섭취량 · 물
+                </th>
+                {days.map((d) => (
+                  <th
+                    key={`ih-${d}`}
+                    colSpan={5}
+                    className={cn('border-b border-l border-ink-100 px-1 py-1 text-center', isWeekend(d) ? 'bg-ink-50' : 'bg-white')}
+                  >
+                    <div className="text-[11.5px] font-bold text-ink-700">{DOW[dowIdx(d)]}</div>
+                  </th>
+                ))}
+              </tr>
+              <tr>
+                {days.map((d) =>
+                  ['1', '½이상', '½미만', 'X', '물(ml)'].map((h) => (
+                    <th
+                      key={`ih2-${d}-${h}`}
+                      className={cn(
+                        'border-b border-l border-ink-100 px-1 py-1 text-center text-[10px] font-bold text-ink-400',
+                        h === '물(ml)' ? 'w-[46px]' : 'w-[30px]',
+                      )}
+                    >
+                      {h}
+                    </th>
+                  )),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {MEALS.map((m) => (
+                <tr key={`mr-${m.key}`} className="border-b border-ink-100">
+                  <th className="border-r border-ink-100 bg-ink-50/60 px-2 py-1.5 text-left text-[11.5px] font-semibold text-ink-600">
+                    {m.label}
+                  </th>
+                  {days.map((d) => (
+                    <td key={`mk-${m.key}-${d}`} colSpan={5} className="border-l border-ink-100 px-1 py-1">
+                      <div className="flex items-center justify-center gap-[3px]">
+                        {INTAKE.map((i) => {
+                          const on = cell(d, `${m.key}.i`) === i.value
+                          return (
+                            <button
+                              key={i.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              aria-label={`${d} ${m.label} 섭취량 ${i.label}`}
+                              data-pickgrp={`diet-${m.key}-${d}`}
+                              data-pickv={on ? '' : i.value}
+                              onClick={() => set(d, `${m.key}.i`, on ? '' : i.value)}
+                              className={cn(
+                                'grid h-[27px] min-w-[34px] select-none place-items-center rounded-[6px] border px-1 text-[10.5px] font-bold leading-none transition active:scale-[.96]',
+                                on
+                                  ? 'border-brand-500 bg-brand-50 text-brand-800'
+                                  : 'border-ink-200 bg-white text-ink-500 hover:border-brand-300 hover:bg-brand-50/50 hover:text-brand-700',
+                              )}
+                            >
+                              {i.label}
+                            </button>
+                          )
+                        })}
+                        {m.water ? (
+                          <span className="ml-1 inline-flex items-center gap-[2px] text-[10px] text-ink-400">
+                            물
+                            <input
+                              value={cell(d, `${m.key}.w`) ?? ''}
+                              readOnly={!editing}
+                              onChange={(e) => set(d, `${m.key}.w`, e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+                              inputMode="numeric"
+                              placeholder="ml"
+                              aria-label={`${d} ${m.label} 물(ml)`}
+                              className="num h-[27px] w-[42px] rounded-[5px] border border-ink-200 bg-white text-center text-[10.5px] text-ink-800 placeholder:text-ink-300 read-only:border-transparent read-only:bg-transparent focus:border-brand-400 focus:outline-none"
+                            />
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr>
+                <th className="border-r border-ink-100 bg-ink-50/60 px-2 py-1.5 text-left text-[11.5px] font-semibold text-ink-600">비고</th>
+                {days.map((d) => (
+                  <td key={`nt-${d}`} colSpan={5} className="border-l border-ink-100 px-1 py-1">
+                    <input
+                      value={cell(d, 'note')}
+                      readOnly={!editing}
+                      onChange={(e) => set(d, 'note', e.target.value)}
+                      placeholder="예) 저녁 식사량 감소 — 죽으로 변경"
+                      aria-label={`${d} 비고`}
+                      className={cn(sheetInput, 'h-[27px]')}
+                    />
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </FormGate>
+
+        {/* 작성자 · 서명 */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-ink-100 px-3 py-2.5 sm:px-4">
+          <span className="text-[11.5px] font-bold text-ink-600">작성자 성명</span>
+          {editing ? (
+            <Sel value={writerId} onChange={setWriter} options={staffOpts} className="w-[190px]" />
+          ) : (
+            <span className="text-[12px] font-semibold text-ink-800">
+              {writer?.name ?? '—'} <span className="text-[11px] font-normal text-ink-400">{rolesSuffixOf(writer)}</span>
+            </span>
+          )}
+          <RecordSign
+            screen="care-diet"
+            docKey="care-diet"
+            docNo="2-2"
+            docTitle="식이형태 및 섭취량"
+            scope={`${rid}|${weekStart}`}
+            snapshot={`식이형태 및 섭취량 · ${resident.name} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])}`}
+            compact
+          />
+          <span className="ml-auto text-[10.5px] leading-relaxed text-ink-400">
+            2-1 주간 기록지의 「식사 종류·섭취량」과 같은 날짜 기준입니다 — 2-1에는 하루 한 줄, 여기에는 끼니별로 적습니다.
+          </span>
+        </div>
+      </Card>
+
+      <EditFooterBar
+        editing={editing}
+        onSave={() => {
+          gate.save()
+          setFlash('식이형태 및 섭취량을 저장했습니다.')
+        }}
+        onCancel={() => gate.cancel()}
+        summary={`${resident.name} · ${days[0].replace(/-/g, '.')}~${days[6].replace(/-/g, '.')}`}
+      />
+    </>
+  )
+}

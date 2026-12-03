@@ -8,6 +8,10 @@ import { CounselPage } from './Counsel'
 import { PlanPage } from './Plan'
 import { ResultPage } from './Result'
 import { CarePage } from './Care'
+import { CareDietPage } from './CareDiet'
+import { CareOralPage } from './CareOral'
+import { CareExcretionPage } from './CareExcretion'
+import { CareBathPage } from './CareBath'
 import { NursePage } from './Nurse'
 import { VitalPage } from './Vital'
 import { MedsPage } from './Meds'
@@ -108,6 +112,10 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   plan: PlanPage,
   result: ResultPage,
   care: CarePage,
+  'care-diet': CareDietPage,
+  'care-oral': CareOralPage,
+  'care-excretion': CareExcretionPage,
+  'care-bath': CareBathPage,
   nurse: NursePage,
   'm-2-1-2': VitalPage,
   'm-3-2': PressurePage,

@@ -104,6 +104,10 @@ export const DOCS: DocDef[] = [
   { key: 'm-1-7', no: '1-7', label: '연간 건강현황(보관)', group: '수급자' },
   { key: 'admit', no: '1-3', label: '입·퇴소·계약종료', group: '수급자' },
   { key: 'care', no: '2-1', label: '요양급여제공 기록', group: '요양급여' },
+  { key: 'care-diet', no: '2-2', label: '식이형태 및 섭취량', group: '요양급여' },
+  { key: 'care-oral', no: '2-3', label: '구강관리', group: '요양급여' },
+  { key: 'care-excretion', no: '2-4', label: '배설관찰기록', group: '요양급여' },
+  { key: 'care-bath', no: '2-5', label: '목욕기록', group: '요양급여' },
   { key: 'm-2-4', no: '1-1-3', label: '수급자 제재 기록(서약서·동의서)', group: '수급자' },
   { key: 'm-2-1-2', no: '2-1-2', label: '바이탈·체중 기록', group: '요양급여' },
   { key: 'm-2-3', no: '12-1', label: '목욕일정·제공현황', group: '요양급여' },
@@ -188,7 +192,9 @@ function only(keys: string[], perm: Perm = RW): Record<string, Perm> {
 }
 
 /** 2. 요양급여 기록 — 요양보호사 기본 */
-export const CARE_ONLY_KEYS = ['care']
+export const CARE_SUB_KEYS = ['care-diet', 'care-oral', 'care-excretion', 'care-bath']
+/** 2-1 요양급여제공기록 + 2-2~2-5 원본 기록지 */
+export const CARE_ONLY_KEYS = ['care', ...CARE_SUB_KEYS]
 /** 3. 간호급여 기록 — 간호조무사 기본 */
 export const NURSE_ONLY_KEYS = [
   'nurse',
@@ -243,7 +249,7 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
     sign: RW,
     facility: RW,
   },
-  간호조무사: only(NURSE_ONLY_KEYS),
+  간호조무사: only([...NURSE_ONLY_KEYS, ...CARE_SUB_KEYS]),
   물리치료사: {
     /* 공동생활가정에는 물리(작업)치료 메뉴가 없다 — 기록 열람과 서명만 */
     ...baseView(),
