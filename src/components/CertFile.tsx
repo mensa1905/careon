@@ -3,6 +3,7 @@ import { useStore } from '../lib/store'
 import { Badge, Btn, Card, CardHead, Icon, Inp, Sel } from './ui'
 import { cn } from '../lib/cn'
 import type { NurseFile } from '../lib/types'
+import { MultiAttach, attachListOf } from './MultiAttach'
 
 /* ────────────────────────────────────────────────────────────
  * 1-1-2 표준장기요양이용계획서·인정서 — 2026-12-02 두 칸으로 나눔
@@ -145,41 +146,36 @@ export function CertFilePanel({ rid }: { rid: string }) {
     setFlash('② 표준장기요양이용계획서 내용을 저장했습니다.')
   }
 
-  const putFile = (target: 'cert' | 'plan', f: File) => {
-    void readAttach(f).then((nf) => {
-      if (!nf) {
-        setFlash('PDF(800KB까지) 또는 이미지(JPG·PNG)만 올릴 수 있습니다.')
-        return
-      }
-      update((d) => {
-        if (target === 'cert') {
-          d.certDocs = d.certDocs ?? {}
-          d.certDocs[rid] = { ...(d.certDocs[rid] ?? {}), name: nf.name, type: nf.type, size: nf.size, dataUrl: nf.dataUrl, at: nf.at }
-        } else {
-          d.planDocs = d.planDocs ?? {}
-          d.planDocs[rid] = nf
-        }
-      })
-      setFlash(target === 'cert' ? '① 장기요양인정서 파일을 등록했습니다.' : '② 표준장기요양이용계획서 파일을 등록했습니다.')
-    })
-  }
+  const certKey = `cert|${rid}|cert`
+  const planKey = `cert|${rid}|plan`
+  /* 사진·파일 여러 장 — attachLists 우선, 예전 한 건짜리 저장값(certDocs·planDocs)도 첫 장으로 읽는다 */
+  const certFile: NurseFile | undefined = rec.dataUrl
+    ? { name: rec.name ?? '인정서', type: rec.type ?? 'image/jpeg', size: rec.size ?? 0, dataUrl: rec.dataUrl, at: rec.at ?? '' }
+    : undefined
+  const certList = attachListOf(state, certKey)
+  const planList = attachListOf(state, planKey)
+  const certFiles = certList.length ? certList : certFile ? [certFile] : []
+  const planFiles = planList.length ? planList : planFile ? [planFile] : []
 
-  const clearFile = (target: 'cert' | 'plan') => {
+  const putFiles = (target: 'cert' | 'plan', next: NurseFile[]) => {
+    const first = next[0]
     update((d) => {
+      d.attachLists = d.attachLists ?? {}
+      d.attachLists[target === 'cert' ? certKey : planKey] = next
       if (target === 'cert') {
-        const cur = d.certDocs?.[rid]
-        if (!cur) return
-        d.certDocs = { ...d.certDocs, [rid]: { serviceType: cur.serviceType, summary: cur.summary } }
+        d.certDocs = d.certDocs ?? {}
+        d.certDocs[rid] = first
+          ? { ...(d.certDocs[rid] ?? {}), name: first.name, type: first.type, size: first.size, dataUrl: first.dataUrl, at: first.at }
+          : { ...(d.certDocs[rid] ?? {}), name: undefined, type: undefined, size: undefined, dataUrl: undefined, at: undefined }
+      } else if (first) {
+        d.planDocs = d.planDocs ?? {}
+        d.planDocs[rid] = first
       } else if (d.planDocs) {
         delete d.planDocs[rid]
       }
     })
-    setFlash('파일을 지웠습니다(입력한 정보는 남겨 둡니다).')
+    setFlash(`${next.length}장 첨부 상태로 저장했습니다.`)
   }
-
-  const certFile: NurseFile | undefined = rec.dataUrl
-    ? { name: rec.name ?? '인정서', type: rec.type ?? 'image/jpeg', size: rec.size ?? 0, dataUrl: rec.dataUrl, at: rec.at ?? '' }
-    : undefined
 
   return (
     <div className="mt-3 grid gap-3 xl:grid-cols-2">
@@ -189,10 +185,10 @@ export function CertFilePanel({ rid }: { rid: string }) {
           title="① 장기요양인정서"
           sub="공단이 발행한 인정서 — 파일을 그대로 올려 두고 인정 정보를 입력합니다."
           icon={<Icon.doc />}
-          right={<Badge tone={certFile ? 'brand' : 'warn'}>{certFile ? '파일 등록됨' : '파일 없음'}</Badge>}
+          right={<Badge tone={certFiles.length ? 'brand' : 'warn'}>{certFiles.length ? `${certFiles.length}장 등록됨` : '파일 없음'}</Badge>}
         />
         <div className="border-b border-ink-100 p-3">
-          <FileSlot file={certFile} onPick={(f) => putFile('cert', f)} onClear={() => clearFile('cert')} emptyLabel="① 인정서 파일 올리기" />
+          <MultiAttach storeKey={certKey} files={certFiles} onChange={(next) => putFiles('cert', next)} emptyLabel="① 인정서 파일 올리기" hint="사진 여러 장 · PDF 800KB까지 — 계속 추가할 수 있습니다" />
         </div>
         <div className="grid gap-2 p-3 sm:grid-cols-2">
           <label className="grid gap-[3px]">
@@ -226,10 +222,10 @@ export function CertFilePanel({ rid }: { rid: string }) {
           title="② 표준장기요양이용계획서"
           sub="공단이 발행한 표준이용계획서 — 인정서와 따로 파일을 두고 급여종류·제공일정을 적습니다."
           icon={<Icon.doc />}
-          right={<Badge tone={planFile ? 'brand' : 'warn'}>{planFile ? '파일 등록됨' : '파일 없음'}</Badge>}
+          right={<Badge tone={planFiles.length ? 'brand' : 'warn'}>{planFiles.length ? `${planFiles.length}장 등록됨` : '파일 없음'}</Badge>}
         />
         <div className="border-b border-ink-100 p-3">
-          <FileSlot file={planFile} onPick={(f) => putFile('plan', f)} onClear={() => clearFile('plan')} emptyLabel="② 표준이용계획서 파일 올리기" />
+          <MultiAttach storeKey={planKey} files={planFiles} onChange={(next) => putFiles('plan', next)} emptyLabel="② 표준이용계획서 파일 올리기" hint="사진 여러 장 · PDF 800KB까지 — 계속 추가할 수 있습니다" />
         </div>
         <div className="grid gap-2 p-3">
           <label className="grid gap-[3px]">

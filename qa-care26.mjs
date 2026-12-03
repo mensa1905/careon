@@ -145,6 +145,22 @@ ok('3-6 첨부 삭제 후 1장', aText.includes('1장 첨부') && !aText.include
 await page.getByRole('button', { name: /^저장/ }).first().click()
 await page.waitForTimeout(300)
 
+/* ── 월별 독립 저장: 2-6 이전 달 ↔ 이번 달 ── */
+await openMenu(page, '2-6')
+const decCells = await page.locator('button[aria-label="3일 08시 체위"]').count()
+await page.getByRole('button', { name: '이전 달' }).first().click()
+await page.waitForTimeout(500)
+const novHas = await page.locator('main').innerText()
+ok('2-6 이전 달(11월) 열람', novHas.includes('2026년 11월') && decCells === 1, `dec=${decCells}`)
+await page.getByRole('button', { name: '이번 달' }).first().click()
+await page.waitForTimeout(400)
+ok('2-6 이번 달 복귀', (await page.locator('main').innerText()).includes('2026년 12월'), '')
+
+/* ── 1-1-2 인정서 다중 첨부 화면 정상 ── */
+await openMenu(page, '1-1-2')
+o = await overflowOf(page)
+ok('1-1-2 다중 첨부 화면', o.doc <= 1 && o.bad.length === 0 && (await page.locator('[data-attach]').count()) >= 2, `attach=${await page.locator('[data-attach]').count()}`)
+
 /* ── 2-7 ── */
 await openMenu(page, '2-7')
 ok('2-7 화면 열림', (await h1Of(page)) === '야간 순찰 기록', await h1Of(page))
@@ -215,6 +231,15 @@ await openMenu(page, '3-2')
 ok('3-2 예외 저장·새로고침 유지', (await page.locator('main').innerText()).includes('예외(미복용·변경)'), '')
 const exCount = (await page.locator('main').innerText()).match(/예외\(미복용·변경\)\s*\n?\s*([0-9]+)/)
 ok('3-2 예외 일수 1일 이상', !!exCount && Number(exCount[1]) >= 1, exCount?.[1] ?? 'x')
+await page.getByRole('button', { name: '이전 달' }).first().click()
+await page.waitForTimeout(500)
+const prevMed = (await page.locator('main').innerText()).match(/이달 총 투약 개수\s*\n?\s*([0-9]+)/)
+const decMed = (await page.locator('main').innerText()).includes('2026년 11월')
+ok('3-2 월별 독립 저장(11월 열람)', decMed && !!prevMed, `11월 개수=${prevMed?.[1] ?? 'x'}`)
+await page.getByRole('button', { name: '이번 달' }).first().click()
+await page.waitForTimeout(400)
+const backMed = (await page.locator('main').innerText()).match(/이달 총 투약 개수\s*\n?\s*([0-9]+)/)
+ok('3-2 이번 달 복귀(값 유지)', Number(backMed?.[1] ?? 0) > 0, backMed?.[1] ?? 'x')
 await page.getByRole('button', { name: /투약기록 출력/ }).first().click()
 await page.waitForTimeout(700)
 const mtext = await page.locator('.print-layer').innerText()
