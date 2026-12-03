@@ -84,7 +84,7 @@ export function TabletButton() {
         onClose={() => setOpen(false)}
         size="md"
         title="공용 태블릿"
-        sub="생활실·주간보호실에 두고 여러 직원이 같이 쓰는 태블릿입니다. 기록에는 PIN으로 확인된 직원 이름과 「공용 태블릿」 표시가 함께 남습니다."
+        sub="생활실에 두고 여러 직원이 같이 쓰는 태블릿입니다. PIN으로 확인된 직원 이름으로 기록이 남습니다."
         footer={<Btn onClick={() => setOpen(false)}>닫기</Btn>}
       >
         <div className="space-y-3">
@@ -384,7 +384,7 @@ export function TabletBand() {
         <Icon.grid className="h-3.5 w-3.5" /> 공용 태블릿
       </span>
       <span className="min-w-0 truncate">
-        지금 입력: <b>{me?.name ?? '—'}</b> <span className="text-brand-700">{me ? rolesTextOf(me) : ''}</span> · 기록에 「공용 태블릿」 표시가 함께 남습니다
+        지금 입력: <b>{me?.name ?? '—'}</b> <span className="text-brand-700">{me ? rolesTextOf(me) : ''}</span> · 기록은 이 이름으로 저장됩니다
       </span>
       <span className="num ml-auto rounded-md bg-white px-1.5 py-[1px] font-bold text-brand-700">
         남은 시간 {pad2(mm)}:{pad2(ss)}
