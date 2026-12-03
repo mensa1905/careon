@@ -10,6 +10,7 @@ import { PrintPage } from '../components/PrintDocs'
 import { RecordSign } from '../components/RecordSign'
 import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
+import { logEdit } from '../lib/office'
 import { docAction, roleLabel, rolesTextOf } from '../lib/permissions'
 import { importPlan, medText, vitalText, weekLinks, type DayLink } from '../lib/link'
 import { rosterLine, rosterOf, suggestWriter, workingOn, writerNote } from '../lib/roster'
@@ -90,7 +91,7 @@ const SEC_SHORT: Record<string, string> = {
 }
 
 export function CarePage() {
-  const { state, rid, update, setFlash, printDoc, go, today } = useStore()
+  const { state, rid, update, setFlash, printDoc, go, today, askReason } = useStore()
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()))
   /* 통합 탭 — 주간 기록지(원천) / 식사 도움(2-1-1) / 특이사항(2-1-3) */
@@ -202,11 +203,46 @@ export function CarePage() {
   }
   /* 표 칸 안 버튼이 부르는 찍기 — 모두 stamp를 거쳐 권한·수정 모드를 함께 처리한다 */
   const pickMark = (date: string, key: string, v: string) =>
-    stamp(() =>
-      patch(date, (x) => {
-        x.marks[key] = v
-      }),
-    )
+    /* 마감된 날의 기록을 고치거나 지우면 사유를 받아 변경 이력에 남긴다 */
+    (() => {
+      const before = getDay(date).marks[key] ?? ''
+      const closed = !!state.closings?.[`${rid}|${date}`]
+      if (closed && before !== v) {
+        const label = CARE_ROWS.find((r) => r.key === key)?.label ?? key
+        askReason({
+          title: `${rid} — ${date} 마감된 기록 수정`,
+          sub: `2-1 요양급여제공기록 · ${label} (${before || '미기록'} → ${v || '미기록'}). 마감된 날은 사유를 남겨야 고칠 수 있습니다.`,
+          label: '수정·취소 사유',
+          placeholder: '예) 반 이상이 아니라 전량 드셔서 섭취량을 고쳤습니다.',
+          onOk: (reason) => {
+            stamp(() =>
+              patch(date, (x) => {
+                x.marks[key] = v
+              }),
+            )
+            update((d) => {
+              logEdit(d, {
+                by: state.session?.userId ?? '직3',
+                target: `2-1 요양급여제공기록 · ${rid} · ${date} · ${label}`,
+                rid,
+                date,
+                action: v ? '수정' : '취소',
+                reason,
+                before: before || '미기록',
+                after: v || '미기록',
+              })
+            })
+            setFlash('사유와 함께 고쳤습니다. 원래 기록·사유는 변경 이력(2-8)에 남습니다.')
+          },
+        })
+        return
+      }
+      stamp(() =>
+        patch(date, (x) => {
+          x.marks[key] = v
+        }),
+      )
+    })()
   const pickText = (date: string, key: string, v: string) => stamp(() => setText(date, key, v))
   const stepCount = (date: string, key: string, delta: number) =>
     stamp(() =>

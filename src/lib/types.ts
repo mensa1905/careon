@@ -46,6 +46,8 @@ export interface Resident {
 export interface Staff {
   id: string
   name: string
+  /** 공용 태블릿 PIN — 숫자 4~6자리(다른 사람에게 알려 주지 않는다). 없으면 「PIN 없음」 */
+  pin?: string
   /**
    * 직책 — 한 사람이 여러 직책을 겸직할 수 있다(복수).
    * 권한은 가진 직책의 합집합(OR)으로 계산한다. 예: ['대표','간호조무사']
@@ -1485,6 +1487,106 @@ export const ORG_KEYS = [
   'billing', 'cms', 'preadm', 'records', 'nurseFiles', 'attachLists',
 ] as const satisfies readonly (keyof AppState)[];
 
+/* ───────── 하루 마감 · 빠진 기록 요청 (2-8) ─────────
+ * 하루 마감 = 현장에서 입력한 그날 기록을 쭉 확인한 뒤 닫는 일(관리자·사회복지사).
+ *  · 어르신 × 날짜로 한 건씩 남긴다(`${rid}|${date}`).
+ *  · 빈칸이 있으면 담당 직원에게 「빠진 기록 요청」을 보내거나, 사유를 남기고 마감한다.
+ * ──────────────────────────────────────────────────────────── */
+export interface ClosingEntry {
+  rid: string
+  date: string
+  state: '마감'
+  /** 마감한 직원 */
+  by: string
+  /** 마감 시각(nowStamp) */
+  at: string
+  /** 빈칸을 남기고 마감한 사유(외박·입원 등) */
+  reason?: string
+  /** 대리 입력한 기록이 섞여 있는 마감 */
+  substitute?: boolean
+}
+
+/** 빠진 기록 요청 — 받은 직원의 화면 위 띠에 뜨고, 누르면 그 어르신 기록으로 간다 */
+export interface MissingRequest {
+  id: string
+  rid: string
+  date: string
+  /** 빠진 기록 이름들(예: '요양급여제공 기록') */
+  items: string[]
+  /** 이동할 화면 키 */
+  screen: string
+  /** 받는 직원 */
+  toId: string
+  /** 보낸 직원 */
+  fromId: string
+  memo?: string
+  at: string
+  state: '요청' | '완료' | '취소'
+  doneAt?: string
+  doneBy?: string
+}
+
+/* ───────── 전자결재 — 작성 → 검토 → 승인 / 반려 ───────── */
+export type ApprovalState = '작성' | '검토요청' | '검토완료' | '승인' | '반려'
+
+export interface ApprovalStep {
+  at: string
+  by: string
+  action: string
+  note?: string
+}
+
+export interface ApprovalDoc {
+  id: string
+  /** 문서 번호 — 결재함 목록에 그대로 보인다 */
+  no: string
+  title: string
+  /** 서류 종류 — 급여제공계획서 · 상담일지 … */
+  kind: string
+  rid?: string
+  author: string
+  at: string
+  state: ApprovalState
+  summary: string
+  reviewer?: string
+  approver?: string
+  rejectReason?: string
+  /** 관리자가 한 명뿐이라 자기가 승인한 경우 */
+  selfApproved?: boolean
+  history: ApprovalStep[]
+}
+
+/** 8-2 결재선 — 검토 직책(비우면 검토 단계 없음)과 승인 직책 */
+export interface ApprovalLine {
+  reviewRoles: string[]
+  approveRoles: string[]
+}
+
+/* ───────── 기록 수정·취소 사유 이력 ───────── */
+export interface EditLogEntry {
+  id: string
+  at: string
+  by: string
+  /** 무엇을 — 예: '2-1 요양급여제공기록 · 어2 · 2026-12-03 저녁 식사' */
+  target: string
+  rid?: string
+  date?: string
+  action: '수정' | '취소' | '마감해제' | '대리입력' | '반려'
+  reason: string
+  before?: string
+  after?: string
+}
+
+/* ───────── 공용 태블릿(PIN 전환) ───────── */
+export interface TabletState {
+  /** 공용 태블릿 모드가 켜져 있는가 */
+  on: boolean
+  /** 지금 기록 중인 직원 — 없으면 잠긴 화면 */
+  staffId?: string
+  /** 마지막으로 연 시각(ISO) */
+  unlockedAt?: string
+}
+
 export interface AppState {
   v: number
   residents: Resident[]
@@ -1627,6 +1729,18 @@ export interface AppState {
   signRequests: SignRequest[]
   /** 1-0 개인 편철 — 보호자 동의란(`${rid}|${doc}`) */
   guardianConsents?: Record<string, GuardianConsent>
+  /** 2-8 하루 마감 — `${rid}|${date}` */
+  closings?: Record<string, ClosingEntry>
+  /** 빠진 기록 요청 — 받은 직원의 화면 위 띠에 뜬다 */
+  missingReqs?: MissingRequest[]
+  /** 전자결재 문서 — 작성 → 검토 → 승인/반려 */
+  approvals?: ApprovalDoc[]
+  /** 8-2 결재선(검토·승인 직책) */
+  approvalLine?: ApprovalLine
+  /** 기록 수정·취소 사유 이력 — 누가·언제·무엇을·사유 */
+  editLog?: EditLogEntry[]
+  /** 공용 태블릿 모드(PIN으로 직원 전환·자동 잠금) */
+  tablet?: TabletState
   /** 현재 로그인 직원 — 휴대폰 번호로 로그인한 시각(at)과 번호 */
   session: { userId: string; at?: string; phone?: string }
   /** 대표님이 발급한 직원 초대 코드 */

@@ -110,6 +110,7 @@ export const DOCS: DocDef[] = [
   { key: 'care-bath', no: '2-5', label: '목욕기록', group: '요양급여' },
   { key: 'care-position', no: '2-6', label: '체위변경기록', group: '요양급여' },
   { key: 'care-night', no: '2-7', label: '야간 순찰 기록', group: '요양급여' },
+  { key: 'closing', no: '2-8', label: '하루 마감', group: '요양급여' },
   { key: 'm-2-4', no: '1-1-3', label: '수급자 제재 기록(서약서·동의서)', group: '수급자' },
   { key: 'm-2-1-2', no: '2-1-2', label: '바이탈·체중 기록', group: '요양급여' },
   { key: 'm-2-3', no: '12-1', label: '목욕일정·제공현황', group: '요양급여' },
@@ -162,6 +163,7 @@ export const DOCS: DocDef[] = [
   { key: 'evalPrep', no: '10-11', label: '평가 매뉴얼(40지표)', group: '평가' },
   { key: 'sign', no: '10-12', label: '전자서명·보호자 서명', group: '전자서명' },
   { key: 'perms', no: '5-4', label: '직책별 권한 설정', group: '권한' },
+  { key: 'approval', no: '7-9', label: '전자결재·결재선', group: '전자결재' },
 ]
 
 export const DOC_MAP: Record<string, DocDef> = Object.fromEntries(DOCS.map((d) => [d.key, d]))
@@ -177,7 +179,7 @@ const ROS: Perm = { view: true, write: false, editOwn: false, editAny: false, de
 const ALL: Perm = { view: true, write: true, editOwn: true, editAny: true, del: true, sign: true }
 
 /** 재무·권한처럼 직책을 가리는 문서 — 일반 직원에게는 열지 않는다 */
-const RESTRICTED = ['perms', 'm-12-1', 'm-12-4', 'm-12-11', 'm-9-1', 'payroll']
+const RESTRICTED = ['perms', 'm-12-1', 'm-12-4', 'm-12-11', 'm-9-1', 'payroll', 'closing', 'approval']
 
 /** 모든 문서를 조회만 할 수 있는 바탕값(타 직책 문서 = 조회만) */
 function baseView(): Record<string, Perm> {
@@ -240,6 +242,8 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
   사회복지사: {
     ...baseView(),
     basic: RW,
+    closing: RW,
+    approval: RW,
     'm-1-2': RW,
     assess: RW,
     plan: RW,
@@ -258,7 +262,8 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
     sign: RW,
     facility: RW,
   },
-  간호조무사: only([...NURSE_ONLY_KEYS, ...CARE_SUB_KEYS]),  물리치료사: {
+  간호조무사: only([...NURSE_ONLY_KEYS, ...CARE_SUB_KEYS]),
+  물리치료사: {
     /* 공동생활가정에는 물리(작업)치료 메뉴가 없다 — 기록 열람과 서명만 */
     ...baseView(),
     care: RO,
@@ -269,6 +274,8 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
     const m = only(CARE_ONLY_KEYS)
     /* 투약기록은 야간·당직 근무자가 투약 제공을 확인하고 서명할 수 있게 열람·서명만 연다 */
     if (m['nurse-med']) m['nurse-med'] = { ...ROS }
+    /* 전자결재는 자기 서류의 진행 상태·반려 사유를 볼 수 있게 열람만 연다 */
+    m.approval = { ...ROS }
     return m
   })(),
   조리원: only(KITCHEN_ONLY_KEYS, RW),

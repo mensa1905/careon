@@ -14,8 +14,10 @@ import { OPERATOR_NOTICES } from '../data/operatorNotices'
 import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
 import { ensureDocs } from '../data/consentDocs'
 import { attachKeysIn, offloadInlineAttachments, sweepAttachments } from './fileStore'
+import { seedApprovals, seedClosings, seedEditLog, seedMissingReqs } from '../data/office'
 
-const STORAGE_KEY = 'areumdaun-care-v28'
+const STORAGE_KEY = 'areumdaun-care-v29'
+const LEGACY_V28 = 'areumdaun-care-v28'
 const LEGACY_V27 = 'areumdaun-care-v27'
 const LEGACY_V26 = 'areumdaun-care-v26'
 const LEGACY_V25 = 'areumdaun-care-v25'
@@ -68,6 +70,24 @@ interface StoreValue {
   setTabHint: (v: string | null) => void
   /** 기관기호(사업체) 전환 — 수급자·기록·평가지표가 그 사업체 기준으로 바뀐다 */
   switchOrg: (orgId: string) => void
+  /** 수정·취소 사유를 묻는 창 — 저장된 기록을 고칠 때 사유(2자 이상)를 받는다 */
+  askReason: (opts: ReasonOpts) => void
+  /** 지금 떠 있는 사유 창(없으면 null) */
+  reason: ReasonOpts | null
+  closeReason: () => void
+}
+
+/** 사유 입력 창의 요청 내용 */
+export interface ReasonOpts {
+  title: string
+  sub?: string
+  label?: string
+  placeholder?: string
+  okText?: string
+  /** 최소 글자 수(기본 2자) */
+  min?: number
+  /** 사유를 받은 뒤 할 일 */
+  onOk: (reason: string) => void
 }
 
 const Ctx = createContext<StoreValue | null>(null)
@@ -637,6 +657,25 @@ export function migrateV27(parsed: AppState): AppState {
   return { ...parsed, v: 28, records, nurseWeek }
 }
 
+/*
+ * v28 저장본을 v29로 올린다 — 2-8 하루 마감 · 빠진 기록 요청 · 전자결재 · 결재선 ·
+ * 수정 사유 이력 · 공용 태블릿 PIN 자리를 만든다. 비어 있을 때만 시연 자료를 채운다.
+ */
+export function migrateV28(parsed: AppState): AppState {
+  const today = todayISO()
+  return {
+    ...parsed,
+    v: 29,
+    closings: parsed.closings ?? seedClosings(today),
+    missingReqs: parsed.missingReqs ?? seedMissingReqs(today),
+    approvals: parsed.approvals ?? seedApprovals(today),
+    approvalLine: parsed.approvalLine ?? { reviewRoles: ['시설장'], approveRoles: ['대표'] },
+    editLog: parsed.editLog ?? seedEditLog(today),
+    tablet: parsed.tablet ?? { on: false },
+    staff: (parsed.staff ?? []).map((s) => ({ ...s, pin: s.pin ?? (s.id === '직7' ? undefined : '1234') })),
+  }
+}
+
 function load(): AppState {
   const finalize = (p: AppState): AppState => {
     let next = alignStaffRoles(p)
@@ -653,6 +692,7 @@ function load(): AppState {
     if ((next.v ?? 0) < 26) next = migrateV25(next)
     if ((next.v ?? 0) < 27) next = migrateV26(next)
     if ((next.v ?? 0) < 28) next = migrateV27(next)
+    if ((next.v ?? 0) < 29) next = migrateV28(next)
     /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
     if (next.hq?.members) next = { ...next, hq: { ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() } }
     next = ensureOrgs(next)
@@ -670,7 +710,12 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 28 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 29 && usable(parsed)) return finalize(parsed)
+    }
+    const v28 = localStorage.getItem(LEGACY_V28)
+    if (v28) {
+      const parsed = JSON.parse(v28) as AppState
+      if (parsed && parsed.v === 28 && usable(parsed)) return finalize(migrateV28(parsed))
     }
     const v27 = localStorage.getItem(LEGACY_V27)
     if (v27) {
@@ -790,6 +835,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [printNode, setPrintNode] = useState<ReactNode | null>(null)
   const [search, setSearch] = useState('')
   const [tabHint, setTabHint] = useState<string | null>(null)
+  const [reason, setReason] = useState<ReasonOpts | null>(null)
+  const askReason = useCallback((opts: ReasonOpts) => setReason(opts), [])
+  const closeReason = useCallback(() => setReason(null), [])
   const timer = useRef<number | null>(null)
   const snapshot = useRef<string | null>(null)
   const stateRef = useRef(state)
@@ -1042,6 +1090,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     tabHint,
     setTabHint,
     switchOrg,
+    askReason,
+    reason,
+    closeReason,
   }
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

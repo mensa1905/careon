@@ -84,6 +84,8 @@ export const NAV: NavGroup[] = [
       /* 2026-12-03 사용자 지시 — 요양기록지 앞면「(월) 체위변경기록」과 야간 안전점검일지 */
       { key: 'care-position', no: '2-6', label: '체위변경기록', desc: '월별 체위변경기록(1~15·16~31일) · 01~24시 × 일자별 체위①~⑥ · 작성자 서명 · 간호기록지 변경 확인 연동', resident: true, section: 'run' },
       { key: 'care-night', no: '2-7', label: '야간 순찰 기록', desc: '일일 업무인계 · 야간근무 준비(취약요인 5항목) · 야간 점검 1차(24시)·2차(04시) · 조치사항 · 근무자·시설장 확인', resident: false, section: 'run' },
+      /* 하루 마감 — 그날 기록을 어르신별로 확인하고 닫는다(빠진 기록 요청 → 담당자 알림 띠) */
+      { key: 'closing', no: '2-8', label: '하루 마감', desc: '어르신별 오늘 필수 기록 확인 · 빈칸은 담당자에게 요청·대리 입력·사유 마감 · 한 달 마감표(✓·빈칸·미마감)', resident: false, section: 'report' },
       /* 통합으로 좌측에서 감춘 화면(키·go 호환) */
       { key: 'm-2-1-1', no: '2-1-1', label: '통합식사도움기록', desc: '2-1 [식사 도움] 탭으로 통합(자동 집계)', resident: true, hidden: true },
       { key: 'm-2-1-2', no: '2-1-2', label: '간호급여 제공기록(바이탈,투약)', desc: '3-1 [활력·투약] 탭으로 통합', resident: true, hidden: true },
@@ -172,6 +174,8 @@ export const NAV: NavGroup[] = [
       { key: 'm-9-6', no: '7-6', label: '연간 부담금현황', desc: '연간 부담금 현황', resident: false, section: 'report' },
       { key: 'facility', no: '7-7', label: '시설운영일지(집계·결과)', desc: '식단·프로그램·근무·목욕 자동 집계 (구 7-5)', resident: false, section: 'report' },
       { key: 'm-10-4', no: '7-8', label: '기관 공지사항·자료실', desc: '기관 게시판 — 비급여비용·식단표·직원배치·프로그램 일정 게시 (구 12-16)', resident: false, section: 'report' },
+      /* 전자결재 — 작성 → 검토 → 승인/반려 + 결재선(검토·승인 직책) */
+      { key: 'approval', no: '7-9', label: '전자결재(작성→검토→승인)', desc: '결재함(검토·승인) · 내 서류(임시저장·반려) · 결재선 설정 · 반려 사유 · 단계별 이력', resident: false, section: 'sign' },
     ],
   },
   {

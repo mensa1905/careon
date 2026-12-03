@@ -28,6 +28,9 @@ import { EvalViewer } from './pages/EvalViewer'
 import { UserManualButton } from './components/UserManual'
 import { PeriodPrintButton } from './components/PeriodPrint'
 import { EVAL_VIEW_EVENT, evalViewHashOn, readEvalView } from './lib/evalView'
+import { TabletBand, TabletButton, TabletLock } from './components/Tablet'
+import { MissingRequestBand } from './components/OfficeBand'
+import { ReasonDialog } from './components/ReasonDialog'
 
 const VISIBLE_COUNT = ALL_ITEMS.filter((i) => !i.hidden).length
 
@@ -117,8 +120,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
         </span>
         <button
           onClick={onOpenRail}
-          title="수급자 패널"
-          className={cn(
+          title="수급자 패널"          className={cn(
             'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition',
             railOpen ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500 hover:bg-ink-50',
           )}
@@ -126,6 +128,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           <Icon.user className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">수급자</span>
         </button>
+        <TabletButton />
         <button
           onClick={() => {
             if (confirm('입력한 내용을 모두 지우고 초기 더미 데이터로 되돌릴까요?')) reset()
@@ -412,6 +415,8 @@ function Shell() {
           · 1400px: 1440·1280 화면에서 양쪽 여백이 남고, 1600px 이상에서는 1520px까지 넓혀 표를 살린다 */}
       <div className="mx-auto flex h-full min-h-0 w-full max-w-[1400px] flex-col overflow-hidden bg-ink-50 min-[1600px]:max-w-[1520px] lg:border-x lg:border-ink-200">
       {state.hq?.remote ? <RemoteBanner /> : null}
+      <TabletBand />
+      <MissingRequestBand />
       <Header onOpenMenu={() => setMenuDrawer(true)} onOpenRail={openRail} />
       <ServiceBanner />
 
@@ -474,6 +479,8 @@ function Shell() {
         </div>
       ) : null}
       <Toast msg={flash} />
+      <ReasonDialog />
+      {state.tablet?.on && !state.tablet?.staffId ? <TabletLock /> : null}
       {createPortal(
         <div className="print-layer" aria-hidden="true">
           {printNode}

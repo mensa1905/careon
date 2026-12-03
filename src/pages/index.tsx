@@ -56,6 +56,8 @@ import { BillingPage } from './Billing'
 import { ProgramOpsPage } from './ProgramOps'
 import { BoardPage } from './Board'
 import { ContagionPage, FoleyPage, MedDocsPage, NurseAssessPage, PressureWatchPage, VisitPage } from './NurseForms'
+import { ClosingPage } from './Closing'
+import { ApprovalPage } from './Approval'
 
 const Checklist62 = () => <ChecklistPage screen="m-6-2" />
 const Checklist63 = () => <ChecklistPage screen="m-6-3" />
@@ -125,6 +127,8 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   'care-position': CarePositionPage,
   'care-night': CareNightPage,
   'kitchen-daily': KitchenDailyPage,
+  closing: ClosingPage,
+  approval: ApprovalPage,
   'nurse-med': NurseMedPage,
   'nurse-clinic': NurseClinicPage,
   'nurse-visit': NurseClinicPage,

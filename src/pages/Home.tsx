@@ -12,6 +12,8 @@ import { positionStatus } from '../lib/positionCheck'
 import { collectAdmitIssues } from '../lib/admitCheck'
 import { CrossIssueList } from '../components/CrossBanner'
 import { NotifyAdmin } from '../components/NotifyAdmin'
+import { approveQueue, myOpenRequests, rejectedMine, reviewQueue, unclosedYesterday } from '../lib/office'
+import { access } from '../lib/permissions'
 
 /* ────────────────────────────────────────────────────────────
    첫 화면(홈) — 케어포 일일현황판과 같은 구성
@@ -121,7 +123,7 @@ function MoveBtn({ onClick }: { onClick: () => void }) {
 }
 
 export function HomePage() {
-  const { state, go, today, setRid, printDoc, update } = useStore()
+  const { state, go, today, setRid, printDoc, update, setFlash } = useStore()
   /* 본사 배포(공지·매뉴얼·서식)가 이 목록에 바로 쌓인다 — 코드 기본값 + 배포판 */
   const notices = useMemo(() => {
     const list = state.notices?.length ? state.notices : NOTICE_ORDER
@@ -429,6 +431,18 @@ export function HomePage() {
   const ratio = capacity ? Math.round((admitted.length / capacity) * 100) : 0
   const workPct = staff.length ? (working.length / staff.length) * 100 : 0
 
+  /* ── 내 업무 — 검토·승인할 서류, 반려된 서류, 받은 빠진 기록 요청, 어제 마감 남음 ── */
+  const me = state.session?.userId ?? ''
+  const canClose = access(state, 'closing').canView
+  const myWork = useMemo(() => {
+    const review = reviewQueue(state, me).length
+    const approve = approveQueue(state, me).length
+    const rejected = rejectedMine(state, me).length
+    const reqs = myOpenRequests(state, me).length
+    const unclosed = unclosedYesterday(state, today).length
+    return { review, approve, rejected, reqs, unclosed }
+  }, [state, me, today])
+
   return (
     <div className="animate-in space-y-3">
       {/* ── 머리: 일일 현황 · 날짜 이동 · 기준시각 ── */}
@@ -495,6 +509,65 @@ export function HomePage() {
           </div>
         </div>
       </div>
+
+      {/* ── 내 업무 — 서류 결재·빠진 기록 요청·하루 마감을 홈 위에서 바로 ── */}
+      <section data-my-work className="rounded-2xl border border-ink-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="flex items-center gap-1.5 text-[14.5px] font-bold tracking-tight text-ink-900">
+            <Icon.check className="h-4 w-4 text-brand-600" /> 내 업무
+          </h2>
+          <span className="text-[11.5px] text-ink-400">내가 검토·승인할 서류와 받은 요청, 마감할 기록입니다.</span>
+          {canClose ? (
+            <button
+              onClick={() => go('closing')}
+              className="ml-auto rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11.5px] font-bold text-brand-700 hover:bg-brand-100"
+            >
+              하루 마감 열기
+            </button>
+          ) : null}
+        </div>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+          {[
+            { key: 'review', label: '검토할 서류', value: myWork.review, unit: '건', to: 'approval', tone: myWork.review ? 'warn' : 'ink' },
+            { key: 'approve', label: '승인할 서류', value: myWork.approve, unit: '건', to: 'approval', tone: myWork.approve ? 'blue' : 'ink' },
+            { key: 'rejected', label: '반려된 내 서류', value: myWork.rejected, unit: '건', to: 'approval', tone: myWork.rejected ? 'danger' : 'ink' },
+            { key: 'reqs', label: '빠진 기록 요청', value: myWork.reqs, unit: '건', to: 'closing', tone: myWork.reqs ? 'warn' : 'ink' },
+            { key: 'unclosed', label: '어제 마감 남음', value: myWork.unclosed, unit: '명', to: 'closing', tone: myWork.unclosed ? 'danger' : 'ink' },
+          ]
+            .filter((t) => (t.key === 'unclosed' ? canClose : true))
+            .map((t) => (
+            <button
+              key={t.key}
+              data-work-tile={t.key}
+              onClick={() => {
+                if (t.to === 'closing' && !canClose) {
+                  setFlash('빠진 기록은 화면 위 「빠진 기록 요청」 띠에서 바로 열 수 있습니다.')
+                  return
+                }
+                go(t.to as ScreenKey)
+              }}
+              className={cn(
+                'flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition hover:border-brand-300 hover:bg-brand-50/40',
+                t.tone === 'danger' ? 'border-danger-200 bg-danger-50/40' : t.tone === 'warn' ? 'border-warn-200 bg-warn-50/40' : t.tone === 'blue' ? 'border-accent-200 bg-accent-50/40' : 'border-ink-200 bg-white',
+              )}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11.5px] font-medium text-ink-500">{t.label}</span>
+                <span className="mt-0.5 block text-[11px] text-ink-400">{t.value ? '눌러서 바로가기' : '없음'}</span>
+              </span>
+              <span
+                className={cn(
+                  'num text-[22px] font-extrabold leading-none',
+                  t.tone === 'danger' ? 'text-danger-600' : t.tone === 'warn' ? 'text-warn-700' : t.tone === 'blue' ? 'text-accent-700' : 'text-ink-300',
+                )}
+              >
+                {t.value}
+                <span className="ml-0.5 text-[11px] font-bold text-ink-400">{t.unit}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* ── 1단: 수급자 · 직원 · (목욕/야간·면회·프로그램) ── */}
       <section className="rounded-2xl bg-ink-200/60 p-3">

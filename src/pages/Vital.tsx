@@ -10,6 +10,8 @@ import { access, rolesTextOf} from '../lib/permissions'
 import { addDays, dowIdx, startOfWeek, todayISO, weekDates, DOW } from '../lib/date'
 import type { MedOrder, MenuRecord, NurseDay, Vitals } from '../lib/types'
 import { cn } from '../lib/cn'
+import { prevPlaceholder, vitalPrev, vitalWarning } from '../lib/vitals'
+import { logEdit } from '../lib/office'
 
 /* ────────────────────────────────────────────────────────────
  * 2-1-2 간호급여 제공기록(바이탈·투약)
@@ -259,6 +261,8 @@ export function VitalPage({
                     SLOTS.map((slot, si) => {
                       const v = nurseDay(date)?.vitals[slot.key] ?? emptyVital(slot.time)
                       const bad = ABNORMAL(v) && !!(v.bp || v.temp || v.sugar || v.pulse)
+                      const prev = vitalPrev(state, rid, date, slot.key)
+                      const warn = bad ? vitalWarning(v) : ''
                       return (
                         <tr key={`${date}-${slot.key}`} className={cn('border-b border-ink-100', si === 0 && 'border-t border-t-ink-200', bad && 'bg-danger-50/40')}>
                           {si === 0 ? (
@@ -273,22 +277,22 @@ export function VitalPage({
                                 <Inp value={v.time} onChange={(x) => setVital(date, slot.key, 'time', x)} className="field-sm px-1.5 py-1 text-[11.5px]" />
                               </td>
                               <td className="px-1 py-1">
-                                <Inp value={v.bp} onChange={(x) => setVital(date, slot.key, 'bp', x)} className="field-sm px-1.5 py-1 text-[11.5px]" placeholder="120/80" />
+                                <Inp value={v.bp} onChange={(x) => setVital(date, slot.key, 'bp', x)} className={cn('field-sm px-1.5 py-1 text-[11.5px]', bad && v.bp && 'border-danger-400 bg-danger-50')} placeholder={prevPlaceholder(prev, 'bp', '120/80')} />
                               </td>
                               <td className="px-1 py-1">
-                                <Inp value={v.pulse} onChange={(x) => setVital(date, slot.key, 'pulse', x)} className="field-sm px-1.5 py-1 text-[11.5px]" />
+                                <Inp value={v.pulse} onChange={(x) => setVital(date, slot.key, 'pulse', x)} className={cn('field-sm px-1.5 py-1 text-[11.5px]', bad && v.pulse && 'border-danger-400 bg-danger-50')} placeholder={prevPlaceholder(prev, 'pulse', '맥박')} />
                               </td>
                               <td className="px-1 py-1">
-                                <Inp value={v.temp} onChange={(x) => setVital(date, slot.key, 'temp', x)} className="field-sm px-1.5 py-1 text-[11.5px]" />
+                                <Inp value={v.temp} onChange={(x) => setVital(date, slot.key, 'temp', x)} className={cn('field-sm px-1.5 py-1 text-[11.5px]', bad && v.temp && 'border-danger-400 bg-danger-50')} placeholder={prevPlaceholder(prev, 'temp', '체온')} />
                               </td>
                               <td className="px-1 py-1">
-                                <Inp value={v.breath} onChange={(x) => setVital(date, slot.key, 'breath', x)} className="field-sm px-1.5 py-1 text-[11.5px]" />
+                                <Inp value={v.breath} onChange={(x) => setVital(date, slot.key, 'breath', x)} className="field-sm px-1.5 py-1 text-[11.5px]" placeholder={prevPlaceholder(prev, 'breath', '호흡')} />
                               </td>
                               <td className="px-1 py-1">
-                                <Inp value={v.sugar} onChange={(x) => setVital(date, slot.key, 'sugar', x)} className="field-sm px-1.5 py-1 text-[11.5px]" />
+                                <Inp value={v.sugar} onChange={(x) => setVital(date, slot.key, 'sugar', x)} className={cn('field-sm px-1.5 py-1 text-[11.5px]', bad && v.sugar && 'border-danger-400 bg-danger-50')} placeholder={prevPlaceholder(prev, 'sugar', '혈당')} />
                               </td>
                               <td className="px-1 py-1">
-                                <Inp value={v.weight} onChange={(x) => setVital(date, slot.key, 'weight', x)} className="field-sm px-1.5 py-1 text-[11.5px]" />
+                                <Inp value={v.weight} onChange={(x) => setVital(date, slot.key, 'weight', x)} className="field-sm px-1.5 py-1 text-[11.5px]" placeholder={prevPlaceholder(prev, 'weight', '체중')} />
                               </td>
                             </>
                           ) : (
@@ -302,7 +306,18 @@ export function VitalPage({
                               <td className="num px-1 py-1 text-[12px] text-ink-700">{v.weight || '—'}</td>
                             </>
                           )}
-                          <td className="px-1 py-1 text-center">{bad ? <Badge tone="danger">이상</Badge> : null}</td>
+                          <td className="px-1 py-1 text-center">
+                            {bad ? (
+                              <span
+                                data-vital-warn
+                                title={warn}
+                                className="inline-flex max-w-[104px] flex-col items-center rounded-md bg-danger-600 px-1 py-[2px] text-[9.5px] font-extrabold leading-tight text-white"
+                              >
+                                정상범위 밖
+                                <span className="font-bold text-danger-100">확인 필요</span>
+                              </span>
+                            ) : null}
+                          </td>
                         </tr>
                       )
                     }),
@@ -329,11 +344,23 @@ export function VitalPage({
               <div className="mt-2 flex items-center justify-between text-[11.5px] text-ink-400">
                 <span>측정자 {week.author} · 3-1 건강관리 기록지와 같은 값을 씁니다.</span>
                 {editing ? (
-                  <Btn size="xs" variant="primary" onClick={() => { setEditing(false); setFlash('활력징후·특이사항을 저장했습니다.') }}>
+                  <Btn
+                    size="xs"
+                    variant="primary"
+                    onClick={() => {
+                      setEditing(false)
+                      const todayBad = (nurseDay(todayISO())?.vitals ?? []).filter((x) => ABNORMAL(x) && (x.bp || x.temp || x.sugar || x.pulse))
+                      setFlash(todayBad.length ? '저장했어요 (정상범위 밖 — 확인 필요)' : '활력징후·특이사항을 저장했습니다.')
+                    }}
+                  >
                     저장
                   </Btn>
                 ) : null}
               </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-ink-400">
+                입력칸의 흐린 글씨는 <b className="text-ink-600">지난번에 잰 값(직전 값)</b>입니다. 정상범위를 벗어나면 저장 전부터 붉게
+                표시되고 「정상범위 밖 — 확인 필요」 배지가 붙습니다 (수축기 90~139 · 이완기 50~89 · 체온 35.0~37.2℃ · 맥박 56~99 · 혈당 71~179).
+              </p>
             </div>
           </Card>
         </>
@@ -359,7 +386,7 @@ export function VitalPage({
 /* ══════════════════════════ 투약 ══════════════════════════ */
 
 export function MedPanel({ rid }: { rid: string }) {
-  const { state, update, setFlash, printDoc, today } = useStore()
+  const { state, update, setFlash, printDoc, today, askReason } = useStore()
   const meds = state.meds.filter((m) => m.rid === rid)
   const days = useMemo(() => weekDates(startOfWeek(todayISO())), [])
   const [form, setForm] = useState<MedOrder | null>(null)
@@ -394,13 +421,41 @@ export function MedPanel({ rid }: { rid: string }) {
       setFlash('약품명을 입력해 주세요.')
       return
     }
+    /* 이미 등록된 처방을 고치는 경우 — 사유를 남기고 변경 이력에 쌓는다 */
+    if (editing && state.meds.some((m) => m.id === form.id)) {
+      askReason({
+        title: '투약 처방 수정 사유',
+        sub: `${resident?.name ?? rid} · ${form.drug} 처방을 고칩니다. 남긴 사유는 하루 마감(2-8)의 변경 이력에 그대로 남습니다.`,
+        label: '수정 사유',
+        placeholder: '예) 처방전 재발급으로 1회 투약량을 1정에서 2정으로 고쳤습니다.',
+        onOk: (reason) => commit(reason),
+      })
+      return
+    }
+    commit()
+  }
+
+  const commit = (reason?: string) => {
+    if (!form) return
+    const before = state.meds.find((m) => m.id === form.id)
     update((d) => {
       const i = d.meds.findIndex((m) => m.id === form.id)
       if (i >= 0) d.meds[i] = form
       else d.meds.push(form)
+      if (reason) {
+        logEdit(d, {
+          by: state.session?.userId ?? '직2',
+          target: `3-2 투약기록 · ${rid} · ${form.drug}`,
+          rid,
+          action: '수정',
+          reason,
+          before: before ? `${before.dose} · ${before.times.join(',')}` : undefined,
+          after: `${form.dose} · ${form.times.join(',')}`,
+        })
+      }
     })
     setForm(null)
-    setFlash(editing ? '투약 처방을 수정했습니다.' : '투약 처방을 등록했습니다.')
+    setFlash(reason ? '처방을 수정하고 사유를 변경 이력에 남겼습니다.' : editing ? '투약 처방을 수정했습니다.' : '투약 처방을 등록했습니다.')
   }
 
   const allTimes = Array.from(new Set(meds.flatMap((m) => m.times))).sort()
@@ -523,9 +578,27 @@ export function MedPanel({ rid }: { rid: string }) {
                       </button>
                       <button
                         onClick={() => {
-                          if (!confirm(`${m.drug} 처방을 삭제할까요?`)) return
-                          update((d) => { d.meds = d.meds.filter((x) => x.id !== m.id) })
-                          setFlash('처방을 삭제했습니다.')
+                          askReason({
+                            title: '투약 처방 삭제 사유',
+                            sub: `${m.drug} 처방을 삭제합니다. 삭제 사유는 변경 이력에 남고, 이미 찍은 투약 체크는 그대로 보존됩니다.`,
+                            label: '삭제 사유',
+                            placeholder: '예) 처방이 종료되어 목록에서 지웠습니다.',
+                            okText: '사유 남기고 삭제',
+                            onOk: (reason) => {
+                              update((d) => {
+                                d.meds = d.meds.filter((x) => x.id !== m.id)
+                                logEdit(d, {
+                                  by: state.session?.userId ?? '직2',
+                                  target: `3-2 투약기록 · ${rid} · ${m.drug}`,
+                                  rid,
+                                  action: '취소',
+                                  reason,
+                                  before: `${m.dose} · ${m.times.join(',')}`,
+                                })
+                              })
+                              setFlash('처방을 삭제하고 사유를 변경 이력에 남겼습니다.')
+                            },
+                          })
                         }}
                         className="rounded-md border border-danger-200 px-1.5 py-0.5 text-[11px] font-semibold text-danger-600 hover:bg-danger-50"
                       >

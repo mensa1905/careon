@@ -41,6 +41,7 @@ import { suggestItems, buildOpinion } from '../lib/planSuggest'
 import { defaultMatrix } from '../lib/permissions'
 import { fromMin, monthDates, nightHours, planOf, toMin } from '../lib/attendance'
 import { seedLetters } from './letters'
+import { seedApprovals, seedClosings, seedEditLog, seedMissingReqs } from './office'
 import { seedBilling, seedCms } from './billing'
 import { seedBoardPosts, seedRequiredPostings } from './board'
 import { seedHq } from './hq'
@@ -2439,9 +2440,10 @@ export function buildSeed(): AppState {
   })
 
   const state: AppState = {
-    v: 28,
+    v: 29,
     residents,
-    staff: STAFF,
+    /* 공용 태블릿 PIN — 시연용으로 1234를 넣어 두고, 조리원1(직7)은 'PIN 없음' 상태로 둔다 */
+    staff: STAFF.map((s) => ({ ...s, pin: s.id === '직7' ? undefined : '1234' })),
     assessments,
     counsel,
     plans,
@@ -2758,6 +2760,13 @@ export function buildSeed(): AppState {
     },
     docSigns: {},
     signRequests: [],
+    /* 2-8 하루 마감 · 빠진 기록 요청 · 전자결재 · 수정 사유 이력 · 공용 태블릿 */
+    closings: seedClosings(today),
+    missingReqs: seedMissingReqs(today),
+    approvals: seedApprovals(today),
+    approvalLine: { reviewRoles: ['시설장'], approveRoles: ['대표'] },
+    editLog: seedEditLog(today),
+    tablet: { on: false },
     /* 처음에는 로그인 화면을 보여 준다 — 휴대폰 번호로 접속하면 at이 찍힌다 */
     session: { userId: '직1' },
     /* 대표 어드민 — 초대 코드 1건(미사용)과 승인 대기 신청 1건을 샘플로 둔다 */

@@ -7,15 +7,16 @@ import type { ScreenKey } from '../lib/types'
 /* ────────────────────────────────────────────────────────────
  * 인앱 사용 매뉴얼 — 케어포의 [매뉴얼] 자리
  *  · 상단 [사용 매뉴얼]을 누르면 탭형 설명서가 뜬다.
- *  · 처음 시작 · 기록 작성/서명 · 개인편철 · 평가자 열람 · 직책별 권한 5장.
+ *  · 처음 시작 · 기록 작성/서명 · 하루 마감/결재/공용 태블릿 · 개인편철 · 평가자 열람 · 직책별 권한 6장.
  *  · 각 장의 메뉴 번호를 누르면 그 화면으로 바로 간다(설명서와 화면이 같은 번호).
  * ──────────────────────────────────────────────────────────── */
 
-type Tab = 'start' | 'record' | 'binder' | 'viewer' | 'perm'
+type Tab = 'start' | 'record' | 'closing' | 'binder' | 'viewer' | 'perm'
 
 const TABS: { k: Tab; label: string; hint: string }[] = [
   { k: 'start', label: '① 처음 시작', hint: '로그인 · 첫 화면' },
   { k: 'record', label: '② 기록 작성·서명', hint: '2-1 · 3-1 · 서명' },
+  { k: 'closing', label: '③ 하루 마감·결재·태블릿', hint: '2-8 · 7-9 · PIN' },
   { k: 'binder', label: '③ 개인편철 1-1', hint: '입소 서류 6단계' },
   { k: 'viewer', label: '④ 평가자 열람모드', hint: '공단 제출 화면' },
   { k: 'perm', label: '⑤ 직책별 권한', hint: '5-4 권한표' },
@@ -81,6 +82,7 @@ export function UserManualButton() {
           <div className="min-h-[320px] max-h-[62vh] overflow-y-auto pr-1 text-[12.5px] leading-relaxed text-ink-700">
             {tab === 'start' ? <StartTab jump={jump} /> : null}
             {tab === 'record' ? <RecordTab jump={jump} /> : null}
+            {tab === 'closing' ? <ClosingTab jump={jump} /> : null}
             {tab === 'binder' ? <BinderTab jump={jump} /> : null}
             {tab === 'viewer' ? <ViewerTab /> : null}
             {tab === 'perm' ? <PermTab jump={jump} /> : null}
@@ -113,6 +115,35 @@ function Jump({ to, label, jump }: { to: ScreenKey; label: string; jump: (s: Scr
 
 function Note({ children }: { children: React.ReactNode }) {
   return <div className="mt-2 rounded-lg border border-warn-200 bg-warn-50 px-2.5 py-2 text-[11.5px] leading-relaxed text-warn-800">{children}</div>
+}
+
+function ClosingTab({ jump }: { jump: (s: ScreenKey) => void }) {
+  return (
+    <div className="space-y-3">
+      <h4 className="text-[14px] font-extrabold text-ink-900">하루 마감 · 전자결재 · 공용 태블릿</h4>
+      <Step n={1} title="하루 마감 (2-8)">
+        <Jump to="closing" label="2-8 하루 마감" jump={jump} />에서 어르신별 오늘 필수 기록(2-1 요양 · 3-1 간호 · 활력 · 2-6 체위 · 3-2 투약 · 2-2 식이 ·
+        2-4 배설 · 2-3 구강)을 확인합니다. 빈칸이 없으면 <b>[확인하고 마감]</b>, 빈칸 없는 어르신은 <b>[빈칸 없는 N명 모두 마감]</b>으로 한 번에 닫습니다.
+      </Step>
+      <Step n={2} title="빈칸이 있을 때">
+        빨간 <b>빠짐</b> 줄에서 <b>[담당자에게 요청]</b>(받을 직원 + 메모), <b>[대리 입력(사유)]</b>, <b>[사유 남기고 마감]</b>(예: 외박) 가운데 하나를 고릅니다.
+        요청을 받은 직원은 로그인하면 화면 맨 위 <b>빠진 기록 요청 N건</b> 띠를 보고, 누르면 그 어르신 기록으로 바로 갑니다.
+      </Step>
+      <Step n={3} title="한 달 마감표">
+        <b>[한 달]</b> 탭은 어르신 × 날짜 표입니다. <b>✓</b> 마감 · 빨간 숫자 = 그날 빈칸 수 · <b>✉</b> 요청함 · <b>·</b> 미마감. 칸을 누르면 그날 하루 마감으로 갑니다.
+        마감을 풀어야 하면 [마감 해제]에 사유를 적습니다 — 사유는 <b>[변경 이력]</b>에 남습니다.
+      </Step>
+      <Step n={4} title="전자결재 (7-9)">
+        <Jump to="approval" label="7-9 전자결재" jump={jump} />는 <b>작성 → 검토 → 승인/반려</b> 순서입니다. 홈 <b>내 업무</b>에 내가 검토·승인할 서류와 반려된 서류가 뜹니다.
+        검토가 끝나야 승인할 수 있고, 반려할 때는 사유를 적어 작성자에게 돌려보냅니다. 결재선(검토·승인 직책)은 [결재선] 탭에서 정합니다.
+      </Step>
+      <Step n={5} title="공용 태블릿 PIN">
+        헤더 <b>공용 태블릿</b> → <b>모드 켜기</b> → 잠금 화면에서 <b>이름 → 4~6자리 PIN</b>. 5분 동안 조작이 없으면 저절로 잠깁니다.
+        시연 기본 PIN은 <b>1234</b>(조리원1은 PIN 없음)이고, 내 PIN은 같은 창에서 만들고 바꿉니다.
+      </Step>
+      <Note>활력징후 입력칸의 흐린 숫자는 지난번 측정값(직전 값)입니다. 정상범위를 벗어나면 저장 전부터 <b>정상범위 밖 — 확인 필요</b> 배지가 붙습니다.</Note>
+    </div>
+  )
 }
 
 function StartTab({ jump }: { jump: (s: ScreenKey) => void }) {
