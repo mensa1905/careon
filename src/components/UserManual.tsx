@@ -18,7 +18,7 @@ const TABS: { k: Tab; label: string; hint: string }[] = [
   { k: 'record', label: '② 기록 작성·서명', hint: '2-1 · 3-1 · 서명' },
   { k: 'binder', label: '③ 개인편철 1-1', hint: '입소 서류 6단계' },
   { k: 'viewer', label: '④ 평가자 열람모드', hint: '공단 제출 화면' },
-  { k: 'perm', label: '⑤ 직책별 권한', hint: '6-11 권한표' },
+  { k: 'perm', label: '⑤ 직책별 권한', hint: '5-4 권한표' },
 ]
 
 export function UserManualButton() {
@@ -120,7 +120,7 @@ function StartTab({ jump }: { jump: (s: ScreenKey) => void }) {
     <div className="space-y-3">
       <h4 className="text-[14px] font-extrabold text-ink-900">처음 시작 — 휴대폰 번호로 들어오기</h4>
       <Step n={1} title="로그인">
-        대표(원장)가 <Jump to="staff" label="6-1 직원 정보관리" jump={jump} />에 직원을 등록하면, 직원은 <b>6-1에 등록된 휴대폰 번호</b>와 기본 비밀번호로
+        대표(원장)가 <Jump to="staff" label="5-1 직원 정보관리" jump={jump} />에 직원을 등록하면, 직원은 <b>5-1에 등록된 휴대폰 번호</b>와 기본 비밀번호로
         로그인합니다. 아이디·비밀번호 로그인도 함께 됩니다.
       </Step>
       <Step n={2} title="첫 화면 = 일일현황판">
@@ -128,14 +128,15 @@ function StartTab({ jump }: { jump: (s: ScreenKey) => void }) {
         <b> 사용 매뉴얼</b>은 언제든 이 창을 엽니다.
       </Step>
       <Step n={3} title="기관 정보와 직인">
-        대표는 <Jump to="m-9-1" label="8-1 시설정보설정" jump={jump} />에서 기관명·대표자·시설장·주소·직인을 등록합니다. 직인은 계약서·회의록·공문 출력에
+        대표는 <Jump to="m-9-1" label="7-1 시설정보설정" jump={jump} />에서 기관명·대표자·시설장·주소·직인을 등록합니다. 직인은 계약서·회의록·공문 출력에
         자동으로 날인됩니다.
       </Step>
       <Step n={4} title="직원과 근무표">
-        <Jump to="staff" label="6-1 직원" jump={jump} />에 서명을 등록하고, <Jump to="shift" label="6-2 근무일정표" jump={jump} />에 월 근무를 편성하면 2-1 작성자 후보와
-        6-4 출퇴근·9 급여 계산에 그대로 이어집니다.
+        <Jump to="staff" label="5-1 직원 정보관리" jump={jump} />에 서명을 등록하고, <Jump to="shift" label="5-2 근무일정표" jump={jump} />에 월 근무를 편성하면 2-1 작성자 후보와
+        5-3 출퇴근·8 급여 계산에 그대로 이어집니다. 5.직원관리 메뉴는 <b>5-1 직원 정보 · 5-2 근무일정표 · 5-3 출퇴근 및 근무관리 · 5-4 직책별 권한 설정</b> 네 가지입니다
+        (회의록·교육일지·연간관리현황 등은 평가 매뉴얼의 지표에서 바로 엽니다).
       </Step>
-      <Note>이 시제품은 브라우저(localStorage)에만 저장됩니다. 실제 개인정보·실제 서류는 넣지 말고, 화면의 가상 자료(어1~어9)로 먼저 익혀 주세요.</Note>
+      <Note>이 시제품은 브라우저에 저장됩니다 — 기록·입력값은 localStorage, 사진·PDF 같은 첨부는 IndexedDB(careon_files)에 보관하고 화면에는 가벼운 참조만 남깁니다. 실제 개인정보·실제 서류는 넣지 말고, 화면의 가상 자료(어1~어9)로 먼저 익혀 주세요.</Note>
     </div>
   )
 }
@@ -148,27 +149,33 @@ function RecordTab({ jump }: { jump: (s: ScreenKey) => void }) {
         문서 화면은 처음에 <b>조회 모드</b>입니다. 표·칸 안의 버튼을 한 번 누르면 수정 모드로 바뀌며 그 값이 찍히고, 아래 <b>[저장]</b>을 누르면
         반영됩니다. 글자를 칠 때도 자동으로 수정 모드가 됩니다.
       </Step>
-      <Step n={2} title="요양보호사 — 2-1 요양급여제공 기록">
+      <Step n={2} title="요양보호사 — 2-1~2-7 요양급여 기록">
         <Jump to="care" label="2-1 요양급여제공 기록" jump={jump} />에서 월~일 주간 표의 요일 칸 버튼을 눌러 제공 여부를 찍습니다. 위쪽 <b>수급자 상태</b> 카드는
         모바일에서 접혀 있고 <b>[상세 펼치기]</b>로 엽니다. 3-1 간호기록의 혈압·체온·투약은 <b>[건강·간호 자동 연계]</b>로 같은 주에 채워집니다.<br />
-        요양기록지 뒷면의 네 기록지는 <Jump to="care-diet" label="2-2 식이형태 및 섭취량" jump={jump} /> ·
+        요양기록지 뒷면의 기록지는 <Jump to="care-diet" label="2-2 식이형태 및 섭취량" jump={jump} /> ·
         <Jump to="care-oral" label="2-3 구강관리" jump={jump} /> ·
         <Jump to="care-excretion" label="2-4 배설관찰기록" jump={jump} /> ·
-        <Jump to="care-bath" label="2-5 목욕기록" jump={jump} /> 화면에서 원본 양식 그대로 적습니다.
+        <Jump to="care-bath" label="2-5 목욕기록" jump={jump} /> ·
+        <Jump to="care-position" label="2-6 체위변경기록" jump={jump} />(15일·16일 두 장) ·
+        <Jump to="care-night" label="2-7 야간 순찰 기록" jump={jump} /> 화면에서 원본 양식 그대로 적습니다. 2-6·2-7과 <Jump to="kitchen-daily" label="4-1 조리실 일일 위생점검" jump={jump} />은
+        모바일에서 <b>하루씩 골라 큰 버튼으로 찍는</b> 화면으로 바뀌어 가로 스크롤 없이 입력합니다.
       </Step>
-      <Step n={3} title="간호조무사 — 3-1 간호급여 제공기록">
-        <Jump to="nurse" label="3-1 간호급여 제공기록" jump={jump} /> 한 화면에서 ① 주간 간호·활력·배설·호흡·통증 ② <b>투약기록</b>(아침·점심·저녁·취침·필요시)
-        ③ <b>주간 욕창 부위·깊이·크기·처치</b>(발생 시 주 1회) ④ 주간 특이사항·담당자 서명을 함께 적고 한 번에 인쇄합니다.
+      <Step n={3} title="간호조무사 — 3-1 간호일지 · 3-2 투약 · 3-3 의료서비스">
+        <Jump to="nurse" label="3-1 간호급여제공기록" jump={jump} />에서 주간 간호·활력·배설·호흡·통증, 체중·구강·응급을 적고 담당자·확인자(시설장) 서명까지 한 번에 인쇄합니다.
+        투약은 <Jump to="nurse-med" label="3-2 투약기록" jump={jump} />에서 상세 투약정보(시간대별 개수·처방과)를 한 번 등록하면 1일~말일 개수가 자동으로 채워지고, 투약시간은 그날 실제 시각을 적습니다.
+        계약의사·병의원 진료는 <Jump to="nurse-clinic" label="3-3 의료서비스제공기록" jump={jump} />에 날짜·진료구분·병원·사유로 남깁니다.
+        욕창 고위험 관찰은 <Jump to="nurse-pressure" label="3-4" jump={jump} />, 유치도뇨관은 <Jump to="nurse-foley" label="3-5" jump={jump} />,
+        욕창 발생 뒤의 관리·처치는 <Jump to="nurse-wound" label="3-6 욕창발생 관리 및 처치 기록" jump={jump} />에서 부위·사진·깊이·배액·냄새·처치를 남깁니다.
       </Step>
       <Step n={4} title="서명 — 직원은 자동, 보호자는 링크">
-        직원 서명은 <Jump to="staff" label="6-1" jump={jump} />에 등록한 서명이 결재란에 자동으로 들어갑니다. 보호자 서명은
+        직원 서명은 <Jump to="staff" label="5-1" jump={jump} />에 등록한 서명이 결재란에 자동으로 들어갑니다. 보호자 서명은
         <Jump to="sign" label="10-12 전자서명" jump={jump} />에서 <b>[서명 요청]</b>을 보내고, 보호자가 휴대폰 링크에서 서명하면 문서에 기입됩니다.
       </Step>
       <Step n={5} title="월 단위·기간 출력">
         각 문서의 <b>[월간 기록지]</b>·<b>[기간 출력]</b>으로 한 달 또는 시작일~종료일을 골라 출력합니다. 상단 <b>기간 출력</b>은 여러 기록을 한 번에
         모아 인쇄합니다.
       </Step>
-      <Note>3-2 감염병 건강진단·3-3 건강검진표 등 의료서류는 입소일 이전(당일 포함)까지 받아 두면 정상이고, 입소일 이후로 들어가면 빨간 경고가 뜹니다. 3-4-1~4 사정과 1-1-4 욕구사정은 기본값이 입소일입니다.</Note>
+      <Note>3-7 감염병 건강진단·3-8 진단서·혈액검사 결과서 등 의료서류는 입소일 이전(당일 포함)까지 받아 두면 정상이고, 입소일 이후로 들어가면 빨간 경고가 뜹니다. 3-9-1~4 간호통합사정(낙상·욕창·인지·간호사정)과 1-1-4 욕구사정은 기본값이 입소일입니다.</Note>
     </div>
   )
 }
@@ -183,7 +190,7 @@ function BinderTab({ jump }: { jump: (s: ScreenKey) => void }) {
       </p>
       <div className="overflow-hidden rounded-xl border border-ink-200">
         {[
-          ['1-1-1', '입소 계약서', '일일 수가·본인부담률·보호자 동의란 — 9 본인부담금 청구의 기준'],
+          ['1-1-1', '입소 계약서', '일일 수가·본인부담률·보호자 동의란 — 6 본인부담금 청구의 기준'],
           ['1-1-2', '표준장기요양이용계획서·인정서', '공단 인정서 파일 + 표준 이용계획 요약'],
           ['1-1-3', '각종 서약서 및 동의서', '개인정보·초상권·응급이송·CCTV·수급자 제재 설명서 + 제재 기록 · 상호협력 동의서'],
           ['1-1-4', '종합적 욕구사정', '낙상·욕창·인지 + 11영역 욕구사정(작성일 기본=입소일)'],
@@ -229,7 +236,7 @@ function PermTab({ jump }: { jump: (s: ScreenKey) => void }) {
     <div className="space-y-3">
       <h4 className="text-[14px] font-extrabold text-ink-900">직책별 권한 — 최소 권한이 원칙</h4>
       <p>
-        <Jump to="perms" label="6-11 직책별 권한 설정" jump={jump} />은 <b>대표(원장)</b>만 엽니다. 문서 × 직책 표에서 조회·작성·본인수정·타인수정을
+        <Jump to="perms" label="5-4 직책별 권한 설정" jump={jump} />은 <b>대표(원장)</b>만 엽니다. 문서 × 직책 표에서 조회·작성·본인수정·타인수정을
         따로 켜고 끕니다.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -247,7 +254,7 @@ function PermTab({ jump }: { jump: (s: ScreenKey) => void }) {
           </div>
         ))}
       </div>
-      <Note>권한이 없으면 화면에 «접근 권한이 없습니다»가 뜨고, 버튼은 잠깁니다. 직원이 퇴사하면 6-1에서 <b>계정 잠금</b>을 켜 즉시 차단합니다.</Note>
+      <Note>권한이 없으면 화면에 «접근 권한이 없습니다»가 뜨고, 버튼은 잠깁니다. 직원이 퇴사하면 5-1에서 <b>계정 잠금</b>을 켜 즉시 차단합니다.</Note>
     </div>
   )
 }

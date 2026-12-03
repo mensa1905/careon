@@ -2,7 +2,7 @@ import type { AppState, AttState, AttendanceDay, PayAdjust, PayContract, Payroll
 import { monthDates, netHours, nightHours, planOf, shiftOf } from './attendance'
 
 /* ────────────────────────────────────────────────────────────
- * 11 직원 급여관리 — 근무일정표(6-2)·출퇴근(6-4) 실적과 급여계약(11-3)을 합쳐
+ * 11 직원 급여관리 — 근무일정표(5-2)·출퇴근(5-4) 실적과 급여계약(11-3)을 합쳐
  * 한 달 급여를 계산한다.
  *
  *  · 근무시간 기준(2026-12-01 확정)
@@ -90,7 +90,7 @@ export function nightPayHours(rec: AttendanceDay, sym: ShiftSymbol): number {
   return Math.max(0, Math.round((h - (sym === '◉' ? 1 : 0)) * 10) / 10)
 }
 
-/** 직원 1명의 한 달 근무 집계 — 6-2 계획과 6-4 실제 기록을 함께 본다 */
+/** 직원 1명의 한 달 근무 집계 — 5-2 계획과 5-4 실제 기록을 함께 본다 */
 export function workAgg(
   staff: Pick<Staff, 'id' | 'roles'>,
   dates: string[],

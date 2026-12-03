@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
 import { Badge, Btn, Card, CardHead, Icon, Stat } from '../components/ui'
-import { EVAL_ROWS } from '../data/catalog'
+import { EVAL_ROWS, menuText } from '../data/catalog'
 import { computeEvalStatus, summarize, activeEvalItems, activeEvalSet } from '../lib/evalStatus'
 import { EvalBadge, STATUS_LABEL, STATUS_STYLE, STATUS_DOT } from '../components/EvalBadge'
 import type { EvalRow, EvalSource } from '../data/catalog'
@@ -94,7 +94,7 @@ export function EvalItemsPage() {
                 r.title,
                 r.check,
                 r.period,
-                r.menu,
+                menuText(r.menuKey, r.menu),
                 r.output,
                 ready[r.source].level,
               ])}
@@ -214,11 +214,11 @@ export function EvalItemsPage() {
                     <td className="px-2 py-2">
                       {r.menuKey ? (
                         <button onClick={() => go(r.menuKey!)} className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[11.5px] font-bold text-brand-700 hover:bg-brand-100">
-                          {r.menu}
+                          {menuText(r.menuKey, r.menu)}
                         </button>
                       ) : (
                         <span className="rounded-md bg-ink-100 px-1.5 py-0.5 text-[11.5px] font-semibold text-ink-400" title="이 시제품에는 없는 화면">
-                          {r.menu}
+                          {menuText(r.menuKey, r.menu)}
                         </span>
                       )}
                     </td>
@@ -247,7 +247,7 @@ export function EvalItemsPage() {
                 <Badge tone={TONE[ready[sel.source].level]}>{ready[sel.source].level}</Badge>
                 {sel.menuKey ? (
                   <Btn size="sm" onClick={() => go(sel.menuKey!)}>
-                    {sel.menu} 열기
+                    {menuText(sel.menuKey, sel.menu)} 열기
                   </Btn>
                 ) : null}
                 <Btn size="sm" onClick={() => setSel(null)}>
@@ -264,7 +264,7 @@ export function EvalItemsPage() {
             <div className="rounded-xl border border-ink-100 p-3">
               <div className="text-[11px] font-semibold text-ink-400">확인기간 / 작성메뉴</div>
               <div className="mt-1 text-[12.5px] leading-relaxed text-ink-700">
-                {sel.period} · {sel.menu}
+                {sel.period} · {menuText(sel.menuKey, sel.menu)}
               </div>
             </div>
             <div className="rounded-xl border border-ink-100 p-3">

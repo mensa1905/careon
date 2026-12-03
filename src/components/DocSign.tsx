@@ -12,7 +12,7 @@ import { clearSignSlot, clearSignTarget, getSignTarget, setSignSlot } from '../l
  * 서류 오른쪽 위 결재란 — [담당자 | 원장/시설장] 2칸
  *  · 아름다운운요양원 종이 서식처럼 왼쪽에 세로 '결재', 오른쪽에 두 칸.
  *  · 2026-12-02 — '한 번 등록하면 다시 그리지 않는다'.
- *    ① 6-1에 내 서명이 이미 등록돼 있으면, [서명하기]를 누르는 순간 로그인한 본인 계정의
+ *    ① 5-1에 내 서명이 이미 등록돼 있으면, [서명하기]를 누르는 순간 로그인한 본인 계정의
  *       등록 서명이 그 칸에 바로 날인된다(PC·모바일 공통, 서명 일시·서명자·기기 기록).
  *    ② 아직 등록한 서명이 없으면 휴대폰에서는 손가락 서명 패드가 열리고, 완료하면 그 서명이
  *       결재란에 들어가면서 동시에 '내 최초 서명'으로 저장된다(다음부터는 ①로 동작).
@@ -74,7 +74,7 @@ export function DocApproval({
   const headSign = findDocSign(state, docKey, scope, 'head')
   const canStaff = ac.canSign
   const canHead = ac.canSign && (hasRole(me, '대표') || hasRole(me, '시설장'))
-  /* 6-1에 등록된 내 서명 — 있으면 [서명하기]가 바로 날인한다 */
+  /* 5-1에 등록된 내 서명 — 있으면 [서명하기]가 바로 날인한다 */
   const mine = me ? state.signatures?.[`staff:${me.id}`] : undefined
   const hasRegistered = !!mine?.dataUrl
   const [padOpen, setPadOpen] = useState(false)
@@ -101,7 +101,7 @@ export function DocApproval({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docKey, scope])
 
-  /** 6-1에 등록된 본인 서명을 결재란에 바로 날인한다 */
+  /** 5-1에 등록된 본인 서명을 결재란에 바로 날인한다 */
   const stampRegistered = (cell: SignCell) => {
     if (!me || !mine?.dataUrl) return
     const at = new Date().toISOString()
@@ -125,7 +125,7 @@ export function DocApproval({
         snapshot,
       }
     })
-    setFlash(`${docNo} ${docTitle} — ${CELL_LABEL[cell]} 칸에 ${me.name} 님의 등록 서명을 바로 기입했습니다. (${stampKo(at)} · 6-1 등록 서명)`)
+    setFlash(`${docNo} ${docTitle} — ${CELL_LABEL[cell]} 칸에 ${me.name} 님의 등록 서명을 바로 기입했습니다. (${stampKo(at)} · 5-1 등록 서명)`)
   }
 
   const doSign = (cell: SignCell, force = false) => {
@@ -138,7 +138,7 @@ export function DocApproval({
       setFlash(
         cell === 'head'
           ? `${rolesTextOf(me)}은(는) 원장/시설장 칸에 서명할 수 없습니다. 대표(원장) 또는 시설장만 결재합니다.`
-          : `${rolesTextOf(me)}은(는) ${docNo} ${docTitle}에 서명할 권한이 없습니다. 6-11 권한 설정에서 대표가 조정합니다.`,
+          : `${rolesTextOf(me)}은(는) ${docNo} ${docTitle}에 서명할 권한이 없습니다. 5-4 권한 설정에서 대표가 조정합니다.`,
       )
       return
     }

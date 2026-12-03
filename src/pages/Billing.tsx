@@ -83,7 +83,10 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
 
   const alive = useMemo(() => state.residents.filter((r) => r.status !== '퇴소'), [state.residents])
   const billing = state.billing ?? {}
-  const dueFor = (rid: string) => dueOf(state.contracts[rid], state.residents.find((r) => r.id === rid)?.grade)
+  const dueFor = (rid: string) => {
+    const res = state.residents.find((r) => r.id === rid)
+    return dueOf(state.contracts[rid], res?.grade, res?.copayRate)
+  }
   const rowOf = (rid: string, m = month) => billing[billKey(m, rid)]
   const nameOf = (rid: string) => state.residents.find((r) => r.id === rid)?.name ?? rid
 

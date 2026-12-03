@@ -38,11 +38,11 @@ export interface DueOf {
 }
 
 /** 계약(입소 계약서)으로 그 달 청구액을 계산한다. 계약이 없으면 등급 수가로 대신한다. */
-export function dueOf(contract: CareContract | undefined, grade?: string): DueOf {
+export function dueOf(contract: CareContract | undefined, grade?: string, residentRate?: number): DueOf {
   const fee = feeOfGrade(contract?.grade ?? grade ?? '3등급')
   const daily = Number(contract?.dailyFee) || fee.daily
   const days = Number(contract?.daysPerMonth) || fee.days
-  const rate = Number(contract?.copayRate) || 20
+  const rate = residentRate !== undefined && Number.isFinite(residentRate) ? residentRate : Number(contract?.copayRate) || 20
   const extra = Number(contract?.extraFee) || 0
   const b = feeBreakdown({ daily, days, copayRate: rate, extra })
   return {
@@ -84,7 +84,7 @@ export function seedBilling(
   const alive = residents.filter((r) => r.status !== '퇴소')
 
   alive.forEach((r, i) => {
-    const due = dueOf(contracts[r.id], r.grade)
+    const due = dueOf(contracts[r.id], r.grade, r.copayRate)
     const method = methodOf(contracts[r.id])
     const billDay = (m: string, d = 5) => `${m}-${String(d).padStart(2, '0')}`
 

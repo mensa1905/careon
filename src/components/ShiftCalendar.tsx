@@ -5,7 +5,7 @@ import { BASE_SHIFT_META, shiftMetaOf } from '../lib/workhours'
 import type { ShiftMeta } from '../lib/workhours'
 
 /* ────────────────────────────────────────────────────────────
- * 6-2 근무일정표 — 달력으로 보기
+ * 5-2 근무일정표 — 달력으로 보기
  * 공단 「장기요양급여비용 청구 및 심사지급업무 처리기준」 별지 제12호
  * 종사자 근무현황 통보서(근무형태·시작/종료시간·주간/야간 구분)의 골자를
  * 그대로 쓰되, 달력 칸에는 근무자만 짧은 기호+이름으로 찍는다.
@@ -13,7 +13,7 @@ import type { ShiftMeta } from '../lib/workhours'
 
 export type { ShiftMeta }
 
-/** 기호별 기준 — 6-2/6-4가 함께 쓰는 근무시간 기준(lib/workhours.ts) */
+/** 기호별 기준 — 5-2/5-4가 함께 쓰는 근무시간 기준(lib/workhours.ts) */
 export const SHIFT_META = BASE_SHIFT_META
 
 export const SYMBOL_ORDER: ShiftSymbol[] = ['○', '●', '◉', '◐', '△', 'Ⅹ', '―']

@@ -317,7 +317,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
         onPrint={printForm}
         canWrite={access(state, 'plan').canWrite}
         canEdit={access(state, 'plan', p.author).canEdit}
-        lockReason={`${access(state, 'plan').roleText}은(는) 이 계획서를 ${found ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${p.author}. 6-11에서 조정합니다.`}
+        lockReason={`${access(state, 'plan').roleText}은(는) 이 계획서를 ${found ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${p.author}. 5-4에서 조정합니다.`}
         meta={
           <>
             <span>

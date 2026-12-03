@@ -230,7 +230,7 @@ export function CarePage() {
   const linkedDays = links.filter((l) => l.any)
 
   /** 당일 근무자 자동 매칭 — 날짜별로 직접 고른 칸은 그대로 두고,
-   *  기본 작성자가 휴무·미배치인 날만 6-2의 그날 근무자로 채운다. */
+   *  기본 작성자가 휴무·미배치인 날만 5-2의 그날 근무자로 채운다. */
   const autoMatch = () => {
     const picks: [string, string, string][] = []
     let blankDays = 0
@@ -254,10 +254,10 @@ export function CarePage() {
     })
     const parts: string[] = []
     if (picks.length) parts.push(`${picks.length}칸을 당일 근무자로 채웠습니다`)
-    if (blankDays) parts.push(`${blankDays}일은 6-2 근무일정표가 비어 있어 그대로 두었습니다`)
+    if (blankDays) parts.push(`${blankDays}일은 5-2 근무일정표가 비어 있어 그대로 두었습니다`)
     setFlash(
       parts.length
-        ? `6-2 기준 ${parts.join(' · ')}. 직접 고른 칸은 바꾸지 않았습니다.`
+        ? `5-2 기준 ${parts.join(' · ')}. 직접 고른 칸은 바꾸지 않았습니다.`
         : '모든 칸이 이미 당일 근무자로 지정되어 있습니다.',
     )
   }
@@ -738,10 +738,10 @@ export function CarePage() {
           </div>
         </div>
 
-        {/* 6-2 근무일정표 연동 줄 — 날짜별로 그날 근무자가 바로 보인다 */}
+        {/* 5-2 근무일정표 연동 줄 — 날짜별로 그날 근무자가 바로 보인다 */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-y border-ink-100 bg-ink-50/50 px-4 py-2 text-[11px]">
           <span className="inline-flex items-center gap-1 font-bold text-ink-600">
-            <Icon.clock className="h-3.5 w-3.5 text-brand-600" /> 6-2 연동
+            <Icon.clock className="h-3.5 w-3.5 text-brand-600" /> 5-2 연동
           </span>
           {days.map((d) => {
             const on = workingOn(state, d)
@@ -756,14 +756,14 @@ export function CarePage() {
             {dayHasNoStaff.length ? `근무자 없는 날 ${dayHasNoStaff.length}일` : '날짜별 근무자는 표 머리글에'}
           </span>
           <Btn size="xs" className="ml-auto" onClick={() => go('shift')}>
-            6-2 근무일정표 열기
+            5-2 근무일정표 열기
           </Btn>
         </div>
         {dayHasNoStaff.length ? (
           <div className="border-b border-warn-200 bg-warn-50 px-4 py-1.5 text-[11.5px] font-semibold text-warn-800">
             <span className="sm:hidden">근무자 없는 날 {dayHasNoStaff.length}일 — 기록지 작성자를 먼저 지정하세요.</span>
             <span className="hidden sm:inline">
-              {dayHasNoStaff.map((d) => fmtKo(d)).join(', ')} — 6-2 근무일정표에 근무자가 없습니다. 기록지 작성자를 먼저 지정하세요.
+              {dayHasNoStaff.map((d) => fmtKo(d)).join(', ')} — 5-2 근무일정표에 근무자가 없습니다. 기록지 작성자를 먼저 지정하세요.
             </span>
           </div>
         ) : null}
@@ -774,7 +774,7 @@ export function CarePage() {
             <Icon.pen className="h-3 w-3" />
             <span>칸 안 버튼을 한 번 누르면 수정 모드로 바뀌며 그 값이 찍힙니다</span>
             <span className="text-brand-600">· 고른 버튼을 한 번 더 누르면 지워집니다</span>
-            <span className="hidden text-ink-500 sm:inline">· 맨 아래 작성자 줄은 6-2 근무자 버튼을 눌러 바로 지정합니다</span>
+            <span className="hidden text-ink-500 sm:inline">· 맨 아래 작성자 줄은 5-2 근무자 버튼을 눌러 바로 지정합니다</span>
           </div>
         ) : null}
 
@@ -957,7 +957,7 @@ export function CarePage() {
                   <td className="c-sec sticky left-0 z-10 border-b border-r border-ink-100 bg-ink-50" />
                   <td className="c-svc sticky z-10 border-b border-r border-ink-100 bg-ink-50 px-3 py-1.5 text-[11px] font-semibold text-ink-600">
                     {a.label} 작성자 성명 (서명)
-                    <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">6-2 근무자 · 눌러서 지정</span>
+                    <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">5-2 근무자 · 눌러서 지정</span>
                   </td>
                   {days.map((d) => {
                     const wid = writerOn(a.key, d)
@@ -968,7 +968,7 @@ export function CarePage() {
                     const cell = `${a.key}|${d}`
                     const showAll = !!allStaffOpen[cell]
                     /* 버튼 순서는 직원 명부 순서로 고정 — 사람을 바꿔도 자리가 흔들리지 않는다.
-                     * 기본은 그날 6-2 근무자만, [전체]를 펼치면 휴무·미배치까지(붉은 버튼).
+                     * 기본은 그날 5-2 근무자만, [전체]를 펼치면 휴무·미배치까지(붉은 버튼).
                      * 지금 이 칸에 지정된 사람은 휴무여도 빠지지 않는다. */
                     const opts: InlineOpt[] = roster
                       .filter((p) => p.working || p.id === wid || showAll)
@@ -990,7 +990,7 @@ export function CarePage() {
                           value={wid}
                           onPick={(v) => pickWriter(a.key, d, v)}
                         />
-                        {/* 원본 서식의 작성자 성명(서명) 칸 — 6-1에 등록된 서명을 그대로 보여 준다 */}
+                        {/* 원본 서식의 작성자 성명(서명) 칸 — 5-1에 등록된 서명을 그대로 보여 준다 */}
                         {(() => {
                           const s = wid ? state.signatures[`staff:${wid}`] : undefined
                           return s?.dataUrl ? (
@@ -1691,7 +1691,7 @@ function WeeklyCareNoteCard({
   const val = row?.values.note ?? ''
   const save = (note: string) => {
     if (!canWrite) {
-      setFlash('이 기록을 수정할 권한이 없습니다. 6-11 권한 설정에서 대표가 조정합니다.')
+      setFlash('이 기록을 수정할 권한이 없습니다. 5-4 권한 설정에서 대표가 조정합니다.')
       return
     }
     update((s) => {

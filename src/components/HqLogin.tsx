@@ -175,7 +175,7 @@ export function HqLoginPage() {
           </div>
         </div>
         <p className="mt-3 text-center text-[10px] leading-relaxed text-hq-400">
-          본사 운영자는 회원사 승인·요금제·서비스 제어·원격 지원·공통 배포를 맡습니다. 요양원 직원·권한은 각 기관의 6-1·6-11에서 관리합니다.
+          본사 운영자는 회원사 승인·요금제·서비스 제어·원격 지원·공통 배포를 맡습니다. 요양원 직원·권한은 각 기관의 5-1·5-4에서 관리합니다.
         </p>
       </div>
     </div>

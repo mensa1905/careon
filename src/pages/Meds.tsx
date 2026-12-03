@@ -95,7 +95,7 @@ export function MedsPage() {
         />
         <div className="mt-2 text-[9px] leading-relaxed">
           투약은 처방전·약봉투와 대조하여 확인하고, 시각·용량을 지켜 투약합니다. 투약 후 이상 반응이 있으면 즉시 간호기록(3-1)과
-          진료내역(3-8)에 남기고 보호자·의료기관에 알립니다.
+          진료내역(3-3)에 남기고 보호자·의료기관에 알립니다.
         </div>
         <div className="mt-2 text-[8.5px]">총 {state.meds.length}건 · 오늘 이행률 {todayRate}% · 관리자 {state.staff.find((s) => s.id === state.session?.userId)?.name ?? '—'}</div>
       </PrintPage>,

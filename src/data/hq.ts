@@ -80,11 +80,10 @@ export const SERVICE_GROUPS: { id: string; label: string }[] = [
   { id: '2', label: '2. 요양급여 기록' },
   { id: '3', label: '3. 간호급여 기록' },
   { id: 'kitchen', label: '4. 조리실 관리 기록' },
-  { id: '5', label: '5. 프로그램' },
-  { id: '8', label: '6. 직원관리' },
-  { id: '7', label: '7. 본인 부담금관리' },
-  { id: '9', label: '8. 기초설정 및 운영관리' },
-  { id: '11', label: '9. 직원 급여관리' },
+  { id: '5', label: '5. 직원관리' },
+  { id: '6', label: '6. 본인 부담금관리' },
+  { id: '7', label: '7. 기초설정 및 운영관리' },
+  { id: '8', label: '8. 직원 급여관리' },
 ]
 
 /** 메뉴 단위 기능 스위치 */
@@ -380,7 +379,7 @@ export function seedHq(today = todayISO()): HqState {
         {
           at: addDays(today, -2) + ' 13:02',
           by: HQ_NAME,
-          text: '승인되면 기관 대표 계정으로 로그인한 뒤 6-1 직원 정보의 [직원 초대]에서 코드를 발급하실 수 있습니다. 그 코드로 직원이 가입 신청하면 대표가 승인합니다.',
+          text: '승인되면 기관 대표 계정으로 로그인한 뒤 5-1 직원 정보의 [직원 초대]에서 코드를 발급하실 수 있습니다. 그 코드로 직원이 가입 신청하면 대표가 승인합니다.',
         },
       ],
       assignee: HQ_NAME,

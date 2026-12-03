@@ -15,7 +15,7 @@ import { cn } from '../lib/cn'
  * 2-1-2 간호급여 제공기록(바이탈·투약)
  *  · 바이탈: 주간 일일 측정표(오전·오후) — 이상 수치 자동 표시
  *  · 투약: 처방 목록 + 요일×시각 체크리스트
- *  · 진료·응급: 3-8 진료내역 / 3-1-4 응급상황 기록을 한 화면에서
+ *  · 진료·응급: 3-3 진료내역 / 3-1-4 응급상황 기록을 한 화면에서
  * ──────────────────────────────────────────────────────────── */
 
 const SLOTS = [
@@ -752,7 +752,7 @@ function VisitPanel({ rid }: { rid: string }) {
             <button onClick={() => setKind('visit')} className={cn('tab', kind === 'visit' && 'tab-active')}>병의원 진료</button>
             <button onClick={() => setKind('emergency')} className={cn('tab', kind === 'emergency' && 'tab-active')}>응급 이송</button>
           </div>
-          <span className="text-[11.5px] text-ink-400">{kind === 'visit' ? '3-8 진료내역' : '3-1-4 응급상황'}과 같은 기록을 씁니다.</span>
+          <span className="text-[11.5px] text-ink-400">{kind === 'visit' ? '3-3 진료내역' : '3-1-4 응급상황'}과 같은 기록을 씁니다.</span>
           <div className="ml-auto flex gap-1.5">
             <Btn size="sm" onClick={print}>
               <Icon.print className="h-3.5 w-3.5" /> 출력

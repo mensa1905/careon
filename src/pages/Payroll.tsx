@@ -25,22 +25,22 @@ import type { AppState, PayAdjust, PayContract } from '../lib/types'
 import { cn } from '../lib/cn'
 
 /* ────────────────────────────────────────────────────────────
- * 9 직원 급여관리 — 급여기초 설정(9-1) · 급여대장(9-2) · 퇴직적립금(9-3) · 인건비(9-4) · 명세서(9-5)
- *  · 6-1 직원정보(입사일·근로계약·4대보험)와 6-2 근무일정표·6-4 출퇴근 실적을 그대로 받아
+ * 9 직원 급여관리 — 급여기초 설정(8-1) · 급여대장(8-2) · 퇴직적립금(8-3) · 인건비(8-4) · 명세서(8-5)
+ *  · 5-1 직원정보(입사일·근로계약·4대보험)와 5-2 근무일정표·5-3 출퇴근 실적을 그대로 받아
  *    기본급·야간/연장수당·4대보험·소득세·실지급액을 계산한다.
- *  · 급여대장(9-2)·퇴직적립금(9-3)·급여계약(11-3)·요율(9-1)은 대표(원장)가 관리하고
- *    시설장은 조회한다. 급여명세서(9-5)는 본인 것이 먼저 보이고, 대표·시설장은 전 직원을 본다.
+ *  · 급여대장(8-2)·퇴직적립금(8-3)·급여계약(11-3)·요율(8-1)은 대표(원장)가 관리하고
+ *    시설장은 조회한다. 급여명세서(8-5)는 본인 것이 먼저 보이고, 대표·시설장은 전 직원을 본다.
  *  · 서버가 없는 시제품이므로 값은 이 브라우저(localStorage)에만 남는다.
  * ──────────────────────────────────────────────────────────── */
 
 type PayScreen = 'm-11-1' | 'm-11-2' | 'm-11-3' | 'm-11-4' | 'm-11-5' | 'm-11-6'
 
 const TABS: { key: PayScreen; no: string; label: string }[] = [
-  { key: 'm-11-4', no: '9-1', label: '급여기초 설정' },
-  { key: 'm-11-1', no: '9-2', label: '월별 급여대장' },
-  { key: 'm-11-2', no: '9-3', label: '퇴직적립금' },
-  { key: 'm-11-5', no: '9-4', label: '인건비 비율' },
-  { key: 'm-11-6', no: '9-5', label: '급여명세서' },
+  { key: 'm-11-4', no: '8-1', label: '급여기초 설정' },
+  { key: 'm-11-1', no: '8-2', label: '월별 급여대장' },
+  { key: 'm-11-2', no: '8-3', label: '퇴직적립금' },
+  { key: 'm-11-5', no: '8-4', label: '인건비 비율' },
+  { key: 'm-11-6', no: '8-5', label: '급여명세서' },
 ]
 
 function PayTabs({ screen }: { screen: PayScreen }) {
@@ -80,7 +80,7 @@ function MonthNav({ ym, setYm, note }: { ym: { y: number; m: number }; setYm: (f
           <Icon.chevron className="h-3.5 w-3.5" />
         </button>
       </div>
-      <span className="text-[11.5px] text-ink-400">{note ?? '6-2 근무일정표 · 6-4 출퇴근 기록 · 11-3 급여계약 기준'}</span>
+      <span className="text-[11.5px] text-ink-400">{note ?? '5-2 근무일정표 · 5-3 출퇴근 기록 · 11-3 급여계약 기준'}</span>
       <span className="ml-auto text-[11.5px] text-ink-400">지급일 25일 · 4대보험·소득세는 참고 계산</span>
     </div>
   )
@@ -98,7 +98,7 @@ function Money({ value, onChange, placeholder = '0' }: { value: number | undefin
   )
 }
 
-/* ══════════════════════════ 9-2 월별 급여대장 ══════════════════════════ */
+/* ══════════════════════════ 8-2 월별 급여대장 ══════════════════════════ */
 
 function LedgerPage() {
   const { state, update, setFlash, printDoc, go } = useStore()
@@ -232,13 +232,13 @@ function LedgerPage() {
   return (
     <>
       <PageHead
-        no="9-2"
+        no="8-2"
         title="월별 급여대장"
-        desc="6-2 근무일정표와 6-4 출퇴근 실적, 11-3 급여계약으로 한 달 급여를 계산해 대장으로 모읍니다. 지급·공제 조정은 [수정]에서 적습니다."
+        desc="5-2 근무일정표와 5-3 출퇴근 실적, 11-3 급여계약으로 한 달 급여를 계산해 대장으로 모읍니다. 지급·공제 조정은 [수정]에서 적습니다."
         actions={
           <>
             <Btn onClick={() => go('m-8-4')}>
-              <Icon.clock className="h-4 w-4" /> 6-4 출퇴근
+              <Icon.clock className="h-4 w-4" /> 5-3 출퇴근
             </Btn>
             <Btn onClick={() => go('m-11-6')}>
               <Icon.doc className="h-4 w-4" /> 명세서
@@ -254,7 +254,7 @@ function LedgerPage() {
       />
       <PayTabs screen="m-11-1" />
       <div className="mb-3">
-        <MonthNav ym={ym} setYm={setYm} note={rows.some((r) => r.work.workedHours > 0) ? '6-4 출퇴근 실적 반영' : '출퇴근 기록 없음 — 계약 기준으로 계산'} />
+        <MonthNav ym={ym} setYm={setYm} note={rows.some((r) => r.work.workedHours > 0) ? '5-3 출퇴근 실적 반영' : '출퇴근 기록 없음 — 계약 기준으로 계산'} />
       </div>
 
       <DocToolbar
@@ -452,7 +452,7 @@ function LedgerPage() {
 
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
-          급여는 <b>6-2 근무일정표(인정시간)</b>와 <b>6-4 출퇴근(실제 시각)</b>을 함께 봅니다. 4대보험·소득세는 참고 계산이며, 실제
+          급여는 <b>5-2 근무일정표(인정시간)</b>와 <b>5-3 출퇴근(실제 시각)</b>을 함께 봅니다. 4대보험·소득세는 참고 계산이며, 실제
           원천징수는 국세청 간이세액표와 공제 신고에 따릅니다. 직원·금액은 모두 가상입니다.
         </Banner>
       </div>
@@ -460,7 +460,7 @@ function LedgerPage() {
   )
 }
 
-/* ══════════════════════════ 9-3 퇴직적립금 ══════════════════════════ */
+/* ══════════════════════════ 8-3 퇴직적립금 ══════════════════════════ */
 
 function RetirePage() {
   const { state, update, setFlash, printDoc, go } = useStore()
@@ -560,7 +560,7 @@ function RetirePage() {
   return (
     <>
       <PageHead
-        no="9-3"
+        no="8-3"
         title="퇴직적립금 관리"
         desc="직원별 근속과 월 지급액으로 퇴직적립금을 계산하고, 이전 누적·중간정산(지급)을 적어 잔액을 관리합니다."
         actions={
@@ -722,11 +722,11 @@ function ContractPage() {
       <PageHead
         no="11-3"
         title="직원 급여계약 설정"
-        desc="6-1 직원명부의 입사일·근무형태에 맞춰 급여형태·월급(시급)·직책수당·식대·지급일을 정합니다. 이 값이 9-2 급여대장의 기준이 됩니다."
+        desc="5-1 직원명부의 입사일·근무형태에 맞춰 급여형태·월급(시급)·직책수당·식대·지급일을 정합니다. 이 값이 8-2 급여대장의 기준이 됩니다."
         actions={
           <>
             <Btn onClick={() => go('staff')}>
-              <Icon.user className="h-4 w-4" /> 6-1 직원정보
+              <Icon.user className="h-4 w-4" /> 5-1 직원정보
             </Btn>
             <Btn variant="primary" onClick={print}>
               <Icon.print className="h-4 w-4" /> 계약 확인서
@@ -738,7 +738,7 @@ function ContractPage() {
       <DocToolbar editing={gate.editing} hasData={rows.length > 0} onEdit={begin} onSave={save} onCancel={cancel} editable={canWrite} lockReason="급여계약은 대표(원장)만 수정합니다." meta={<span>{rows.length}명</span>} />
 
       <Card>
-        <CardHead title="급여계약" sub="[수정]에서 값을 바꾸면 9-2·9-5 계산에 바로 반영됩니다" icon={<Icon.doc />} />
+        <CardHead title="급여계약" sub="[수정]에서 값을 바꾸면 8-2·8-5 계산에 바로 반영됩니다" icon={<Icon.doc />} />
         <FormGate editing={gate.editing} className="overflow-x-auto">
           <table className="w-full min-w-[980px] border-collapse text-[12px]">
             <thead>
@@ -850,7 +850,7 @@ function ContractPage() {
   )
 }
 
-/* ══════════════════════════ 9-1 수당·공제 요율 ══════════════════════════ */
+/* ══════════════════════════ 8-1 수당·공제 요율 ══════════════════════════ */
 
 function RatesPage() {
   const { state, update, setFlash, today, go } = useStore()
@@ -887,9 +887,9 @@ function RatesPage() {
   return (
     <>
       <PageHead
-        no="9-1"
+        no="8-1"
         title="급여기초 설정(수당·공제)"
-        desc="야간·연장 가산율과 4대보험·소득세 요율을 정합니다. 여기서 바꾼 값이 9-2 급여대장과 9-5 명세서 계산에 쓰입니다."
+        desc="야간·연장 가산율과 4대보험·소득세 요율을 정합니다. 여기서 바꾼 값이 8-2 급여대장과 8-5 명세서 계산에 쓰입니다."
         actions={
           <Btn onClick={() => go('m-11-3')}>
             <Icon.user className="h-4 w-4" /> 직원별 급여계약
@@ -997,7 +997,7 @@ function RatesPage() {
   )
 }
 
-/* ══════════════════════════ 9-4 인건비 비율 ══════════════════════════ */
+/* ══════════════════════════ 8-4 인건비 비율 ══════════════════════════ */
 
 function RatioPage() {
   const { state, printDoc } = useStore()
@@ -1079,7 +1079,7 @@ function RatioPage() {
   return (
     <>
       <PageHead
-        no="9-4"
+        no="8-4"
         title="인건비 지출비율 참고자료"
         desc="한 달 총수입 대비 인건비(지급총액 + 사업주 부담) 비율을 봅니다. 급여대장·급여계약이 바뀌면 함께 움직입니다."
         actions={
@@ -1216,7 +1216,7 @@ function RatioPage() {
                 )
               })()}
               <p className="rounded-lg bg-ink-50 px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-400">
-                인건비는 급여대장의 지급 총액과 사업주 부담 4대보험을 더한 값입니다. 퇴직적립금은 9-3에서 따로 관리합니다.
+                인건비는 급여대장의 지급 총액과 사업주 부담 4대보험을 더한 값입니다. 퇴직적립금은 8-3에서 따로 관리합니다.
               </p>
             </div>
           </Card>
@@ -1226,7 +1226,7 @@ function RatioPage() {
   )
 }
 
-/* ══════════════════════════ 9-5 급여명세서 ══════════════════════════ */
+/* ══════════════════════════ 8-5 급여명세서 ══════════════════════════ */
 
 function SlipPage() {
   const { state, update, setFlash, printDoc, go } = useStore()
@@ -1403,9 +1403,9 @@ function SlipPage() {
   if (!rows.length) {
     return (
       <>
-        <PageHead no="9-5" title="직원 급여대장 리포트(간이지급명세서)" desc="본인 급여명세서를 봅니다." />
+        <PageHead no="8-5" title="직원 급여대장 리포트(간이지급명세서)" desc="본인 급여명세서를 봅니다." />
         <PayTabs screen="m-11-6" />
-        <Banner tone="warn">표시할 급여명세서가 없습니다. 대표(원장)가 9-2에서 급여를 확정하면 여기에 나옵니다.</Banner>
+        <Banner tone="warn">표시할 급여명세서가 없습니다. 대표(원장)가 8-2에서 급여를 확정하면 여기에 나옵니다.</Banner>
       </>
     )
   }
@@ -1413,7 +1413,7 @@ function SlipPage() {
   return (
     <>
       <PageHead
-        no="9-5"
+        no="8-5"
         title="직원 급여대장 리포트(간이지급명세서)"
         desc={canAll ? '직원별 급여명세서를 확인·출력하고, 전 직원 간이지급명세서를 만듭니다.' : '본인 급여명세서만 볼 수 있습니다.'}
         actions={

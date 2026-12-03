@@ -109,12 +109,12 @@ export function staffingOf(state: AppState, dates: string[]): StaffingResult {
   return { headcount, rows, shortDays, emptyDays, summary, tone }
 }
 
-/** 6-2·6-4가 같이 쓰는 한 줄 요약 */
+/** 5-2·5-4가 같이 쓰는 한 줄 요약 */
 export function staffingLine(r: StaffingResult): string {
   return r.rows.map((x) => `${x.role} ${x.assigned}/${x.required}${x.verdict === '감산' ? '(−)' : x.verdict === '가산' ? '(+)' : ''}`).join(' · ')
 }
 
-/** 월 공단인정시간 합계 — 6-2 월 기준(공휴일 제외) 확인용 */
+/** 월 공단인정시간 합계 — 5-2 월 기준(공휴일 제외) 확인용 */
 export function monthHours(state: AppState, dates: string[]): number {
   let h = 0
   for (const d of dates) for (const s of state.staff) h += shiftHours(state.shifts[s.id]?.[d] ?? '―')

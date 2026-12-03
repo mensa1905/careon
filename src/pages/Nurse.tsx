@@ -14,14 +14,13 @@ import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../compone
 import { RecordSign } from '../components/RecordSign'
 import {   docAction, roleLabel, rolesTextOf, hasRole } from '../lib/permissions'
 import { cn } from '../lib/cn'
-import { crossCheckWeek, pressureOf } from '../lib/crossCheck'
+import { crossCheckWeek } from '../lib/crossCheck'
 import { TierDocsForScreen } from '../components/TierDocs'
 import { CrossBanner } from '../components/CrossBanner'
 import { VitalPage } from './Vital'
 import { PositionLinkLine } from '../components/PositionLink'
 import { positionStatus } from '../lib/positionCheck'
 import { nowTime } from '../lib/date'
-import { NurseWoundPrint, NurseWoundWeek } from '../components/NurseWound'
 
 const EMPTY_WEEK: NurseWeek = { cells: {}, special: '', author: '직3' }
 
@@ -64,7 +63,7 @@ export function NursePage() {
   const key = `${rid}|${weekStart}`
   const week = state.nurseWeek[key] ?? EMPTY_WEEK
   const days = useMemo(() => weekDates(weekStart), [weekStart])
-  /* 주간 기록 담당자 서명 — 이 주에 찍은 서명이 우선, 없으면 6-1에 등록된 그 사람 서명 */
+  /* 주간 기록 담당자 서명 — 이 주에 찍은 서명이 우선, 없으면 5-1에 등록된 그 사람 서명 */
   const weekSign = state.docSigns?.['nurse|' + rid + '|' + weekStart + '|staff']
   const authorSign = weekSign ?? state.signatures['staff:' + week.author]
 
@@ -104,10 +103,6 @@ export function NursePage() {
   const filledDays = days.filter((d) => Object.values(week.cells[d] ?? {}).some((v) => v && v.trim())).length
   /* 서식 교차점검 — 3-1·3-2·2-1이 이번 주 같은 날 같은 어르신으로 어긋난 곳 */
   const issues = useMemo(() => crossCheckWeek(state, rid, weekStart), [state, rid, weekStart])
-  /* 12-8 욕창예방 관리와의 연동 — 이 주의 단계·부위·도구 */
-  const p32 = pressureOf(state, rid, weekStart)
-  const woundDays = days.filter((d) => cell(d, 'pressure') === '유')
-
   const tubes = state.tubes.filter((t) => t.rid === rid && t.kind === (tab === 'ltube' ? '비위관' : '도뇨관'))
 
   /* 한 주치 인쇄 — 간호기록 + 투약기록 + 주간 욕창 기록을 한 세트로 */
@@ -115,6 +110,7 @@ export function NursePage() {
     const w = state.nurseWeek[`${rid}|${ws}`] ?? EMPTY_WEEK
     const wSign = state.docSigns?.['nurse|' + rid + '|' + ws + '|staff']
     const wAuthorSign = wSign ?? state.signatures['staff:' + w.author]
+    const headSign = state.docSigns?.['nurse|' + rid + '|' + ws + '|head']
     const cellOf = (d: string, k: string) => w.cells[d]?.[k] ?? ''
     return (
       <PrintPage
@@ -179,8 +175,6 @@ export function NursePage() {
           </tbody>
         </table>
 
-        <NurseWoundPrint resident={resident} days={ds} />
-
         <table className="mt-1 w-full border-collapse text-[8.5px]">
           <tbody>
             <tr>
@@ -197,6 +191,18 @@ export function NursePage() {
                   {wAuthorSign ? <img src={wAuthorSign.dataUrl} alt="서명" style={{ height: 22 }} /> : null}
                   {wSign ? (
                     <span style={{ fontSize: 7.5, color: '#777' }}>{wSign.signedAt.slice(0, 10).replace(/-/g, '.')}</span>
+                  ) : null}
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 px-1 py-0.5 text-left font-bold">확인자(시설장) 서명</th>
+              <td className="border border-neutral-500 px-1 py-0.5 text-center" colSpan={7}>
+                <span className="inline-flex items-center gap-2">
+                  {headSign ? headSign.name : ''}
+                  {headSign ? <img src={headSign.dataUrl} alt="확인자 서명" style={{ height: 22 }} /> : null}
+                  {headSign ? (
+                    <span style={{ fontSize: 7.5, color: '#777' }}>{headSign.signedAt.slice(0, 10).replace(/-/g, '.')}</span>
                   ) : null}
                 </span>
               </td>
@@ -324,52 +330,6 @@ export function NursePage() {
 
       {tab === 'log' ? (
         <div className="space-y-3">
-          {/* 12-8 욕창예방 관리 연동 — 3-1의 욕창 여부와 12-8의 단계·부위를 같은 자리에서 보여 준다 */}
-          <div
-            data-wound-link
-            className={cn(
-              'flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border px-3.5 py-2.5',
-              woundDays.length && !p32.hasStage
-                ? 'border-danger-200 bg-danger-50/50'
-                : p32.hasStage
-                  ? 'border-brand-200 bg-brand-50/50'
-                  : 'border-ink-200 bg-white',
-            )}
-          >
-            <span className="flex items-center gap-1.5 text-[12px] font-extrabold text-ink-800">
-              <Icon.doc className="h-3.5 w-3.5 text-brand-600" /> 욕창 관리 연동
-              <span className="rounded bg-white px-1.5 py-[1px] text-[9.5px] font-bold text-ink-500 ring-1 ring-ink-200">
-                3-1 ↔ 12-8
-              </span>
-            </span>
-            <span className="text-[11.5px] text-ink-500">
-              3-1 욕창 여부{' '}
-              {woundDays.length ? (
-                <b className="text-danger-700">유 ({woundDays.map((d) => `${Number(d.slice(5, 7))}.${d.slice(8)}`).join('·')})</b>
-              ) : (
-                <b className="text-ink-700">무</b>
-              )}
-            </span>
-            <span className="text-[11.5px] text-ink-500">
-              12-8 단계{' '}
-              {p32.hasStage ? (
-                <b className="text-brand-700">
-                  {p32.stage}
-                  {p32.site ? ` · ${p32.site}` : ''}
-                  {p32.tool ? ` · ${p32.tool}` : ''}
-                </b>
-              ) : (
-                <b className="text-warn-700">미등록</b>
-              )}
-            </span>
-            <button
-              onClick={() => go('m-3-2')}
-              className="ml-auto flex items-center gap-0.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-[10.5px] font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
-            >
-              12-8 욕창예방 관리 <Icon.chevron className="h-3 w-3" />
-            </button>
-          </div>
-
           <Card>
             <CardHead
               title="수급자 건강관리 기록"
@@ -487,8 +447,6 @@ export function NursePage() {
           </Card>
 
           {/* 투약기록은 3-2로 분리(사용자 지시) — 3-1에는 간호일지와 주간 욕창 기록만 남긴다 */}
-          <NurseWoundWeek resident={resident} days={days} editing={editing} onTouch={touch} />
-
           <Card>
             <CardHead
               title="주간 특이사항 및 조치사항"
@@ -515,17 +473,31 @@ export function NursePage() {
                     />
                   </Field>
                 </FormGate>
-                <div className="rounded-[10px] border border-ink-200 bg-ink-50/60 px-2.5 py-2.5">
-                  <p className="text-[11px] font-bold leading-tight text-ink-700">담당자 서명 날인</p>
-                  <p className="mb-2 mt-0.5 text-[10px] leading-snug text-ink-400">6-1에 등록한 서명으로 한 번에 날인되고, 서명 일시·직책·기기가 함께 남습니다.</p>
-                  <RecordSign
-                    screen="nurse"
-                    docKey="nurse"
-                    docNo="3-1"
-                    docTitle="간호급여 제공기록"
-                    scope={rid + '|' + weekStart}
-                    snapshot={`간호급여 제공기록 · ${resident.name} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])}`}
-                  />
+                <div className="grid gap-2">
+                  <div className="rounded-[10px] border border-ink-200 bg-ink-50/60 px-2.5 py-2.5">
+                    <p className="text-[11px] font-bold leading-tight text-ink-700">담당자 서명</p>
+                    <p className="mb-2 mt-0.5 text-[10px] leading-snug text-ink-400">5-1에 등록한 서명으로 한 번에 날인되고, 서명 일시·직책·기기가 함께 남습니다.</p>
+                    <RecordSign
+                      screen="nurse"
+                      docKey="nurse"
+                      docNo="3-1"
+                      docTitle="간호급여 제공기록"
+                      scope={rid + '|' + weekStart}
+                      snapshot={`간호급여 제공기록 · ${resident.name} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])}`}
+                    />
+                  </div>
+                  <div className="rounded-[10px] border border-ink-200 bg-white px-2.5 py-2.5">
+                    <p className="text-[11px] font-bold leading-tight text-ink-700">확인자(시설장) 서명</p>
+                    <p className="mb-2 mt-0.5 text-[10px] leading-snug text-ink-400">주간 기록을 확인한 시설장이 서명합니다. 서명 기록은 10-12 전자서명 관리에 함께 남습니다.</p>
+                    <RecordSign
+                      screen="nurse"
+                      docKey="nurse"
+                      docNo="3-1"
+                      docTitle="간호급여 제공기록(확인)"
+                      scope={rid + '|' + weekStart + '|head'}
+                      snapshot={`간호급여 제공기록 확인 · ${resident.name} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])}`}
+                    />
+                  </div>
                 </div>
                 <Field label="수급자 상태 요약">
                   <div className="flex flex-wrap gap-1.5">

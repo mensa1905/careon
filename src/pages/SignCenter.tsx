@@ -92,7 +92,7 @@ export function SignCenterPage() {
       },
       {
         key: 'minutes',
-        no: '6-5',
+        no: '5-5',
         name: '회의록 참석자 서명',
         done: minutesSigned,
         total: state.minutes.length,
@@ -102,7 +102,7 @@ export function SignCenterPage() {
       },
       {
         key: 'edu',
-        no: '6-6',
+        no: '5-6',
         name: '교육일지 참석자 서명',
         done: eduSig,
         total: eduAtt,
@@ -245,7 +245,7 @@ export function SignCenterPage() {
         <Stat label="증빙 보관" value={evidences.length} unit="건" />
       </div>
 
-      {/* 문서별 서명 연동 현황 — 1-1·1-1-4·1-4·6-5·6-6의 서명이 여기로 모인다 */}
+      {/* 문서별 서명 연동 현황 — 1-1·1-1-4·1-4·5-5·5-6의 서명이 여기로 모인다 */}
       <Card className="mb-3">
         <CardHead
           title="문서별 서명 연동 현황"

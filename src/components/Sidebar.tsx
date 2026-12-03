@@ -327,7 +327,7 @@ export function Sidebar({
           <Icon.bell className="h-3.5 w-3.5" /> 고객지원 · 본사 문의
         </button>
         <div className="text-[10.5px] leading-relaxed text-ink-400">
-          케어포·실버케어존 1~9 대분류 · {total}개 화면
+          케어포·실버케어존 1~8 대분류 · {total}개 화면
           <br />
           {access(state, screen).roleText} 로그인 · 열람 권한 없는 메뉴 {hiddenCount}개 숨김
           <br />

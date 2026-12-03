@@ -196,7 +196,7 @@ export function ApplyPage() {
             </table>
           </div>
           <p className="mt-3 text-[11px] leading-relaxed text-ink-500">
-            승인 전에는 로그인 계정이 만들어지지 않습니다. 승인되면 대표 계정으로 로그인해 <b className="text-ink-700">6-1 직원 정보</b>에서 직원을
+            승인 전에는 로그인 계정이 만들어지지 않습니다. 승인되면 대표 계정으로 로그인해 <b className="text-ink-700">5-1 직원 정보</b>에서 직원을
             초대하고, 사업체가 2개 이상이면 화면 위 <b className="text-ink-700">기관기호 전환</b> 버튼으로 사업체를 바꿔 가며 씁니다.
           </p>
           <button
@@ -436,7 +436,7 @@ export function ApplyPage() {
         </div>
 
         <p className="mt-3 text-center text-[10.5px] text-ink-400">
-          이미 가입한 기관은 대표 계정으로 로그인해 6-1 직원 정보에서 직원을 초대할 수 있습니다.
+          이미 가입한 기관은 대표 계정으로 로그인해 5-1 직원 정보에서 직원을 초대할 수 있습니다.
           {state.hq?.members?.length ? ` 현재 플랫폼 회원사 ${state.hq.members.length}곳.` : ''}
         </p>
       </div>

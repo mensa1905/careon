@@ -137,7 +137,7 @@ export function CarePositionPage() {
                   <td className="border border-neutral-500 px-1 py-[2px]">{pressureSite || '없음'}</td>
                 </tr>
                 <tr>
-                  <td colSpan={12} className="border border-neutral-500 px-1 py-[2px] text-[7px] leading-relaxed">
+                  <td colSpan={31} className="border border-neutral-500 px-1 py-[2px] text-[7px] leading-relaxed">
                     자세① 앙와위(바른자세) ・ 자세② 복위(엎드린자세) ・ 자세③ 측위(오른쪽) ・ 자세④ 측위(왼쪽) ・ 자세⑤ 좌위 ・ 자세⑥ 기타
                   </td>
                 </tr>
@@ -486,7 +486,7 @@ export function CarePositionPage() {
                     type="button"
                     onClick={() => stamp(d, hh)}
                     className={cn(
-                      'flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left',
+                      'flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2 py-2 text-left',
                       code ? 'border-brand-200 bg-brand-50/50' : 'border-ink-200 bg-white',
                     )}
                   >
@@ -521,7 +521,7 @@ export function CarePositionPage() {
         </div>
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
           · 2시간 간격({POS_HOURS.map((h) => `${h}시`).join('·')}) 회차를 기준으로 오늘 빠진 회차를 셉니다. 체위를 찍으면 알람이 바로 해소됩니다.
-          <br />· 작성자 서명은 6-1에 등록한 서명으로 한 번에 날인되고(미등록 시 휴대폰 서명·PC QR), 10-12 전자서명 관리에 기록됩니다.
+          <br />· 작성자 서명은 5-1에 등록한 서명으로 한 번에 날인되고(미등록 시 휴대폰 서명·PC QR), 10-12 전자서명 관리에 기록됩니다.
         </div>
       </Card>
 

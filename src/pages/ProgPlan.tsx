@@ -83,7 +83,7 @@ export function ProgPlanPage() {
   return (
     <>
       <PageHead
-        no="5-1"
+        no="프로그램"
         title="프로그램 일정관리"
         desc="주별·월별 프로그램 일정을 수립합니다. 일정이 있어야 5-2 제공기록의 행이 생성됩니다."
         actions={

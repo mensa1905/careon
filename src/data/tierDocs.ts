@@ -57,12 +57,12 @@ const inMonth = (s: AppState, screen: string, month: string) =>
 
 export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   /* ══════════════════════════════════════════════════════════
-   * 8-1 기관정보 관리 — 지표 1 운영규정·업무분장
+   * 7-1 기관정보 관리 — 지표 1 운영규정·업무분장
    * ══════════════════════════════════════════════════════════ */
   'm-9-1': [
     {
       key: 'op-rule',
-      no: '8-1',
+      no: '7-1',
       label: '운영규정 제·개정 및 공람',
       offset: 0,
       build: (s, c) => {
@@ -119,7 +119,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'op-duty',
-      no: '8-1',
+      no: '7-1',
       label: '업무분장(연간)',
       offset: 3,
       build: (s, c) => {
@@ -174,12 +174,12 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 
   /* ══════════════════════════════════════════════════════════
-   * 8-5 운영관리 — 지표 7 직원인권보호
+   * 7-5 운영관리 — 지표 7 직원인권보호
    * ══════════════════════════════════════════════════════════ */
   'm-9-5': [
     {
       key: 'staff-rights',
-      no: '8-5',
+      no: '7-5',
       label: '직원 권익 보호',
       offset: 0,
       build: (s, c) => {
@@ -235,12 +235,12 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 
   /* ══════════════════════════════════════════════════════════
-   * 6-8 연간관리현황 — 지표 5 직원건강관리
+   * 5-8 연간관리현황 — 지표 5 직원건강관리
    * ══════════════════════════════════════════════════════════ */
   'm-8-8': [
     {
       key: 'hc',
-      no: '6-8',
+      no: '5-8',
       label: '건강검진 안내·결과',
       offset: 0,
       build: (s, c) => {
@@ -260,7 +260,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
               `  나. 야간 근로자(교대 근무자)는 특수건강검진 대상 여부를 함께 확인합니다.\n` +
               `  다. 감염성 질환이 의심되면 급여 제공 전에 검사하고, 결과에 따라 업무를 조정합니다.\n\n` +
               `4. 제출 방법\n` +
-              `  ○ 검진기관 방문 후 결과서 사본을 시설장에게 제출하고 6-8 화면에 등록합니다.\n` +
+              `  ○ 검진기관 방문 후 결과서 사본을 시설장에게 제출하고 5-8 화면에 등록합니다.\n` +
               `  ○ 미실시자는 사유를 확인하여 추가 일정을 안내합니다.\n\n` +
               `붙임 1. 건강검진 안내문 1부.  끝.`,
             reportTitle: `${c.year}년 직원 건강검진 결과보고서`,
@@ -288,7 +288,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'musculo',
-      no: '6-8',
+      no: '5-8',
       label: '근골격계 부담작업 관리',
       offset: 3,
       build: (s, c) => ({
@@ -330,7 +330,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'stress',
-      no: '6-8',
+      no: '5-8',
       label: '직무스트레스 해소 프로그램',
       offset: 6,
       build: (s, c) => ({
@@ -371,12 +371,12 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
   ],
 
   /* ══════════════════════════════════════════════════════════
-   * 6-9 질향상노력 — 지표 8 (질향상·인권지킴이·ESG)
+   * 5-9 질향상노력 — 지표 8 (질향상·인권지킴이·ESG)
    * ══════════════════════════════════════════════════════════ */
   'm-8-9': [
     {
       key: 'qi',
-      no: '6-9',
+      no: '5-9',
       label: '질향상(QI) 노력',
       offset: 0,
       build: (s, c) => {
@@ -421,7 +421,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'rk',
-      no: '6-9',
+      no: '5-9',
       label: '인권지킴이',
       offset: 3,
       build: (s, c) => {
@@ -468,7 +468,7 @@ export const TIER_DOCS: Record<string, TierDocSpec[]> = {
     },
     {
       key: 'esg',
-      no: '6-9',
+      no: '5-9',
       label: 'ESG·친환경 실천',
       offset: 6,
       build: (s, c) => {
@@ -1034,7 +1034,7 @@ export function tierDocsOf(screen: string): TierDocSpec[] {
   return TIER_DOCS[screen] ?? []
 }
 
-/** 문서번호 — 월간 문서는 그 달을 번호에 넣는다(예: 6-2-202611-01) */
+/** 문서번호 — 월간 문서는 그 달을 번호에 넣는다(예: 5-2-202611-01) */
 export function tierDocNumber(no: string, offset: number, c: TierDocCtx, monthly: boolean, tier: number): string {
   const base = monthly ? `${no}-${c.month.replace('-', '')}` : `${no}-${c.year}`
   return `${base}-${pad(offset + tier)}`

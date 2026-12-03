@@ -38,6 +38,8 @@ export interface Resident {
   bathDay: string
   guardian: { name: string; relation: string; phone: string }
   staffId: string
+  /** 본인부담률(%) — 일반 20 · 감경 12/8 · 기초 0. 없으면 계약서 값을 쓴다 */
+  copayRate?: number
   docs: { key: string; label: string; state: '제공' | '미작성' | '필요시 안내' }[]
 }
 
@@ -224,7 +226,7 @@ export interface DocSign {
   name: string
   role: string
   phone: string
-  /** 6-1에 등록된 서명을 그대로 기입한 이미지 */
+  /** 5-1에 등록된 서명을 그대로 기입한 이미지 */
   dataUrl: string
   signedAt: string
   device: string
@@ -390,13 +392,17 @@ export interface CareResult {
 
 export type CareMark = '✓' | '●' | ''
 
-/** 첨부 서류 1건 — PDF 또는 스캔 이미지를 브라우저 저장소에 넣는다 */
+/** 첨부 서류 1건 — PDF 또는 스캔 이미지. 바이너리는 IndexedDB(`careon_files`)에 두고
+ *  `dataUrl` 에는 `idb:<key>` 참조(또는 예전 저장본의 data: 문자열)만 담는다. */
 export interface NurseFile {
   name: string
   type: string
   size: number
+  /** `idb:<key>` 참조 또는 예전 data: URL */
   dataUrl: string
   at: string
+  /** 첨부 메모 — 발급일·원본 보관 위치 등 */
+  memo?: string
 }
 
 /**
@@ -443,12 +449,18 @@ export interface CareNightDay {
   prep: Record<string, boolean>
   /** 야간근무 점검 — '1' 1차(당일 24시) · '2' 2차(익일 04시) → 항목 key → √ */
   checks: Record<string, Record<string, boolean>>
-  /** 1차·2차 점검 시각 */
+  /** 1회차·2회차 순찰 시각 — 24시간제 'HH:MM' (예전 저장본은 '00'·'04' 조각) */
   checkAt: Record<string, string>
-  /** 특이사항 */
+  /** 1회차·2회차 순찰 날짜 구분 — '당일' | '익일' */
+  checkDay?: Record<string, string>
+  /** 특이사항 — 예전 공통 칸(1회차와 같은 값으로 남긴다) */
   special: string
-  /** 조치사항 */
+  /** 조치사항 — 예전 공통 칸(1회차와 같은 값으로 남긴다) */
   action: string
+  /** 회차별 특이사항 — 없으면 special 을 1회차로 읽는다 */
+  specials?: Record<string, string>
+  /** 회차별 조치사항 — 없으면 action 을 1회차로 읽는다 */
+  actions?: Record<string, string>
   /** 시설장 확인 4항목 */
   chief: Record<string, boolean>
   /** 작성자(근무자) 직원 id */
@@ -471,9 +483,43 @@ export interface MedSlotVal {
   by?: string
 }
 
+export type MedGroupKey = 'am' | 'pm' | 'ev' | 'bed' | 'prn'
+
+/** 처방과 한 줄 — 시작일의 잔여 개수에서 하루 1개씩 자동 차감 */
+export interface MedRxRow {
+  id: string
+  /** 아침·점심·저녁·취침·필요시 */
+  group: MedGroupKey
+  /** 식사 전/후 (취침·필요시는 빈 값) */
+  timing: '전' | '후' | ''
+  dept: string
+  /** 자동 차감 시작일(YYYY-MM-DD) */
+  startDate: string
+  /** 시작일의 잔여 개수 */
+  startCount: number
+  /** 예전 저장본의 '매일 같은 개수' — 차감하지 않는다 */
+  fixed?: boolean
+  /** 손으로 적은 날짜(그날부터 다시 이 숫자에서 차감) */
+  anchors?: Record<string, number>
+}
+
+/** 자동 차감 중지 기간 — 병원입원 등 */
+export interface MedStop {
+  id: string
+  from: string
+  to?: string
+  reason: string
+}
+
 export interface MedPlanSheet {
-  /** 시간대 키 → 기본 개수·시간 */
-  slots: Record<string, { count: string; time: string }>
+  /** 처방과 줄 — 비어 있으면 예전 slots 를 읽어 만든다 */
+  rows?: MedRxRow[]
+  /** 자동 차감 중지 기간 */
+  stops?: MedStop[]
+  /** 필요 시 구간 이름 — 예) '필요 시 / 아침 식전' */
+  prnLabel?: string
+  /** 예전 저장본 호환 — 시간대별 기본 개수 */
+  slots?: Record<string, { count: string; dept?: string; time?: string }>
   /** 상세 투약정보 메모(약품명·용량·개수) */
   memo: string
   /** 처방전 첨부(PDF·스캔) */
@@ -706,7 +752,7 @@ export interface ChangeRequest {
   author: string
 }
 
-/* ───────── 운영위원회·보호자 회의록 (6-5) ───────── */
+/* ───────── 운영위원회·보호자 회의록 (5-5) ───────── */
 
 /** 기승전결 4단 구성 — 사용자 선호 텍스트 양식 */
 export interface MeetingMinute {
@@ -862,7 +908,7 @@ export interface EmergencyContact {
   note: string
 }
 
-/* ───────── 연간 일정계획 (6-3) ───────── */
+/* ───────── 연간 일정계획 (5-3) ───────── */
 
 export interface AnnualPlan {
   /** 월(1~12) → 이달의 중점 계획 */
@@ -870,7 +916,7 @@ export interface AnnualPlan {
   /** 연간 운영 목표 */
   goal: string
   author: string
-  /** 평가 점검 일정 — 6-3에 탑재한 구글 캘린더 일정(월간·분기·반기·연간 점검·교육·안전점검) */
+  /** 평가 점검 일정 — 5-3에 탑재한 구글 캘린더 일정(월간·분기·반기·연간 점검·교육·안전점검) */
   events?: PlanEvent[]
 }
 
@@ -970,7 +1016,7 @@ export interface EvalPrint {
 }
 
 /**
- * 6-2 근무일정표 기호
+ * 5-2 근무일정표 기호
  *  · ○ 주간(8h) · ● 야간(16h) · ◉ 24시간 근무·당직(24h) · ◐ 전일야간(8h)
  *  · △ 반차(4h) · Ⅹ 휴가 · ― 휴무
  */
@@ -1008,7 +1054,7 @@ export interface Newsletter {
   author: string
 }
 
-/* ───────── 6-4 출퇴근·근무관리 ───────── */
+/* ───────── 5-4 출퇴근·근무관리 ───────── */
 
 export type AttState = '정상' | '지각' | '조퇴' | '결근' | '휴무'
 
@@ -1081,7 +1127,7 @@ export interface PayAdjust {
   paidAt?: string
 }
 
-/** 퇴직적립금 (9-3) */
+/** 퇴직적립금 (8-3) */
 export interface RetireFund {
   /** 이전 누적 적립액 */
   opening: number
@@ -1093,7 +1139,7 @@ export interface RetireFund {
 export interface Payroll {
   /** staffId → 급여계약 */
   contracts: Record<string, PayContract>
-  /** 수당·공제 요율 — 9-1에서 고친다 */
+  /** 수당·공제 요율 — 8-1에서 고친다 */
   rates: Record<string, number>
   /** `${staffId}|${YYYY-MM}` → 지급 조정 */
   adjusts: Record<string, PayAdjust>
@@ -1512,7 +1558,7 @@ export interface AppState {
   shifts: Record<string, Record<string, ShiftSymbol>>
   /** 1-6 가정통신문 발송 이력 */
   letters: Newsletter[]
-  /** 6-4 출퇴근 — `${staffId}|${YYYY-MM-DD}` */
+  /** 5-4 출퇴근 — `${staffId}|${YYYY-MM-DD}` */
   attendance: Record<string, AttendanceDay>
   /** 1-7 연간 현황 — `${year}|${rid}` */
   annuals: Record<string, AnnualHealth>
@@ -1521,7 +1567,7 @@ export interface AppState {
   contracts: Record<string, CareContract>
   /** 급여변경 사유서 */
   changeReqs: ChangeRequest[]
-  /** 운영위원회·보호자 회의록(6-5) */
+  /** 운영위원회·보호자 회의록(5-5) */
   minutes: MeetingMinute[]
   /** 입·퇴소·계약갱신·계약종료 (1-3) */
   admissions: AdmissionEvent[]
@@ -1531,7 +1577,7 @@ export interface AppState {
   disasters: DisasterDrill[]
   /** 비상연락망 (7-4) */
   emergencyContacts: EmergencyContact[]
-  /** 연간 일정계획 (6-3) */
+  /** 연간 일정계획 (5-3) */
   annualPlan: AnnualPlan
   /** 월간 점검표 — `${screen}|${YYYY-MM}` */
   checklists: Record<string, CheckSheet>
@@ -1587,7 +1633,7 @@ export interface AppState {
   invites: Invite[]
   /** 직원 가입 신청(대기·승인·반려) */
   joinReqs: JoinRequest[]
-  /** 문서 × 직책 × 열람/작성/본인수정/타인수정/삭제/서명 — 대표·시설장이 6-11에서 변경 */
+  /** 문서 × 직책 × 열람/작성/본인수정/타인수정/삭제/서명 — 대표·시설장이 5-4에서 변경 */
   permMatrix: Record<
     string,
     Record<

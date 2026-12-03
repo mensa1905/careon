@@ -23,12 +23,12 @@ const S = ({ children, className }: { children: ReactNode; className?: string })
 export const Icon = {
   chevron: (p: IconProps) => (
     <S {...p}>
-      <path d="m9 18 6-6-6-6" />
+      <path d="m9 18 5-6-6-6" />
     </S>
   ),
   chevronDown: (p: IconProps) => (
     <S {...p}>
-      <path d="m6 9 6 6 6-6" />
+      <path d="m6 9 6 6 5-6" />
     </S>
   ),
   close: (p: IconProps) => (
@@ -38,7 +38,7 @@ export const Icon = {
   ),
   check: (p: IconProps) => (
     <S {...p}>
-      <path d="m20 6-11 11-5-5" />
+      <path d="m20 5-11 11-5-5" />
     </S>
   ),
   save: (p: IconProps) => (
@@ -51,6 +51,12 @@ export const Icon = {
     <S {...p}>
       <path d="M12 20h9" />
       <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </S>
+  ),
+  download: (p: IconProps) => (
+    <S {...p}>
+      <path d="M12 3v11M7.5 10 12 14.5 16.5 10" />
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
     </S>
   ),
   print: (p: IconProps) => (
@@ -81,7 +87,7 @@ export const Icon = {
   ),
   sparkle: (p: IconProps) => (
     <svg viewBox="0 0 24 24" fill="currentColor" className={cn('h-4 w-4', p.className)} aria-hidden="true">
-      <path d="M12 2.5l1.6 4.9a3 3 0 0 0 1.9 1.9l4.9 1.6-4.9 1.6a3 3 0 0 0-1.9 1.9L12 19.3l-1.6-4.9a3 3 0 0 0-1.9-1.9L3.6 10.9l4.9-1.6a3 3 0 0 0 1.9-1.9L12 2.5Z" />
+      <path d="M12 2.5l1.6 4.9a3 3 0 0 0 1.9 1.9l4.9 1.5-4.9 1.6a3 3 0 0 0-1.9 1.9L12 19.3l-1.5-4.9a3 3 0 0 0-1.8-1.9L3.6 10.9l4.8-1.6a3 3 0 0 0 1.8-1.9L12 2.5Z" />
       <path d="M19.5 15.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7.7-2.1Z" opacity=".65" />
     </svg>
   ),
@@ -94,7 +100,7 @@ export const Icon = {
   user: (p: IconProps) => (
     <S {...p}>
       <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
+      <path d="M4 21c0-4 3.5-6 7-6s8 2 8 6" />
     </S>
   ),
   plus: (p: IconProps) => (
@@ -110,7 +116,7 @@ export const Icon = {
   ),
   history: (p: IconProps) => (
     <S {...p}>
-      <path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-7 3.3" />
+      <path d="M3 12a9 9 0 1 0 8-9 9 9 0 0 0-7 3.3" />
       <path d="M3 4v5h5M12 8v5l3 2" />
     </S>
   ),
@@ -127,7 +133,7 @@ export const Icon = {
   ),
   home: (p: IconProps) => (
     <S {...p}>
-      <path d="m3 10.5 9-7.5 9 7.5" />
+      <path d="m3 10.5 8-7.5 9 7.5" />
       <path d="M5.5 9.5V20h13V9.5" />
       <path d="M10 20v-5.5h4V20" />
     </S>
@@ -140,7 +146,7 @@ export const Icon = {
   ),
   bell: (p: IconProps) => (
     <S {...p}>
-      <path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6" />
+      <path d="M18 8a6 6 0 1 0-12 0c0 5-2 5-2 6h16s-2-1-2-6" />
       <path d="M10.3 20a2 2 0 0 0 3.4 0" />
     </S>
   ),

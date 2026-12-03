@@ -174,6 +174,7 @@ export function BasicPage({
                 <>
                   <Badge tone={draft.status === '입소중' ? 'brand' : draft.status === '외출중' ? 'warn' : 'gray'}>{draft.status}</Badge>
                   <Badge tone="blue">{draft.grade}</Badge>
+                  <Badge tone="gray">본인부담 {draft.copayRate ?? 20}%</Badge>
                 </>
               }
             />
@@ -230,6 +231,34 @@ export function BasicPage({
                   <span className="num text-[13px] font-semibold text-ink-800">
                     {draft.certFrom} ~ {draft.certTo}
                   </span>
+                )}
+              </Field>
+
+              <Field label="본인부담률" hint="급여비용 중 어르신이 부담하는 비율 — 일반 20% · 감경 12%·8% · 기초 0%">
+                {editing ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Choice
+                      options={[
+                        { value: '20', label: '일반 20%' },
+                        { value: '12', label: '감경 12%' },
+                        { value: '8', label: '감경 8%' },
+                        { value: '0', label: '기초 0%' },
+                      ]}
+                      value={String(draft.copayRate ?? 20)}
+                      onChange={(v) => patch({ copayRate: Number(v) })}
+                      size="sm"
+                    />
+                    <div className="flex items-center gap-1">
+                      <Inp
+                        value={String(draft.copayRate ?? '')}
+                        onChange={(v) => patch({ copayRate: Math.min(100, Number(v.replace(/[^0-9]/g, '').slice(0, 2)) || 0) })}
+                        className="w-[52px] text-center"
+                      />
+                      <span className="text-[12px] font-semibold text-ink-400">%</span>
+                    </div>
+                  </div>
+                ) : (
+                  <span className="num text-[13px] font-semibold text-ink-800">{draft.copayRate ?? 20}%</span>
                 )}
               </Field>
 
@@ -467,13 +496,13 @@ export function BasicPage({
           </Card>
 
           <Card>
-            <CardHead title="프로그램 권한 참고" sub="직원 6-1 연동" icon={<Icon.user />} />
+            <CardHead title="프로그램 권한 참고" sub="직원 5-1 연동" icon={<Icon.user />} />
             <div className="p-4 text-[11.5px] leading-relaxed text-ink-500">
               담당 직원{' '}
               <b className="text-ink-800">
                 {state.staff.find((s) => s.id === draft.staffId)?.name} ({rolesTextOf(state.staff.find((s) => s.id === draft.staffId))})
               </b>
-              가 이 수급자의 요양급여·간호 기록 작성자 후보로 표시됩니다. 직책별 권한은 6-1에서 바꿀 수 있습니다.
+              가 이 수급자의 요양급여·간호 기록 작성자 후보로 표시됩니다. 직책별 권한은 5-1에서 바꿀 수 있습니다.
               <div className="mt-2 flex flex-wrap gap-1">
                 {STAFF_ROLES.slice(0, 5).map((r) => (
                   <Badge key={r}>{r}</Badge>

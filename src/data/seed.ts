@@ -18,6 +18,9 @@ import type {
   MenuCell,
   MenuRecord,
   MedPlanSheet,
+  MedMonthSheet,
+  MedRxRow,
+  MedSlotVal,
   NurseWeek,
   Resident,
   RightsCase,
@@ -311,7 +314,7 @@ const R: Omit<Resident, 'docs'>[] = [
 /* ────────────────────────────────────────────────────────────
  * 직원 명부 — 7명(겸직 포함). 공개 저장소이므로 이름 외 정보는 비식별 샘플이다.
  *  · 직책은 복수(roles) — 이상훈은 대표(원장)와 간호조무사를 겸직한다.
- *  · 근무형태(workType)는 6-1에서 고치고 6-2 근무일정표에 그대로 이어진다.
+ *  · 근무형태(workType)는 5-1에서 고치고 5-2 근무일정표에 그대로 이어진다.
  * ──────────────────────────────────────────────────────────── */
 const STAFF: Staff[] = [
   {
@@ -861,9 +864,15 @@ export function seedCareNight(today: string): Record<string, CareNightDay> {
       capacity: '9',
       prep: { ext: true, exit: true, clear: true, contact: true, kit: true },
       checks: { '1': checks1, '2': checks2 },
-      checkAt: { '1': '00', '2': '04' },
+      checkAt: { '1': '24:00', '2': '04:00' },
+      checkDay: { '1': '당일', '2': '익일' },
       special: i === 0 ? '24:30 어5 생활실 밖 배회 / 02:10 화재경보기 오작동' : '',
       action: i === 0 ? '배회 원인 확인 후 낮 프로그램 참여 독려, 시설장 06:30 보고. 경보기 점검 요청.' : '',
+      specials: i === 0 ? { '1': '24:30 어5 생활실 밖 배회', '2': '02:10 화재경보기 오작동' } : {},
+      actions:
+        i === 0
+          ? { '1': '생활실 안내 후 24:45 입실 확인, 안정됨', '2': '경보기 점검 요청, 시설장에게 06:30 보고' }
+          : {},
       chief: { hand: true, order: true, time: true, action: true },
       author: '직4',
     }
@@ -886,25 +895,62 @@ export function seedKitchenDaily(today: string): Record<string, Record<string, s
   return { [ws]: cells }
 }
 
-export function seedMedPlan(residents: Resident[]): Record<string, MedPlanSheet> {
+export function seedMedPlan(residents: Resident[], today: string): Record<string, MedPlanSheet> {
+  const ym = today.slice(0, 7)
   const out: Record<string, MedPlanSheet> = {}
   residents.forEach((r, i) => {
-    const base = 2 + (i % 3)
+    const base = 0
+    const rows: MedRxRow[] = [
+      { id: `rx-${r.id}-am1`, group: 'am', timing: '전', dept: '신경과', startDate: `${ym}-01`, startCount: 41 - base },
+      { id: `rx-${r.id}-am2`, group: 'am', timing: '전', dept: '감염내과', startDate: `${ym}-10`, startCount: 6 },
+      { id: `rx-${r.id}-pm1`, group: 'pm', timing: '전', dept: '정형외과', startDate: `${ym}-10`, startCount: 6 },
+      { id: `rx-${r.id}-ev1`, group: 'ev', timing: '전', dept: '신경과', startDate: `${ym}-01`, startCount: 35 - base },
+      { id: `rx-${r.id}-bed1`, group: 'bed', timing: '전', dept: '감염내과', startDate: `${ym}-12`, startCount: 5 },
+      { id: `rx-${r.id}-prn1`, group: 'prn', timing: '', dept: '감염내과', startDate: `${ym}-01`, startCount: 39 - base },
+    ]
     out[r.id] = {
-      slots: {
-        amPre: { count: String(base), time: '07:30' },
-        amPost: { count: '1', time: '09:00' },
-        pmPost: { count: String(Math.max(1, base - 1)), time: '13:00' },
-        evPost: { count: '1', time: '19:00' },
-        bed: { count: '1', time: '21:00' },
-      },
-      memo: i === 0 ? '아침 혈압약 1·당뇨약 1·소화제 1 / 점심 당뇨약 1 / 저녁 혈압약 1 / 취침 수면제 1 (가상 처방)' : '기본 처방(가상)',
-      autoReason: '',
+      rows,
+      stops: r.id === '어2' ? [{ id: `st-${r.id}-1`, from: `${ym}-05`, to: `${ym}-09`, reason: '병원입원' }] : [],
+      prnLabel: '필요 시 / 아침 식전',
+      memo:
+        i === 0
+          ? '아침 신경과 2정·감염내과 1정 / 점심 정형외과 1정 / 저녁 신경과 1정 / 취침 감염내과 1정 / 아침 식전 감염내과 1정 (가상 처방) · 12/05~09 병원입원으로 자동 차감 중지'
+          : '기본 처방(가상)',
       updatedAt: new Date().toISOString(),
     }
   })
   return out
 }
+
+/** 이번 달 투약시간·제공자 예시(어2) — 실제 시각은 매일 달라 직접 적는다 */
+export function seedMedMonths(today: string): Record<string, MedMonthSheet> {
+  const ym = today.slice(0, 7)
+  const days: Record<string, Record<string, MedSlotVal>> = {}
+  const times: Record<string, string[]> = {
+    am: ['8:25', '8:29', '8:31'],
+    pm: ['12:30', '12:28', '12:26'],
+    ev: ['17:24', '17:21', '17:27'],
+    bed: ['20:40', '20:45', '20:38'],
+    prn: ['7:45', '7:43', '7:41'],
+  }
+  for (let i = 1; i <= 3; i++) {
+    const dd = String(i).padStart(2, '0')
+    if (dd > today.slice(8)) break
+    const row: Record<string, MedSlotVal> = {}
+    ;(['am', 'pm', 'ev', 'bed', 'prn'] as const).forEach((g) => {
+      row[`t:${g}`] = { t: times[g][i - 1] }
+      row[`by:${g}`] = { by: i === 2 ? '직3' : '직2' }
+    })
+    days[dd] = row
+  }
+  return {
+    [`어2|${ym}`]: {
+      days,
+      note: '12/02 어지럼으로 아침 투약 1회 보류(의사 확인). 12/03부터 정상 투약. 유효기간 경과 약품 3정 폐기 — 폐기대장 기록.',
+    },
+  }
+}
+
 
 /** 2-2 ~ 2-4 · 2-6 · 2-7 · 4-1 · 3-2 기본값을 저장본에 보탠다.
  *  · 이미 값이 있는 저장본(직접 적은 기록)은 건드리지 않는다. */
@@ -923,7 +969,7 @@ export function withCareSheets(state: AppState): AppState {
   if (!next.carePosition) next = { ...next, carePosition: seedCarePosition(next.residents ?? [], today) }
   if (!next.careNight) next = { ...next, careNight: seedCareNight(today) }
   if (!next.kitchenDaily) next = { ...next, kitchenDaily: seedKitchenDaily(today) }
-  if (!next.medPlans) next = { ...next, medPlans: seedMedPlan(next.residents ?? []) }
+  if (!next.medPlans) next = { ...next, medPlans: seedMedPlan(next.residents ?? [], today) }
   return next
 }
 
@@ -1397,7 +1443,7 @@ function seedAnnualPlan(today: string): AnnualPlan {
     },
     goal: `${y}년에는 기록의 적시성과 개별 급여의 질을 높이고, 안전·인권 중심 운영을 유지한다. (가상 계획)`,
     author: '직2',
-    /* 6-3 초기 일정 — 사용자의 구글 캘린더에서 옮긴 평가 점검·교육·안전점검 27건 */
+    /* 5-3 초기 일정 — 사용자의 구글 캘린더에서 옮긴 평가 점검·교육·안전점검 27건 */
     events: EVAL_SCHEDULE.map((e) => ({ ...e })),
   }
 }
@@ -1745,7 +1791,7 @@ function fillEvalDemo(s: AppState, today: string): AppState {
 
 
 /* ────────────────────────────────────────────────────────────
- * 시제품 기본 전자서명 — 6-1에서 휴대폰으로 한 번 등록한 서명을 흉내 낸다.
+ * 시제품 기본 전자서명 — 5-1에서 휴대폰으로 한 번 등록한 서명을 흉내 낸다.
  *  · 이 서명이 있으면 결재란 [서명하기]를 누를 때 로그인 계정의 서명이 바로 날인된다.
  *  · 실제 인물의 필체가 아니라 글자로 만든 가상 서명(SVG)이다.
  * ──────────────────────────────────────────────────────────── */
@@ -1774,7 +1820,8 @@ export function buildSeed(): AppState {
   const weekStart = startOfWeek(today)
   const days = weekDates(today)
 
-  const residents: Resident[] = R.map((r) => ({ ...r, docs: docsSeed(Number(r.id.slice(1))) }))
+  const RATES = [20, 12, 20, 8, 20, 12, 0, 20, 20]
+  const residents: Resident[] = R.map((r, i) => ({ ...r, copayRate: RATES[i] ?? 20, docs: docsSeed(Number(r.id.slice(1))) }))
   const sevMap: Record<string, number> = { 어1: 3, 어2: 3, 어3: 3, 어4: 1, 어5: 2, 어6: 3, 어7: 1, 어8: 2, 어9: 2 }
 
   const assessments: Record<string, Assessment[]> = {}
@@ -1860,7 +1907,7 @@ export function buildSeed(): AppState {
     shifts[s.id] = map
   })
 
-  /* 6-4 출퇴근 — 지난 날짜는 계획 근무(6-2) 기준으로 실제 출·퇴근을 채워 둔다
+  /* 5-4 출퇴근 — 지난 날짜는 계획 근무(5-2) 기준으로 실제 출·퇴근을 채워 둔다
      (오늘·이후는 미체크로 남겨 [출근 체크]로 기록하는 흐름을 보여 준다) */
   const attendance: Record<string, AttendanceDay> = {}
   {
@@ -1875,7 +1922,7 @@ export function buildSeed(): AppState {
         const absent = (di + si * 7) % 31 === 9
         const inT = fromMin(toMin(plan.in) + (late ? 12 : ((di * 7 + si * 3) % 5) - 2))
         /* 퇴근이 다음 날인 근무(●·◉·◐)는 시각만 저장하므로 퇴근 시각을 계획 그대로 둔다
-           — 6-4는 퇴근이 출근보다 이르면 다음 날로 계산한다(◉ 09:00→09:00 = 체류 24시간). */
+           — 5-4는 퇴근이 출근보다 이르면 다음 날로 계산한다(◉ 09:00→09:00 = 체류 24시간). */
         const outT =
           plan.out <= plan.in ? plan.out : fromMin(toMin(plan.out) + (early ? -65 : ((di * 5 + si) % 7) - 3))
         attendance[`${s.id}|${d}`] = {
@@ -2349,7 +2396,7 @@ export function buildSeed(): AppState {
   const contracts = seedContracts(residents)
   const { meds, medChecks } = seedMeds(residents)
 
-  /* ── 11 직원 급여관리 기본값 — 6-1 직원명부·6-2 근무형태에 맞춘 가상 계약 ── */
+  /* ── 11 직원 급여관리 기본값 — 5-1 직원명부·5-2 근무형태에 맞춘 가상 계약 ── */
   const payroll: AppState['payroll'] = {
     contracts: {
       직1: { staffId: '직1', kind: '월급', wage: 3600000, duty: 200000, meal: 200000, other: 0, payDay: '25', start: '2019-03-02', inclusive: false, memo: '시설장 — 월급제 · 관리직' },
@@ -2408,7 +2455,8 @@ export function buildSeed(): AppState {
     carePosition: seedCarePosition(residents, today),
     careNight: seedCareNight(today),
     kitchenDaily: seedKitchenDaily(today),
-    medPlans: seedMedPlan(residents),
+    medPlans: seedMedPlan(residents, today),
+    medMonths: seedMedMonths(today),
     nurse,
     nurseWeek,
     records: {
@@ -2539,6 +2587,62 @@ export function buildSeed(): AppState {
         { id: 'z5', values: { account: '사업비', budget: '8000000', settled: '6240000', diff: '1760000', rate: '78.0' } },
         { id: 'z6', values: { account: '예비비', budget: '3000000', settled: '0', diff: '3000000', rate: '0' } },
       ],
+      'nurse-wound': [
+        {
+          id: 'wound-어2-1',
+          rid: '어2',
+          values: {
+            date: `${today.slice(0, 7)}-01`,
+            site: '천골부',
+            size: '2.5×1.8cm',
+            color: '적색',
+            depth: '③ 피하조직노출',
+            exudate: '① 장액혈액상',
+            odor: '② 보통(mild)',
+            care: '③ S/D - Soaking dressing (젖은 드레싱),④ G/D - Gauze dressing (거즈 드레싱)',
+            careEtc: '',
+            memo: '2일 간격 드레싱. 주변 발적 감소, 삼출물 줄어듦. 체위변경 2시간마다 유지.',
+            author: '직2',
+            at: `${today.slice(0, 7)}-01`,
+          },
+        },
+        {
+          id: 'wound-어2-2',
+          rid: '어2',
+          values: {
+            date: `${today.slice(0, 7)}-01`,
+            site: '오른쪽 발꿈치',
+            size: '1.2×0.8cm',
+            color: '담홍색',
+            depth: '① 피부색변화',
+            exudate: '① 장액혈액상',
+            odor: '① 없음',
+            care: '⑤ M - Massage (맛사지),⑥ I - Irrigation (상처부위세척)',
+            careEtc: '',
+            memo: '압력 분산 쿠션 적용. 2주 후 재사진 촬영 예정.',
+            author: '직2',
+            at: `${today.slice(0, 7)}-01`,
+          },
+        },
+        {
+          id: 'wound-어4-1',
+          rid: '어4',
+          values: {
+            date: addDays(today, -6),
+            site: '왼쪽 둔부',
+            size: '1.0×1.0cm',
+            color: '검붉은색',
+            depth: '② 물집/표피파괴',
+            exudate: '② 화농성',
+            odor: '③ 심함(foul)',
+            care: '① D - Debridement (괴사조직제거/잘라냄),⑦ P - Packing (괴사조직제거후 부위를 매움)',
+            careEtc: '항생제 연고 도포',
+            memo: '촉탁의 진료 후 괴사조직 제거. 발열 없음. 감염 여부 관찰 중.',
+            author: '직2',
+            at: addDays(today, -6),
+          },
+        },
+      ],
       'eval-activity': [
         { id: 'ev-a1', values: { date: addDays(today, -120), kind: '운영규정', title: '2026년 운영규정 개정·공람(샘플)', content: '필수 11개 항목을 정비하고 전 직원 공람·서명을 받았습니다. (샘플)', author: '직1' } },
         { id: 'ev-a2', values: { date: addDays(today, -60), kind: '사업계획', title: '2026년 사업계획 수립(샘플)', content: '전년도 사업평가 결과를 반영해 연간 사업계획을 수립하고 운영위원회에 보고했습니다. (샘플)', author: '직1' } },
@@ -2574,7 +2678,7 @@ export function buildSeed(): AppState {
             date: addDays(today, -4),
             kind: '공지사항',
             title: '11월 운영위원회 회의록 마감 안내',
-            content: '11월 운영위원회 회의록과 위원 서명본을 이번 주 금요일까지 6-5 회의록 메뉴에 등록해 주세요.',
+            content: '11월 운영위원회 회의록과 위원 서명본을 이번 주 금요일까지 5-5 회의록 메뉴에 등록해 주세요.',
           },
         },
         {

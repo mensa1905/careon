@@ -11,7 +11,7 @@ import { HqLoginModal, HqLoginPage } from '../components/HqLogin'
 
 /* ────────────────────────────────────────────────────────────
  * 로그인 — 운영 흐름 그대로
- *  · 아이디·비밀번호 로그인 / 휴대폰 번호 로그인 (6-1 명부 기준)
+ *  · 아이디·비밀번호 로그인 / 휴대폰 번호 로그인 (5-1 명부 기준)
  *  · 퇴사·잠금 계정, 승인 대기·반려 신청은 사유와 함께 즉시 차단
  *  · 초대 코드로 직원 가입 신청([가입 신청]) — 대표가 승인해야 계정이 만들어진다
  *  · 시제품 편의를 위해 하단 '직원 목록에서 선택'은 남겨 둔다(퇴사·잠금 계정은 목록에서도 막힘)
@@ -149,13 +149,13 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
               </label>
               <p className="text-[11px] leading-relaxed text-ink-400">
                 시제품 기본 계정 — 아이디 <b className="num text-ink-600">staff01~staff07</b>, 비밀번호{' '}
-                <b className="num text-ink-600">{DEFAULT_PASSWORD}</b> (대표는 staff02 · 이상훈). 6-1 직원 정보에서 바꿀 수 있습니다.
+                <b className="num text-ink-600">{DEFAULT_PASSWORD}</b> (대표는 staff02 · 이상훈). 5-1 직원 정보에서 바꿀 수 있습니다.
               </p>
             </div>
           ) : (
             <div>
               <h1 className="text-[14.5px] font-bold text-ink-900">휴대폰 번호로 로그인</h1>
-              <p className="mt-1 text-[12px] leading-relaxed text-ink-500">6-1 직원 정보에 등록된 번호를 넣으면 이름·직책을 확인해 그 직책의 권한으로 접속합니다.</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-ink-500">5-1 직원 정보에 등록된 번호를 넣으면 이름·직책을 확인해 그 직책의 권한으로 접속합니다.</p>
               <label className="mt-3 block">
                 <span className="mb-1 block text-[11.5px] font-bold text-ink-600">휴대폰 번호</span>
                 <div className="flex gap-1.5">
@@ -268,7 +268,7 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
           </button>
         </div>
         <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-400">
-          본사 운영자는 가입한 요양원 전체를 관리하고, 요양원 직원·권한은 각 기관의 6-1 직원 정보 · 6-11 권한 설정에서 관리합니다.
+          본사 운영자는 가입한 요양원 전체를 관리하고, 요양원 직원·권한은 각 기관의 5-1 직원 정보 · 5-4 권한 설정에서 관리합니다.
         </p>
 
         <p className="mt-3 text-center text-[10.5px] text-ink-400">

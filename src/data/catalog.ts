@@ -27,7 +27,7 @@ export interface NavGroup {
 /* ────────────────────────────────────────────────────────────
  * 2026-12-02 메뉴 대개편 — 케어포 순서 그대로라 뒤죽박죽이던 것을
  * 「계획 → 실행 → 결과 보고 → 서명」 한 줄기로 다시 세웠다.
- *  · 삭제예정 찌꺼기(2-2 집중배설관찰, 8-7 자원봉사자 활동일지)와 그 리포트(2-8)를 없앴다.
+ *  · 삭제예정 찌꺼기(2-2 집중배설관찰, 7-7 자원봉사자 활동일지)와 그 리포트(2-8)를 없앴다.
  *  · 1-2 전체 현황 → 1-1-4 기초평가 탭, 5-3·5-4·5-6 → 5-2 프로그램 계획·일정 탭으로 합쳤다.
  *  · 화면 키(ScreenKey)는 그대로라 go(...)·10-11 지표 링크는 끊기지 않는다.
  * ──────────────────────────────────────────────────────────── */
@@ -94,20 +94,22 @@ export const NAV: NavGroup[] = [
     id: '3',
     label: '3.간호급여 기록',
     full: '간호급여 기록',
-    /* 2026-12-03 사용자 확정 — 3-1 간호일지 · 3-2 투약기록 · 3-3 의료서비스 · 3-4 욕창고위험 · 3-5 도뇨관 · 3-6 감염병 · 3-7 의료서류 · 3-8 통합사정 */
+    /* 2026-12-03 사용자 확정 — 3-1 간호일지 · 3-2 투약 · 3-3 의료서비스 · 3-4 욕창고위험 관찰 ·
+     * 3-5 유치도뇨관 · 3-6 욕창발생 관리·처치(T181) · 3-7 감염병 · 3-8 의료서류 · 3-9 통합사정 */
     items: [
-      { key: 'nurse', no: '3-1', label: '간호급여제공기록', desc: '간호일지·활력·체중·구강·응급 · 건강관리 기록지 (투약은 3-2로 분리)', resident: true, section: 'run' },
+      { key: 'nurse', no: '3-1', label: '간호급여제공기록', desc: '간호일지·활력·체중·구강·응급 · 건강관리 기록지 · 담당자·확인자 서명 (투약은 3-2, 욕창은 3-6)', resident: true, section: 'run' },
       { key: 'nurse-med', no: '3-2', label: '투약기록', desc: '[평가지표-28] 투약 및 약품관리 — 상세 투약정보(기본 개수) · 1일~말일 자동 카운팅 · 예외(미복용·변경) · 처방전 첨부', resident: true, section: 'run' },
       { key: 'nurse-clinic', no: '3-3', label: '의료서비스제공기록', desc: '[평가지표-34] 간호 및 의료서비스 — 날짜·진료구분(촉탁·가정간호·외래·입원·퇴원)·병원명·진료사유', resident: true, section: 'run' },
-      { key: 'nurse-pressure', no: '3-4', label: '욕창발생고위험군 관찰기록', desc: '고위험군 부위별 1일 관찰 + 욕창 발생 관리·처치 기록', resident: true, section: 'run' },
+      { key: 'nurse-pressure', no: '3-4', label: '욕창발생고위험군 관찰기록', desc: '[평가지표-27] 고위험군 부위별 1일 관찰(T177)', resident: true, section: 'run' },
       { key: 'nurse-foley', no: '3-5', label: '유치도뇨관 관리기록', desc: '최초삽입일·삽입사유·주 1회 점검(청결·꼬임·막힘·교체·위치)', resident: true, section: 'run' },
-      { key: 'nurse-contagion', no: '3-6', label: '감염병 건강진단', desc: '결핵·잠복결핵·예방접종·건강진단서 스캔/PDF 첨부 + 직접 입력', resident: true, section: 'run' },
-      { key: 'nurse-meddocs', no: '3-7', label: '진단서, 혈액검사 결과서 등 각종 의료서류', desc: '서류별 스캔/PDF 첨부·미리보기 + 발급일·발급기관 입력', resident: true, section: 'run' },
-      { key: 'nurse-assess', no: '3-8', label: '간호통합사정', desc: '낙상·욕창·인지·수급자간호사정 4종을 한 화면 탭으로', resident: true, section: 'plan' },
-      { key: 'nurse-fall', no: '3-8-1', label: '낙상위험도 평가 (Huhn)', desc: 'Huhn의 낙상위험측정도구 — 원본 항목·배점·총점 자동계산', resident: true, section: 'plan' },
-      { key: 'nurse-braden', no: '3-8-2', label: '욕창위험도 평가 (Braden)', desc: 'Braden Scale — 원본 6영역·배점·총점 자동계산', resident: true, section: 'plan' },
-      { key: 'nurse-cog', no: '3-8-3', label: '인지기능상태검사 (K-MMSE)', desc: '한국판 K-MMSE — 원본 항목·점수·30점 총점', resident: true, section: 'plan' },
-      { key: 'nurse-need', no: '3-8-4', label: '수급자간호사정', desc: '기초정보·현 증상 및 주요병력·복용약·세부건강상태', resident: true, section: 'plan' },
+      { key: 'nurse-wound', no: '3-6', label: '욕창발생 관리 및 처치 기록', desc: '[평가지표-27] 월별 누적 — 날짜·부위·사진(다중)·크기·색깔·깊이·배액·냄새·처치(복수)·비고·작성/확인 서명', resident: true, section: 'run' },
+      { key: 'nurse-contagion', no: '3-7', label: '감염병 건강진단', desc: '결핵·잠복결핵·예방접종·건강진단서 스캔/PDF 첨부 + 직접 입력', resident: true, section: 'run' },
+      { key: 'nurse-meddocs', no: '3-8', label: '진단서, 혈액검사 결과서 등 각종 의료서류', desc: '서류별 스캔/PDF 첨부·미리보기 + 발급일·발급기관 입력', resident: true, section: 'run' },
+      { key: 'nurse-assess', no: '3-9', label: '간호통합사정', desc: '낙상·욕창·인지·수급자간호사정 4종을 한 화면 탭으로', resident: true, section: 'plan' },
+      { key: 'nurse-fall', no: '3-9-1', label: '낙상위험도 평가 (Huhn)', desc: 'Huhn의 낙상위험측정도구 — 원본 항목·배점·총점 자동계산', resident: true, section: 'plan' },
+      { key: 'nurse-braden', no: '3-9-2', label: '욕창위험도 평가 (Braden)', desc: 'Braden Scale — 원본 6영역·배점·총점 자동계산', resident: true, section: 'plan' },
+      { key: 'nurse-cog', no: '3-9-3', label: '인지기능상태검사 (K-MMSE)', desc: '한국판 K-MMSE — 원본 항목·점수·30점 총점', resident: true, section: 'plan' },
+      { key: 'nurse-need', no: '3-9-4', label: '수급자간호사정', desc: '기초정보·현 증상 및 주요병력·복용약·세부건강상태', resident: true, section: 'plan' },
       /* 예전 3-1 하부 화면 — 3-1 탭으로 통합(키·go 호환) */
       { key: 'm-3-1-1', no: '3-1-1', label: '통합 간호관리 기록', desc: '3-1 간호일지로 통합', resident: true, hidden: true },
       { key: 'nurse-visit', no: '3-3', label: '의료서비스제공기록(진료기록)', desc: '3-3 의료서비스제공기록으로 통합 — 예전 기록도 그대로 열립니다', resident: true, section: 'run', hidden: true },
@@ -128,83 +130,60 @@ export const NAV: NavGroup[] = [
   },
   {
     id: '5',
-    label: '5.프로그램',
-    full: '프로그램',
+    label: '5.직원관리',
+    full: '직원관리',
+    /* 2026-12-03 사용자 확정 — 6번은 4개만 남긴다.
+     *  5-1 직원 정보관리 · 5-2 근무일정표 · 5-3 출퇴근 및 근무관리 · 5-4 직책별 권한 설정
+     *  나머지(연간 일정계획·회의록·교육일지·보수교육·연간관리현황·질향상·리포트·연차대장)는
+     *  NAV_RETIRED 로 내려 좌측 메뉴에서 감추고, 평가 매뉴얼의 바로가기·go() 만 남긴다. */
     items: [
-      { key: 'progPlan', no: '5-1', label: '프로그램 계획·일정', desc: '주·월 일정 + [프로그램 계획][프로그램·그룹][강사·교류] 탭 통합', resident: false, section: 'plan' },
-      { key: 'progRec', no: '5-2', label: '프로그램 제공기록', desc: '회차별 일지·참여 수급자(요양기록지와 연동)', resident: false, section: 'run' },
-      { key: 'm-5-1-1', no: '5-2-1', label: '외부강사/자원봉사자 관리', desc: '강사·봉사자 등록·활동', resident: false, section: 'run' },
-      { key: 'm-5-1-2', no: '5-2-2', label: '가족 및 지역사회 교류', desc: '가족·지역사회 교류 기록', resident: false, section: 'run' },
-      { key: 'm-5-7', no: '5-3', label: '수급자 참여프로그램 리포트', desc: '수급자별 참여 리포트', resident: false, section: 'report' },
-      { key: 'm-5-8', no: '5-4', label: '프로그램 제공기록 리포트(운영기록지)', desc: '운영기록지 출력', resident: false, section: 'report' },
-      { key: 'm-5-9', no: '5-5', label: '프로그램 수급자 그룹 설정 이력 리포트', desc: '그룹 설정 이력', resident: false, section: 'report' },
-      { key: 'm-5-10', no: '5-6', label: '수급자 프로그램 일정 리포트', desc: '수급자별 일정 리포트', resident: false, section: 'report' },
-      { key: 'm-5-6', no: '5-1', label: '프로그램 계획', desc: '5-1 [프로그램 계획] 탭', resident: false, hidden: true },
-      { key: 'm-5-3', no: '5-1', label: '수급자별 프로그램 그룹 설정', desc: '5-1 [프로그램·그룹] 탭', resident: false, hidden: true },
-      { key: 'm-5-4', no: '5-1', label: '프로그램 정보관리', desc: '5-1 [프로그램·그룹] 탭', resident: false, hidden: true },
+      { key: 'staff', no: '5-1', label: '직원 정보관리', desc: '직원·초대·복수 직책·근무형태·전자서명', resident: false, section: 'plan' },
+      { key: 'shift', no: '5-2', label: '근무일정표', desc: '격일당직 패턴 일괄등록·공단인정시간', resident: false, section: 'plan' },
+      { key: 'm-8-4', no: '5-3', label: '출퇴근 및 근무관리', desc: '출퇴근 기록·근무 확인', resident: false, section: 'run' },
+      { key: 'perms', no: '5-4', label: '직책별 권한 설정(대표)', desc: '문서×직책 조회/작성/본인수정/타인수정 — 직책별 기본 잠금', resident: false, section: 'plan' },
     ],
   },
   {
-    id: '8',
-    label: '6.직원관리',
-    full: '직원관리',
+    id: '6',
+    label: '6.본인 부담금관리',
+    full: '본인 부담금관리',
+    /* 2026-12-03 사용자 지시 — 6-1·6-2·6-3·6-6·6-9·6-10·6-11만 살리고 6-1~6-7로 다시 번호를 이어 붙임 */
     items: [
-      { key: 'staff', no: '6-1', label: '직원 정보관리', desc: '직원·초대·복수 직책·근무형태·전자서명', resident: false, section: 'plan' },
-      { key: 'perms', no: '6-11', label: '직책별 권한 설정(대표)', desc: '문서×직책 조회/작성/본인수정/타인수정 — 직책별 기본 잠금', resident: false, section: 'plan' },
-      { key: 'm-8-3', no: '6-3', label: '연간 일정계획(필요시)', desc: '연간 일정 계획 + 평가 점검 일정(구글 캘린더)', resident: false, section: 'plan' },
-      { key: 'shift', no: '6-2', label: '근무일정표', desc: '격일당직 패턴 일괄등록·공단인정시간', resident: false, section: 'plan' },
-      { key: 'm-8-4', no: '6-4', label: '출퇴근 및 근무관리', desc: '출퇴근 기록·근무 확인', resident: false, section: 'run' },
-      { key: 'm-8-5', no: '6-5', label: '회의록(운영위원회,보호자)', desc: '운영위원회·보호자 회의록', resident: false, section: 'run' },
-      { key: 'edu', no: '6-6', label: '교육일지(인권,재난,구강,직무,임종)', desc: '5종 교육 주기·서명', resident: false, section: 'run' },
-      { key: 'm-8-6-1', no: '6-6-1', label: '요양보호사 보수교육', desc: '보수교육 이수 관리', resident: false, section: 'run' },
-      { key: 'm-8-8', no: '6-8', label: '연간관리현황(건강검진,근골격계)', desc: '직원 건강검진·근골격계', resident: false, section: 'run' },
-      { key: 'm-8-9', no: '6-9', label: '질향상노력', desc: '질향상·인권지킴이 점검', resident: false, section: 'run' },
-      { key: 'm-8-10', no: '6-10', label: '직원 현황 리포트', desc: '직원 현황 출력', resident: false, section: 'report' },
-      { key: 'm-8-11', no: '6-12', label: '급여제공 리포트', desc: '직원별 급여제공 리포트', resident: false, section: 'report' },
-      { key: 'm-8-12', no: '6-13', label: '연차,유급휴일 대장', desc: '연차·유급휴일 대장', resident: false, section: 'report' },
+      { key: 'm-7-10', no: '6-1', label: '본인부담금 간편계산기', desc: '본인부담금 미리 계산', resident: false, section: 'plan' },
+      { key: 'm-7-1', no: '6-2', label: '본인부담금 청구관리', desc: '월별 청구 내역', resident: true, section: 'run' },
+      { key: 'm-7-2', no: '6-3', label: '본인부담금 입금관리', desc: '입금 확인·매칭', resident: true, section: 'run' },
+      { key: 'm-7-3', no: '6-4', label: '본인부담금 미납관리', desc: '미납 현황·독촉 (구 6-6)', resident: true, section: 'run' },
+      { key: 'm-7-8', no: '6-5', label: '본인부담금 수납대장 리포트', desc: '수납대장 출력 (구 6-9)', resident: false, section: 'report' },
+      { key: 'm-7-9', no: '6-6', label: '본인부담금 수납,환불내역', desc: '수납·환불 내역 (구 6-10)', resident: true, section: 'report' },
+      { key: 'm-7-2-1', no: '6-7', label: '의료비공제(연말정산)', desc: '의료비 공제 자료 (구 6-11)', resident: true, section: 'report' },
     ],
   },
   {
     id: '7',
-    label: '7.본인 부담금관리',
-    full: '본인 부담금관리',
-    /* 2026-12-03 사용자 지시 — 7-1·7-2·7-3·7-6·7-9·7-10·7-11만 살리고 7-1~7-7로 다시 번호를 이어 붙임 */
-    items: [
-      { key: 'm-7-10', no: '7-1', label: '본인부담금 간편계산기', desc: '본인부담금 미리 계산', resident: false, section: 'plan' },
-      { key: 'm-7-1', no: '7-2', label: '본인부담금 청구관리', desc: '월별 청구 내역', resident: true, section: 'run' },
-      { key: 'm-7-2', no: '7-3', label: '본인부담금 입금관리', desc: '입금 확인·매칭', resident: true, section: 'run' },
-      { key: 'm-7-3', no: '7-4', label: '본인부담금 미납관리', desc: '미납 현황·독촉 (구 7-6)', resident: true, section: 'run' },
-      { key: 'm-7-8', no: '7-5', label: '본인부담금 수납대장 리포트', desc: '수납대장 출력 (구 7-9)', resident: false, section: 'report' },
-      { key: 'm-7-9', no: '7-6', label: '본인부담금 수납,환불내역', desc: '수납·환불 내역 (구 7-10)', resident: true, section: 'report' },
-      { key: 'm-7-2-1', no: '7-7', label: '의료비공제(연말정산)', desc: '의료비 공제 자료 (구 7-11)', resident: true, section: 'report' },
-    ],
-  },
-  {
-    id: '9',
-    label: '8.기초설정 및 운영관리',
+    label: '7.기초설정 및 운영관리',
     full: '기초설정 및 운영관리',
     items: [
-      { key: 'm-9-1', no: '8-1', label: '시설정보설정', desc: '기관 정보·대표자·시설장·직인', resident: false, section: 'plan' },
-      { key: 'm-9-1-1', no: '8-1-1', label: '기초작업 및 기초설정', desc: '기초 코드·항목 설정', resident: false, section: 'plan' },
-      { key: 'm-9-2', no: '8-2', label: '건물 및 생활실 설정', desc: '생활실·침실 구성·정원', resident: false, section: 'plan' },
-      { key: 'm-9-3', no: '8-3', label: '요양급여 수가설정', desc: '급여 수가·비급여 항목', resident: false, section: 'plan' },
-      { key: 'm-9-4', no: '8-4', label: '이용요금 결제 및 연장', desc: '이용요금·연장', resident: false, section: 'run' },
-      { key: 'm-9-5', no: '8-5', label: '운영관리 (CCTV/차량/비품/고충/특별침실)', desc: 'CCTV·차량·비품·고충', resident: false, section: 'run' },
-      { key: 'm-9-6', no: '8-6', label: '연간 부담금현황', desc: '연간 부담금 현황', resident: false, section: 'report' },
-      { key: 'facility', no: '8-7', label: '시설운영일지(집계·결과)', desc: '식단·프로그램·근무·목욕 자동 집계 (구 7-5)', resident: false, section: 'report' },
-      { key: 'm-10-4', no: '8-8', label: '기관 공지사항·자료실', desc: '기관 게시판 — 비급여비용·식단표·직원배치·프로그램 일정 게시 (구 12-16)', resident: false, section: 'report' },
+      { key: 'm-9-1', no: '7-1', label: '시설정보설정', desc: '기관 정보·대표자·시설장·직인', resident: false, section: 'plan' },
+      { key: 'm-9-1-1', no: '7-1-1', label: '기초작업 및 기초설정', desc: '기초 코드·항목 설정', resident: false, section: 'plan' },
+      { key: 'm-9-2', no: '7-2', label: '건물 및 생활실 설정', desc: '생활실·침실 구성·정원', resident: false, section: 'plan' },
+      { key: 'm-9-3', no: '7-3', label: '요양급여 수가설정', desc: '급여 수가·비급여 항목', resident: false, section: 'plan' },
+      { key: 'm-9-4', no: '7-4', label: '이용요금 결제 및 연장', desc: '이용요금·연장', resident: false, section: 'run' },
+      { key: 'm-9-5', no: '7-5', label: '운영관리 (CCTV/차량/비품/고충/특별침실)', desc: 'CCTV·차량·비품·고충', resident: false, section: 'run' },
+      { key: 'm-9-6', no: '7-6', label: '연간 부담금현황', desc: '연간 부담금 현황', resident: false, section: 'report' },
+      { key: 'facility', no: '7-7', label: '시설운영일지(집계·결과)', desc: '식단·프로그램·근무·목욕 자동 집계 (구 7-5)', resident: false, section: 'report' },
+      { key: 'm-10-4', no: '7-8', label: '기관 공지사항·자료실', desc: '기관 게시판 — 비급여비용·식단표·직원배치·프로그램 일정 게시 (구 12-16)', resident: false, section: 'report' },
     ],
   },
   {
-    id: '11',
-    label: '9.직원 급여관리',
+    id: '8',
+    label: '8.직원 급여관리',
     full: '직원 급여관리',
     items: [
-      { key: 'm-11-4', no: '9-1', label: '급여기초 설정(수당/공제)', desc: '수당·공제 항목 설정', resident: false, section: 'plan' },
-      { key: 'm-11-1', no: '9-2', label: '월별 급여대장', desc: '월별 급여 산정·대장', resident: false, section: 'run' },
-      { key: 'm-11-2', no: '9-3', label: '퇴직적립금 관리', desc: '퇴직적립금 적립·지급', resident: false, section: 'run' },
-      { key: 'm-11-5', no: '9-4', label: '인건비 지출비율 참고자료', desc: '인건비 비율 참고자료', resident: false, section: 'report' },
-      { key: 'm-11-6', no: '9-5', label: '직원 급여대장 리포트(간이지급명세서)', desc: '간이지급명세서 출력', resident: false, section: 'report' },
+      { key: 'm-11-4', no: '8-1', label: '급여기초 설정(수당/공제)', desc: '수당·공제 항목 설정', resident: false, section: 'plan' },
+      { key: 'm-11-1', no: '8-2', label: '월별 급여대장', desc: '월별 급여 산정·대장', resident: false, section: 'run' },
+      { key: 'm-11-2', no: '8-3', label: '퇴직적립금 관리', desc: '퇴직적립금 적립·지급', resident: false, section: 'run' },
+      { key: 'm-11-5', no: '8-4', label: '인건비 지출비율 참고자료', desc: '인건비 비율 참고자료', resident: false, section: 'report' },
+      { key: 'm-11-6', no: '8-5', label: '직원 급여대장 리포트(간이지급명세서)', desc: '간이지급명세서 출력', resident: false, section: 'report' },
     ],
   },
 ]
@@ -213,6 +192,24 @@ export const NAV: NavGroup[] = [
  *  메뉴에는 그리지 않지만, 예전 링크(go('m-3-3') 등)와 평가 매뉴얼의 [메뉴 열기]가 오면 그 화면은 그대로 열린다.
  *  번호는 옮기기 전 번호를 그대로 둔다(인쇄 양식·평가 매뉴얼·스크린샷과 맞추기 위해). */
 export const NAV_RETIRED: NavGroup[] = [
+  {
+    id: '5-ret',
+    label: '프로그램(보관)',
+    full: '프로그램',
+    items: [
+      { key: 'progPlan', no: '5-1', label: '프로그램 계획·일정', desc: '주·월 일정 + [프로그램 계획][프로그램·그룹][강사·교류] 탭 통합', resident: false, hidden: true, section: 'plan' },
+      { key: 'progRec', no: '5-2', label: '프로그램 제공기록', desc: '회차별 일지·참여 수급자(요양기록지와 연동)', resident: false, hidden: true, section: 'run' },
+      { key: 'm-5-1-1', no: '5-2-1', label: '외부강사/자원봉사자 관리', desc: '강사·봉사자 등록·활동', resident: false, hidden: true, section: 'run' },
+      { key: 'm-5-1-2', no: '5-2-2', label: '가족 및 지역사회 교류', desc: '가족·지역사회 교류 기록', resident: false, hidden: true, section: 'run' },
+      { key: 'm-5-7', no: '5-3', label: '수급자 참여프로그램 리포트', desc: '수급자별 참여 리포트', resident: false, hidden: true, section: 'report' },
+      { key: 'm-5-8', no: '5-4', label: '프로그램 제공기록 리포트(운영기록지)', desc: '운영기록지 출력', resident: false, hidden: true, section: 'report' },
+      { key: 'm-5-9', no: '5-5', label: '프로그램 수급자 그룹 설정 이력 리포트', desc: '그룹 설정 이력', resident: false, hidden: true, section: 'report' },
+      { key: 'm-5-10', no: '5-6', label: '수급자 프로그램 일정 리포트', desc: '수급자별 일정 리포트', resident: false, hidden: true, section: 'report' },
+      { key: 'm-5-6', no: '5-1', label: '프로그램 계획', desc: '5-1 [프로그램 계획] 탭', resident: false, hidden: true },
+      { key: 'm-5-3', no: '5-1', label: '수급자별 프로그램 그룹 설정', desc: '5-1 [프로그램·그룹] 탭', resident: false, hidden: true },
+      { key: 'm-5-4', no: '5-1', label: '프로그램 정보관리', desc: '5-1 [프로그램·그룹] 탭', resident: false, hidden: true },
+    ],
+  },
   {
     id: '1-ret',
     label: '수급자관리',
@@ -305,11 +302,29 @@ export const NAV_RETIRED: NavGroup[] = [
     ],
   },
   {
+    /* 2026-12-03 사용자 확정 — 6.직원관리에서 내린 화면(평가 매뉴얼 바로가기·go() 호환용).
+     *  번호는 옮기기 전 번호를 그대로 두고, 좌측 메뉴에는 그리지 않는다. */
+    id: '6-ret',
+    label: '직원관리',
+    full: '직원관리',
+    items: [
+      { key: 'm-8-3', no: '5-3', label: '연간 일정계획', desc: '연간 일정 계획 + 평가 점검 일정(구글 캘린더)', resident: false, section: 'plan', hidden: true },
+      { key: 'm-8-5', no: '5-5', label: '회의록(운영위원회,보호자)', desc: '운영위원회·보호자 회의록', resident: false, section: 'run', hidden: true },
+      { key: 'edu', no: '5-6', label: '교육일지(인권,재난,구강,직무,임종)', desc: '5종 교육 주기·서명', resident: false, section: 'run', hidden: true },
+      { key: 'm-8-6-1', no: '5-6-1', label: '요양보호사 보수교육', desc: '보수교육 이수 관리', resident: false, section: 'run', hidden: true },
+      { key: 'm-8-8', no: '5-8', label: '연간관리현황(건강검진,근골격계)', desc: '직원 건강검진·근골격계', resident: false, section: 'run', hidden: true },
+      { key: 'm-8-9', no: '5-9', label: '질향상노력', desc: '질향상·인권지킴이 점검', resident: false, section: 'run', hidden: true },
+      { key: 'm-8-10', no: '5-10', label: '직원 현황 리포트', desc: '직원 현황 출력', resident: false, section: 'report', hidden: true },
+      { key: 'm-8-11', no: '5-12', label: '급여제공 리포트', desc: '직원별 급여제공 리포트', resident: false, section: 'report', hidden: true },
+      { key: 'm-8-12', no: '5-13', label: '연차,유급휴일 대장', desc: '연차·유급휴일 대장', resident: false, section: 'report', hidden: true },
+    ],
+  },
+  {
     id: '11-ret',
     label: '직원 급여관리',
     full: '직원 급여관리',
     items: [
-      { key: 'm-11-3', no: '11-3', label: '직원 급여계약 설정', desc: '급여 계약 정보 → 9-1 급여기초 설정에서 [급여계약]으로 연다', resident: false, section: 'plan', hidden: true },
+      { key: 'm-11-3', no: '11-3', label: '직원 급여계약 설정', desc: '급여 계약 정보 → 8-1 급여기초 설정에서 [급여계약]으로 연다', resident: false, section: 'plan', hidden: true },
     ],
   },
   {
@@ -356,6 +371,20 @@ export const NAV_RETIRED: NavGroup[] = [
 ]
 
 export const ALL_ITEMS: NavItem[] = [...NAV, ...NAV_RETIRED].flatMap((g) => g.items)
+
+/** 평가 매뉴얼 등에 보일 메뉴 이름 — 보관(숨김) 화면은 옛 번호 대신 이름만 보인다 */
+export function menuText(key: ScreenKey | undefined, fallback: string): string {
+  if (!key) return fallback
+  for (const g of NAV) {
+    const item = g.items.find((i) => i.key === key)
+    if (item) return item.hidden ? item.label : fallback
+  }
+  for (const g of NAV_RETIRED) {
+    const item = g.items.find((i) => i.key === key)
+    if (item) return item.label
+  }
+  return fallback
+}
 
 export function navOf(key: ScreenKey): { group: NavGroup; item: NavItem } {
   for (const g of [...NAV, ...NAV_RETIRED]) {
@@ -995,7 +1024,7 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '직원 교육',
     check: '인권·재난·구강·직무·임종 교육일지와 서명목록',
     period: '분기 1회',
-    menu: '6-6',
+    menu: '5-6',
     menuKey: 'edu',
     output: '교육 기록지·서명목록',
     source: 'edu',
@@ -1006,7 +1035,7 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '직원 건강관리',
     check: '건강검진·근골격계 유소견자 관리',
     period: '연 1회',
-    menu: '6-6',
+    menu: '5-6',
     menuKey: 'edu',
     output: '근골격계 증상조사표',
     source: 'eduHealth',
@@ -1017,7 +1046,7 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '직원 권익 향상',
     check: '근로계약·4대보험 가입 증명',
     period: '연 1회',
-    menu: '6-1',
+    menu: '5-1',
     menuKey: 'staff',
     output: '4대보험 가입증명원',
     source: 'insurance',
@@ -1039,7 +1068,7 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '사업계획',
     check: '연간 사업계획 수립·운영위원회 보고',
     period: '연 1회',
-    menu: '6-3',
+    menu: '5-3',
     output: '사업계획서',
     source: 'none',
   },
@@ -1049,7 +1078,7 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '운영위원회',
     check: '분기 1회 회의록과 위원 서명',
     period: '분기 1회',
-    menu: '6-5',
+    menu: '5-5',
     output: '회의록(서명 포함)',
     source: 'none',
   },
@@ -1079,7 +1108,7 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '재난 대응',
     check: '재난 대응훈련 실시·평가',
     period: '연 1회',
-    menu: '6-6',
+    menu: '5-6',
     menuKey: 'edu',
     output: '재난훈련 기록지',
     source: 'edu',
@@ -1090,7 +1119,7 @@ export const EVAL_ROWS: EvalRow[] = [
     title: '노인인권 보호',
     check: '인권 교육·학대 예방 점검',
     period: '분기 1회',
-    menu: '6-6',
+    menu: '5-6',
     menuKey: 'edu',
     output: '인권교육 기록지',
     source: 'edu',

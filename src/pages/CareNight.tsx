@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
-import { Badge, Btn, Card, CardHead, Icon, Stat } from '../components/ui'
+import { Badge, Btn, Card, Icon, Stat } from '../components/ui'
 import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
 import { docAction } from '../lib/permissions'
 import { PrintPage } from '../components/PrintDocs'
-import { findDocSign, PrintApproval } from '../components/DocSign'
+import { findDocSign } from '../components/DocSign'
 import { RecordSign } from '../components/RecordSign'
 import { cn } from '../lib/cn'
 import { addDays, DOW, dowIdx, fmtKoFull, todayISO } from '../lib/date'
@@ -15,8 +15,9 @@ import type { CareNightDay } from '../lib/types'
 /* ────────────────────────────────────────────────────────────
  * 2-7 야간 순찰 기록 — 『일일 업무인계 및 야간 안전점검일지』(2026) 원본 표 그대로
  *  · 일일 업무인계(주간/야간) · 야간근무 준비(취약요인 5항목)
- *  · 야간근무 점검 1차(당일 24시)·2차(익일 04시) — 수급자 확인 3 · 시설안전 4 · 기타 3
- *  · 특이사항·조치사항 · 점검자 서명 · 야간근무수칙 근무자 서명 · 시설장 확인 4항목
+ *  · 야간근무 점검은 1일 2회 — 1회차(당일 24시경)·2회차(익일 04시경)를
+ *    위아래 블록으로 나누고, 회차마다 순찰 시간(24시간제)·점검 10항목·
+ *    특이사항·조치사항·점검자 서명을 따로 남긴다.
  *  · 평가 매뉴얼 지표 「야간보호」(매일 22~06시 2회 이상 순찰) 증빙이 이 화면입니다.
  * ──────────────────────────────────────────────────────────── */
 
@@ -58,6 +59,7 @@ const CHECK_GROUPS: { key: string; label: string; items: { key: string; label: s
     ],
   },
 ]
+const ALL_CHECKS = CHECK_GROUPS.flatMap((g) => g.items)
 
 const CHIEF_ITEMS = [
   { key: 'hand', label: '인계사항 확인' },
@@ -73,6 +75,53 @@ const RULES = [
   '순찰 시 미흡사항 또는 특이사항 발생 시 『특이사항』란에 발생시간과 내용을 기록하고 조치결과는 조치사항에 기록합니다.',
 ]
 
+/* ── 회차별 표기 ──────────────────────────────────────────────
+ *  · 순찰 시간은 브라우저 로캘(09:30 PM)과 상관없이 24시간제 HH:MM 그대로.
+ *  · 예전 저장본의 checkAt('00'·'04' — 시/분 조각)은
+ *    1회차 24:00, 2회차 04:00 으로 읽어 준다(데이터 호환). */
+function patrolTimeOf(log: CareNightDay, col: '1' | '2'): string {
+  const raw = (log.checkAt?.[col] ?? '').trim()
+  if (/^\d{1,2}$/.test(raw)) return col === '1' ? `24:${raw.padStart(2, '0')}` : `04:${raw.padStart(2, '0')}`
+  return raw
+}
+function patrolDayOf(log: CareNightDay, col: '1' | '2'): string {
+  return log.checkDay?.[col] ?? (col === '1' ? '당일' : '익일')
+}
+function specialOf(log: CareNightDay, col: '1' | '2'): string {
+  return log.specials?.[col] ?? (col === '1' ? log.special : '')
+}
+function actionOf(log: CareNightDay, col: '1' | '2'): string {
+  return log.actions?.[col] ?? (col === '1' ? log.action : '')
+}
+
+function maskTime24(v: string) {
+  const d = v.replace(/[^0-9]/g, '').slice(0, 4)
+  if (d.length <= 2) return d
+  return `${d.slice(0, 2)}:${d.slice(2)}`
+}
+/** 순찰 시간 — 24:00~24:59(당일 자정)까지 허용한다 */
+function cleanPatrolTime(v: string) {
+  const d = v.replace(/[^0-9]/g, '').slice(0, 4)
+  if (!d) return ''
+  let h = 0
+  let m = 0
+  if (d.length <= 2) h = Number(d)
+  else if (d.length === 3) {
+    h = Number(d.slice(0, 1))
+    m = Number(d.slice(1))
+  } else {
+    h = Number(d.slice(0, 2))
+    m = Number(d.slice(2))
+  }
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return ''
+  return `${String(Math.min(24, h)).padStart(2, '0')}:${String(Math.min(59, m)).padStart(2, '0')}`
+}
+
+/** 특이사항·조치사항 칸 높이 — 저장된 글이 잘리지 않게 줄 수에 맞춘다 */
+function rowsFor(text: string, min = 2) {
+  return Math.min(8, Math.max(min, 1 + Math.ceil((text || '').length / 40)))
+}
+
 const EMPTY: CareNightDay = {
   dayHandover: '',
   nightHandover: '',
@@ -81,9 +130,12 @@ const EMPTY: CareNightDay = {
   capacity: '',
   prep: {},
   checks: { '1': {}, '2': {} },
-  checkAt: { '1': '', '2': '' },
+  checkAt: { '1': '24:00', '2': '04:00' },
+  checkDay: { '1': '당일', '2': '익일' },
   special: '',
   action: '',
+  specials: {},
+  actions: {},
   chief: {},
   author: '직4',
 }
@@ -109,6 +161,9 @@ export function CareNightPage() {
         chief: { ...cur.chief },
         checks: { '1': { ...(cur.checks?.['1'] ?? {}) }, '2': { ...(cur.checks?.['2'] ?? {}) } },
         checkAt: { ...(cur.checkAt ?? {}) },
+        checkDay: { ...(cur.checkDay ?? {}) },
+        specials: { ...(cur.specials ?? {}) },
+        actions: { ...(cur.actions ?? {}) },
       }
       fn(next)
       if (!s.careNight) s.careNight = {}
@@ -121,7 +176,7 @@ export function CareNightPage() {
         return false
       }
       gate.begin()
-      setFlash('수정 모드로 바뀌었습니다 — 확인 칸을 찍고 [저장]을 누르세요.')
+      setFlash('수정 모드로 바뀌었습니다 — 회차별 점검을 찍고 [저장]을 누르세요.')
     }
     return true
   }
@@ -149,18 +204,37 @@ export function CareNightPage() {
       ;(d[key] as string) = v
     })
   }
-  const setCheckAt = (col: '1' | '2', v: string) => {
+  const setCheckTime = (col: '1' | '2', v: string) => {
     if (!touch()) return
     patch((d) => {
       d.checkAt = { ...(d.checkAt ?? {}), [col]: v }
     })
   }
+  const setCheckDay = (col: '1' | '2', v: string) => {
+    if (!touch()) return
+    patch((d) => {
+      d.checkDay = { ...(d.checkDay ?? {}), [col]: v }
+    })
+  }
+  /** 회차별 특이사항·조치사항 — 1회차는 예전 공통 칸(special·action)에도 같이 남긴다 */
+  const setRoundNote = (col: '1' | '2', kind: 'special' | 'action', v: string) => {
+    if (!touch()) return
+    patch((d) => {
+      if (kind === 'special') {
+        d.specials = { ...(d.specials ?? {}), [col]: v }
+        if (col === '1') d.special = v
+      } else {
+        d.actions = { ...(d.actions ?? {}), [col]: v }
+        if (col === '1') d.action = v
+      }
+    })
+  }
 
   const counts = useMemo(() => {
-    const one = CHECK_GROUPS.flatMap((g) => g.items).filter((i) => log.checks?.['1']?.[i.key]).length
-    const two = CHECK_GROUPS.flatMap((g) => g.items).filter((i) => log.checks?.['2']?.[i.key]).length
+    const one = ALL_CHECKS.filter((i) => log.checks?.['1']?.[i.key]).length
+    const two = ALL_CHECKS.filter((i) => log.checks?.['2']?.[i.key]).length
     const prep = PREP_ITEMS.filter((i) => log.prep?.[i.key]).length
-    return { one, two, prep }
+    return { one, two, prep, per: { '1': one, '2': two } as Record<'1' | '2', number> }
   }, [log])
   const staffName = (id?: string) => state.staff.find((s) => s.id === id)?.name ?? ''
 
@@ -215,60 +289,71 @@ export function CareNightPage() {
             </tr>
           </tbody>
         </table>
-        <table className="mt-1 w-full border-collapse text-[7.5px]">
-          <thead>
-            <tr>
-              <td colSpan={4} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">야간근무 점검 (√표시)</td>
-              <th className="w-[64px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">1차 점검</th>
-              <th className="w-[64px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">2차 점검</th>
-            </tr>
-            <tr>
-              <td colSpan={4} className="border border-neutral-500 px-1 py-[1px] text-[7px]">점검 시각</td>
-              <td className="border border-neutral-500 px-1 py-[1px] text-center">당일 24: {log.checkAt?.['1'] || '____'}</td>
-              <td className="border border-neutral-500 px-1 py-[1px] text-center">익일 04: {log.checkAt?.['2'] || '____'}</td>
-            </tr>
-          </thead>
-          <tbody>
-            {CHECK_GROUPS.map((g) =>
-              g.items.map((it, i) => (
-                <tr key={`pr-${it.key}`}>
-                  {i === 0 ? (
-                    <td rowSpan={g.items.length} className="w-[52px] border border-neutral-500 bg-neutral-100 px-1 py-[1px] text-center font-bold">
-                      {g.label}
+
+        {(['1', '2'] as const).map((col) => (
+          <table key={`pt-${col}`} className="mt-1 w-full border-collapse text-[7.5px]">
+            <tbody>
+              <tr>
+                <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">
+                  {col === '1' ? '1회차' : '2회차'} 야간 순찰
+                </td>
+                <td className="border border-neutral-500 px-1 py-[2px]">
+                  순찰 시간 {patrolDayOf(log, col)} {patrolTimeOf(log, col) || '—'}
+                </td>
+                <td className="border border-neutral-500 px-1 py-[2px]">점검자 {staffName(log.author)}</td>
+              </tr>
+              {CHECK_GROUPS.map((g) =>
+                g.items.map((it, i) => (
+                  <tr key={`pr-${col}-${g.key}-${it.key}`}>
+                    {i === 0 ? (
+                      <td rowSpan={g.items.length} className="w-[56px] border border-neutral-500 bg-neutral-100 px-1 py-[1px] text-center font-bold">
+                        {g.label}
+                      </td>
+                    ) : null}
+                    <td className="border border-neutral-500 px-1 py-[1px]">{it.label}</td>
+                    <td colSpan={2} className="border border-neutral-500 px-1 py-[1px] text-center">
+                      {log.checks?.[col]?.[it.key] ? '√' : ''}
                     </td>
-                  ) : null}
-                  <td colSpan={3} className="border border-neutral-500 px-1 py-[1px]">{it.label}</td>
-                  <td className="border border-neutral-500 px-1 py-[1px] text-center">{log.checks?.['1']?.[it.key] ? '√' : ''}</td>
-                  <td className="border border-neutral-500 px-1 py-[1px] text-center">{log.checks?.['2']?.[it.key] ? '√' : ''}</td>
-                </tr>
-              )),
-            )}
+                  </tr>
+                )),
+              )}
+              <tr>
+                <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">특이사항</td>
+                <td colSpan={2} className="h-[22px] border border-neutral-500 px-1 py-[1px] align-top whitespace-pre-wrap">
+                  {specialOf(log, col)}
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">조치사항</td>
+                <td colSpan={2} className="h-[22px] border border-neutral-500 px-1 py-[1px] align-top whitespace-pre-wrap">
+                  {actionOf(log, col)}
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">점검자 서명</td>
+                <td colSpan={2} className="h-[20px] border border-neutral-500 px-1 py-[1px] text-center">
+                  {(() => {
+                    const sig = findDocSign(state, 'care-night', `${date}|${col}`, 'staff')
+                    return sig ? (
+                      <>
+                        <img src={sig.dataUrl} alt={`${col}회차 서명`} style={{ height: 14, margin: '0 auto' }} />
+                        <div className="text-[6px] leading-tight text-neutral-600">{sig.name}</div>
+                      </>
+                    ) : (
+                      ''
+                    )
+                  })()}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        ))}
+
+        <table className="mt-1 w-full border-collapse text-[7.5px]">
+          <tbody>
             <tr>
-              <td colSpan={4} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">특이사항</td>
-              <td colSpan={2} className="h-[20px] border border-neutral-500 px-1 py-[1px] align-top whitespace-pre-wrap">{log.special}</td>
-            </tr>
-            <tr>
-              <td colSpan={4} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">조치사항</td>
-              <td colSpan={2} className="h-[20px] border border-neutral-500 px-1 py-[1px] align-top whitespace-pre-wrap">{log.action}</td>
-            </tr>
-            <tr>
-              <td colSpan={4} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">점검자 서명</td>
-              <td className="border border-neutral-500 px-1 py-[1px] text-center">
-                {(() => {
-                  const s1 = findDocSign(state, 'care-night', `${date}|1`, 'staff')
-                  return s1 ? <img src={s1.dataUrl} alt="1차 서명" style={{ height: 14, margin: '0 auto' }} /> : ''
-                })()}
-              </td>
-              <td className="border border-neutral-500 px-1 py-[1px] text-center">
-                {(() => {
-                  const s2 = findDocSign(state, 'care-night', `${date}|2`, 'staff')
-                  return s2 ? <img src={s2.dataUrl} alt="2차 서명" style={{ height: 14, margin: '0 auto' }} /> : ''
-                })()}
-              </td>
-            </tr>
-            <tr>
-              <td colSpan={4} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">야간근무수칙</td>
-              <td colSpan={2} className="border border-neutral-500 px-1 py-[1px] text-[6.5px] leading-[1.4]">
+              <td className="w-[64px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">야간근무수칙</td>
+              <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px] leading-[1.4]">
                 {RULES.map((r, i) => (
                   <div key={`rule-${i}`}>* {r}</div>
                 ))}
@@ -276,8 +361,8 @@ export function CareNightPage() {
               </td>
             </tr>
             <tr>
-              <td colSpan={4} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">시설장 확인 (√표시)</td>
-              <td colSpan={2} className="border border-neutral-500 px-1 py-[1px] text-[7px] leading-[1.5]">
+              <td className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">시설장 확인 (√표시)</td>
+              <td className="border border-neutral-500 px-1 py-[2px] text-[7px] leading-[1.5]">
                 {CHIEF_ITEMS.map((c) => `${log.chief?.[c.key] ? '☑' : '□'}${c.label}`).join('  ')}
                 <div className="mt-1 text-center">시설장 서명 ____________________</div>
               </td>
@@ -294,7 +379,7 @@ export function CareNightPage() {
         no="2-7"
         title="야간 순찰 기록"
         sign={false}
-        desc="『일일 업무인계 및 야간 안전점검일지』 그대로입니다 — 주간·야간 업무인계, 야간 안전취약요인 5항목, 24시·익일 04시 두 차례 순찰 점검, 특이사항·조치사항, 근무자·시설장 확인까지 하루 한 장으로 남깁니다."
+        desc="『일일 업무인계 및 야간 안전점검일지』 그대로입니다 — 주간·야간 업무인계, 야간 안전취약요인 5항목, 1회차(당일 24시경)·2회차(익일 04시경) 순찰 점검, 회차별 특이사항·조치사항, 근무자·시설장 확인까지 하루 한 장으로 남깁니다."
         actions={
           <Btn onClick={doPrint}>
             <Icon.print className="h-4 w-4" /> 일지 출력
@@ -354,7 +439,7 @@ export function CareNightPage() {
               오늘
             </Btn>
           </div>
-          <Badge tone={counts.one && counts.two ? 'brand' : 'warn'}>1차 {counts.one}/10 · 2차 {counts.two}/10</Badge>
+          <Badge tone={counts.one && counts.two ? 'brand' : 'warn'}>1회차 {counts.one}/10 · 2회차 {counts.two}/10</Badge>
           <Badge tone={counts.prep === PREP_ITEMS.length ? 'brand' : 'gray'}>준비 {counts.prep}/{PREP_ITEMS.length}</Badge>
           <span className="ml-auto text-[11px] font-semibold text-ink-500">현원 {log.present || admitted.length}명 / 정원 {log.capacity || state.residents.length}명</span>
         </div>
@@ -391,255 +476,280 @@ export function CareNightPage() {
             </div>
           </div>
 
-          {/* 야간근무 준비 + 야간근무 점검 — 원본처럼 좌우 2단 */}
-          <div className="grid gap-0 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
-            <div className="border-b border-ink-100 px-3 py-2.5 md:border-b-0 md:border-r sm:px-4">
-              <div className="mb-2 flex items-center gap-1.5 text-[12px] font-bold text-ink-800">
-                야간근무 준비 <span className="text-[10px] font-medium text-ink-400">(√표시)</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1 text-[11px] font-semibold text-ink-600">
-                  시간
+          {/* 야간근무 준비 */}
+          <div className="border-b border-ink-100 px-3 py-2.5 sm:px-4">
+            <div className="mb-2 flex items-center gap-1.5 text-[12px] font-bold text-ink-800">
+              야간근무 준비 <span className="text-[10px] font-medium text-ink-400">(√표시)</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-ink-600">
+                시간
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={log.prepTime}
+                  readOnly={!editing}
+                  onChange={(e) => setText('prepTime', maskTime24(e.target.value))}
+                  onBlur={() => {
+                    if (!editing) return
+                    const t = cleanPatrolTime(log.prepTime)
+                    if (t !== log.prepTime) setText('prepTime', t)
+                  }}
+                  placeholder="21:30"
+                  maxLength={5}
+                  pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
+                  title="24시간제로 적습니다 — 예) 21:30"
+                  aria-label="야간근무 준비 시간 (24시간제)"
+                  className="num h-[30px] w-[72px] rounded-md border border-ink-200 px-1.5 text-center text-[12px] read-only:border-transparent read-only:bg-transparent"
+                />
+              </label>
+              <label className="flex items-center gap-1 text-[11px] font-semibold text-ink-600">
+                현원
+                <input
+                  value={log.present}
+                  readOnly={!editing}
+                  onChange={(e) => setText('present', e.target.value.replace(/[^0-9]/g, ''))}
+                  inputMode="numeric"
+                  placeholder={String(admitted.length)}
+                  aria-label="현원"
+                  className="num h-[30px] w-[44px] rounded-md border border-ink-200 px-1 text-center text-[12px] read-only:border-transparent read-only:bg-transparent"
+                />
+                명 / 정원
+                <input
+                  value={log.capacity}
+                  readOnly={!editing}
+                  onChange={(e) => setText('capacity', e.target.value.replace(/[^0-9]/g, ''))}
+                  inputMode="numeric"
+                  placeholder={String(state.residents.length)}
+                  aria-label="정원"
+                  className="num h-[30px] w-[44px] rounded-md border border-ink-200 px-1 text-center text-[12px] read-only:border-transparent read-only:bg-transparent"
+                />
+                명
+              </label>
+            </div>
+            <div className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+              {PREP_ITEMS.map((p) => (
+                <label
+                  key={`prep-${p.key}`}
+                  className={cn(
+                    'flex min-h-[40px] cursor-pointer items-start gap-2 rounded-lg border px-2 py-1.5 text-[11.5px] transition',
+                    log.prep?.[p.key] ? 'border-brand-300 bg-brand-50/60 text-brand-900' : 'border-ink-200 bg-white text-ink-700',
+                  )}
+                >
                   <input
-                    type="time"
-                    value={log.prepTime}
-                    readOnly={!editing}
-                    onChange={(e) => setText('prepTime', e.target.value)}
-                    aria-label="야간근무 준비 시간"
-                    className="h-[28px] w-[92px] rounded-md border border-ink-200 px-1.5 text-[11.5px] read-only:border-transparent read-only:bg-transparent"
+                    type="checkbox"
+                    checked={!!log.prep?.[p.key]}
+                    onChange={() => togglePrep(p.key)}
+                    disabled={!editing}
+                    className="mt-[2px] h-[16px] w-[16px] accent-brand-600"
                   />
+                  <span className="min-w-0 flex-1 leading-snug">{p.label}</span>
                 </label>
-                <label className="flex items-center gap-1 text-[11px] font-semibold text-ink-600">
-                  현원
-                  <input
-                    value={log.present}
-                    readOnly={!editing}
-                    onChange={(e) => setText('present', e.target.value.replace(/[^0-9]/g, ''))}
-                    inputMode="numeric"
-                    placeholder={String(admitted.length)}
-                    aria-label="현원"
-                    className="num h-[28px] w-[44px] rounded-md border border-ink-200 px-1 text-center text-[11.5px] read-only:border-transparent read-only:bg-transparent"
-                  />
-                  명 / 정원
-                  <input
-                    value={log.capacity}
-                    readOnly={!editing}
-                    onChange={(e) => setText('capacity', e.target.value.replace(/[^0-9]/g, ''))}
-                    inputMode="numeric"
-                    placeholder={String(state.residents.length)}
-                    aria-label="정원"
-                    className="num h-[28px] w-[44px] rounded-md border border-ink-200 px-1 text-center text-[11.5px] read-only:border-transparent read-only:bg-transparent"
-                  />
-                  명
-                </label>
-              </div>
-              <div className="mt-2 space-y-1">
-                {PREP_ITEMS.map((p) => (
-                  <label
-                    key={`prep-${p.key}`}
-                    className={cn(
-                      'flex cursor-pointer items-start gap-2 rounded-lg border px-2 py-1.5 text-[11.5px] transition',
-                      log.prep?.[p.key] ? 'border-brand-300 bg-brand-50/60 text-brand-900' : 'border-ink-200 bg-white text-ink-700',
-                    )}
+              ))}
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-ink-50/50 px-2 py-1.5">
+              <span className="text-[10.5px] font-bold text-ink-600">근무자 서명</span>
+              <RecordSign
+                screen="care-night"
+                docKey="care-night"
+                docNo="2-7"
+                docTitle="야간 순찰 기록"
+                scope={`${date}|staff`}
+                snapshot={`야간 순찰 기록 · ${date} · 근무자`}
+                compact
+              />
+            </div>
+          </div>
+        </FormGate>
+      </Card>
+
+      {/* 야간근무 점검 — 1일 2회를 위아래 두 블록으로 */}
+      <Card className="mb-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 bg-ink-50/60 px-3 py-2 sm:px-4">
+          <span className="text-[12.5px] font-bold text-ink-900">야간근무 점검</span>
+          <span className="text-[10.5px] font-medium text-ink-500">1일 2회 — 1회차(당일 24시경) · 2회차(익일 04시경)를 회차별로 적습니다</span>
+          <span className="ml-auto text-[10.5px] text-ink-400">항목을 누르면 √ 가 찍힙니다</span>
+        </div>
+        {(['1', '2'] as const).map((col) => {
+          const day = patrolDayOf(log, col)
+          const time = patrolTimeOf(log, col)
+          return (
+            <section key={`round-${col}`} className={cn('border-b border-ink-100 last:border-b-0', col === '2' && 'bg-ink-50/20')}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 pb-1 pt-2.5 sm:px-4">
+                <span
+                  className={cn(
+                    'grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[11.5px] font-extrabold',
+                    counts.per[col] === ALL_CHECKS.length ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700 ring-1 ring-brand-200',
+                  )}
+                >
+                  {col}
+                </span>
+                <b className="text-[12.5px] text-ink-900">{col}회차 야간 순찰</b>
+                <span className="text-[10.5px] text-ink-400">{col === '1' ? '당일 24시경' : '익일 04시경'}</span>
+                <label className="ml-1 flex items-center gap-1 text-[10.5px] font-bold text-ink-600">
+                  순찰 시간
+                  <select
+                    value={day}
+                    disabled={!editing}
+                    onChange={(e) => setCheckDay(col, e.target.value)}
+                    aria-label={`${col}회차 순찰 날짜 구분`}
+                    className="h-[30px] rounded-md border border-ink-200 bg-white px-1 text-[11px] font-semibold disabled:border-transparent disabled:bg-transparent"
                   >
-                    <input
-                      type="checkbox"
-                      checked={!!log.prep?.[p.key]}
-                      onChange={() => togglePrep(p.key)}
-                      disabled={!editing}
-                      className="mt-[2px] h-[15px] w-[15px] accent-brand-600"
-                    />
-                    <span className="min-w-0 flex-1 leading-snug">{p.label}</span>
-                  </label>
-                ))}
+                    <option value="당일">당일</option>
+                    <option value="익일">익일</option>
+                  </select>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={time}
+                    readOnly={!editing}
+                    onChange={(e) => setCheckTime(col, maskTime24(e.target.value))}
+                    onBlur={() => {
+                      if (!editing) return
+                      const t = cleanPatrolTime(patrolTimeOf(log, col))
+                      if (t !== time) setCheckTime(col, t)
+                    }}
+                    placeholder={col === '1' ? '24:00' : '04:00'}
+                    maxLength={5}
+                    title="24시간제로 적습니다 — 예) 24:00 · 04:00"
+                    aria-label={`${col}회차 순찰 시간 (24시간제)`}
+                    className="num h-[30px] w-[70px] rounded-md border border-ink-200 px-1.5 text-center text-[12px] font-bold read-only:border-transparent read-only:bg-transparent"
+                  />
+                </label>
+                <Badge tone={counts.per[col] === ALL_CHECKS.length ? 'brand' : counts.per[col] ? 'warn' : 'gray'}>
+                  {counts.per[col]}/{ALL_CHECKS.length}항목
+                </Badge>
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-ink-50/50 px-2 py-1.5">
-                <span className="text-[10.5px] font-bold text-ink-600">근무자 서명</span>
+              <div className="px-3 pb-1 pt-1 sm:px-4">
+                <div className="grid gap-1.5 md:grid-cols-3">
+                  {CHECK_GROUPS.map((g) => (
+                    <div key={`g-${col}-${g.key}`} className="overflow-hidden rounded-xl border border-ink-200 bg-white">
+                      <div className="border-b border-ink-100 bg-ink-50/70 px-2 py-1 text-[10.5px] font-bold text-ink-600">{g.label}</div>
+                      {g.items.map((it) => {
+                        const on = !!log.checks?.[col]?.[it.key]
+                        return (
+                          <button
+                            key={`ck-${col}-${it.key}`}
+                            type="button"
+                            onClick={() => toggle(col, it.key)}
+                            aria-pressed={on}
+                            aria-label={`${col}회차 ${it.label}`}
+                            className="flex w-full items-center gap-2 border-b border-ink-100 px-2 py-1.5 text-left last:border-b-0 hover:bg-brand-50/40"
+                          >
+                            <span className="min-w-0 flex-1 text-[11.5px] leading-snug text-ink-700">{it.label}</span>
+                            <span
+                              className={cn(
+                                'grid h-8 w-10 shrink-0 place-items-center rounded-lg border text-[14px] font-bold',
+                                on ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-300',
+                              )}
+                            >
+                              {on ? '√' : '·'}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="grid gap-2 px-3 pb-2 pt-1 sm:px-4 md:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[10.5px] font-bold text-ink-500">특이사항</span>
+                  <textarea
+                    value={specialOf(log, col)}
+                    readOnly={!editing}
+                    onChange={(e) => setRoundNote(col, 'special', e.target.value)}
+                    rows={rowsFor(specialOf(log, col))}
+                    aria-label={`${col}회차 특이사항`}
+                    placeholder={col === '1' ? '예) 24:30 어5 생활실 밖 배회' : '예) 02:10 화재경보기 오작동 점검'}
+                    className="w-full rounded-md border border-ink-200 bg-white px-2 py-1 text-[11px] leading-relaxed read-only:border-transparent read-only:bg-transparent"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[10.5px] font-bold text-ink-500">조치사항</span>
+                  <textarea
+                    value={actionOf(log, col)}
+                    readOnly={!editing}
+                    onChange={(e) => setRoundNote(col, 'action', e.target.value)}
+                    rows={rowsFor(actionOf(log, col))}
+                    aria-label={`${col}회차 조치사항`}
+                    placeholder={col === '1' ? '예) 생활실 안내 후 24:45 입실 확인' : '예) 경보기 점검 요청, 시설장 06:30 보고'}
+                    className="w-full rounded-md border border-ink-200 bg-white px-2 py-1 text-[11px] leading-relaxed read-only:border-transparent read-only:bg-transparent"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-ink-100 bg-white px-3 py-2 sm:px-4">
+                <span className="text-[10.5px] font-bold text-ink-600">{col}회차 점검자 서명</span>
                 <RecordSign
                   screen="care-night"
                   docKey="care-night"
                   docNo="2-7"
                   docTitle="야간 순찰 기록"
-                  scope={`${date}|staff`}
-                  snapshot={`야간 순찰 기록 · ${date} · 근무자`}
+                  scope={`${date}|${col}`}
+                  snapshot={`야간 순찰 ${col}회차 점검 · ${date}`}
                   compact
                 />
               </div>
-            </div>
-
-            <div className="px-3 py-2.5 sm:px-4">
-              <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[12px] font-bold text-ink-800">
-                야간근무 점검 <span className="text-[10px] font-medium text-ink-400">(√표시)</span>
-                <span className="ml-auto flex items-center gap-2 text-[10.5px] font-semibold text-ink-500">
-                  <label className="flex items-center gap-1">
-                    1차 당일 24:
-                    <input
-                      value={log.checkAt?.['1'] ?? ''}
-                      readOnly={!editing}
-                      onChange={(e) => setCheckAt('1', e.target.value)}
-                      placeholder="00"
-                      aria-label="1차 점검 시각"
-                      className="num h-[24px] w-[42px] rounded-md border border-ink-200 px-1 text-center text-[11px] read-only:border-transparent read-only:bg-transparent"
-                    />
-                  </label>
-                  <label className="flex items-center gap-1">
-                    2차 익일 04:
-                    <input
-                      value={log.checkAt?.['2'] ?? ''}
-                      readOnly={!editing}
-                      onChange={(e) => setCheckAt('2', e.target.value)}
-                      placeholder="00"
-                      aria-label="2차 점검 시각"
-                      className="num h-[24px] w-[42px] rounded-md border border-ink-200 px-1 text-center text-[11px] read-only:border-transparent read-only:bg-transparent"
-                    />
-                  </label>
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[380px] border-collapse text-[11.5px]">
-                  <thead>
-                    <tr className="bg-ink-50 text-ink-500">
-                      <th className="border border-ink-200 px-2 py-1 text-left font-bold">점검항목</th>
-                      <th className="w-[64px] border border-ink-200 px-1 py-1 text-center font-bold">1차 점검</th>
-                      <th className="w-[64px] border border-ink-200 px-1 py-1 text-center font-bold">2차 점검</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {CHECK_GROUPS.map((g) =>
-                      g.items.map((it, i) => (
-                        <tr key={`ck-${g.key}-${it.key}`}>
-                          {i === 0 ? (
-                            <td rowSpan={g.items.length} className="w-[74px] border border-ink-200 bg-ink-50/60 px-1 py-1 text-center text-[10.5px] font-bold text-ink-600">
-                              {g.label}
-                            </td>
-                          ) : null}
-                          <td className="border border-ink-200 px-2 py-[5px] text-[11.5px] text-ink-700">{it.label}</td>
-                          {(['1', '2'] as const).map((col) => (
-                            <td key={`ck-${it.key}-${col}`} className="border border-ink-200 px-1 py-[3px] text-center">
-                              <button
-                                type="button"
-                                onClick={() => toggle(col, it.key)}
-                                aria-pressed={!!log.checks?.[col]?.[it.key]}
-                                aria-label={`${col}차 ${it.label}`}
-                                className={cn(
-                                  'grid h-[24px] w-[34px] place-items-center rounded-md border text-[13px] font-bold transition',
-                                  log.checks?.[col]?.[it.key]
-                                    ? 'border-brand-500 bg-brand-50 text-brand-700'
-                                    : 'border-ink-200 bg-white text-ink-300 hover:border-brand-300',
-                                )}
-                              >
-                                {log.checks?.[col]?.[it.key] ? '√' : '·'}
-                              </button>
-                            </td>
-                          ))}
-                        </tr>
-                      )),
-                    )}
-                    <tr>
-                      <th className="border border-ink-200 bg-ink-50/60 px-2 py-1 text-left text-[11px] font-bold text-ink-600">특이사항</th>
-                      <td colSpan={2} className="border border-ink-200 px-1.5 py-1">
-                        <textarea
-                          value={log.special}
-                          readOnly={!editing}
-                          onChange={(e) => setText('special', e.target.value)}
-                          rows={2}
-                          aria-label="야간 점검 특이사항"
-                          placeholder="예) 24:30 어5 생활실 밖 배회 — 안내 후 24:45 입실 확인 / 02:10 화재경보기 오작동 점검"
-                          className="w-full rounded-md border border-ink-200 bg-white px-2 py-1 text-[11px] leading-relaxed read-only:border-transparent read-only:bg-transparent"
-                        />
-                      </td>
-                    </tr>
-                    <tr>
-                      <th className="border border-ink-200 bg-ink-50/60 px-2 py-1 text-left text-[11px] font-bold text-ink-600">조치사항</th>
-                      <td colSpan={2} className="border border-ink-200 px-1.5 py-1">
-                        <textarea
-                          value={log.action}
-                          readOnly={!editing}
-                          onChange={(e) => setText('action', e.target.value)}
-                          rows={2}
-                          aria-label="야간 점검 조치사항"
-                          placeholder="예) 배회 원인 확인 — 낮 프로그램 참여 독려. 시설장에게 06:30 보고."
-                          className="w-full rounded-md border border-ink-200 bg-white px-2 py-1 text-[11px] leading-relaxed read-only:border-transparent read-only:bg-transparent"
-                        />
-                      </td>
-                    </tr>
-                    <tr>
-                      <th className="border border-ink-200 bg-ink-50/60 px-2 py-1 text-left text-[11px] font-bold text-ink-600">점검자 서명</th>
-                      <td className="border border-ink-200 px-1 py-1 text-center">
-                        <div className="flex flex-col items-center gap-0.5">
-                          <span className="text-[9px] font-bold text-ink-500">1차</span>
-                          <RecordSign screen="care-night" docKey="care-night" docNo="2-7" docTitle="야간 순찰 기록" scope={`${date}|1`} snapshot={`야간 순찰 1차 점검 · ${date}`} compact />
-                        </div>
-                      </td>
-                      <td className="border border-ink-200 px-1 py-1 text-center">
-                        <div className="flex flex-col items-center gap-0.5">
-                          <span className="text-[9px] font-bold text-ink-500">2차</span>
-                          <RecordSign screen="care-night" docKey="care-night" docNo="2-7" docTitle="야간 순찰 기록" scope={`${date}|2`} snapshot={`야간 순찰 2차 점검 · ${date}`} compact />
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          {/* 야간근무수칙 · 시설장 확인 */}
-          <div className="grid gap-0 border-t border-ink-100 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
-            <div className="px-3 py-2.5 sm:px-4">
-              <div className="mb-1.5 text-[12px] font-bold text-ink-800">야간근무수칙</div>
-              <ul className="space-y-1 text-[11px] leading-relaxed text-ink-600">
-                {RULES.map((r, i) => (
-                  <li key={`r-${i}`} className="flex gap-1.5">
-                    <span className="text-ink-300">·</span>
-                    <span>{r}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-ink-50/50 px-2 py-1.5">
-                <span className="text-[10.5px] font-bold text-ink-600">근무자 서명 (수칙 확인)</span>
-                <RecordSign screen="care-night" docKey="care-night" docNo="2-7" docTitle="야간 순찰 기록" scope={`${date}|rules`} snapshot={`야간 근무수칙 확인 · ${date}`} compact />
-              </div>
-            </div>
-            <div className="border-t border-ink-100 px-3 py-2.5 md:border-l md:border-t-0 sm:px-4">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-bold text-ink-800">
-                시설장 확인 <span className="text-[10px] font-medium text-ink-400">(√표시)</span>
-              </div>
-              <div className="space-y-1">
-                {CHIEF_ITEMS.map((c) => (
-                  <label
-                    key={`chief-${c.key}`}
-                    className={cn(
-                      'flex cursor-pointer items-start gap-2 rounded-lg border px-2 py-1.5 text-[11px] transition',
-                      log.chief?.[c.key] ? 'border-brand-300 bg-brand-50/60 text-brand-900' : 'border-ink-200 bg-white text-ink-700',
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={!!log.chief?.[c.key]}
-                      onChange={() => toggleChief(c.key)}
-                      disabled={!editing}
-                      className="mt-[2px] h-[15px] w-[15px] accent-brand-600"
-                    />
-                    <span className="min-w-0 flex-1 leading-snug">{c.label}</span>
-                  </label>
-                ))}
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-ink-50/50 px-2 py-1.5">
-                <span className="text-[10.5px] font-bold text-ink-600">시설장 서명</span>
-                <RecordSign screen="care-night" docKey="care-night" docNo="2-7" docTitle="야간 순찰 기록" scope={`${date}|chief`} snapshot={`야간 순찰 기록 시설장 확인 · ${date}`} compact />
-              </div>
-            </div>
-          </div>
-        </FormGate>
-
+            </section>
+          )
+        })}
         <div className="grid grid-cols-3 gap-2 border-t border-ink-100 px-3 py-2.5 sm:px-4">
           <Stat label="야간근무 준비" value={`${counts.prep}/${PREP_ITEMS.length}`} unit="항목" tone={counts.prep === PREP_ITEMS.length ? 'brand' : 'warn'} />
-          <Stat label="1차 점검" value={`${counts.one}/10`} unit="항목" tone={counts.one ? 'brand' : 'warn'} />
-          <Stat label="2차 점검" value={`${counts.two}/10`} unit="항목" tone={counts.two ? 'brand' : 'warn'} />
+          <Stat label="1회차 점검" value={`${counts.one}/10`} unit="항목" tone={counts.one ? 'brand' : 'warn'} />
+          <Stat label="2회차 점검" value={`${counts.two}/10`} unit="항목" tone={counts.two ? 'brand' : 'warn'} />
+        </div>
+      </Card>
+
+      {/* 야간근무수칙 · 시설장 확인 */}
+      <Card className="mb-3">
+        <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+          <div className="px-3 py-2.5 sm:px-4">
+            <div className="mb-1.5 text-[12px] font-bold text-ink-800">야간근무수칙</div>
+            <ul className="space-y-1 text-[11px] leading-relaxed text-ink-600">
+              {RULES.map((r, i) => (
+                <li key={`r-${i}`} className="flex gap-1.5">
+                  <span className="text-ink-300">·</span>
+                  <span>{r}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-ink-50/50 px-2 py-1.5">
+              <span className="text-[10.5px] font-bold text-ink-600">근무자 서명 (수칙 확인)</span>
+              <RecordSign screen="care-night" docKey="care-night" docNo="2-7" docTitle="야간 순찰 기록" scope={`${date}|rules`} snapshot={`야간 근무수칙 확인 · ${date}`} compact />
+            </div>
+          </div>
+          <div className="border-t border-ink-100 px-3 py-2.5 md:border-l md:border-t-0 sm:px-4">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-bold text-ink-800">
+              시설장 확인 <span className="text-[10px] font-medium text-ink-400">(√표시)</span>
+            </div>
+            <div className="space-y-1">
+              {CHIEF_ITEMS.map((c) => (
+                <label
+                  key={`chief-${c.key}`}
+                  className={cn(
+                    'flex cursor-pointer items-start gap-2 rounded-lg border px-2 py-1.5 text-[11px] transition',
+                    log.chief?.[c.key] ? 'border-brand-300 bg-brand-50/60 text-brand-900' : 'border-ink-200 bg-white text-ink-700',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={!!log.chief?.[c.key]}
+                    onChange={() => toggleChief(c.key)}
+                    disabled={!editing}
+                    className="mt-[2px] h-[15px] w-[15px] accent-brand-600"
+                  />
+                  <span className="min-w-0 flex-1 leading-snug">{c.label}</span>
+                </label>
+              ))}
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-ink-50/50 px-2 py-1.5">
+              <span className="text-[10.5px] font-bold text-ink-600">시설장 서명</span>
+              <RecordSign screen="care-night" docKey="care-night" docNo="2-7" docTitle="야간 순찰 기록" scope={`${date}|chief`} snapshot={`야간 순찰 기록 시설장 확인 · ${date}`} compact />
+            </div>
+          </div>
         </div>
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
-          · 야간(22시~익일 06시) 순찰은 24시·익일 04시 두 차례가 기본입니다(2시간 단위 순찰). 특이사항이 있으면 발생 시각과 내용을 남기고 조치 결과를 조치사항에 적습니다.
+          · 야간(22시~익일 06시) 순찰은 1회차(당일 24시경)·2회차(익일 04시경) 두 차례가 기본입니다(2시간 단위 순찰). 회차마다 순찰 시간과 특이사항·조치사항을 따로 남깁니다.
           <br />· 이 기록이 평가 매뉴얼 「야간보호」 지표의 증빙입니다. 하루 한 장씩 남기면 최근 7일 야간 점검이 자동 집계됩니다.
         </div>
       </Card>
@@ -651,7 +761,7 @@ export function CareNightPage() {
           setFlash('야간 순찰 기록을 저장했습니다.')
         }}
         onCancel={() => gate.cancel()}
-        summary={`${date} · 1차 ${counts.one}/10 · 2차 ${counts.two}/10`}
+        summary={`${date} · 1회차 ${counts.one}/10 · 2회차 ${counts.two}/10`}
       />
     </>
   )

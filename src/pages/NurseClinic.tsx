@@ -56,7 +56,7 @@ export function NurseClinicPage() {
   }
   const remove = (id: string) => {
     if (!acc.canDelete) {
-      setFlash('삭제 권한이 없습니다. 6-11 권한 설정에서 대표가 조정합니다.')
+      setFlash('삭제 권한이 없습니다. 5-4 권한 설정에서 대표가 조정합니다.')
       return
     }
     if (!confirm('이 진료 기록을 지울까요?')) return
@@ -112,7 +112,7 @@ export function NurseClinicPage() {
             <Btn onClick={print}>
               <Icon.print className="h-4 w-4" /> 진료기록지
             </Btn>
-            <Btn variant="primary" disabled={!acc.canWrite} onClick={() => setForm(blank())}>
+            <Btn variant="primary" disabled={rows.length ? !acc.canEdit : !acc.canWrite} onClick={() => setForm(blank())}>
               <Icon.plus className="h-4 w-4" /> 진료 추가
             </Btn>
           </>
@@ -127,7 +127,7 @@ export function NurseClinicPage() {
           icon={<Icon.check />}
           right={<Badge tone="gray">{rows.length}건</Badge>}
         />
-        <div className="overflow-x-auto">
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[720px] table-fixed border-collapse text-[11.5px]">
             <thead>
               <tr className="bg-ink-50 text-ink-500">
@@ -187,6 +187,55 @@ export function NurseClinicPage() {
               )}
             </tbody>
           </table>
+        </div>
+        {/* 모바일 — 한 건을 카드로 펼쳐 날짜·병원·사유·서명을 한눈에 */}
+        <div className="divide-y divide-ink-100 md:hidden">
+          {rows.length ? (
+            rows.map((r) => (
+              <div key={`mc-${r.id}`} className="px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="num text-[12.5px] font-bold text-ink-900">{r.values.date ? fmtKo(r.values.date) : '날짜 없음'}</span>
+                  <Badge tone={r.values.kind === '입원' ? 'warn' : r.values.kind === '퇴원' ? 'brand' : 'blue'}>{r.values.kind || '-'}</Badge>
+                  <span className="ml-auto flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...r })}
+                      className="rounded-md border border-ink-200 px-2 py-1 text-[10.5px] font-bold text-ink-600"
+                    >
+                      수정
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => remove(r.id)}
+                      className="rounded-md border border-danger-200 px-2 py-1 text-[10.5px] font-bold text-danger-600"
+                    >
+                      삭제
+                    </button>
+                  </span>
+                </div>
+                <div className="mt-1 text-[11.5px] text-ink-700">
+                  <span className="font-semibold text-ink-500">병원</span> {r.values.hospital || '—'}
+                </div>
+                <div className="mt-0.5 whitespace-pre-wrap text-[11.5px] leading-relaxed text-ink-600">
+                  <span className="font-semibold text-ink-500">사유</span> {r.values.reason || '—'}
+                </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-ink-50/60 px-2 py-1">
+                  <span className="text-[10px] font-bold text-ink-500">서명</span>
+                  <RecordSign
+                    screen={NEW_KEY}
+                    docKey={NEW_KEY}
+                    docNo="3-3"
+                    docTitle="의료서비스제공기록"
+                    scope={`${rid}|${r.id}`}
+                    snapshot={`진료기록 · ${resident.name} · ${r.values.date} ${r.values.kind} ${r.values.hospital}`}
+                    compact
+                  />
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="px-3 py-8 text-center text-[12px] text-ink-400">등록된 진료 기록이 없습니다. [진료 추가]로 첫 기록을 남기세요.</div>
+          )}
         </div>
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
           · 진료구분은 원본 표기 그대로 촉탁 · 가정간호 · 외래 · 입원 · 퇴원 다섯 가지입니다. 행마다 서명하면 10-12 전자서명 관리에 기록됩니다.

@@ -2,7 +2,7 @@ import { hasRole, rolesTextOf } from './permissions'
 import type { AppState, ShiftSymbol } from './types'
 
 /* ───────────────────────────────────────────────────────────
- * 6-2 근무일정표 → 기록지 제공자(작성자) 연결
+ * 5-2 근무일정표 → 기록지 제공자(작성자) 연결
  *  · 그날의 주간(○)·야간(●)·24시간 근무(◉)·전일야간(◐)·반차(△)를 근무로 본다.
  *  · 기록지 작성자 선택은 당일 근무자를 먼저 보여 주고, 휴무·미배치를 표시한다.
  * ──────────────────────────────────────────────────────────── */
@@ -28,7 +28,7 @@ export interface RosterPerson {
   working: boolean
 }
 
-/** 그날 6-2 근무일정표 한 줄 — 배치가 없는 직원은 '―(미배치)'로 나온다. */
+/** 그날 5-2 근무일정표 한 줄 — 배치가 없는 직원은 '―(미배치)'로 나온다. */
 export function shiftOfStaff(state: AppState, staffId: string, date: string): ShiftSymbol {
   return state.shifts[staffId]?.[date] ?? '―'
 }
@@ -47,7 +47,7 @@ export const offOn = (state: AppState, date: string) => rosterOf(state, date).fi
 /** 화면에 한 줄로 보여 줄 근무 요약 — "주간 직4·직5 · 야간 직6" */
 export function rosterLine(state: AppState, date: string): string {
   const on = workingOn(state, date)
-  if (!on.length) return '6-2 근무일정표에 이 날짜 근무자가 없습니다(미배치)'
+  if (!on.length) return '5-2 근무일정표에 이 날짜 근무자가 없습니다(미배치)'
   const groups: { label: string; names: string[] }[] = []
   on.forEach((p) => {
     const g = groups.find((x) => x.label === p.label)

@@ -103,7 +103,7 @@ export function FacilityPage() {
   return (
     <>
       <PageHead
-        no="8-7"
+        no="7-7"
         title="시설운영일지"
         signScope={date}
         desc="수급자 현황·식단·프로그램·외출·근무·목욕이 한 장에 자동으로 모입니다. 사람이 쓰는 칸은 시설업무와 특이사항뿐입니다."
@@ -124,7 +124,7 @@ export function FacilityPage() {
         onCancel={cancel}
         canWrite={access(state, 'facility').canWrite}
         canEdit={access(state, 'facility', draft.author).canEdit}
-        lockReason={`${access(state, 'facility').roleText}은(는) 이 일지를 ${hasData ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${draft.author}. 6-11에서 조정합니다.`}
+        lockReason={`${access(state, 'facility').roleText}은(는) 이 일지를 ${hasData ? '수정' : '작성'}할 권한이 없습니다 — 작성자 ${draft.author}. 5-4에서 조정합니다.`}
         meta={<span className="num">{fmtKo(date)}</span>}
       />
 
@@ -221,7 +221,7 @@ export function FacilityPage() {
         </Card>
 
         <Card>
-          <CardHead title="근무 현황" icon={<Icon.user />} right={<Badge tone="gray">6-2 자동</Badge>} />
+          <CardHead title="근무 현황" icon={<Icon.user />} right={<Badge tone="gray">5-2 자동</Badge>} />
           <div className="p-4">
             {agg.working.length ? (
               <div className="grid gap-1.5 sm:grid-cols-2">

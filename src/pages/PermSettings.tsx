@@ -18,7 +18,7 @@ import {
 import { cn } from '../lib/cn'
 
 /* ────────────────────────────────────────────────────────────
- * 6-11 직책별 권한 설정
+ * 5-4 직책별 권한 설정
  * 문서(메뉴) × 직책 × [열람 / 작성 / 본인수정 / 타인수정 / 삭제 / 서명]
  *  · 작성과 수정은 따로 — 작성만 주고 수정은 잠글 수 있다.
  *  · 대표(원장)와 권한을 받은 시설장이 직접 켜고 끈다(기관마다 담당이 다르므로).
@@ -128,7 +128,7 @@ export function PermSettingsPage() {
   return (
     <>
       <PageHead
-        no="6-11"
+        no="5-4"
         title="직책별 권한 설정"
         desc="문서별로 직책마다 열람·작성·수정·삭제·서명을 켜고 끕니다. 1차 기본값은 최소 권한으로 잡혀 있고, 기관마다 담당이 다르므로 대표(원장)와 시설장이 직접 조정합니다."
         actions={
@@ -297,7 +297,7 @@ export function PermSettingsPage() {
         지금 로그인 <b className="text-ink-800">{me?.name}</b> · {rolesTextOf(me)} · <span className="num">{me?.phone}</span>
         <span className="ml-auto flex gap-1.5">
           <Btn size="sm" onClick={() => go('staff')}>
-            <Icon.user className="h-3.5 w-3.5" /> 6-1 직원 정보
+            <Icon.user className="h-3.5 w-3.5" /> 5-1 직원 정보
           </Btn>
           <Btn size="sm" onClick={() => go('sign')}>
             <Icon.check className="h-3.5 w-3.5" /> 10-12 서명 현황

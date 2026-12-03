@@ -13,6 +13,7 @@ import { ensureOrgs, orgCodeText, orgTypeShort, switchOrgData } from './orgs'
 import { OPERATOR_NOTICES } from '../data/operatorNotices'
 import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
 import { ensureDocs } from '../data/consentDocs'
+import { attachKeysIn, offloadInlineAttachments, sweepAttachments } from './fileStore'
 
 const STORAGE_KEY = 'areumdaun-care-v28'
 const LEGACY_V27 = 'areumdaun-care-v27'
@@ -233,7 +234,7 @@ export function alignStaffRoles(input: AppState): AppState {
  * v17 저장본을 v18로 올린다 — 직원 명부를 7명(겸직 포함)으로 재세팅하고
  * 근무형태(workType)·복수 직책(roles)을 붙인다.
  *  · 예전 명부에만 있던 직8·직9가 남긴 기록 참조는 살아 있는 직원(직7·직1)으로 옮긴다.
- *  · 6-2 근무일정표도 새 명부(요양보호사1 주간, 요양보호사2·3·4 퐁당당 교대)로 다시 깐다.
+ *  · 5-2 근무일정표도 새 명부(요양보호사1 주간, 요양보호사2·3·4 퐁당당 교대)로 다시 깐다.
  */
 export function migrateV17(parsed: AppState): AppState {
   const seed = buildSeed()
@@ -259,7 +260,7 @@ export function migrateV17(parsed: AppState): AppState {
 }
 
 /**
- * v13 저장본을 v14로 올린다 — 입·퇴소(1-3)·고충·인권(7-3)·재난·비상연락망(7-4)·연간계획(6-3) 자리를 만든다.
+ * v13 저장본을 v14로 올린다 — 입·퇴소(1-3)·고충·인권(7-3)·재난·비상연락망(7-4)·연간계획(5-3) 자리를 만든다.
  */
 export function migrateV13(parsed: AppState): AppState {
   const seed = buildSeed()
@@ -392,7 +393,7 @@ export function migrateV16(parsed: AppState): AppState {
   }
 }
 
-/** 새로 생긴 메뉴(1-5·6-8)의 예시 기록이 비어 있으면 저장본에 보태 준다. */
+/** 새로 생긴 메뉴(1-5·5-8)의 예시 기록이 비어 있으면 저장본에 보태 준다. */
 function addNewMenuSamples(cur: AppState['records'], seed: AppState['records']): AppState['records'] {
   const out = { ...(cur ?? {}) }
   ;['m-1-5', 'm-8-8'].forEach((k) => {
@@ -402,7 +403,7 @@ function addNewMenuSamples(cur: AppState['records'], seed: AppState['records']):
 }
 
 /**
- * v18 저장본을 v19로 올린다 — 6-2 퐁당당 순환을 '24시간 근무(◉) → 휴무(―) → 휴무(―)'로 바로잡는다.
+ * v18 저장본을 v19로 올린다 — 5-2 퐁당당 순환을 '24시간 근무(◉) → 휴무(―) → 휴무(―)'로 바로잡는다.
  *  · 사용자가 직접 고친 적이 없는 기본 더미(예전 ● → ◐ → ― 패턴 그대로)만 새 패턴으로 다시 깐다.
  *  · 한 칸이라도 다른 값이 있으면 그 직원의 근무표는 그대로 둔다(현장 편집을 덮어쓰지 않는다).
  */
@@ -515,7 +516,7 @@ export function migrateV21(parsed: AppState): AppState {
  * 기존 입력값(청구액·수납 상태)은 그대로 두고, 비어 있을 때만 기본 원장을 채운다.
  */
 export function migrateV22(parsed: AppState): AppState {
-  /* 8-8 기관 공지·자료실 게시 4종이 비어 있던 저장본에는 기본 게시물만 보탠다(직접 쓴 공지는 그대로) */
+  /* 7-8 기관 공지·자료실 게시 4종이 비어 있던 저장본에는 기본 게시물만 보탠다(직접 쓴 공지는 그대로) */
   const records = { ...(parsed.records ?? {}) }
   /* 5-3 그룹 편성이 예전 4명 샘플 그대로면 5-1 일지의 A·B·C 그룹과 맞춰 다시 깐다 */
   const oldGroups = records['m-5-3'] ?? []
@@ -586,7 +587,7 @@ export function migrateV25(parsed: AppState): AppState {
 /*
  * v26 저장본을 v27로 올린다 — 3번 간호 원본 서식(3-2~3-7)·4번 조리실·첨부 저장 자리를 만들고,
  * 현장 직책(요양보호사·간호조무사·조리원)의 기본 권한을 「자기 대분류만」으로 다시 잠근다.
- *  · 대표·시설장·그 밖의 직책이 6-11에서 조정해 둔 값은 건드리지 않는다.
+ *  · 대표·시설장·그 밖의 직책이 5-4에서 조정해 둔 값은 건드리지 않는다.
  */
 export function migrateV26(parsed: AppState): AppState {
   const seed = buildSeed()
@@ -607,7 +608,7 @@ export function migrateV26(parsed: AppState): AppState {
 }
 
 /*
- * v27 저장본을 v28로 올린다 — 12-9 욕창 추이·8-8 게시판이 빈 화면으로 보이지 않도록
+ * v27 저장본을 v28로 올린다 — 12-9 욕창 추이·7-8 게시판이 빈 화면으로 보이지 않도록
  * 기본 기록을 보탠다. 직접 입력한 값과 게시물은 그대로 두고, 비어 있는 자리만 채운다.
  */
 export function migrateV27(parsed: AppState): AppState {
@@ -791,6 +792,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [tabHint, setTabHint] = useState<string | null>(null)
   const timer = useRef<number | null>(null)
   const snapshot = useRef<string | null>(null)
+  const stateRef = useRef(state)
+  const sweepTimer = useRef<number | null>(null)
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
   const today = useMemo(() => todayISO(), [])
 
   /* ── 브라우저 뒤로가기 연동 ────────────────────────────────
@@ -811,13 +817,58 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [restoreScreen])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-      setLastSaved(nowStamp())
-    } catch {
-      /* 용량 초과 등은 무시 */
+    let alive = true
+    const write = async () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+        if (alive) setLastSaved(nowStamp())
+      } catch {
+        /* localStorage(약 5MB)가 가득 찼다 — 남은 data: 첨부를 IndexedDB 로 옮겨
+         * 가벼운 참조만 남긴 뒤 다시 저장한다. 그래도 안 되면 사진·PDF 를 줄이라고 알린다. */
+        const res = await offloadInlineAttachments(state)
+        if (!alive) return
+        if (res.moved) {
+          setState((prev) => (prev === state ? res.state : prev))
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(res.state))
+            if (alive) setLastSaved(nowStamp())
+            setFlash(`${res.moved}개의 첨부를 IndexedDB 저장소로 옮겨 저장했습니다.`)
+          } catch {
+            setFlash('브라우저 저장 공간이 부족해 일부 기록이 저장되지 않았습니다. 사진·PDF 첨부를 줄여 주세요.')
+          }
+        } else {
+          setFlash('브라우저 저장 공간이 부족해 저장하지 못했습니다. 사진·PDF 첨부를 줄여 주세요.')
+        }
+      }
+      /* 참조가 사라진 첨부 파일은 조용히 정리한다(방금 올린 파일은 1시간 유예) */
+      if (sweepTimer.current) window.clearTimeout(sweepTimer.current)
+      sweepTimer.current = window.setTimeout(() => {
+        void sweepAttachments(attachKeysIn(stateRef.current))
+      }, 20000)
     }
-  }, [state])
+    void write()
+    return () => {
+      alive = false
+    }
+  }, [state, setFlash])
+
+  /* 예전 저장본의 data: 첨부(사진·PDF)를 처음 한 번 IndexedDB 로 옮긴다
+   * — 상태에는 `idb:<key>` 참조만 남아 localStorage 5MB 한계에서 자유로워진다. */
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      const cur = stateRef.current
+      const res = await offloadInlineAttachments(cur)
+      if (!alive || !res.moved) return
+      setState((prev) => (prev === cur ? res.state : prev))
+      setFlash(`${res.moved}개의 예전 첨부를 IndexedDB 저장소로 옮겼습니다.`)
+      void sweepAttachments(attachKeysIn(res.state))
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   /* 로그인한 사람이 바뀌면 첫 화면(일일 현황)으로 — 앞사람이 보던 화면·탭이 남지 않게 */
   const sessionUser = state.session?.userId ?? ''

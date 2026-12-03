@@ -296,7 +296,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
         onCancel={dm.cancel}
         onPrint={printForm}
         editable={found ? access(state, 'assess', a.author).canEdit : access(state, 'assess').canWrite}
-        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${a.author} (현재 ${access(state, 'assess').me?.name}). 대표는 6-10에서 권한을 조정할 수 있습니다.`}
+        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${a.author} (현재 ${access(state, 'assess').me?.name}). 대표는 5-10에서 권한을 조정할 수 있습니다.`}
         meta={
           <>
             <span>

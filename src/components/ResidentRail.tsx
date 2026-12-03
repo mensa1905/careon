@@ -95,7 +95,7 @@ export function ResidentRail() {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <span className={cn('shrink-0 text-[13px] font-bold', active ? 'text-brand-700' : 'text-ink-900')}>{r.name}</span>
-                  <span className="shrink-0 text-[11px] font-semibold text-ink-400">{r.grade}</span>
+                  <span className="shrink-0 text-[11px] font-semibold text-ink-400">{r.grade}{r.copayRate !== undefined ? ` · ${r.copayRate}%` : ''}</span>
                   {r.status === '외출중' ? <Badge tone="warn" className="shrink-0 px-1.5 py-0 text-[10px]">외출</Badge> : null}
                 </span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-ink-500">

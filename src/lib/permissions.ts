@@ -7,7 +7,7 @@ import type { AppState, Staff } from './types'
  *  · 삭제(del)    : 저장된 기록을 지우는 권한
  *  · 서명(sign)   : 서명란에 자기 서명을 넣는 권한
  * 최초 배정은 최소 권한 원칙이며, 대표(원장)와 권한을 받은 시설장이
- * 6-11 권한 설정에서 문서별·직책별로 켜고 끈다(기관마다 담당이 다르기 때문).
+ * 5-4 권한 설정에서 문서별·직책별로 켜고 끈다(기관마다 담당이 다르기 때문).
  * ──────────────────────────────────────────────────────────── */
 
 export const ROLES = ['대표', '시설장', '사회복지사', '간호조무사', '물리치료사', '요양보호사', '조리원', '운전원'] as const
@@ -90,7 +90,7 @@ export interface DocDef {
   group: string
 }
 
-/** 권한을 나눠 관리하는 서류(화면) 목록 — 6-11 권한 설정의 행 */
+/** 권한을 나눠 관리하는 서류(화면) 목록 — 5-4 권한 설정의 행 */
 export const DOCS: DocDef[] = [
   { key: 'binder', no: '1-1', label: '수급자 개인 편철(정보관리)', group: '수급자' },
   { key: 'basic', no: '1-1', label: '수급자 기본정보·계약(편철)', group: '수급자' },
@@ -119,13 +119,14 @@ export const DOCS: DocDef[] = [
   { key: 'nurse-visit', no: '3-3', label: '의료서비스제공기록(예전 키)', group: '간호' },
   { key: 'nurse-pressure', no: '3-4', label: '욕창발생고위험군 관찰기록', group: '간호' },
   { key: 'nurse-foley', no: '3-5', label: '유치도뇨관 관리기록', group: '간호' },
-  { key: 'nurse-contagion', no: '3-6', label: '감염병 건강진단', group: '간호' },
-  { key: 'nurse-meddocs', no: '3-7', label: '진단서·혈액검사 등 의료서류', group: '간호' },
-  { key: 'nurse-assess', no: '3-8', label: '간호통합사정', group: '간호' },
-  { key: 'nurse-fall', no: '3-8-1', label: '낙상위험도 평가(Huhn)', group: '간호' },
-  { key: 'nurse-braden', no: '3-8-2', label: '욕창위험도 평가(Braden)', group: '간호' },
-  { key: 'nurse-cog', no: '3-8-3', label: '인지기능상태검사(K-MMSE)', group: '간호' },
-  { key: 'nurse-need', no: '3-8-4', label: '수급자간호사정', group: '간호' },
+  { key: 'nurse-wound', no: '3-6', label: '욕창발생 관리 및 처치 기록', group: '간호' },
+  { key: 'nurse-contagion', no: '3-7', label: '감염병 건강진단', group: '간호' },
+  { key: 'nurse-meddocs', no: '3-8', label: '진단서·혈액검사 등 의료서류', group: '간호' },
+  { key: 'nurse-assess', no: '3-9', label: '간호통합사정', group: '간호' },
+  { key: 'nurse-fall', no: '3-9-1', label: '낙상위험도 평가(Huhn)', group: '간호' },
+  { key: 'nurse-braden', no: '3-9-2', label: '욕창위험도 평가(Braden)', group: '간호' },
+  { key: 'nurse-cog', no: '3-9-3', label: '인지기능상태검사(K-MMSE)', group: '간호' },
+  { key: 'nurse-need', no: '3-9-4', label: '수급자간호사정', group: '간호' },
   { key: 'm-3-2', no: '12-8', label: '욕창예방 관리(체위변경)', group: '기타' },
   { key: 'm-3-3', no: '12-9', label: '욕창발생 위험 평가', group: '기타' },
   { key: 'm-3-9', no: '12-15', label: '투약관리', group: '기타' },
@@ -138,29 +139,29 @@ export const DOCS: DocDef[] = [
   { key: 'kitchen-log', no: '4-4', label: '조리실 관리일지', group: '조리실' },
   { key: 'm-6-3', no: '7-1', label: '정기점검', group: '안전·시설' },
   { key: 'm-6-3-1', no: '7-2', label: '감염병 관리', group: '안전·시설' },
-  { key: 'facility', no: '8-7', label: '시설운영일지', group: '안전·시설' },
+  { key: 'facility', no: '7-7', label: '시설운영일지', group: '안전·시설' },
   { key: 'm-6-5', no: '7-3', label: '고충·인권·학대예방', group: '안전·시설' },
   { key: 'm-6-6', no: '7-4', label: '재해재난·비상연락망', group: '안전·시설' },
-  { key: 'staff', no: '6-1', label: '직원 정보·전자서명', group: '직원' },
-  { key: 'shift', no: '6-2', label: '근무일정표', group: '직원' },
-  { key: 'm-8-3', no: '6-3', label: '연간 일정계획', group: '직원' },
-  { key: 'm-8-4', no: '6-4', label: '출퇴근 관리', group: '직원' },
-  { key: 'edu', no: '6-6', label: '교육일지', group: '직원' },
-  { key: 'm-8-5', no: '6-5', label: '회의록(운영위원회)', group: '직원' },
-  { key: 'm-8-8', no: '6-8', label: '건강검진·근골격계', group: '직원' },
-  { key: 'payroll', no: '9-2', label: '직원 급여관리(급여대장·요율)', group: '급여' },
-  { key: 'payslip', no: '9-5', label: '급여명세서·간이지급명세서', group: '급여' },
+  { key: 'staff', no: '5-1', label: '직원 정보·전자서명', group: '직원' },
+  { key: 'shift', no: '5-2', label: '근무일정표', group: '직원' },
+  { key: 'm-8-3', no: '5-3', label: '연간 일정계획', group: '직원' },
+  { key: 'm-8-4', no: '5-4', label: '출퇴근 관리', group: '직원' },
+  { key: 'edu', no: '5-6', label: '교육일지', group: '직원' },
+  { key: 'm-8-5', no: '5-5', label: '회의록(운영위원회)', group: '직원' },
+  { key: 'm-8-8', no: '5-8', label: '건강검진·근골격계', group: '직원' },
+  { key: 'payroll', no: '8-2', label: '직원 급여관리(급여대장·요율)', group: '급여' },
+  { key: 'payslip', no: '8-5', label: '급여명세서·간이지급명세서', group: '급여' },
   { key: 'm-7-10', no: '7-1', label: '본인부담금 계산', group: '본인부담금' },
-  { key: 'm-9-1', no: '8-1', label: '기관정보·직인', group: '기관' },
+  { key: 'm-9-1', no: '7-1', label: '기관정보·직인', group: '기관' },
   { key: 'm-12-1', no: '12-1', label: '재무회계 대시보드', group: '재무회계' },
   { key: 'm-12-4', no: '12-4', label: '세입·세출 결의서', group: '재무회계' },
   { key: 'm-12-11', no: '12-11', label: '희망이음·W4C 전송', group: '재무회계' },
-  { key: 'm-10-4', no: '8-8', label: '공지사항·자료실', group: '부가서비스' },
+  { key: 'm-10-4', no: '7-8', label: '공지사항·자료실', group: '부가서비스' },
   { key: 'm-10-7', no: '10-7', label: '면회예약', group: '부가서비스' },
   { key: 'evalItems', no: '10-10', label: '평가항목·증빙 출력', group: '평가' },
   { key: 'evalPrep', no: '10-11', label: '평가 매뉴얼(40지표)', group: '평가' },
   { key: 'sign', no: '10-12', label: '전자서명·보호자 서명', group: '전자서명' },
-  { key: 'perms', no: '6-11', label: '직책별 권한 설정', group: '권한' },
+  { key: 'perms', no: '5-4', label: '직책별 권한 설정', group: '권한' },
 ]
 
 export const DOC_MAP: Record<string, DocDef> = Object.fromEntries(DOCS.map((d) => [d.key, d]))
@@ -188,7 +189,7 @@ function baseView(): Record<string, Perm> {
 /**
  * 그 직책의 기본 업무 칸만 열고 나머지는 전부 잠군다.
  *  · 현장 직책(요양보호사·간호조무사·조리원)은 자기 대분류 외에는 메뉴에서도 감춘다.
- *  · 대표가 6-11 권한 설정에서 필요하면 하나씩 열어 준다.
+ *  · 대표가 5-4 권한 설정에서 필요하면 하나씩 열어 준다.
  */
 function only(keys: string[], perm: Perm = RW): Record<string, Perm> {
   const m: Record<string, Perm> = {}
@@ -215,6 +216,7 @@ export const NURSE_ONLY_KEYS = [
   'nurse-visit',
   'nurse-pressure',
   'nurse-foley',
+  'nurse-wound',
 ]
 /** 4. 조리실 관리 기록 — 조리원 기본(작성·서명까지) */
 export const KITCHEN_ONLY_KEYS = ['kitchen-daily']
@@ -453,11 +455,11 @@ export function docAction(state: AppState, screen: string, hasData: boolean, aut
       ? `${a.roleText}은(는) 이 문서를 새로 작성할 수 있지만, 저장한 기록의 수정은 허용되지 않습니다. 수정은 시설장·대표가 합니다.`
       : !a.perm.view
         ? `${a.roleText}은(는) 이 문서를 열람할 권한이 없습니다.`
-        : `${a.roleText}은(는) 이 문서를 ${hasData ? '수정' : '작성'}할 권한이 없습니다. 6-11 권한 설정에서 대표가 조정합니다.`,
+        : `${a.roleText}은(는) 이 문서를 ${hasData ? '수정' : '작성'}할 권한이 없습니다. 5-4 권한 설정에서 대표가 조정합니다.`,
   }
 }
 
-/** 권한 설정(6-11)을 만질 수 있는 사람 — 대표와, 대표가 권한을 준 시설장 */
+/** 권한 설정(5-4)을 만질 수 있는 사람 — 대표와, 대표가 권한을 준 시설장 */
 /** 지금 로그인한 사람 — 직책 판정용 */
 export function currentStaff(state: AppState): Staff | undefined {
   return state.staff.find((s) => s.id === state.session?.userId)
@@ -472,7 +474,7 @@ export function isCeoLogin(state: AppState): boolean {
 }
 
 export function canManagePerms(state: AppState): boolean {
-  /* 대표(원장)는 6-1 초대·승인·잠금과 6-11 권한 매트릭스를 항상 쓸 수 있다 */
+  /* 대표(원장)는 5-1 초대·승인·잠금과 5-4 권한 매트릭스를 항상 쓸 수 있다 */
   if (isCeoLogin(state)) return true
   const a = access(state, 'perms')
   return a.perm.write && !!(a.perm.editOwn || a.perm.editAny)

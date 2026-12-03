@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { Badge, Btn, Card, Icon, Inp, Modal } from '../components/ui'
+import { menuText } from '../data/catalog'
 import { type EvalPrepItem, type EvalArea } from '../data/evalPrep'
 import { EVAL_SETS, SET_ORDER, EVAL_SOURCE_NOTE, setSummary } from '../data/evalSets'
 import { computeEvalStatus, summarize, activeEvalSet, orgFacilityTypes, matrixItemsOf, type EvalStatus, type Verdict } from '../lib/evalStatus'
@@ -156,7 +157,7 @@ function EvalProgress({ item, st }: { item: EvalPrepItem; st: EvalStatus }) {
                     key={id}
                     type="button"
                     onClick={() => jumpTo(id)}
-                    title={`${id} ${item.menu} 화면으로 이동`}
+                    title={`${id} ${menuText(item.menuKey, item.menu)} 화면으로 이동`}
                     className="rounded border border-danger-200 bg-danger-50 px-1.5 py-[1px] text-[10.5px] font-bold text-danger-700 transition hover:bg-danger-100"
                   >
                     {r?.name ?? id} →
@@ -272,7 +273,7 @@ export function EvalPrepPage() {
         String(i.point),
         st.verdict + (st.count && (st.verdict === '부족' || st.verdict === '주의') ? ` ${st.count}` : ''),
         st.note,
-        kind === '증빙 묶음' ? `${i.docs}${st.per ? ` · ${Object.values(st.per).filter((v) => !v).length}명 미완료` : ''}` : i.menu,
+        kind === '증빙 묶음' ? `${i.docs}${st.per ? ` · ${Object.values(st.per).filter((v) => !v).length}명 미완료` : ''}` : menuText(i.menuKey, i.menu),
       ]
     })
     printDoc(
@@ -887,6 +888,13 @@ export function EvalPrepPage() {
                                 onRegister={() => setRegNo(item.no)}
                                 onCheck={() => openCheck(item.no)}
                                 onPreview={() => openProof(item)}
+                                extra={
+                                  item.menuKey ? (
+                                    <Btn size="xs" onClick={() => jump(item)} className="ml-auto" title={`${menuText(item.menuKey, item.menu)} 화면으로 이동`}>
+                                      <Icon.chevron className="h-3 w-3" /> {menuText(item.menuKey, item.menu)} 화면
+                                    </Btn>
+                                  ) : null
+                                }
                               />
                             </div>
                           ) : null}
@@ -1053,7 +1061,7 @@ export function EvalPrepPage() {
                           <td key={r.id} className="px-1 py-2">
                             <button
                               onClick={() => jump(item, r.id)}
-                              title={`${r.id} · ${v === undefined ? '대상 아님' : v ? '완료' : '미완료'} · ${item.menu}`}
+                              title={`${r.id} · ${v === undefined ? '대상 아님' : v ? '완료' : '미완료'} · ${menuText(item.menuKey, item.menu)}`}
                               className={cn(
                                 'grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold transition',
                                 v === undefined

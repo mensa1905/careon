@@ -16,7 +16,7 @@ import { cn } from '../lib/cn'
  *  · 케어포 1-7 화면처럼 연번·현황·생활실·등급·입소일을 함께 두고,
  *    검진·접종·교육 칸은 비율을 맞춰 한눈에 보이도록 한다.
  *  · 검진·접종·교육 실시율을 한눈에 보고 A4 가로 표로 출력한다.
- *  · 직원 인권교육은 6-6 교육일지에서 관리한다(이 화면은 노인인권 교육).
+ *  · 직원 인권교육은 교육일지에서 관리한다(이 화면은 노인인권 교육).
  * ──────────────────────────────────────────────────────────── */
 
 const RESULTS = ['정상', '유소견', '미실시']
@@ -204,7 +204,7 @@ export function AnnualPage() {
         </table>
         <div className="mt-1.5 text-[8.4px] leading-relaxed">
           · 건강검진은 「노인복지법」에 따라 연 1회 이상 실시하고, 예방접종은 감염병 유행 시기와 개인 건강 상태를 고려해 실시합니다.
-          <br />· 노인인권 교육은 수급자와 종사자를 대상으로 연 1회 이상 실시하며, 종사자 교육은 6-6 교육일지에 따로 기록합니다.
+          <br />· 노인인권 교육은 수급자와 종사자를 대상으로 연 1회 이상 실시하며, 종사자 교육은 교육일지에 따로 기록합니다.
           <br />· 모든 값은 시제품의 가상 데이터입니다.
         </div>
       </PrintPage>,
@@ -236,7 +236,7 @@ export function AnnualPage() {
         actions={
           <>
             <Btn onClick={() => go('edu')}>
-              <Icon.doc className="h-4 w-4" /> 직원 교육일지(6-6)
+              <Icon.doc className="h-4 w-4" /> 직원 교육일지(5-6)
             </Btn>
             <Btn onClick={listCheckup}>
               <Icon.print className="h-4 w-4" /> 건강검진 목록
@@ -541,7 +541,7 @@ export function AnnualPage() {
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
           건강검진·예방접종 기록은 평가 지표의 증빙으로 쓰입니다. 직원 인권교육은{' '}
           <button onClick={() => go('edu')} className="font-semibold text-brand-700 hover:underline">
-            6-6 교육일지
+            교육일지
           </button>
           에서, 계약의사 진료·투약은 3-1 간호기록에서 관리합니다.
         </div>

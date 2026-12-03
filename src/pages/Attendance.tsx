@@ -16,8 +16,8 @@ import type { AttState, AttendanceDay } from '../lib/types'
 import { cn } from '../lib/cn'
 
 /* ────────────────────────────────────────────────────────────
- * 6-4 출퇴근 및 근무관리
- *  · 6-2 근무일정표(○●◐△)를 그 달의 계획 근무로 불러와 일별로 대조한다.
+ * 5-3 출퇴근 및 근무관리
+ *  · 5-2 근무일정표(○●◐△)를 그 달의 계획 근무로 불러와 일별로 대조한다.
  *  · 출근·퇴근 시각으로 실근무·야간(22~06시)·주 40시간 초과를 자동 집계한다.
  *  · 기본은 조회 모드, [수정]을 눌러야 시각·상태를 고칠 수 있고 [저장]/[취소].
  * ──────────────────────────────────────────────────────────── */
@@ -79,7 +79,7 @@ export function AttendancePage() {
     setEditing(false)
   }
 
-  /* 6-2 계획대로 빈 날을 채운다(실제 시각은 계획 시각으로 두고 상태는 정상) */
+  /* 5-2 계획대로 빈 날을 채운다(실제 시각은 계획 시각으로 두고 상태는 정상) */
   const fillPlan = () => {
     if (!draft) return
     let n = 0
@@ -94,7 +94,7 @@ export function AttendancePage() {
       }),
     )
     setDraft({ ...draft })
-    setFlash(`6-2 근무일정표의 계획 근무 ${n}건을 채웠습니다. 실제 출·퇴근 시각으로 고쳐 주세요.`)
+    setFlash(`5-2 근무일정표의 계획 근무 ${n}건을 채웠습니다. 실제 출·퇴근 시각으로 고쳐 주세요.`)
   }
 
   const checkNow = (kind: 'in' | 'out') => {
@@ -130,7 +130,7 @@ export function AttendancePage() {
 
   const print = () =>
     printDoc(
-      <PrintPage title={`${ym.y}년 ${ym.m}월 출퇴근 및 근무시간 집계표`} sub={`${state.orgInfo.name} · 6-2 근무일정표 기준`} wide seal={['org']}>
+      <PrintPage title={`${ym.y}년 ${ym.m}월 출퇴근 및 근무시간 집계표`} sub={`${state.orgInfo.name} · 5-2 근무일정표 기준`} wide seal={['org']}>
         <table className="w-full border-collapse text-[9px]">
           <thead>
             <tr>
@@ -187,16 +187,16 @@ export function AttendancePage() {
   return (
     <>
       <PageHead
-        no="6-4"
+        no="5-3"
         title="출퇴근 및 근무관리"
-        desc="6-2 근무일정표의 계획 근무와 실제 출·퇴근을 일별로 대조하고, 월간 근무시간·야간·초과·지각을 자동 집계합니다."
+        desc="5-2 근무일정표의 계획 근무와 실제 출·퇴근을 일별로 대조하고, 월간 근무시간·야간·초과·지각을 자동 집계합니다."
         actions={
           <>
             <Btn onClick={print}>
               <Icon.print className="h-4 w-4" /> 월간 집계표 출력
             </Btn>
             <Btn onClick={() => go('shift')}>
-              <Icon.clock className="h-4 w-4" /> 6-2 근무일정표 보기
+              <Icon.clock className="h-4 w-4" /> 5-2 근무일정표 보기
             </Btn>
           </>
         }
@@ -216,7 +216,7 @@ export function AttendancePage() {
           <span className="text-ink-400">현원 {staffing.headcount}명 · 요양보호사 {staffing.rows[0].assigned}/{staffing.rows[0].required}명</span>
           {staffing.emptyDays.length ? <span className="font-semibold text-danger-600">미배치 {staffing.emptyDays.length}일</span> : null}
           {staffing.shortDays.length ? <span className="font-semibold text-warn-700">기준 미달 {staffing.shortDays.length}일</span> : null}
-          <span className="ml-auto text-[11px] text-ink-400">6-2 근무일정표 기준 · 공동생활가정 9인 기준</span>
+          <span className="ml-auto text-[11px] text-ink-400">5-2 근무일정표 기준 · 공동생활가정 9인 기준</span>
         </div>
       </Card>
 
@@ -290,7 +290,7 @@ export function AttendancePage() {
         <Card>
           <CardHead
             title="직원별 월간 집계"
-            sub={`${monthKey} · 계획은 6-2 근무일정표, 실근무는 출·퇴근 기록`}
+            sub={`${monthKey} · 계획은 5-2 근무일정표, 실근무는 출·퇴근 기록`}
             icon={<Icon.grid />}
             right={<Badge tone={total.missing ? 'warn' : 'brand'}>{total.missing ? `미기록 ${total.missing}` : '기록 완료'}</Badge>}
           />
@@ -439,7 +439,7 @@ export function AttendancePage() {
             </table>
           </div>
           <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
-            계획 기호는 6-2 근무일정표에서 가져옵니다. 수정 모드에서 [계획대로 채우기]를 누르면 빈 날이 계획 시각으로 채워집니다.
+            계획 기호는 5-2 근무일정표에서 가져옵니다. 수정 모드에서 [계획대로 채우기]를 누르면 빈 날이 계획 시각으로 채워집니다.
             <br />
             인정 = 체류 − 휴게. {sel?.name ?? ''} 기준 {rolesTextOf(sel)?.includes('조리원') ? '○ 07:00~16:00(휴게 1h)' : '○ 09:00~18:00(휴게 1h)'}
             {' · '}◉ 09:00~익일 09:00(휴게 7h → 인정 17h)입니다.
@@ -457,4 +457,4 @@ export function AttendancePage() {
   )
 }
 
-/* 6-2로 이동 */
+/* 5-2로 이동 */

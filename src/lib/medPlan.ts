@@ -1,44 +1,40 @@
-import type { AppState, MedMonthSheet, MedPlanSheet } from './types'
-import { daysInMonth, isoOf } from './date'
+import type { AppState, MedGroupKey, MedMonthSheet, MedPlanSheet, MedRxRow, MedStop } from './types'
+import { addDays, daysInMonth, isoOf, todayISO } from './date'
 
 /* ────────────────────────────────────────────────────────────
- * 3-2 투약기록 — 자동 카운팅
+ * 3-2 투약기록 — 처방과별 잔여 개수 자동 차감
  *
- *  · 상세 투약정보(수급자별)에 시간대별 기본 개수·시간을 한 번 등록한다.
- *  · 재원일(입소일 ~ 오늘)의 투약기록은 특별한 사안이 없는 이상 그 기본값으로
- *    자동 채움·자동 합산된다(아침 3개, 점심 2개 …).
- *  · 특별한 사안(미복용·거부·외출·용량 변경)이 있는 날만 그 칸을 고치면
- *    그날만 예외값으로 다시 계산된다.
- *  · 자동 카운팅은 [중지] 버튼 또는 [이 날 이후 중지]로 멈출 수 있고,
- *    멈춘 구간은 손으로 적은 값만 집계한다.
+ *  · 실제 종이 양식처럼 시간대(아침·점심·저녁·취침·필요시)마다 처방과 줄을 여러 개 둔다.
+ *  · 처방과 줄마다 시작일과 시작 잔여 개수를 적으면 1일 1개씩 자동 차감된다.
+ *      예) 1일 신경과 41개 → 2일 40 → 3일 39 … 0에서 멈춤
+ *  · 10일에 새로 탄 감염내과 6개는 그날부터 5, 4 … 로 따로 줄어든다.
+ *  · 병원입원 등 중지 기간에는 차감하지 않고 칸을 비우며 사유를 표시한다.
+ *  · 그날 칸에 숫자를 직접 적으면 그날부터 다시 그 숫자에서 차감한다(재개).
+ *  · 투약시간은 자동으로 넣지 않고, 그날 실제 시각을 자유롭게 적는다.
+ *  · 제공자는 그 칸을 누르면 지금 로그인한 직원으로 채워진다.
  * ──────────────────────────────────────────────────────────── */
 
-export type MedSlotKey = 'amPre' | 'amPost' | 'pmPre' | 'pmPost' | 'evPre' | 'evPost' | 'bed' | 'prn'
-
-export const MED_GROUPS: { key: string; label: string; slots: { key: MedSlotKey; label: string }[] }[] = [
-  { key: 'am', label: '아침 식사', slots: [{ key: 'amPre', label: '전' }, { key: 'amPost', label: '후' }] },
-  { key: 'pm', label: '점심 식사', slots: [{ key: 'pmPre', label: '전' }, { key: 'pmPost', label: '후' }] },
-  { key: 'ev', label: '저녁 식사', slots: [{ key: 'evPre', label: '전' }, { key: 'evPost', label: '후' }] },
-  { key: 'bed', label: '취침 시', slots: [{ key: 'bed', label: '전' }] },
-  { key: 'prn', label: '필요 시', slots: [{ key: 'prn', label: '' }] },
+export const MED_GROUPS: { key: MedGroupKey; label: string; timings: ('전' | '후' | '')[]; hint: string }[] = [
+  { key: 'am', label: '아침 식사', timings: ['전', '후'], hint: '전/후 × 4줄까지' },
+  { key: 'pm', label: '점심 식사', timings: ['전', '후'], hint: '전/후 × 2~4줄' },
+  { key: 'ev', label: '저녁 식사', timings: ['전', '후'], hint: '전/후 × 4줄까지' },
+  { key: 'bed', label: '취침 시', timings: ['전'], hint: '전 × 2줄까지' },
+  { key: 'prn', label: '필요 시', timings: [''], hint: '아침 식전 등 추가 처방' },
 ]
 
-export const MED_SLOTS = MED_GROUPS.flatMap((g) => g.slots.map((s) => ({ ...s, group: g.label })))
-export const MED_SLOT_KEYS = MED_SLOTS.map((s) => s.key)
-
-/** 기본 투약시간 — 원본 기록지 순서대로(식전 30분·식후 30분·취침 21:00) */
-export const MED_DEFAULT_TIME: Record<MedSlotKey, string> = {
-  amPre: '07:30',
-  amPost: '09:00',
-  pmPre: '11:30',
-  pmPost: '13:00',
-  evPre: '17:30',
-  evPost: '19:00',
-  bed: '21:00',
-  prn: '',
+/** 예전 저장본(slots)을 처방과 줄로 읽기 위한 매핑 */
+const LEGACY: Record<string, { group: MedGroupKey; timing: '전' | '후' | '' }> = {
+  amPre: { group: 'am', timing: '전' },
+  amPost: { group: 'am', timing: '후' },
+  pmPre: { group: 'pm', timing: '전' },
+  pmPost: { group: 'pm', timing: '후' },
+  evPre: { group: 'ev', timing: '전' },
+  evPost: { group: 'ev', timing: '후' },
+  bed: { group: 'bed', timing: '전' },
+  prn: { group: 'prn', timing: '' },
 }
 
-export const EMPTY_PLAN: MedPlanSheet = { slots: {}, memo: '' }
+export const EMPTY_PLAN: MedPlanSheet = { rows: [], stops: [], memo: '' }
 
 export function medPlanOf(state: AppState, rid: string): MedPlanSheet {
   return state.medPlans?.[rid] ?? EMPTY_PLAN
@@ -54,122 +50,184 @@ export function medMonthOf(state: AppState, rid: string, ym: string): MedMonthSh
 
 export const dayKey = (day: number) => String(day).padStart(2, '0')
 
-/** 그 날 자동 카운팅이 켜져 있는가(재원일 + 중지 설정 반영) */
-export function autoOn(plan: MedPlanSheet, date: string, today: string, admitDate?: string): boolean {
-  if (date > today) return false
-  if (admitDate && date < admitDate) return false
-  if (plan.autoOff) return false
-  if (plan.autoStopFrom && date >= plan.autoStopFrom) return false
-  return true
+let seq = 0
+export function newRowId() {
+  seq += 1
+  return `rx-${Date.now().toString(36)}-${seq}`
 }
 
-export interface SlotCell {
-  /** 화면에 보일 개수 — 빈 값이면 미기록 */
-  count: string
-  /** 개수 숫자(합계용) */
-  n: number
-  time: string
-  by: string
-  /** 손으로 고친 칸인가 */
-  manual: boolean
-  /** 자동으로 채운 칸인가 */
-  auto: boolean
-}
-
-/** 하루 한 칸의 값 — 예외값 > 자동값 > 빈 값 */
-export function slotCell(
-  plan: MedPlanSheet,
-  month: MedMonthSheet,
-  date: string,
-  today: string,
-  admitDate: string | undefined,
-  key: MedSlotKey,
-): SlotCell {
-  const day = month.days?.[date.slice(8)]?.[key]
-  const base = plan.slots?.[key]
-  const baseCount = (base?.count ?? '').trim()
-  const baseTime = (base?.time ?? '').trim() || MED_DEFAULT_TIME[key]
-  const auto = autoOn(plan, date, today, admitDate) && baseCount !== ''
-  if (day && (day.c !== undefined || day.t !== undefined || day.by !== undefined)) {
-    const c = day.c !== undefined ? day.c : auto ? baseCount : ''
-    const n = Number(c || 0)
-    return {
-      count: c,
-      n: Number.isFinite(n) ? n : 0,
-      time: day.t !== undefined ? day.t : auto ? baseTime : '',
-      by: day.by ?? '',
-      manual: true,
-      auto: false,
-    }
+/** 새 처방과 줄 — 그 달 1일부터 시작(화면에서 고칠 수 있다) */
+export function newRow(group: MedGroupKey, ym: string, timing?: '전' | '후' | ''): MedRxRow {
+  return {
+    id: newRowId(),
+    group,
+    timing: timing ?? MED_GROUPS.find((g) => g.key === group)?.timings[0] ?? '',
+    dept: '',
+    startDate: `${ym}-01`,
+    startCount: 0,
   }
-  if (!auto) return { count: '', n: 0, time: '', by: '', manual: false, auto: false }
-  const n = Number(baseCount)
-  return { count: baseCount, n: Number.isFinite(n) ? n : 0, time: baseTime, by: '', manual: false, auto: true }
 }
 
-export interface MedDayTotal {
+/** 그 수급자의 처방과 줄 — 없으면 예전 slots 를 매일 같은 개수(fixed)로 읽는다 */
+export function rowsOf(plan: MedPlanSheet, ym: string): MedRxRow[] {
+  if (plan.rows?.length) return plan.rows
+  const out: MedRxRow[] = []
+  Object.entries(plan.slots ?? {}).forEach(([key, v]) => {
+    const m = LEGACY[key]
+    const count = Number((v?.count ?? '').trim())
+    if (!m || !Number.isFinite(count) || count <= 0) return
+    out.push({
+      id: `legacy-${key}`,
+      group: m.group,
+      timing: m.timing,
+      dept: v.dept ?? '',
+      startDate: `${ym}-01`,
+      startCount: count,
+      fixed: true,
+    })
+  })
+  return out
+}
+
+export const rowsInGroup = (rows: MedRxRow[], group: MedGroupKey) => rows.filter((r) => r.group === group)
+
+/** 그날이 중지 기간(병원입원 등)에 들어가는가 */
+export function stopOn(plan: MedPlanSheet, date: string): MedStop | undefined {
+  return (plan.stops ?? []).find((s) => s.from <= date && (!s.to || date <= s.to))
+}
+
+function stopDaysIn(plan: MedPlanSheet, from: string, to: string): number {
+  let n = 0
+  let d = from
+  while (d <= to) {
+    if (stopOn(plan, d)) n += 1
+    d = addDays(d, 1)
+  }
+  return n
+}
+
+/**
+ * 그날 그 처방과의 남은 개수.
+ *  · 시작일 전: null(빈칸) · 중지일: null(사유 배지) · 0에서 멈춤
+ */
+export function countOn(row: MedRxRow, plan: MedPlanSheet, date: string, manualAnchors?: Record<string, number>): number | null {
+  if (!row.startDate || date < row.startDate) return null
+  if (row.fixed) return Math.max(0, row.startCount)
+  const all = { ...(row.anchors ?? {}), ...(manualAnchors ?? {}) }
+  const manual = all[date]
+  const stop = stopOn(plan, date)
+  if (stop && manual === undefined) return null
+  const anchors: { date: string; count: number }[] = [{ date: row.startDate, count: row.startCount }]
+  Object.entries(all).forEach(([d, c]) => anchors.push({ date: d, count: c }))
+  anchors.sort((a, b) => a.date.localeCompare(b.date))
+  const anchor = anchors.filter((a) => a.date <= date).at(-1)
+  if (!anchor) return null
+  let n = Math.max(0, anchor.count)
+  let d = addDays(anchor.date, 1)
+  while (d <= date) {
+    if (!stopOn(plan, d)) n = Math.max(0, n - 1)
+    d = addDays(d, 1)
+  }
+  return n
+}
+
+export interface DayCell {
   date: string
-  slots: Record<string, SlotCell>
-  /** 그날 총 개수 */
-  n: number
-  /** 그날 투약이 있는 시간대 수(건) */
-  doses: number
-  /** 손으로 고친 칸이 있는가 */
-  exception: boolean
+  /** 처방과 줄 id → 그날 남은 개수(빈칸·중지면 null) */
+  counts: Record<string, number | null>
+  /** 시간대 키 → 그날 투약시간 */
+  times: Record<string, string>
+  /** 시간대 키 → 제공자 직원 id */
+  bys: Record<string, string>
+  /** 그날 중지 사유 */
+  stop?: string
 }
 
-/** 한 달치 — 날짜별 값과 합계 */
-export function monthRows(
-  state: AppState,
-  rid: string,
-  ym: string,
-  today: string,
-  opts?: { untilDay?: number },
-): {
+export interface MonthData {
   plan: MedPlanSheet
+  rows: MedRxRow[]
   month: MedMonthSheet
-  rows: MedDayTotal[]
-  total: { days: number; n: number; doses: number; exceptionDays: number; plannedDays: number }
-  bySlot: Record<string, { n: number; days: number }>
-} {
+  days: DayCell[]
+  /** 이번 달 총 투약(개) — 적힌 개수의 합 */
+  total: number
+  /** 오늘 남은 약 합계 */
+  remain: number
+  /** 오늘 0개이거나 3개 이하로 임박한 처방과 수 */
+  near: number
+  /** 이번 달 중지 일수 */
+  stopDays: number
+  /** 오늘 제공자·시간이 적힌 시간대 수 */
+  checkedGroups: number
+}
+
+/** 한 달치 계산 — 표·요약·인쇄가 같은 값을 쓴다 */
+export function monthData(state: AppState, rid: string, ym: string, today: string): MonthData {
   const plan = medPlanOf(state, rid)
   const month = medMonthOf(state, rid, ym)
-  const resident = state.residents.find((r) => r.id === rid)
+  const rows = rowsOf(plan, ym)
   const y = Number(ym.slice(0, 4))
   const m = Number(ym.slice(5, 7))
   const last = daysInMonth(y, m)
-  const rows: MedDayTotal[] = []
-  const bySlot: Record<string, { n: number; days: number }> = {}
-  let n = 0
-  let doses = 0
-  let exceptionDays = 0
-  let plannedDays = 0
-  for (let d = 1; d <= last; d++) {
-    const date = isoOf(y, m, d)
-    const slots: Record<string, SlotCell> = {}
-    MED_SLOT_KEYS.forEach((k) => {
-      const c = slotCell(plan, month, date, today, resident?.admitDate, k)
-      slots[k] = c
-      if (c.n > 0) {
-        n += c.n
-        doses += 1
-        const b = bySlot[k] ?? { n: 0, days: 0 }
-        b.n += c.n
-        b.days += 1
-        bySlot[k] = b
-      }
+  const days: DayCell[] = []
+  let total = 0
+  for (let n = 1; n <= last; n++) {
+    const date = isoOf(y, m, n)
+    const day = month.days?.[dayKey(n)] ?? {}
+    const counts: Record<string, number | null> = {}
+    rows.forEach((r) => {
+      /* 그 달에 손으로 적은 칸은 모두 '그날부터의 새 기준'으로 넘긴다 */
+      const manualMap: Record<string, number> = {}
+      Object.entries(month.days ?? {}).forEach(([dd, vals]) => {
+        const v = vals?.[r.id]?.c
+        if (v !== undefined && v !== '') manualMap[`${ym}-${dd}`] = Number(v)
+      })
+      const manual = day[r.id]?.c
+      const c = manual !== undefined && manual !== '' ? Number(manual) : countOn(r, plan, date, manualMap)
+      counts[r.id] = c === null || !Number.isFinite(c) ? null : Math.max(0, c)
+      if (counts[r.id] !== null) total += counts[r.id] as number
     })
-    const exception = MED_SLOT_KEYS.some((k) => slots[k].manual)
-    if (exception) exceptionDays += 1
-    if (MED_SLOT_KEYS.some((k) => slots[k].count !== '')) plannedDays += 1
-    rows.push({ date, slots, n: MED_SLOT_KEYS.reduce((a, k) => a + slots[k].n, 0), doses: MED_SLOT_KEYS.filter((k) => slots[k].n > 0).length, exception })
+    const times: Record<string, string> = {}
+    const bys: Record<string, string> = {}
+    MED_GROUPS.forEach((g) => {
+      times[g.key] = day[`t:${g.key}`]?.t ?? ''
+      bys[g.key] = day[`by:${g.key}`]?.by ?? ''
+    })
+    const stop = stopOn(plan, date)?.reason
+    days.push({ date, counts, times, bys, stop })
   }
-  return { plan, month, rows, total: { days: last, n, doses, exceptionDays, plannedDays }, bySlot }
+  const todayDay = days.find((d) => d.date === today)
+  const remain = todayDay ? rows.reduce((a, r) => a + (todayDay.counts[r.id] ?? 0), 0) : 0
+  const near = todayDay
+    ? rows.filter((r) => {
+        const c = todayDay.counts[r.id]
+        return c !== null && c !== undefined && c <= 3 && r.startDate <= today
+      }).length
+    : 0
+  const checkedGroups = todayDay
+    ? MED_GROUPS.filter((g) => rowsInGroup(rows, g.key).some((r) => (todayDay.counts[r.id] ?? null) !== null) && (todayDay.bys[g.key] || todayDay.times[g.key])).length
+    : 0
+  return {
+    plan,
+    rows,
+    month,
+    days,
+    total,
+    remain,
+    near,
+    stopDays: stopDaysIn(plan, `${ym}-01`, `${ym}-${String(last).padStart(2, '0')}`),
+    checkedGroups,
+  }
 }
 
-/** 지금 자동 카운팅이 켜져 있는가(오늘 기준) */
+/** 오늘 자동 차감이 켜져 있는가(예전 호환) */
 export function autoOnToday(plan: MedPlanSheet, today: string): boolean {
   if (plan.autoOff) return false
   if (plan.autoStopFrom && today >= plan.autoStopFrom) return false
   return true
 }
+
+export function fmtCount(c: number | null): string {
+  return c === null ? '' : String(c)
+}
+
+export const todayOf = () => todayISO()

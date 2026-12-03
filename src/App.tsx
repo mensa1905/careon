@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { StoreProvider, useStore } from './lib/store'
 import { navOf } from './data/catalog'
@@ -220,7 +220,7 @@ function ServiceOff({ label, feature }: { label: string; feature?: boolean }) {
       <h2 className="mt-2 text-[16px] font-bold text-ink-900">{feature ? '지금 사용하지 않는 기능입니다' : '지금 사용하지 않는 메뉴입니다'}</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
         운영사 케어온이 이 회원사 요금제에서 <b className="text-ink-800">{label}</b> 메뉴를 잠시 닫았습니다. 필요하시면 아래
-        <b className="text-ink-800"> 8-1 시설정보 → 본사 지원·문의</b>로 요청해 주세요. 본사에서 켜면 이 화면이 바로 열립니다.
+        <b className="text-ink-800"> 7-1 시설정보 → 본사 지원·문의</b>로 요청해 주세요. 본사에서 켜면 이 화면이 바로 열립니다.
       </p>
       <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
         일일 현황으로
@@ -303,7 +303,7 @@ function NoAccess() {
       <h2 className="mt-2 text-[16px] font-bold text-ink-900">접근 권한이 없습니다</h2>
       <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
         현재 직책 <b className="text-ink-800">{roleText}</b>에는 {doc ? `[${doc.no} ${doc.label}]` : '이 화면'} 조회 권한이 없습니다.
-        권한은 대표(원장)와 시설장이 6-11 권한 설정에서 부여합니다. 지금 로그인: {state.staff.find((s) => s.id === state.session?.userId)?.name}
+        권한은 대표(원장)와 시설장이 5-4 권한 설정에서 부여합니다. 지금 로그인: {state.staff.find((s) => s.id === state.session?.userId)?.name}
       </p>
       <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
         일일 현황으로
@@ -315,14 +315,21 @@ function NoAccess() {
 /* ───────── 열린 화면 탭 ───────── */
 function TabBar() {
   const { tabs, screen, go, closeTab } = useStore()
+  const barRef = useRef<HTMLDivElement | null>(null)
+  /* 모바일에서 탭이 여러 개면 지금 화면 탭이 가로 스크롤 밖으로 밀리지 않게 따라간다 */
+  useEffect(() => {
+    const el = barRef.current?.querySelector<HTMLElement>('[data-active="1"]')
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [screen, tabs.length])
   return (
-    <div className="flex h-[34px] shrink-0 items-center gap-1 overflow-x-auto border-b border-ink-200 bg-ink-50 px-2 sm:px-4">
+    <div ref={barRef} className="flex h-[34px] shrink-0 items-center gap-1 overflow-x-auto border-b border-ink-200 bg-ink-50 px-2 sm:px-4">
       {tabs.map((t) => {
         const { item } = t === 'home' ? { item: { no: '홈', label: '일일 현황' } } : navOf(t)
         const on = t === screen
         return (
           <div
             key={t}
+            data-active={on ? '1' : undefined}
             className={cn(
               'group flex shrink-0 items-center gap-1.5 rounded-t-lg border border-b-0 px-2.5 py-1.5 text-[12px] transition',
               on ? 'border-ink-300 bg-white font-bold text-brand-700 shadow-[inset_0_2px_0_0_#03C75A]' : 'border-transparent text-ink-500 hover:bg-white/70 hover:text-ink-800',

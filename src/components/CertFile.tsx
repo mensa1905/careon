@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { Badge, Btn, Card, CardHead, Icon, Inp, Sel } from './ui'
 import { cn } from '../lib/cn'
@@ -9,104 +9,10 @@ import { MultiAttach, attachListOf } from './MultiAttach'
  * 1-1-2 표준장기요양이용계획서·인정서 — 2026-12-02 두 칸으로 나눔
  *  ① 장기요양인정서      : 공단 발행 인정서 파일 + 인정번호·등급·인정기간
  *  ② 표준장기요양이용계획서 : 공단 발행 계획서 파일 + 급여종류·제공일정·핵심 내용
- *  · 파일은 브라우저 저장소(localStorage)에 넣으므로 이미지는 줄여서, PDF는 800KB까지만 받는다.
+ *  · 파일 바이너리는 IndexedDB(careon_files)에 넣고 상태에는 참조만 남긴다 — 이미지는 줄여서, PDF는 800KB까지.
  * ──────────────────────────────────────────────────────────── */
 
 const SERVICE_TYPES = ['시설급여(노인요양시설)', '시설급여(노인요양공동생활가정)', '단기보호', '방문요양', '방문목욕', '주·야간보호']
-
-/** 이미지면 줄여서, PDF는 800KB까지만 — 첨부 공통 처리 */
-async function readAttach(f: File): Promise<NurseFile | null> {
-  const okType = /^(application\/pdf|image\/(png|jpe?g|webp))$/.test(f.type)
-  if (!okType) return null
-  const at = new Date().toISOString().slice(0, 16).replace('T', ' ')
-  if (f.type === 'application/pdf') {
-    if (f.size > 800 * 1024) return null
-    const url = await new Promise<string>((res, rej) => {
-      const fr = new FileReader()
-      fr.onload = () => res(String(fr.result))
-      fr.onerror = rej
-      fr.readAsDataURL(f)
-    })
-    return { name: f.name, type: f.type, size: f.size, dataUrl: url, at }
-  }
-  const bmp = await createImageBitmap(f)
-  const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height))
-  const c = document.createElement('canvas')
-  c.width = Math.round(bmp.width * scale)
-  c.height = Math.round(bmp.height * scale)
-  c.getContext('2d')?.drawImage(bmp, 0, 0, c.width, c.height)
-  const url = c.toDataURL('image/jpeg', 0.75)
-  return { name: f.name, type: 'image/jpeg', size: Math.round((url.length * 3) / 4), dataUrl: url, at }
-}
-
-function openPrint(f?: NurseFile) {
-  if (!f?.dataUrl) return
-  const w = window.open('', '_blank')
-  if (!w) return
-  w.document.write(
-    f.type === 'application/pdf'
-      ? `<iframe src="${f.dataUrl}" style="border:0;width:100%;height:100%"></iframe>`
-      : `<img src="${f.dataUrl}" style="max-width:100%" onload="window.print()">`,
-  )
-  w.document.close()
-}
-
-/** 파일 한 칸 — 등록·미리보기·교체·삭제 */
-function FileSlot({ file, onPick, onClear, emptyLabel }: { file?: NurseFile; onPick: (f: File) => void; onClear: () => void; emptyLabel: string }) {
-  const ref = useRef<HTMLInputElement | null>(null)
-  return (
-    <div>
-      <input
-        ref={ref}
-        type="file"
-        accept="application/pdf,image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) onPick(f)
-          e.target.value = ''
-        }}
-      />
-      {file ? (
-        <div className="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)]">
-          <button onClick={() => openPrint(file)} title="눌러서 원본 크기로 열기 · 인쇄" className="overflow-hidden rounded-lg border border-ink-200 bg-ink-50 text-left hover:border-brand-300">
-            {file.type === 'application/pdf' ? (
-              <div className="flex h-[120px] flex-col items-center justify-center gap-1 text-ink-500">
-                <Icon.doc className="h-7 w-7" />
-                <span className="text-[10.5px] font-bold">PDF · 눌러서 열기</span>
-              </div>
-            ) : (
-              <img src={file.dataUrl} alt={file.name} className="h-[120px] w-full object-contain" />
-            )}
-          </button>
-          <div className="grid content-start gap-1">
-            <div className="truncate text-[11.5px] font-bold text-ink-800">{file.name}</div>
-            <div className="text-[10.5px] text-ink-400">
-              {file.type === 'application/pdf' ? 'PDF' : '이미지'} · {Math.max(1, Math.round(file.size / 1024))}KB · {file.at}
-            </div>
-            <div className="mt-1 flex flex-wrap gap-1">
-              <Btn size="sm" onClick={() => ref.current?.click()}>
-                <Icon.pen className="h-3.5 w-3.5" /> 교체
-              </Btn>
-              <Btn size="sm" onClick={() => openPrint(file)}>
-                <Icon.print className="h-3.5 w-3.5" /> 열람·인쇄
-              </Btn>
-              <Btn size="sm" variant="soft" onClick={onClear}>
-                <Icon.close className="h-3.5 w-3.5" /> 삭제
-              </Btn>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <button onClick={() => ref.current?.click()} className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-ink-200 bg-ink-50/60 px-3 py-5 text-ink-500 hover:border-brand-300 hover:bg-brand-50/40">
-          <Icon.plus className="h-5 w-5" />
-          <span className="text-[11.5px] font-bold">{emptyLabel}</span>
-          <span className="text-[10px]">PDF · JPG · PNG (PDF 800KB까지)</span>
-        </button>
-      )}
-    </div>
-  )
-}
 
 export function CertFilePanel({ rid }: { rid: string }) {
   const { state, update, setFlash } = useStore()

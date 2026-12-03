@@ -503,7 +503,7 @@ export function CareBathPage() {
 
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
           · 상태관찰은 목욕 전·후로 나누어 혈압·체온은 직접 적고, 얼굴·입술·손톱색깔·피부손상·인지상태는 눌러서 고릅니다.
-          <br />· 제공자 서명은 6-1에 등록한 서명으로 한 번에 날인되고(미등록 시 휴대폰 서명·PC QR), 10-12 전자서명 관리에 기록됩니다.
+          <br />· 제공자 서명은 5-1에 등록한 서명으로 한 번에 날인되고(미등록 시 휴대폰 서명·PC QR), 10-12 전자서명 관리에 기록됩니다.
         </div>
       </Card>
 

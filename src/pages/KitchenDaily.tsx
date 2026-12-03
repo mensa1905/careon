@@ -94,6 +94,8 @@ const EMPTY: CareSheet = {}
 export function KitchenDailyPage() {
   const { state, update, setFlash, printDoc } = useStore()
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()))
+  /* 모바일 — 하루씩 골라 25개 항목을 큰 버튼으로 찍는다 */
+  const [mDow, setMDow] = useState(() => dowIdx(todayISO()))
   const days = useMemo(() => weekDates(weekStart), [weekStart])
   const sheet = state.kitchenDaily?.[weekStart] ?? EMPTY
   const gate = useEditGate()
@@ -164,20 +166,20 @@ export function KitchenDailyPage() {
           <tbody>
             <tr>
               <th className="w-[52px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-left font-bold">담당</th>
-              <td className="border border-neutral-500 px-1 py-[2px]">&nbsp;</td>
+              <td className="border border-neutral-500 px-1 py-[2px]">{state.staff.find((s) => s.id === state.session?.userId)?.name ?? ''}</td>
               <th className="w-[70px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-left font-bold">원장/시설장</th>
               <td className="border border-neutral-500 px-1 py-[2px]">&nbsp;</td>
-              <td className="border border-neutral-500 px-1 py-[2px] text-right text-[7px] text-neutral-500">점검 결과 (양호 ○ / 보통 △ / 불량 ×)</td>
             </tr>
           </tbody>
         </table>
+        <div className="mt-1 text-right text-[7px] text-neutral-500">점검 결과 (양호 ○ / 보통 △ / 불량 ×)</div>
         <table className="mt-1 w-full table-fixed border-collapse text-[7.5px]">
           <thead>
             <tr>
-              <th className="w-[64px] border border-neutral-500 bg-neutral-100 px-0 py-[2px] text-center font-bold">구분</th>
+              <th className="w-[74px] border border-neutral-500 bg-neutral-100 px-0 py-[2px] text-center font-bold">구분</th>
               <th className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-left font-bold">세 부 점 검 사 항</th>
               {days.map((d, dow) => (
-                <th key={`kh-${d}`} className="w-[34px] border border-neutral-500 bg-neutral-100 px-0 py-[2px] text-center font-bold">
+                <th key={`kh-${d}`} className="w-[44px] border border-neutral-500 bg-neutral-100 px-0 py-[2px] text-center font-bold">
                   {DOW[dow]}
                 </th>
               ))}
@@ -204,11 +206,15 @@ export function KitchenDailyPage() {
             <tr>
               <th rowSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-center font-bold">비고</th>
               <th className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] text-left font-bold">조 치 사 항</th>
-              {days.map((d, dow) => (
-                <td key={`ka-${d}`} className="border border-neutral-500 px-0 py-[1px] text-center text-[6.5px] leading-tight">
-                  {sheet[`action|${dow}`] ?? ''}
-                </td>
-              ))}
+              <td colSpan={days.length} className="border border-neutral-500 px-1 py-[1px] text-left text-[6.5px] leading-snug">
+                {days
+                  .map((d, dow) => {
+                    const note = (sheet[`action|${dow}`] ?? '').trim()
+                    return note ? `${DOW[dow]} ${note}` : ''
+                  })
+                  .filter(Boolean)
+                  .join('  /  ') || ' '}
+              </td>
             </tr>
             <tr>
               <th className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] text-left font-bold">서 명</th>
@@ -289,7 +295,7 @@ export function KitchenDailyPage() {
         </div>
 
         <FormGate editing={editing} hint={false}>
-          <div className="overflow-x-auto">
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] table-fixed border-collapse text-[11px]">
               <thead>
                 <tr className="bg-ink-50 text-ink-500">
@@ -299,12 +305,12 @@ export function KitchenDailyPage() {
                     <th
                       key={`h-${d}`}
                       className={cn(
-                        'w-[52px] border border-ink-200 px-0 py-1.5 text-center font-bold',
+                        'h-[38px] w-[48px] border border-ink-200 px-0 py-1 text-center align-middle font-bold',
                         d === todayISO() && 'bg-brand-50 text-brand-700',
                       )}
                     >
-                      {DOW[dowIdx(d)]}
-                      <span className="num ml-[2px] text-[9.5px] font-medium text-ink-400">{Number(d.slice(8))}</span>
+                      <span className="block text-[11px] leading-[13px]">{DOW[dowIdx(d)]}</span>
+                      <span className="num block text-[9.5px] font-medium leading-[11px] text-ink-400">{Number(d.slice(8))}</span>
                     </th>
                   ))}
                 </tr>
@@ -374,6 +380,88 @@ export function KitchenDailyPage() {
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          {/* 모바일 — 하루씩 골라 25개 항목을 큰 버튼으로 찍는다(가로 스크롤 없이) */}
+          <div className="md:hidden">
+            <div className="flex gap-1 overflow-x-auto border-b border-ink-100 px-2 py-2">
+              {days.map((d, dow) => (
+                <button
+                  key={`mchip-${d}`}
+                  type="button"
+                  onClick={() => setMDow(dow)}
+                  className={cn(
+                    'flex min-w-[46px] shrink-0 flex-col items-center rounded-lg border px-2 py-1',
+                    dow === mDow ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-600',
+                  )}
+                >
+                  <span className="text-[11px] font-bold">{DOW[dow]}</span>
+                  <span className="num text-[9.5px] font-medium text-ink-400">{Number(d.slice(8))}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-between bg-brand-50/40 px-2.5 py-1.5 text-[10.5px] font-semibold text-brand-800">
+              <span>{DOW[mDow]}요일 점검</span>
+              <span className="num">
+                {ALL_ITEMS.filter((it) => cellOf(it.key, mDow)).length}/{ALL_ITEMS.length}칸
+              </span>
+            </div>
+            {KITCHEN_GROUPS.map((g) => (
+              <div key={`mg-${g.key}`} className="border-b border-ink-100 last:border-0">
+                <div className="bg-ink-50/70 px-2.5 py-1 text-[10.5px] font-bold text-ink-600">{g.label}</div>
+                {g.items.map((it) => {
+                  const v = cellOf(it.key, mDow)
+                  return (
+                    <button
+                      key={`mi-${it.key}`}
+                      type="button"
+                      onClick={() => cycle(it.key, mDow)}
+                      aria-label={`${DOW[mDow]}요일 ${it.label} 점검 — 지금 ${v || '미기록'}`}
+                      className="flex w-full items-center gap-2 border-b border-ink-100 px-2.5 py-2 text-left last:border-0 hover:bg-ink-50"
+                    >
+                      <span className="min-w-0 flex-1 text-[11.5px] leading-snug text-ink-700">{it.label}</span>
+                      <span
+                        className={cn(
+                          'grid h-10 w-12 shrink-0 place-items-center rounded-lg border text-[16px] font-bold',
+                          v === '○'
+                            ? 'border-brand-300 bg-brand-50 text-brand-700'
+                            : v === '△'
+                              ? 'border-warn-300 bg-warn-50 text-warn-700'
+                              : v === '×'
+                                ? 'border-danger-300 bg-danger-50 text-danger-600'
+                                : 'border-ink-200 bg-white text-ink-300',
+                        )}
+                      >
+                        {v || '·'}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+            <div className="border-t border-ink-100 px-2.5 py-2">
+              <div className="mb-1 text-[10.5px] font-bold text-ink-600">조치사항</div>
+              <input
+                value={sheet[`action|${mDow}`] ?? ''}
+                readOnly={!editing}
+                onChange={(e) => setNote(mDow, e.target.value)}
+                aria-label={`${DOW[mDow]}요일 조치사항`}
+                placeholder="불량(×) 원인과 조치를 적습니다"
+                className="h-9 w-full rounded-lg border border-ink-200 px-2 text-[11.5px] read-only:border-transparent read-only:bg-ink-50/50"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-ink-100 px-2.5 py-2">
+              <span className="text-[10.5px] font-bold text-ink-600">{DOW[mDow]}요일 서명</span>
+              <RecordSign
+                screen="kitchen-daily"
+                docKey="kitchen-daily"
+                docNo="4-1"
+                docTitle="조리실 일일 위생점검"
+                scope={`${weekStart}|${mDow}`}
+                snapshot={`조리실 위생점검 · ${days[mDow]} (${DOW[mDow]})`}
+                compact
+              />
+            </div>
           </div>
         </FormGate>
 

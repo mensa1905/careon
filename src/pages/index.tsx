@@ -16,6 +16,7 @@ import { CarePositionPage } from './CarePosition'
 import { CareNightPage } from './CareNight'
 import { KitchenDailyPage } from './KitchenDaily'
 import { NurseMedPage } from './NurseMed'
+import { WoundCarePage } from './WoundCare'
 import { NurseClinicPage } from './NurseClinic'
 import { NursePage } from './Nurse'
 import { VitalPage } from './Vital'
@@ -187,7 +188,7 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   evalPrep: EvalPrepPage,
   sign: SignCenterPage,
   perms: PermSettingsPage,
-  /* 3-2 ~ 3-7 간호 원본 서식 */
+  /* 3-3 ~ 3-9 간호 원본 서식 */
   'nurse-contagion': ContagionPage,
   'nurse-meddocs': MedDocsPage,
   'nurse-assess': NurseAssessPage,
@@ -197,4 +198,5 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   'nurse-need': NurseAssess4,
   'nurse-pressure': PressureWatchPage,
   'nurse-foley': FoleyPage,
+  'nurse-wound': WoundCarePage,
 }

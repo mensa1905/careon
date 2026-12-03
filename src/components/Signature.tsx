@@ -359,7 +359,7 @@ export function SignModal({
           <ul className="space-y-1 text-[11.5px] leading-relaxed text-ink-500">
             <li>· 휴대폰에서 링크를 열면 이 문서의 서명 화면이 바로 뜹니다(로그인 후).</li>
             <li>· 서명은 그 사람의 손가락 입력으로만 기록되고, 서명 일시·서명자·기기(모바일 터치)가 증빙에 남습니다.</li>
-            <li>· 기관 직인·대표자 도장(8-1)은 이미 등록된 도장을 찍는 기능이라 이 제한과 별개로 그대로 씁니다.</li>
+            <li>· 기관 직인·대표자 도장(7-1)은 이미 등록된 도장을 찍는 기능이라 이 제한과 별개로 그대로 씁니다.</li>
           </ul>
           <div className="rounded-lg bg-ink-50 px-2.5 py-1.5 text-[10.5px] text-ink-400">
             지금 화면 폭 {typeof window !== 'undefined' ? window.innerWidth : 0}px — 768px 미만(휴대폰)에서 서명 창이 열립니다.

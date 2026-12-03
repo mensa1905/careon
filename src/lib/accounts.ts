@@ -102,7 +102,7 @@ export function nextStaffId(state: AppState): string {
  *  · 퇴사·잠금 계정은 어떤 경로(아이디·휴대폰·목록)로도 들어올 수 없다.
  */
 export function loginIssue(s?: Staff | null): string {
-  if (!s) return '등록되지 않은 계정입니다. 6-1 직원 정보에 있는 아이디·번호인지 확인해 주세요.'
+  if (!s) return '등록되지 않은 계정입니다. 5-1 직원 정보에 있는 아이디·번호인지 확인해 주세요.'
   if (s.locked) {
     return `${s.name} 계정은 퇴사 또는 잠금 처리된 계정입니다. 대표(원장)에게 잠금 해제를 요청하세요.`
   }
@@ -127,7 +127,7 @@ export function signIn(
     /* 비밀번호 해시가 없는 예전 저장본은 기본 비밀번호로 한 번 열어 준다 */
     const expected = staff.pwHash ?? hashPw(DEFAULT_PASSWORD)
     if (hashPw(password) !== expected) {
-      return { ok: false, reason: '비밀번호가 맞지 않습니다. 6-1 직원 정보의 아이디로 다시 시도해 주세요.' }
+      return { ok: false, reason: '비밀번호가 맞지 않습니다. 5-1 직원 정보의 아이디로 다시 시도해 주세요.' }
     }
     return { ok: true, staff }
   }
@@ -166,7 +166,7 @@ export function signInPhone(
   if (pending) {
     return { ok: false, reason: '가입 신청이 아직 승인 대기 중입니다. 대표(원장) 승인 후 로그인할 수 있습니다.', pending }
   }
-  return { ok: false, reason: '6-1 직원 정보에 등록된 휴대폰 번호가 아닙니다. 초대 코드로 가입 신청을 하거나 대표에게 문의하세요.' }
+  return { ok: false, reason: '5-1 직원 정보에 등록된 휴대폰 번호가 아닙니다. 초대 코드로 가입 신청을 하거나 대표에게 문의하세요.' }
 }
 
 /** 계정 상태 문구 — 어드민 목록에 그대로 쓴다 */

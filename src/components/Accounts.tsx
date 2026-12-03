@@ -18,11 +18,11 @@ import { cn } from '../lib/cn'
 import type { Invite, JoinRequest, Staff } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
- * 회원사(요양원) 안의 계정 관리 — 6-1 직원 정보 안으로 들어간 패널
+ * 회원사(요양원) 안의 계정 관리 — 5-1 직원 정보 안으로 들어간 패널
  *  1) 직원 초대 & 가입 신청 승인 (InvitePanel)
  *  2) 재직/퇴사자 계정 잠금 (StaffAccountPanel)
  *  3) 본사 원격 지원 동의 · 문의 (SupportPanel) — 7-1 시설정보·고객지원
- *  · 요양원 화면에는 '대표님 어드민' 메뉴가 따로 없고, 원래 자리(6-1·6-11·7-1)에서
+ *  · 요양원 화면에는 '대표님 어드민' 메뉴가 따로 없고, 원래 자리(5-1·5-4·7-1)에서
  *    그대로 처리한다(케어포와 같은 방식).
  * ──────────────────────────────────────────────────────────── */
 
@@ -71,9 +71,9 @@ export function InvitePanel({ pending, decided }: { pending: JoinRequest[]; deci
   const [reason, setReason] = useState('')
 
   const invites = (state.invites ?? []).slice().reverse()
-  /* 초대·승인은 대표(원장) 또는 그 권한을 받은 관리자만 — 6-11 권한 설정과 같은 기준 */
+  /* 초대·승인은 대표(원장) 또는 그 권한을 받은 관리자만 — 5-4 권한 설정과 같은 기준 */
   const can = canManagePerms(state) || canEditAnyPerms(state)
-  const deny = () => setFlash('직원 초대·가입 승인은 대표(원장) 또는 권한을 받은 시설장만 할 수 있습니다. 6-11 권한 설정에서 부여합니다.')
+  const deny = () => setFlash('직원 초대·가입 승인은 대표(원장) 또는 권한을 받은 시설장만 할 수 있습니다. 5-4 권한 설정에서 부여합니다.')
 
   const issue = () => {
     if (!can) {
@@ -146,7 +146,7 @@ export function InvitePanel({ pending, decided }: { pending: JoinRequest[]; deci
         inv.usedName = inv.usedName ?? req.name
       }
     })
-    setFlash(`${r.name} 님 가입을 승인했습니다 — 6-1 직원 정보에 ${newId}로 등록되고, 같은 아이디(${r.loginId})로 로그인할 수 있습니다.`)
+    setFlash(`${r.name} 님 가입을 승인했습니다 — 5-1 직원 정보에 ${newId}로 등록되고, 같은 아이디(${r.loginId})로 로그인할 수 있습니다.`)
   }
 
   const rejectNow = () => {
@@ -277,7 +277,7 @@ export function InvitePanel({ pending, decided }: { pending: JoinRequest[]; deci
         <Card>
           <CardHead
             title={`가입 신청 승인 대기 ${pending.length}건`}
-            sub="승인하면 6-1 직원 정보에 등록되고, 신청할 때 정한 아이디·비밀번호로 바로 로그인할 수 있습니다."
+            sub="승인하면 5-1 직원 정보에 등록되고, 신청할 때 정한 아이디·비밀번호로 바로 로그인할 수 있습니다."
             icon={<Icon.user />}
             right={<Badge tone={pending.length ? 'warn' : 'gray'}>{pending.length ? '처리 필요' : '대기 없음'}</Badge>}
           />
@@ -424,7 +424,7 @@ export function InvitePanel({ pending, decided }: { pending: JoinRequest[]; deci
                   <span className="text-ink-500">
                     {rolesTextOf({ roles: r.roles } as Staff)} · {r.loginId}
                   </span>
-                  {r.staffId ? <span className="num text-ink-400">→ 6-1 {r.staffId}</span> : null}
+                  {r.staffId ? <span className="num text-ink-400">→ 5-1 {r.staffId}</span> : null}
                   <span className="ml-auto num text-ink-400">{r.decidedAt ? r.decidedAt.slice(5, 16) : ''}</span>
                   {r.reason ? <span className="w-full text-ink-400">반려 사유: {r.reason}</span> : null}
                 </div>
@@ -525,7 +525,7 @@ export function StaffAccountPanel() {
           icon={<Icon.user />}
           right={
             <Btn size="sm" onClick={() => go('staff')}>
-              <Icon.pen className="h-3.5 w-3.5" /> 인적사항·서명은 6-1
+              <Icon.pen className="h-3.5 w-3.5" /> 인적사항·서명은 5-1
             </Btn>
           }
         />
@@ -620,7 +620,7 @@ export function StaffAccountPanel() {
           </table>
         </div>
         <div className="border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-[11px] leading-relaxed text-ink-500">
-          · 신규 승인 직원은 아이디·비밀번호를 본인이 정하고, 대표가 승인하는 순간 6-1 명부에 들어갑니다.<br />
+          · 신규 승인 직원은 아이디·비밀번호를 본인이 정하고, 대표가 승인하는 순간 5-1 명부에 들어갑니다.<br />
           · 퇴사 처리 후 재입사하면 [잠금 해제] 또는 [비밀번호 초기화]로 다시 열 수 있습니다(기록은 그대로).
         </div>
       </Card>
@@ -641,7 +641,7 @@ export function StaffAccountPanel() {
         }
       >
         <p className="text-[12.5px] leading-relaxed text-ink-600">
-          본인에게 기본 비밀번호 <b className="num">{DEFAULT_PASSWORD}</b>를 알려 주고, 로그인 뒤 6-1에서 바꾸도록 안내하세요.
+          본인에게 기본 비밀번호 <b className="num">{DEFAULT_PASSWORD}</b>를 알려 주고, 로그인 뒤 5-1에서 바꾸도록 안내하세요.
         </p>
       </Modal>
     </div>

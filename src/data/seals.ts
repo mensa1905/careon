@@ -95,7 +95,7 @@ export function sealDataUrl(d: SealDesign): string {
   return svgUrl(sealSvg(d))
 }
 
-/** 직인 종류별 기본 글자 — 8-1 기관정보의 기관명·대표자·시설장을 그대로 쓴다 */
+/** 직인 종류별 기본 글자 — 7-1 기관정보의 기관명·대표자·시설장을 그대로 쓴다 */
 export function defaultDesign(
   kind: 'org' | 'rep' | 'director',
   org: { name: string; ceo: string; director: string },

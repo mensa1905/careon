@@ -41,7 +41,7 @@ import {
 } from '../data/nurseForms'
 
 /* ────────────────────────────────────────────────────────────
- * 3-2 ~ 3-7 간호 원본 서식 화면
+ * 3-3 ~ 3-9 간호 원본 서식 화면
  *  · 원본 HWP(수급자 건강관리 기록지)의 표·항목·배점·문구를 그대로 옮겼다.
  *  · 다른 화면과 같이 [조회] ↔ [수정] 게이트를 쓰고, 저장은 브라우저 저장본에 남긴다.
  *  · 첨부(스캔·PDF)는 nurseFiles 에 `${rid}|${key}` 로 한 건씩 둔다.
@@ -177,7 +177,7 @@ export function ContagionPage() {
   return (
     <>
       <PageHead
-        no="3-2"
+        no="3-7"
         title="감염병 건강진단"
         desc="입소 시·연 1회 받는 결핵(흉부X선)·잠복결핵·예방접종 확인과 건강진단서 스캔본을 한 자리에 둡니다. 원본 서식(감염병 건강진단 / 건강진단서)을 그대로 따릅니다."
         actions={
@@ -329,7 +329,7 @@ export function MedDocsPage() {
   return (
     <>
       <PageHead
-        no="3-3"
+        no="3-8"
         title="진단서, 혈액검사 결과서 등 각종 의료서류"
         desc="진단서·소견서·건강검진표·혈액검사 결과 등을 서류별로 올려 두고, 서류 정보(종류·발급일·발급기관)를 함께 남깁니다. 발급일은 입소일 이전(당일 포함)이면 정상이고, 입소일 이후면 경고가 뜽니다."
         actions={
@@ -431,10 +431,10 @@ export function MedDocsPage() {
 /* ═══════════════════════ 3-4 간호통합사정 ═══════════════════════ */
 
 const ASSESS_TABS = [
-  { k: 'fall', no: '3-4-1', label: '낙상위험도' },
-  { k: 'braden', no: '3-4-2', label: '욕창위험도' },
-  { k: 'cog', no: '3-4-3', label: '인지기능(K-MMSE)' },
-  { k: 'need', no: '3-4-4', label: '수급자간호사정' },
+  { k: 'fall', no: '3-9-1', label: '낙상위험도' },
+  { k: 'braden', no: '3-9-2', label: '욕창위험도' },
+  { k: 'cog', no: '3-9-3', label: '인지기능(K-MMSE)' },
+  { k: 'need', no: '3-9-4', label: '수급자간호사정' },
 ] as const
 
 export function NurseAssessPage({ part }: { part?: 'fall' | 'braden' | 'cog' | 'need' }) {
@@ -443,7 +443,7 @@ export function NurseAssessPage({ part }: { part?: 'fall' | 'braden' | 'cog' | '
   return (
     <>
       <PageHead
-        no={part ? (ASSESS_TABS.find((t) => t.k === part)?.no ?? '3-4') : '3-4'}
+        no={part ? (ASSESS_TABS.find((t) => t.k === part)?.no ?? '3-9') : '3-9'}
         title={part ? `${ASSESS_TABS.find((t) => t.k === part)?.label ?? '간호통합사정'}` : '간호통합사정'}
         desc={
           part
@@ -1021,7 +1021,7 @@ export function VisitPage() {
   return (
     <>
       <PageHead
-        no="3-5"
+        no="3-3"
         title="간호 및 의료서비스(진료기록)"
         desc="촉탁·가정간호·외래·입원·퇴원 진료를 날짜·병원명·사유로 남깁니다. 원본 진료기록 표와 같은 순서입니다."
         actions={
@@ -1121,34 +1121,16 @@ export function VisitPage() {
   )
 }
 
-/* ═══════════════════════ 3-6 욕창발생 고위험군 관찰 (T177) · 발생 관리·처치 (T181) ═══════════════════════ */
+/* ═══════════════════════ 3-4 욕창발생 고위험군 관찰 (T177) ═══════════════════════ */
 
 export function PressureWatchPage() {
   const { state, update, setFlash, printDoc } = useStore()
   const { r } = useResident()
-  const [tab, setTab] = useState<'watch' | 'wound'>('watch')
   const [month, setMonth] = useState(MONTH_NOW())
   const s = useSheet('nurse-pw', r.id, `-${month}`)
   const { values, set, editing } = s
   const acc = docAction(state, 'nurse-pressure', s.hasData, s.row?.values.author)
   const days = Array.from({ length: 31 }, (_, i) => i + 1)
-
-  const woundRows = (state.records?.['nurse-wound'] ?? []).filter((x) => x.rid === r.id).slice().sort((a, b) => (b.values.date ?? '').localeCompare(a.values.date ?? ''))
-  const [wound, setWound] = useState<MenuRecord | null>(null)
-  const blankWound = (): MenuRecord => ({ id: `wound-${r.id}-${Date.now()}`, rid: r.id, values: { date: todayISO(), site: '', size: '', color: '', depth: WOUND_DEPTH[0], exudate: WOUND_EXUDATE[0], odor: WOUND_ODOR[0], care: '', memo: '', author: state.session?.userId ?? '' } })
-  const saveWound = () => {
-    if (!wound) return
-    update((d) => {
-      d.records = d.records ?? {}
-      const list = d.records['nurse-wound'] ?? []
-      const i = list.findIndex((x) => x.id === wound.id)
-      if (i >= 0) list[i] = wound
-      else list.unshift(wound)
-      d.records['nurse-wound'] = list
-    })
-    setWound(null)
-    setFlash('욕창 발생·처치 기록을 저장했습니다.')
-  }
 
   const printWatch = () =>
     printDoc(
@@ -1164,41 +1146,22 @@ export function PressureWatchPage() {
   return (
     <>
       <PageHead
-        no="3-6"
+        no="3-4"
         title="욕창발생고위험군 관찰기록"
-        desc="고위험군의 1일 1회 부위별 관찰(T177)과 욕창 발생 시 관리·처치 기록(T181)을 함께 남깁니다."
+        desc="고위험군의 1일 1회 부위별 관찰(T177)입니다. 욕창이 발생한 뒤의 관리·처치는 3-6 욕창발생 관리 및 처치 기록에서 남깁니다."
         actions={
-          <>
-            {tab === 'watch' ? (
-              <Btn onClick={printWatch}>
-                <Icon.print className="h-4 w-4" /> 관찰 기록지
-              </Btn>
-            ) : (
-              <Btn variant="primary" onClick={() => setWound(blankWound())}>
-                <Icon.plus className="h-4 w-4" /> 발생 기록
-              </Btn>
-            )}
-          </>
+          <Btn onClick={printWatch}>
+            <Icon.print className="h-4 w-4" /> 관찰 기록지
+          </Btn>
         }
       />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded-xl bg-ink-100 p-1">
-          {[
-            { k: 'watch', label: '고위험군 관찰(T177)' },
-            { k: 'wound', label: '발생 관리·처치(T181)' },
-          ].map((t) => (
-            <button key={t.k} onClick={() => setTab(t.k as 'watch' | 'wound')} className={cn('tab', tab === t.k && 'tab-active')}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-        {tab === 'watch' ? (
-          <input type="month" value={month} onChange={(e) => setMonth(e.target.value || MONTH_NOW())} className="num rounded-lg border border-ink-200 px-2 py-1 text-[12px]" />
-        ) : null}
+        <input type="month" value={month} onChange={(e) => setMonth(e.target.value || MONTH_NOW())} className="num rounded-lg border border-ink-200 px-2 py-1 text-[12px]" />
         <Badge tone="gray">{r.name} · {r.grade}</Badge>
+        <span className="text-[11px] text-ink-400">▣ [평가지표-27] 욕창 예방 및 관리 — 고위험군 1일 1회 관찰</span>
       </div>
 
-      {tab === 'watch' ? (
+      {(
         <>
           <DocToolbar
             editing={editing}
@@ -1264,110 +1227,13 @@ export function PressureWatchPage() {
             </FormGate>
           </Card>
         </>
-      ) : (
-        <Card>
-          <CardHead title="(     월) 욕창발생 관리 및 처치 기록" sub="▣ [평가지표-27] 욕창 예방 및 관리 — 발생 부위·크기·깊이·배액·냄새·처치를 남깁니다." icon={<Icon.check />} right={<Badge tone={woundRows.length ? 'warn' : 'brand'}>{woundRows.length}건</Badge>} />
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-[11px]">
-              <thead>
-                <tr className="bg-ink-50">
-                  {['날짜', '부위', '크기', '색깔', '깊이', '배액', '냄새', '처치', '비고', ''].map((h, i) => (
-                    <th key={i} className="border border-ink-200 px-1.5 py-1.5 text-left">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {woundRows.length ? (
-                  woundRows.map((x) => (
-                    <tr key={x.id}>
-                      <td className="num border border-ink-200 px-1.5 py-1 whitespace-nowrap">{x.values.date}</td>
-                      <td className="border border-ink-200 px-1.5 py-1">{x.values.site}</td>
-                      <td className="border border-ink-200 px-1.5 py-1">{x.values.size}</td>
-                      <td className="border border-ink-200 px-1.5 py-1">{x.values.color}</td>
-                      <td className="border border-ink-200 px-1.5 py-1 text-[10px]">{x.values.depth}</td>
-                      <td className="border border-ink-200 px-1.5 py-1 text-[10px]">{x.values.exudate}</td>
-                      <td className="border border-ink-200 px-1.5 py-1 text-[10px]">{x.values.odor}</td>
-                      <td className="border border-ink-200 px-1.5 py-1 text-[10px]">{x.values.care}</td>
-                      <td className="border border-ink-200 px-1.5 py-1 text-[10px] text-ink-600">{x.values.memo}</td>
-                      <td className="border border-ink-200 px-1 py-1 text-right whitespace-nowrap">
-                        <Btn size="sm" variant="soft" onClick={() => setWound(x)}>수정</Btn>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={10} className="border border-ink-200 px-2 py-8 text-center text-[12px] text-ink-400">발생 기록이 없습니다 — [발생 기록]으로 등록합니다.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
       )}
 
-      <Modal open={!!wound} onClose={() => setWound(null)} title="욕창발생 관리 및 처치 기록" sub={`${r.name} · 발생 1건`}>
-        {wound ? (
-          <div className="grid gap-2">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">날짜</span>
-                <Inp type="date" value={wound.values.date ?? ''} onChange={(v) => setWound({ ...wound, values: { ...wound.values, date: v } })} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">부위</span>
-                <Inp value={wound.values.site ?? ''} onChange={(v) => setWound({ ...wound, values: { ...wound.values, site: v } })} placeholder="예) 천골/미골" />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">크기</span>
-                <Inp value={wound.values.size ?? ''} onChange={(v) => setWound({ ...wound, values: { ...wound.values, size: v } })} placeholder="예) 2×1.5cm" />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">색깔</span>
-                <Inp value={wound.values.color ?? ''} onChange={(v) => setWound({ ...wound, values: { ...wound.values, color: v } })} placeholder="예) 적색" />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">깊이(정도)</span>
-                <Sel value={wound.values.depth ?? ''} onChange={(v) => setWound({ ...wound, values: { ...wound.values, depth: v } })} options={WOUND_DEPTH.map((x) => ({ value: x, label: x }))} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">배액</span>
-                <Sel value={wound.values.exudate ?? ''} onChange={(v) => setWound({ ...wound, values: { ...wound.values, exudate: v } })} options={WOUND_EXUDATE.map((x) => ({ value: x, label: x }))} />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-[11px] font-bold text-ink-500">냄새</span>
-                <Sel value={wound.values.odor ?? ''} onChange={(v) => setWound({ ...wound, values: { ...wound.values, odor: v } })} options={WOUND_ODOR.map((x) => ({ value: x, label: x }))} />
-              </label>
-              <label className="grid gap-1 sm:col-span-2">
-                <span className="text-[11px] font-bold text-ink-500">처치</span>
-                <div className="flex flex-wrap gap-1">
-                  {WOUND_CARE.map((c) => {
-                    const list = (wound.values.care ?? '').split(',').filter(Boolean)
-                    const on = list.includes(c)
-                    return (
-                      <button key={c} type="button" onClick={() => setWound({ ...wound, values: { ...wound.values, care: (on ? list.filter((x) => x !== c) : [...list, c]).join(',') } })} className={cn('rounded-md border px-1.5 py-[3px] text-[10.5px]', on ? 'border-brand-400 bg-brand-50 font-bold text-brand-700' : 'border-ink-200 bg-white text-ink-600')}>
-                        {on ? '☑' : '☐'} {c}
-                      </button>
-                    )
-                  })}
-                </div>
-              </label>
-              <label className="grid gap-1 sm:col-span-2">
-                <span className="text-[11px] font-bold text-ink-500">비고</span>
-                <Area value={wound.values.memo ?? ''} onChange={(v) => setWound({ ...wound, values: { ...wound.values, memo: v } })} rows={2} />
-              </label>
-            </div>
-            <div className="flex justify-end gap-1.5">
-              <Btn onClick={() => setWound(null)}>취소</Btn>
-              <Btn variant="primary" onClick={saveWound}><Icon.save className="h-4 w-4" /> 저장</Btn>
-            </div>
-          </div>
-        ) : null}
-      </Modal>
     </>
   )
 }
 
-/* ═══════════════════════ 3-7 유치도뇨관 관리기록 (T189) ═══════════════════════ */
+/* ═══════════════════════ 3-5 유치도뇨관 관리기록 (T189) ═══════════════════════ */
 
 export function FoleyPage() {
   const { state, setFlash, printDoc } = useStore()
@@ -1393,7 +1259,7 @@ export function FoleyPage() {
   return (
     <>
       <PageHead
-        no="3-7"
+        no="3-5"
         title="유치도뇨관 관리기록"
         desc="최초 삽입일·삽입사유와 주 1회 점검(삽입부분 청결·도뇨관 꼬임/막힘/교체·위치·소변주머니 위치)을 원본 표 그대로 기록합니다."
         actions={
