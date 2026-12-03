@@ -58,6 +58,7 @@ export const blankContract = (r: Resident): CareContract => {
 
 export function ContractPanel({ resident }: { resident: Resident }) {
   const { state, update, setFlash, printDoc, go } = useStore()
+  const nameOfStaff = (id?: string) => state.staff.find((x) => x.id === id)?.name ?? (id ?? '')
   const rid = resident.id
   const source = state.contracts[rid] ?? blankContract(resident)
   const hasData = !!state.contracts[rid]
@@ -112,7 +113,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
         onCancel={doc.cancel}
         onPrint={print}
         editable={canEdit}
-        lockReason={`본인 담당 문서만 수정할 수 있습니다 — 담당 ${resident.staffId}.`}
+        lockReason={`본인 담당 문서만 수정할 수 있습니다 — 담당 ${state.staff.find((x) => x.id === resident.staffId)?.name ?? ''}.`}
         extra={
           <>
             <Btn size="sm" onClick={() => setPreview(true)} title="계약서·약관·별지를 A4 화면으로 먼저 확인합니다.">
@@ -312,7 +313,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
                     </div>
                   ) : (
                     <span className="text-[13px] font-semibold text-ink-900">
-                      담당 {doc.doc.staffId} · 기관장 {doc.doc.repName}
+                      담당 {state.staff.find((x) => x.id === doc.doc.staffId)?.name ?? doc.doc.staffId} · 기관장 {state.staff.find((x) => x.id === doc.doc.repName)?.name ?? doc.doc.repName}
                     </span>
                   )}
                 </FormRow>
@@ -656,7 +657,7 @@ function ContractDoc({ resident, c, guardianSig, guardianAt }: { resident: Resid
             ['본인부담금', `월 급여비용의 ${c.copayRate}% = ${won(fee.copay)}${Number(c.extraFee) > 0 ? ` · 비급여(상급침실) ${won(fee.extra)}` : ''}`],
             ['납부일·방법', `${c.payDay} · ${c.payMethod}`],
             ['비급여 항목', '식사재료비(경관영양 유동식·간식 포함), 상급침실 이용료(해당자), 이·미용비 — 실제 소요비용만 수납'],
-            ['담당자', `${c.staffId} (급여제공계획 수립·상담 담당)`],
+            ['담당자', `${state.staff.find((x) => x.id === c.staffId)?.name ?? ''} (급여제공계획 수립·상담 담당)`],
           ].map(([k, v]) => (
             <tr key={k}>
               <th className="w-[86px] border border-neutral-500 bg-neutral-100 px-1.5 py-[3px] text-left">{k}</th>
@@ -960,7 +961,7 @@ export function ChangePanel({ resident }: { resident: Resident }) {
         onCancel={() => undefined}
         editLabel="작성"
         editable={canEdit}
-        lockReason={`본인 담당 문서만 작성할 수 있습니다 — 담당 ${resident.staffId}.`}
+        lockReason={`본인 담당 문서만 작성할 수 있습니다 — 담당 ${state.staff.find((x) => x.id === resident.staffId)?.name ?? ''}.`}
         onPrint={list.length ? () => printOne(list[0]) : undefined}
         meta={<span>변경 기록 <b className="num text-ink-800">{list.length}</b>건 · 보호자 동의 {list.filter((c) => c.agreed).length}건</span>}
       />
