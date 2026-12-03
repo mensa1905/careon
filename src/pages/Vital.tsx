@@ -55,9 +55,9 @@ export function VitalPage({
 } = {}) {
   const { state, rid, update, setFlash, printDoc, today } = useStore()
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
-  const [tab, setTab] = useState<'vital' | 'med' | 'visit'>(initialTab ?? 'vital')
+  const [tab, setTab] = useState<'vital' | 'visit'>(initialTab === 'med' ? 'vital' : initialTab ?? 'vital')
   useEffect(() => {
-    if (initialTab) setTab(initialTab)
+    if (initialTab) setTab(initialTab === 'med' ? 'vital' : initialTab)
   }, [initialTab])
   const [ownWeekStart, setOwnWeekStart] = useState(() => startOfWeek(todayISO()))
   const weekStart = weekStartProp ?? ownWeekStart
@@ -200,7 +200,6 @@ export function VitalPage({
         {(
           [
             ['vital', '활력징후'],
-            ['med', `투약 (${state.meds.filter((m) => m.rid === rid).length})`],
             ['visit', '진료·응급'],
           ] as const
         ).map(([k, label]) => (
@@ -338,8 +337,6 @@ export function VitalPage({
             </div>
           </Card>
         </>
-      ) : tab === 'med' ? (
-        <MedPanel rid={rid} />
       ) : (
         <VisitPanel rid={rid} />
       )}

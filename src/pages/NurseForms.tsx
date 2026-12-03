@@ -11,7 +11,8 @@ import { docAction } from '../lib/permissions'
 import { todayISO } from '../lib/date'
 import { admitDefaultDate, assessDateOf, useAdmitDateDefault } from '../lib/admitCheck'
 import { DateWarn, PrintDateWarn } from '../components/DateWarn'
-import type { MenuRecord, NurseFile } from '../lib/types'
+import type { MenuRecord } from '../lib/types'
+import { MultiAttach, attachListOf, openAttach } from '../components/MultiAttach'
 import {
   BRADEN_ROWS,
   CHECKUP_RESULTS,
@@ -54,8 +55,11 @@ function useSheet(screen: string, rid: string, suffix = '') {
   const me = state.session?.userId ?? '직2'
   const id = `${screen}-${rid}${suffix}`
   const list = state.records?.[screen] ?? []
-  const row = list.find((r) => r.id === id)
-  const blank = useMemo<MenuRecord>(() => ({ id, rid, values: {} }), [id, rid])
+  /* 10년 보관 — 같은 서식도 날짜(회차)별로 새 기록을 쌓는다(예전 한 건짜리 id도 그대로 읽는다).
+   *  · 같은 날 다시 저장하면 그날 기록을 고치고, 날짜가 바뀌면 새 줄이 붙는다. */
+  const mine = list.filter((r) => r.id === id || r.id.startsWith(`${id}-`))
+  const row = mine.slice().sort((a, b) => (b.values.at ?? '').localeCompare(a.values.at ?? ''))[0]
+  const blank = useMemo<MenuRecord>(() => ({ id: `${id}-${todayISO()}`, rid, values: {} }), [id, rid])
   const save = (v: MenuRecord) =>
     update((d) => {
       d.records = d.records ?? {}
@@ -80,141 +84,27 @@ function useSheet(screen: string, rid: string, suffix = '') {
   return { ...dm, values, set, toggle, hasData, row, me }
 }
 
-/* ───────── 첨부 칸(PDF·스캔) ───────── */
-
-async function toNurseFile(f: File): Promise<NurseFile | null> {
-  const okType = /^(application\/pdf|image\/(png|jpe?g|webp))$/.test(f.type)
-  if (!okType) return null
-  if (f.type === 'application/pdf') {
-    if (f.size > 800 * 1024) return null
-    const url = await new Promise<string>((res, rej) => {
-      const fr = new FileReader()
-      fr.onload = () => res(String(fr.result))
-      fr.onerror = rej
-      fr.readAsDataURL(f)
-    })
-    return { name: f.name, type: f.type, size: f.size, dataUrl: url, at: new Date().toISOString().slice(0, 16).replace('T', ' ') }
-  }
-  const bmp = await createImageBitmap(f)
-  const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height))
-  const c = document.createElement('canvas')
-  c.width = Math.round(bmp.width * scale)
-  c.height = Math.round(bmp.height * scale)
-  c.getContext('2d')?.drawImage(bmp, 0, 0, c.width, c.height)
-  const url = c.toDataURL('image/jpeg', 0.75)
-  return {
-    name: f.name,
-    type: 'image/jpeg',
-    size: Math.round((url.length * 3) / 4),
-    dataUrl: url,
-    at: new Date().toISOString().slice(0, 16).replace('T', ' '),
-  }
-}
-
-function openFile(f?: NurseFile) {
-  if (!f?.dataUrl) return
-  const w = window.open('', '_blank')
-  if (!w) return
-  w.document.write(
-    f.type === 'application/pdf'
-      ? `<iframe src="${f.dataUrl}" style="border:0;width:100%;height:100%"></iframe><title>${f.name}</title>`
-      : `<img src="${f.dataUrl}" style="max-width:100%" onload="window.print()">`,
-  )
-  w.document.close()
-}
-
+/* ───────── 첨부 칸(PDF·스캔) — 여러 장을 목록으로 쌓는다 ───────── */
 function AttachBox({ stKey, title, hint, editing }: { stKey: string; title: string; hint?: string; editing: boolean }) {
-  const { state, update, setFlash } = useStore()
-  const rec = state.nurseFiles?.[stKey]
-  const ref = useRef<HTMLInputElement | null>(null)
-  const onFile = async (f: File) => {
-    const nf = await toNurseFile(f)
-    if (!nf) {
-      setFlash('PDF(800KB까지) 또는 이미지(JPG·PNG) 파일만 올릴 수 있습니다.')
-      return
-    }
-    update((d) => {
-      d.nurseFiles = d.nurseFiles ?? {}
-      d.nurseFiles[stKey] = nf
-    })
-    setFlash(`${f.name} 을(를) 첨부했습니다.`)
-  }
+  const { state, update } = useStore()
+  const files = attachListOf(state, stKey)
   return (
     <div className="rounded-xl border border-ink-200 bg-white p-3">
-      <div className="mb-2 flex items-center gap-2">
-        <Icon.doc className="h-4 w-4 text-brand-600" />
-        <span className="text-[12.5px] font-bold text-ink-800">{title}</span>
-        <Badge tone={rec ? 'brand' : 'warn'}>{rec ? '첨부됨' : '첨부 없음'}</Badge>
-        <input
-          ref={ref}
-          type="file"
-          accept="application/pdf,image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) void onFile(f)
-            e.target.value = ''
-          }}
-        />
-      </div>
-      {rec ? (
-        <div className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
-          <button
-            onClick={() => openFile(rec)}
-            title="눌러서 원본 크기로 열기·인쇄"
-            className="overflow-hidden rounded-lg border border-ink-200 bg-ink-50 text-left hover:border-brand-300"
-          >
-            {rec.type === 'application/pdf' ? (
-              <div className="flex h-[130px] flex-col items-center justify-center gap-1 text-ink-500">
-                <Icon.doc className="h-8 w-8" />
-                <span className="text-[11px] font-bold">PDF · 눌러서 열기</span>
-              </div>
-            ) : (
-              <img src={rec.dataUrl} alt={rec.name} className="h-[130px] w-full object-contain" />
-            )}
-          </button>
-          <div className="grid content-start gap-1.5">
-            <div className="text-[12px] font-bold text-ink-800">{rec.name}</div>
-            <div className="text-[11px] text-ink-400">
-              {rec.type === 'application/pdf' ? 'PDF' : '이미지'} · {Math.max(1, Math.round(rec.size / 1024))}KB · {rec.at}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {editing ? (
-                <Btn size="sm" onClick={() => ref.current?.click()}>
-                  <Icon.pen className="h-3.5 w-3.5" /> {rec ? '파일 교체' : '파일 올리기'}
-                </Btn>
-              ) : null}
-              <Btn size="sm" onClick={() => openFile(rec)}>
-                <Icon.print className="h-3.5 w-3.5" /> 열람·인쇄
-              </Btn>
-              {editing ? (
-                <Btn
-                  size="sm"
-                  variant="soft"
-                  onClick={() => {
-                    update((d) => {
-                      if (d.nurseFiles) delete d.nurseFiles[stKey]
-                    })
-                    setFlash('첨부 파일을 지웠습니다.')
-                  }}
-                >
-                  <Icon.close className="h-3.5 w-3.5" /> 삭제
-                </Btn>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : (
-        <button
-          disabled={!editing}
-          onClick={() => ref.current?.click()}
-          className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-ink-200 bg-ink-50/60 px-3 py-5 text-ink-500 enabled:hover:border-brand-300 enabled:hover:bg-brand-50/40 disabled:opacity-70"
-        >
-          <Icon.plus className="h-5 w-5" />
-          <span className="text-[12px] font-bold">스캔본·PDF 올리기</span>
-          <span className="text-[10.5px]">{hint ?? 'PDF · JPG · PNG (PDF 800KB까지, 이미지는 자동으로 줄여 저장)'}</span>
-        </button>
-      )}
+      <MultiAttach
+        storeKey={stKey}
+        files={files}
+        editing={editing}
+        title={title}
+        hint={hint}
+        emptyLabel="스캔본·사진·PDF 올리기"
+        onChange={(next: import('../lib/types').NurseFile[]) =>
+          update((d) => {
+            d.attachLists = d.attachLists ?? {}
+            d.attachLists[stKey] = next
+            if (d.nurseFiles) delete d.nurseFiles[stKey]
+          })
+        }
+      />
     </div>
   )
 }
@@ -278,7 +168,9 @@ export function ContagionPage() {
           ]}
         />
         <PrintDateWarn date={values.date} admit={r.admitDate} label="검진일" />
-        <div className="mt-2 text-[9px] text-neutral-500">첨부: {state.nurseFiles?.[`${r.id}|checkup`]?.name ?? '건강진단서 스캔본 없음'}</div>
+        <div className="mt-2 text-[9px] text-neutral-500">
+          첨부: {attachListOf(state, `${r.id}|checkup`).length ? `${attachListOf(state, `${r.id}|checkup`).length}장 (${attachListOf(state, `${r.id}|checkup`).map((f) => f.name).join(', ')})` : '건강진단서 스캔본 없음'}
+        </div>
       </PrintPage>,
     )
 
@@ -456,7 +348,8 @@ export function MedDocsPage() {
         <div className="grid gap-2 lg:grid-cols-2">
           {rows.map((rec) => {
             const d = asRow(rec)
-            const file = state.nurseFiles?.[d.fileKey]
+            const files = attachListOf(state, d.fileKey)
+            const file = files[0]
             return (
               <Card key={rec.id}>
                 <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-3 py-2">
@@ -464,9 +357,9 @@ export function MedDocsPage() {
                   <span className="num text-[12px] font-bold text-ink-800">{d.date}</span>
                   <span className="text-[12px] text-ink-600">{d.hospital || '발급기관 미입력'}</span>
                   <div className="ml-auto flex gap-1">
-                    {file ? (
-                      <Btn size="sm" onClick={() => openFile(file)}>
-                        <Icon.doc className="h-3.5 w-3.5" /> 열람
+                    {files.length ? (
+                      <Btn size="sm" onClick={() => openAttach(file)}>
+                        <Icon.doc className="h-3.5 w-3.5" /> 열람 {files.length}장
                       </Btn>
                     ) : null}
                     <Btn size="sm" variant="soft" onClick={() => setOpen(d)}>

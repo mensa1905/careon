@@ -8,6 +8,7 @@ import { Badge, Btn, Modal } from '../components/ui'
 import { NOTICE_ORDER, OPERATOR_SENDER, type NoticeCat } from '../data/operatorNotices'
 import type { ScreenKey } from '../lib/types'
 import { crossCheckSummary } from '../lib/crossCheck'
+import { positionStatus } from '../lib/positionCheck'
 import { collectAdmitIssues } from '../lib/admitCheck'
 import { CrossIssueList } from '../components/CrossBanner'
 import { NotifyAdmin } from '../components/NotifyAdmin'
@@ -166,6 +167,16 @@ export function HomePage() {
     const week = state.nurseWeek[`${r.id}|${weekStart}`]
     if (!week || !Object.keys(week.cells ?? {}).length) {
       missing.push({ rid: r.id, screen: 'nurse', label: '3-1 간호·건강기록 미작성', desc: '이번 주 활력징후 기록 없음' })
+    }
+    /* 2-6 체위변경기록 — 간호기록지 「변경 확인」 대상자인데 오늘 회차가 비면 즉시 알람 */
+    const pos = positionStatus(state, r.id, today, now)
+    if (pos && (pos.level === 1 || pos.level === 2)) {
+      missing.push({
+        rid: r.id,
+        screen: 'care-position',
+        label: `2-6 체위변경기록 ${pos.level === 1 ? '미작성' : `미달 ${pos.missing.length}회`}`,
+        desc: `간호기록지 「변경 확인」 대상 — ${pos.since}부터 작성 필요 (오늘 ${pos.done.length}/${pos.due.length}회)`,
+      })
     }
     if (!state.plans[r.id]) {
       missing.push({ rid: r.id, screen: 'plan', label: '급여제공계획 미수립', desc: '욕구사정 후 계획을 작성하세요' })

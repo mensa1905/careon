@@ -421,6 +421,79 @@ export interface CareDay {
  */
 export type CareSheet = Record<string, string>
 
+/**
+ * 2-7 야간 순찰 기록 — 기관 공통 하루 기록(수급자별 아님).
+ *  원본 『일일 업무인계 및 야간 안전점검일지』의 칸을 그대로 담는다.
+ *   · 주간/야간 인계, 야간근무 준비(시간·현원/정원·취약요인 5항목)
+ *   · 야간근무 점검 1차(당일 24시)·2차(익일 04시) — 항목별 √
+ *   · 특이사항·조치사항·점검자 서명
+ *   · 야간근무수칙 근무자 서명 · 시설장 확인 4항목
+ */
+export interface CareNightDay {
+  /** 일일 업무인계 — 주간 */
+  dayHandover: string
+  /** 일일 업무인계 — 야간 */
+  nightHandover: string
+  /** 야간근무 준비 시간(24시간제 'HH:MM') */
+  prepTime: string
+  /** 현원 / 정원 */
+  present: string
+  capacity: string
+  /** 야간 안전취약요인 확인 5항목 → √ */
+  prep: Record<string, boolean>
+  /** 야간근무 점검 — '1' 1차(당일 24시) · '2' 2차(익일 04시) → 항목 key → √ */
+  checks: Record<string, Record<string, boolean>>
+  /** 1차·2차 점검 시각 */
+  checkAt: Record<string, string>
+  /** 특이사항 */
+  special: string
+  /** 조치사항 */
+  action: string
+  /** 시설장 확인 4항목 */
+  chief: Record<string, boolean>
+  /** 작성자(근무자) 직원 id */
+  author: string
+}
+
+/**
+ * 3-2 투약기록 — 수급자별 「상세 투약정보」와 월별 투약기록.
+ *  · 상세 투약정보에 시간대별 기본 개수·시간을 한 번 등록하면,
+ *    재원일(입소일~오늘)의 투약기록이 자동으로 채워지고 개수가 자동 합산된다.
+ *  · 특별한 사안이 있는 날만 그 칸을 고치면(0=미복용 등) 그날만 예외값으로 계산된다.
+ *  · 자동 카운팅은 화면에서 끄거나(중지) 특정 날부터 멈출 수 있다.
+ */
+export interface MedSlotVal {
+  /** 개수 (''이면 자동값) */
+  c?: string
+  /** 투약시간 HH:MM (''이면 자동값) */
+  t?: string
+  /** 제공자 직원 id (''이면 자동값) */
+  by?: string
+}
+
+export interface MedPlanSheet {
+  /** 시간대 키 → 기본 개수·시간 */
+  slots: Record<string, { count: string; time: string }>
+  /** 상세 투약정보 메모(약품명·용량·개수) */
+  memo: string
+  /** 처방전 첨부(PDF·스캔) */
+  rx?: NurseFile
+  /** 자동 카운팅 중지(수동 입력 모드) */
+  autoOff?: boolean
+  /** 이 날부터 자동 카운팅 중지(YYYY-MM-DD) */
+  autoStopFrom?: string
+  /** 중지 사유(특이사항) */
+  autoReason?: string
+  updatedAt?: string
+}
+
+export interface MedMonthSheet {
+  /** 'DD'(두 자리) → 시간대 키 → 그날만의 값 */
+  days: Record<string, Record<string, MedSlotVal>>
+  /** [비고] 의약품 폐기 정보 및 투약 시 특이사항 */
+  note: string
+}
+
 /** 기록지 머리말의 수급자 상태(와상·질환·욕창 등) */
 export interface CareStatus {
   conditions: string[]
@@ -1314,6 +1387,11 @@ export type OrgSnapshot = Pick<
   | 'careDiet'
   | 'careOral'
   | 'careExcretion'
+  | 'carePosition'
+  | 'careNight'
+  | 'kitchenDaily'
+  | 'medPlans'
+  | 'medMonths'
   | 'nurse'
   | 'nurseWeek'
   | 'tubes'
@@ -1347,17 +1425,18 @@ export type OrgSnapshot = Pick<
   | 'preadm'
   | 'records'
   | 'nurseFiles'
+  | 'attachLists'
 >;
 
 /** 기관기호별 기록 묶음의 필드 이름 — 저장·복원할 때 그대로 쓴다 */
 export const ORG_KEYS = [
   'residents', 'assessments', 'counsel', 'plans', 'results', 'care', 'careStatus', 'careWriters',
-  'careDiet', 'careOral', 'careExcretion',
+  'careDiet', 'careOral', 'careExcretion', 'carePosition', 'careNight', 'kitchenDaily', 'medPlans', 'medMonths',
   'nurse', 'nurseWeek', 'tubes', 'therapyEvals', 'therapyScheds', 'therapyRecords',
   'programs', 'programScheds', 'programLogs', 'menus', 'dietNotes', 'facility', 'letters', 'annuals',
   'contracts', 'changeReqs', 'minutes', 'admissions', 'rightsCases', 'disasters', 'emergencyContacts',
   'checklists', 'meds', 'medChecks', 'evalChecks', 'evalFiles', 'evalPrints', 'evalTarget',
-  'billing', 'cms', 'preadm', 'records', 'nurseFiles',
+  'billing', 'cms', 'preadm', 'records', 'nurseFiles', 'attachLists',
 ] as const satisfies readonly (keyof AppState)[];
 
 export interface AppState {
@@ -1385,8 +1464,10 @@ export interface AppState {
   >
   /** 1-1-2 ② 표준장기요양이용계획서 파일 — 인정서와 따로 붙인다(rid 별 1건) */
   planDocs?: Record<string, NurseFile>
-  /** 3-2·3-3 첨부 서류(PDF·스캔) — `${rid}|${key}` */
+  /** 3-2·3-3 첨부 서류(PDF·스캔) — `${rid}|${key}` (예전 한 건짜리 저장값) */
   nurseFiles?: Record<string, NurseFile>
+  /** 사진·파일 여러 장 첨부 — 키별 목록(앱 공통). 있으면 nurseFiles의 한 건보다 우선한다 */
+  attachLists?: Record<string, NurseFile[]>
   care: Record<string, CareDay>
   /** rid -> 기록지 머리말 수급자 상태 */
   careStatus: Record<string, CareStatus>
@@ -1398,6 +1479,16 @@ export interface AppState {
   careOral?: Record<string, CareSheet>
   /** 2-4 배설관찰기록 — `${rid}|${date}` → CareSheet (시간대별 '분|소변|대변|교환') */
   careExcretion?: Record<string, CareSheet>
+  /** 2-6 월별 체위변경기록 — `${rid}|${date}` → CareSheet (`h08`→①~⑥, `w08`→작성자 직원 id) */
+  carePosition?: Record<string, CareSheet>
+  /** 2-7 야간 순찰 기록 — `YYYY-MM-DD` → CareNightDay (기관 공통) */
+  careNight?: Record<string, CareNightDay>
+  /** 4-1 조리실 일일 위생점검 — 주 시작일(월) → CareSheet (`항목키|요일`→○△×, action) */
+  kitchenDaily?: Record<string, CareSheet>
+  /** 3-2 투약기록 — 수급자별 상세 투약정보(기본 개수·시간) */
+  medPlans?: Record<string, MedPlanSheet>
+  /** 3-2 투약기록 — `${rid}|${YYYY-MM}` → 월별 투약기록 */
+  medMonths?: Record<string, MedMonthSheet>
   nurse: Record<string, NurseDay>
   /** `${rid}|${weekStart}` — 수급자 건강관리 기록지 */
   nurseWeek: Record<string, NurseWeek>

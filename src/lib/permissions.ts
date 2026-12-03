@@ -108,27 +108,32 @@ export const DOCS: DocDef[] = [
   { key: 'care-oral', no: '2-3', label: '구강관리', group: '요양급여' },
   { key: 'care-excretion', no: '2-4', label: '배설관찰기록', group: '요양급여' },
   { key: 'care-bath', no: '2-5', label: '목욕기록', group: '요양급여' },
+  { key: 'care-position', no: '2-6', label: '체위변경기록', group: '요양급여' },
+  { key: 'care-night', no: '2-7', label: '야간 순찰 기록', group: '요양급여' },
   { key: 'm-2-4', no: '1-1-3', label: '수급자 제재 기록(서약서·동의서)', group: '수급자' },
   { key: 'm-2-1-2', no: '2-1-2', label: '바이탈·체중 기록', group: '요양급여' },
   { key: 'm-2-3', no: '12-1', label: '목욕일정·제공현황', group: '요양급여' },
-  { key: 'nurse', no: '3-1', label: '간호급여 제공기록', group: '간호' },
-  { key: 'nurse-contagion', no: '3-2', label: '감염병 건강진단', group: '간호' },
-  { key: 'nurse-meddocs', no: '3-3', label: '진단서·혈액검사 등 의료서류', group: '간호' },
-  { key: 'nurse-assess', no: '3-4', label: '간호통합사정', group: '간호' },
-  { key: 'nurse-fall', no: '3-4-1', label: '낙상위험도 평가(Huhn)', group: '간호' },
-  { key: 'nurse-braden', no: '3-4-2', label: '욕창위험도 평가(Braden)', group: '간호' },
-  { key: 'nurse-cog', no: '3-4-3', label: '인지기능상태검사(K-MMSE)', group: '간호' },
-  { key: 'nurse-need', no: '3-4-4', label: '수급자간호사정', group: '간호' },
-  { key: 'nurse-visit', no: '3-5', label: '간호 및 의료서비스(진료기록)', group: '간호' },
-  { key: 'nurse-pressure', no: '3-6', label: '욕창고위험군 관찰·처치', group: '간호' },
-  { key: 'nurse-foley', no: '3-7', label: '유치도뇨관 관리기록', group: '간호' },
+  { key: 'nurse', no: '3-1', label: '간호급여제공기록(간호일지)', group: '간호' },
+  { key: 'nurse-med', no: '3-2', label: '투약기록', group: '간호' },
+  { key: 'nurse-clinic', no: '3-3', label: '의료서비스제공기록', group: '간호' },
+  { key: 'nurse-visit', no: '3-3', label: '의료서비스제공기록(예전 키)', group: '간호' },
+  { key: 'nurse-pressure', no: '3-4', label: '욕창발생고위험군 관찰기록', group: '간호' },
+  { key: 'nurse-foley', no: '3-5', label: '유치도뇨관 관리기록', group: '간호' },
+  { key: 'nurse-contagion', no: '3-6', label: '감염병 건강진단', group: '간호' },
+  { key: 'nurse-meddocs', no: '3-7', label: '진단서·혈액검사 등 의료서류', group: '간호' },
+  { key: 'nurse-assess', no: '3-8', label: '간호통합사정', group: '간호' },
+  { key: 'nurse-fall', no: '3-8-1', label: '낙상위험도 평가(Huhn)', group: '간호' },
+  { key: 'nurse-braden', no: '3-8-2', label: '욕창위험도 평가(Braden)', group: '간호' },
+  { key: 'nurse-cog', no: '3-8-3', label: '인지기능상태검사(K-MMSE)', group: '간호' },
+  { key: 'nurse-need', no: '3-8-4', label: '수급자간호사정', group: '간호' },
   { key: 'm-3-2', no: '12-8', label: '욕창예방 관리(체위변경)', group: '기타' },
   { key: 'm-3-3', no: '12-9', label: '욕창발생 위험 평가', group: '기타' },
   { key: 'm-3-9', no: '12-15', label: '투약관리', group: '기타' },
   { key: 'progRec', no: '5-2', label: '프로그램 제공기록', group: '프로그램' },
   { key: 'progPlan', no: '5-1', label: '프로그램 일정관리', group: '프로그램' },
-  { key: 'menu', no: '4-1', label: '주간식단표', group: '조리실' },
-  { key: 'm-6-2', no: '4-2', label: '일일점검(급식운영·위생)', group: '조리실' },
+  { key: 'menu', no: '4-1', label: '주간식단표(보관)', group: '조리실' },
+  { key: 'kitchen-daily', no: '4-1', label: '조리실 일일 위생점검', group: '조리실' },
+  { key: 'm-6-2', no: '4-2', label: '일일점검(야간보호·위생)', group: '안전·시설' },
   { key: 'm-2-1-4', no: '4-3', label: '식사(간식) 선호도 조사', group: '조리실' },
   { key: 'kitchen-log', no: '4-4', label: '조리실 관리일지', group: '조리실' },
   { key: 'm-6-3', no: '7-1', label: '정기점검', group: '안전·시설' },
@@ -192,12 +197,14 @@ function only(keys: string[], perm: Perm = RW): Record<string, Perm> {
 }
 
 /** 2. 요양급여 기록 — 요양보호사 기본 */
-export const CARE_SUB_KEYS = ['care-diet', 'care-oral', 'care-excretion', 'care-bath']
+export const CARE_SUB_KEYS = ['care-diet', 'care-oral', 'care-excretion', 'care-bath', 'care-position', 'care-night']
 /** 2-1 요양급여제공기록 + 2-2~2-5 원본 기록지 */
 export const CARE_ONLY_KEYS = ['care', ...CARE_SUB_KEYS]
 /** 3. 간호급여 기록 — 간호조무사 기본 */
 export const NURSE_ONLY_KEYS = [
   'nurse',
+  'nurse-med',
+  'nurse-clinic',
   'nurse-contagion',
   'nurse-meddocs',
   'nurse-assess',
@@ -209,8 +216,8 @@ export const NURSE_ONLY_KEYS = [
   'nurse-pressure',
   'nurse-foley',
 ]
-/** 4. 조리실 관리 기록 — 조리원 기본 */
-export const KITCHEN_ONLY_KEYS = ['menu', 'm-6-2', 'm-2-1-4', 'kitchen-log']
+/** 4. 조리실 관리 기록 — 조리원 기본(작성·서명까지) */
+export const KITCHEN_ONLY_KEYS = ['kitchen-daily']
 
 /** 직책별 최소 기본 권한 */
 const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
@@ -249,16 +256,20 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
     sign: RW,
     facility: RW,
   },
-  간호조무사: only([...NURSE_ONLY_KEYS, ...CARE_SUB_KEYS]),
-  물리치료사: {
+  간호조무사: only([...NURSE_ONLY_KEYS, ...CARE_SUB_KEYS]),  물리치료사: {
     /* 공동생활가정에는 물리(작업)치료 메뉴가 없다 — 기록 열람과 서명만 */
     ...baseView(),
     care: RO,
     nurse: RO,
     sign: RW,
   },
-  요양보호사: only(CARE_ONLY_KEYS),
-  조리원: only(KITCHEN_ONLY_KEYS, ROS),
+  요양보호사: (() => {
+    const m = only(CARE_ONLY_KEYS)
+    /* 투약기록은 야간·당직 근무자가 투약 제공을 확인하고 서명할 수 있게 열람·서명만 연다 */
+    if (m['nurse-med']) m['nurse-med'] = { ...ROS }
+    return m
+  })(),
+  조리원: only(KITCHEN_ONLY_KEYS, RW),
   운전원: {
     ...baseView(),
     'm-1-5': RW,

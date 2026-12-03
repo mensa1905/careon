@@ -80,6 +80,7 @@ export const SCREEN_ALIAS: Record<string, ScreenKey> = {
   plan: 'binder-5',
   result: 'binder-6',
   basic: 'binder',
+  'nurse-visit': 'nurse-clinic',
 }
 
 /** 화면 간 이동 요청 — 1-2 현황에서 1-1-4의 특정 어르신·영역으로 넘어갈 때 쓴다 */

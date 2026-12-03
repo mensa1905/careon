@@ -18,7 +18,9 @@ import { crossCheckWeek, pressureOf } from '../lib/crossCheck'
 import { TierDocsForScreen } from '../components/TierDocs'
 import { CrossBanner } from '../components/CrossBanner'
 import { VitalPage } from './Vital'
-import { NurseMedGrid, NurseMedPrint } from '../components/NurseMed'
+import { PositionLinkLine } from '../components/PositionLink'
+import { positionStatus } from '../lib/positionCheck'
+import { nowTime } from '../lib/date'
 import { NurseWoundPrint, NurseWoundWeek } from '../components/NurseWound'
 
 const EMPTY_WEEK: NurseWeek = { cells: {}, special: '', author: '직3' }
@@ -177,7 +179,6 @@ export function NursePage() {
           </tbody>
         </table>
 
-        <NurseMedPrint resident={resident} days={ds} authorName={state.staff.find((x) => x.id === w.author)?.name ?? ''} />
         <NurseWoundPrint resident={resident} days={ds} />
 
         <table className="mt-1 w-full border-collapse text-[8.5px]">
@@ -227,7 +228,7 @@ export function NursePage() {
     <>
       <PageHead
         no="3-1"
-        title="간호급여 제공기록"
+        title="간호급여제공기록"
         sign={tab === 'log'}
         signScope={`${resident.id}|${weekStart}`}
         desc="아름다운요양원 간호기록지(수급자 건강관리 기록)의 항목·순서 그대로 주간으로 기록합니다. 아래 주간 일지의 요일 칸 안 버튼을 누르면 그 자리에서 바로 찍힙니다."
@@ -246,6 +247,7 @@ export function NursePage() {
       {tab === 'log' ? (
         <>
       <CrossBanner items={issues} scopeLabel={`${resident.name} · 이번 주`} />
+        <PositionLinkLine rid={rid} status={positionStatus(state, rid, todayISO(), nowTime())} />
         <DocToolbar
           editing={editing}
           hasData={hasWeekData}
@@ -280,7 +282,7 @@ export function NursePage() {
         <div className="flex flex-wrap items-center gap-1 rounded-xl bg-ink-100 p-1">
           {[
             { k: 'log', label: '간호일지', tag: '' },
-            { k: 'vital', label: '활력·투약', tag: '2-1-2' },
+            { k: 'vital', label: '활력', tag: '2-1-2' },
             { k: 'ltube', label: '비위관관리', tag: '' },
             { k: 'foley', label: '도뇨관관리', tag: '' },
             { k: 'extra', label: '체중·구강·응급', tag: '3-1-2·3·4' },
@@ -484,14 +486,7 @@ export function NursePage() {
             </div>
           </Card>
 
-          {/* 한 화면 통합 — ② 투약기록 + ③ 주간 욕창 부위·깊이 기록 */}
-          <NurseMedGrid
-            resident={resident}
-            days={days}
-            editing={editing}
-            authorName={state.staff.find((x) => x.id === week.author)?.name ?? ''}
-            onTouch={touch}
-          />
+          {/* 투약기록은 3-2로 분리(사용자 지시) — 3-1에는 간호일지와 주간 욕창 기록만 남긴다 */}
           <NurseWoundWeek resident={resident} days={days} editing={editing} onTouch={touch} />
 
           <Card>

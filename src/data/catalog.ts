@@ -81,6 +81,9 @@ export const NAV: NavGroup[] = [
       { key: 'care-oral', no: '2-3', label: '구강관리', desc: '관리방법(양치·가글·거즈/구강면봉·틀니세척) 복수 선택 · 제공회수 · 비고', resident: true, section: 'run' },
       { key: 'care-excretion', no: '2-4', label: '배설관찰기록', desc: '01~24시 × 요일별 시간(분)·소변(○/△)·대변(○/△/□)·교환(✓)', resident: true, section: 'run' },
       { key: 'care-bath', no: '2-5', label: '목욕기록', desc: '목욕 전/후 상태관찰 7항목 · 목욕 불가 사유 · 제공자 서명', resident: true, section: 'run' },
+      /* 2026-12-03 사용자 지시 — 요양기록지 앞면「(월) 체위변경기록」과 야간 안전점검일지 */
+      { key: 'care-position', no: '2-6', label: '체위변경기록', desc: '월별 체위변경기록(1~15·16~31일) · 01~24시 × 일자별 체위①~⑥ · 작성자 서명 · 간호기록지 변경 확인 연동', resident: true, section: 'run' },
+      { key: 'care-night', no: '2-7', label: '야간 순찰 기록', desc: '일일 업무인계 · 야간근무 준비(취약요인 5항목) · 야간 점검 1차(24시)·2차(04시) · 조치사항 · 근무자·시설장 확인', resident: false, section: 'run' },
       /* 통합으로 좌측에서 감춘 화면(키·go 호환) */
       { key: 'm-2-1-1', no: '2-1-1', label: '통합식사도움기록', desc: '2-1 [식사 도움] 탭으로 통합(자동 집계)', resident: true, hidden: true },
       { key: 'm-2-1-2', no: '2-1-2', label: '간호급여 제공기록(바이탈,투약)', desc: '3-1 [활력·투약] 탭으로 통합', resident: true, hidden: true },
@@ -91,21 +94,23 @@ export const NAV: NavGroup[] = [
     id: '3',
     label: '3.간호급여 기록',
     full: '간호급여 기록',
-    /* 원본 간호기록지(HWP) 순서 그대로 — 3-1 일지 → 3-2 건강진단 → 3-3 의료서류 → 3-4 통합사정 → 3-5 진료 → 3-6 욕창 → 3-7 도뇨관 */
+    /* 2026-12-03 사용자 확정 — 3-1 간호일지 · 3-2 투약기록 · 3-3 의료서비스 · 3-4 욕창고위험 · 3-5 도뇨관 · 3-6 감염병 · 3-7 의료서류 · 3-8 통합사정 */
     items: [
-      { key: 'nurse', no: '3-1', label: '간호급여 제공기록(간호,투약,진료)', desc: '간호일지·활력·투약·체중·구강·응급 · 건강관리 기록지', resident: true, section: 'run' },
-      { key: 'nurse-contagion', no: '3-2', label: '감염병 건강진단', desc: '결핵·잠복결핵·예방접종·건강진단서 스캔/PDF 첨부 + 직접 입력', resident: true, section: 'run' },
-      { key: 'nurse-meddocs', no: '3-3', label: '진단서, 혈액검사 결과서 등 각종 의료서류', desc: '서류별 스캔/PDF 첨부·미리보기 + 발급일·발급기관 입력', resident: true, section: 'run' },
-      { key: 'nurse-assess', no: '3-4', label: '간호통합사정', desc: '낙상·욕창·인지·수급자간호사정 4종을 한 화면 탭으로', resident: true, section: 'plan' },
-      { key: 'nurse-fall', no: '3-4-1', label: '낙상위험도 평가 (Huhn)', desc: 'Huhn의 낙상위험측정도구 — 원본 항목·배점·총점 자동계산', resident: true, section: 'plan' },
-      { key: 'nurse-braden', no: '3-4-2', label: '욕창위험도 평가 (Braden)', desc: 'Braden Scale — 원본 6영역·배점·총점 자동계산', resident: true, section: 'plan' },
-      { key: 'nurse-cog', no: '3-4-3', label: '인지기능상태검사 (K-MMSE)', desc: '한국판 K-MMSE — 원본 항목·점수·30점 총점', resident: true, section: 'plan' },
-      { key: 'nurse-need', no: '3-4-4', label: '수급자간호사정', desc: '기초정보·현 증상 및 주요병력·복용약·세부건강상태', resident: true, section: 'plan' },
-      { key: 'nurse-visit', no: '3-5', label: '간호 및 의료서비스(진료기록)', desc: '날짜·진료구분(촉탁/가정간호/외래/입원/퇴원)·병원명·진료사유', resident: true, section: 'run' },
-      { key: 'nurse-pressure', no: '3-6', label: '욕창발생고위험군 관찰기록', desc: '고위험군 부위별 1일 관찰 + 욕창 발생 관리·처치 기록', resident: true, section: 'run' },
-      { key: 'nurse-foley', no: '3-7', label: '유치도뇨관 관리기록', desc: '최초삽입일·삽입사유·주 1회 점검(청결·꼬임·막힘·교체·위치)', resident: true, section: 'run' },
+      { key: 'nurse', no: '3-1', label: '간호급여제공기록', desc: '간호일지·활력·체중·구강·응급 · 건강관리 기록지 (투약은 3-2로 분리)', resident: true, section: 'run' },
+      { key: 'nurse-med', no: '3-2', label: '투약기록', desc: '[평가지표-28] 투약 및 약품관리 — 상세 투약정보(기본 개수) · 1일~말일 자동 카운팅 · 예외(미복용·변경) · 처방전 첨부', resident: true, section: 'run' },
+      { key: 'nurse-clinic', no: '3-3', label: '의료서비스제공기록', desc: '[평가지표-34] 간호 및 의료서비스 — 날짜·진료구분(촉탁·가정간호·외래·입원·퇴원)·병원명·진료사유', resident: true, section: 'run' },
+      { key: 'nurse-pressure', no: '3-4', label: '욕창발생고위험군 관찰기록', desc: '고위험군 부위별 1일 관찰 + 욕창 발생 관리·처치 기록', resident: true, section: 'run' },
+      { key: 'nurse-foley', no: '3-5', label: '유치도뇨관 관리기록', desc: '최초삽입일·삽입사유·주 1회 점검(청결·꼬임·막힘·교체·위치)', resident: true, section: 'run' },
+      { key: 'nurse-contagion', no: '3-6', label: '감염병 건강진단', desc: '결핵·잠복결핵·예방접종·건강진단서 스캔/PDF 첨부 + 직접 입력', resident: true, section: 'run' },
+      { key: 'nurse-meddocs', no: '3-7', label: '진단서, 혈액검사 결과서 등 각종 의료서류', desc: '서류별 스캔/PDF 첨부·미리보기 + 발급일·발급기관 입력', resident: true, section: 'run' },
+      { key: 'nurse-assess', no: '3-8', label: '간호통합사정', desc: '낙상·욕창·인지·수급자간호사정 4종을 한 화면 탭으로', resident: true, section: 'plan' },
+      { key: 'nurse-fall', no: '3-8-1', label: '낙상위험도 평가 (Huhn)', desc: 'Huhn의 낙상위험측정도구 — 원본 항목·배점·총점 자동계산', resident: true, section: 'plan' },
+      { key: 'nurse-braden', no: '3-8-2', label: '욕창위험도 평가 (Braden)', desc: 'Braden Scale — 원본 6영역·배점·총점 자동계산', resident: true, section: 'plan' },
+      { key: 'nurse-cog', no: '3-8-3', label: '인지기능상태검사 (K-MMSE)', desc: '한국판 K-MMSE — 원본 항목·점수·30점 총점', resident: true, section: 'plan' },
+      { key: 'nurse-need', no: '3-8-4', label: '수급자간호사정', desc: '기초정보·현 증상 및 주요병력·복용약·세부건강상태', resident: true, section: 'plan' },
       /* 예전 3-1 하부 화면 — 3-1 탭으로 통합(키·go 호환) */
       { key: 'm-3-1-1', no: '3-1-1', label: '통합 간호관리 기록', desc: '3-1 간호일지로 통합', resident: true, hidden: true },
+      { key: 'nurse-visit', no: '3-3', label: '의료서비스제공기록(진료기록)', desc: '3-3 의료서비스제공기록으로 통합 — 예전 기록도 그대로 열립니다', resident: true, section: 'run', hidden: true },
       { key: 'm-3-1-2', no: '3-1-2', label: '수급자 체중 관리', desc: '3-1 [체중·구강·응급] 탭으로 통합(자동 집계)', resident: true, hidden: true },
       { key: 'm-3-1-3', no: '3-1-3', label: '구강상태 점검관리', desc: '3-1 [체중·구강·응급] 탭으로 통합', resident: true, hidden: true },
       { key: 'm-3-1-4', no: '3-1-4', label: '응급상황 기록(필요시)', desc: '3-1 [진료·응급] 탭으로 통합', resident: true, hidden: true },
@@ -117,10 +122,8 @@ export const NAV: NavGroup[] = [
     label: '4.조리실 관리 기록',
     full: '조리실 관리 기록',
     items: [
-      { key: 'menu', no: '4-1', label: '주간식단표', desc: '일~토 × 아침·점심·저녁·간식', resident: false, section: 'plan' },
-      { key: 'm-6-2', no: '4-2', label: '일일점검(급식운영·위생·야간보호)', desc: '급식운영·위생점검·야간보호·간호비품', resident: false, section: 'run' },
-      { key: 'm-2-1-4', no: '4-3', label: '식사(간식) 선호도 조사 및 반영', desc: '선호도 조사 → 다음 주 식단에 반영', resident: true, section: 'plan' },
-      { key: 'kitchen-log', no: '4-4', label: '조리실 관리일지', desc: '조리실 온도·냉장·냉동고 온도·식재료 검수·조리인 위생·소독 기록', resident: false, section: 'run' },
+      /* 2026-12-03 사용자 지시 — 조리실 관리 기록은 하나만 남긴다(누르면 바로 4-1 위생점검) */
+      { key: 'kitchen-daily', no: '4-1', label: '조리실 일일 위생점검', desc: '식당·조리실·식품취급·냉동냉장·소독·창고·조리사 25항목 × 월~일 · 조치사항 · 요일별 서명', resident: false, section: 'run' },
     ],
   },
   {
@@ -243,6 +246,19 @@ export const NAV_RETIRED: NavGroup[] = [
       { key: 'therRec', no: '5-2', label: '물리(작업)치료 제공기록', desc: '일정별 제공 여부·시간·내용', resident: true, section: 'run', hidden: true },
       { key: 'm-4-3', no: '5-3', label: '물리(작업)치료 제공 리포트', desc: '제공 리포트', resident: false, section: 'report', hidden: true },
       { key: 'm-4-4', no: '5-4', label: '물리(작업)치료 일정 리포트', desc: '일정 리포트', resident: false, section: 'report', hidden: true },
+    ],
+  },
+  {
+    /* 2026-12-03 사용자 지시 — 4. 조리실 관리 기록은 「4-1 조리실 일일 위생점검」 하나만 남기고
+     * 기존 주간식단표·일일점검·선호도조사·조리실 관리일지는 좌측 메뉴에서 내린다(화면·키는 그대로 열린다). */
+    id: '4-ret',
+    label: '조리실 관리 기록',
+    full: '조리실 관리 기록',
+    items: [
+      { key: 'menu', no: '4-1', label: '주간식단표', desc: '일~토 × 아침·점심·저녁·간식 (보관 서식)', resident: false, section: 'plan', hidden: true },
+      { key: 'm-6-2', no: '4-2', label: '일일점검(급식운영·위생·야간보호)', desc: '급식운영·위생점검·야간보호·간호비품 (보관 서식)', resident: false, section: 'run', hidden: true },
+      { key: 'm-2-1-4', no: '4-3', label: '식사(간식) 선호도 조사 및 반영', desc: '선호도 조사 → 다음 주 식단에 반영 (보관 서식)', resident: true, section: 'plan', hidden: true },
+      { key: 'kitchen-log', no: '4-4', label: '조리실 관리일지', desc: '조리실 온도·냉장·냉동고 온도·식재료 검수·조리인 위생·소독 기록 (보관 서식)', resident: false, section: 'run', hidden: true },
     ],
   },
   {

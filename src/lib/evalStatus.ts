@@ -418,24 +418,23 @@ export function computeEvalStatus(
       }
 
       case 'night': {
+        /* 2-7 야간 순찰 기록 — 하루 한 장(24시·04시 두 차례 순찰) */
         const from = addDays(today, -7)
-        const list = rows(s, 'm-6-2').filter(
-          (x) => val(x, 'kind') === '야간보호' && dateOf(x) >= from && dateOf(x) <= today,
-        )
-        const days = new Set(list.map((x) => dateOf(x)))
-        const sheetDays = checkDays(s, 'm-6-2', today.slice(0, 7), 'n')
-        for (let i = 0; i < sheetDays; i += 1) days.add(addDays(today, -i))
+        const nights = Object.entries(s.careNight ?? {}).filter(([d]) => d >= from && d <= today)
+        const days = new Set(nights.map(([d]) => d))
         const missing: string[] = []
         for (let i = 1; i <= 7; i++) {
           const d = addDays(today, -i)
           if (!days.has(d)) missing.push(d.slice(5))
         }
+        const done = days.size
         return {
-          done: days.size,
+          done,
           need: 7,
-          note: `최근 7일 야간 점검 ${days.size}일${missing.length ? ` · 빠진 날 ${missing.slice(0, 3).join(', ')} 외 ${Math.max(0, missing.length - 3)}일` : ''}`,
-          last: list.map((x) => dateOf(x)).sort().at(-1),
-          formula: '4-2 점검구분=야간보호(최근 7일)',
+          note: `최근 7일 야간 순찰 ${done}일${missing.length ? ` · 빠진 날 ${missing.slice(0, 3).join(', ')} 외 ${Math.max(0, missing.length - 3)}일` : ''}`,
+          last: [...days].sort().at(-1),
+          per: Object.fromEntries(nights.map(([d, v]) => [d, !!(v.checks?.['1'] && Object.keys(v.checks['1']).length)])),
+          formula: '2-7 야간 순찰 기록(최근 7일 · 24시/04시 순찰)',
         }
       }
 
@@ -611,12 +610,17 @@ export function computeEvalStatus(
       }
 
       case 'pressure': {
+        /* 2-6 체위변경기록 — 간호기록지 「변경 확인」 대상자의 2시간 간격 기록 */
         const per: Record<string, boolean> = {}
         const targets = admitted.filter((r) => r.posture === '와상' || r.posture === '준와상')
         const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(today, -i))
         for (const r of targets) {
-          const n = days.filter((d) => s.care[`${r.id}|${d}`]?.marks.position === '✓').length
-          per[r.id] = n >= 3
+          const n26 = days.filter((d) => {
+            const sheet = s.carePosition?.[`${r.id}|${d}`] ?? {}
+            return ['08', '10', '12', '14', '16', '18', '20', '22'].filter((h) => (sheet[`h${h}`] ?? '').trim()).length >= 3
+          }).length
+          const n21 = days.filter((d) => s.care[`${r.id}|${d}`]?.marks.position === '✓').length
+          per[r.id] = n26 >= 3 || n21 >= 3
         }
         const miss = targets.filter((r) => per[r.id] === false).map((r) => r.id)
         return {
@@ -624,7 +628,7 @@ export function computeEvalStatus(
           need: Math.max(1, targets.length),
           note: `체위변경 대상 ${targets.length}명 중 ${targets.length - miss.length}명 기록${miss.length ? ` · 미기록 ${miss.join(', ')}` : ''}`,
           per,
-          formula: '욕창위험 대상(와상·준와상)의 2-1 체위변경 체크',
+          formula: '2-6 체위변경기록(2시간 간격) · 대상자의 주 3일 이상 기록',
         }
       }
 

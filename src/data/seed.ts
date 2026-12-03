@@ -10,12 +10,14 @@ import type {
   CareStatus,
   ChangeRequest,
   CheckSheet,
+  CareNightDay,
   DisasterDrill,
   EmergencyContact,
   MedOrder,
   MeetingMinute,
   MenuCell,
   MenuRecord,
+  MedPlanSheet,
   NurseWeek,
   Resident,
   RightsCase,
@@ -29,7 +31,7 @@ import { DOC_SPECS } from './consentDocs'
 import { CHECK_SETS } from './checks'
 import { feeOfGrade } from './fees'
 import { sampleSeal } from './seals'
-import { addDays, dowIdx, isoOf, nowStamp, startOfWeek, todayISO, weekDates } from '../lib/date'
+import { addDays, dowIdx, isoOf, nowStamp, nowTime, startOfWeek, todayISO, weekDates } from '../lib/date'
 import { therapyKindOf } from '../lib/therapy'
 import { BRADEN_ITEMS, COG_ITEMS, FALL_ITEMS, PROGRAMS } from '../data/catalog'
 import { suggestItems, buildOpinion } from '../lib/planSuggest'
@@ -807,19 +809,122 @@ function seedCareSheets(
   void bathIdx
 }
 
-/** 2-2 ~ 2-4 기본값을 저장본에 보탠다 — 새 화면이 처음 열릴 때 빈 화면이 아니라 시연용 기록으로 채워진다.
- *  · 이미 값이 있는 저장본(직접 적은 기록)은 건드리지 않는다.
- */
+/* ── 2-6 체위변경기록 · 2-7 야간 순찰 · 4-1 조리실 위생점검 · 3-2 투약기록 기본값 ──
+ * 새 화면이 처음 열릴 때 빈 화면이 아니라 원본 양식에 맞는 시연 기록으로 채운다.
+ * (사용자가 직접 적은 값은 건드리지 않는다 — 비어 있는 저장본에만 보탠다.) */
+const POS_SEED_HOURS = ['08', '10', '12', '14', '16', '18', '20', '22']
+
+export function seedCarePosition(residents: Resident[], today: string): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {}
+  const y = Number(today.slice(0, 4))
+  const m = Number(today.slice(5, 7))
+  /* 이번 달 + 지난달 말(최근 45일)까지 채운다 — 월초 주가 지난달에 걸쳐도 빈 날이 생기지 않게 */
+  const days = monthDates(y, m).filter((d) => d <= today)
+  for (let i = 1; i <= 45; i++) {
+    const d = addDays(`${y}-${String(m).padStart(2, '0')}-01`, -i)
+    if (!days.includes(d)) days.unshift(d)
+  }
+  residents.forEach((r, ri) => {
+    if (r.posture === '활동') return
+    days.forEach((d, di) => {
+      /* 오늘 한 명은 일부러 비워 둔다 — 간호기록지 '변경 확인' 대상 알람을 화면에서 보여 주기 위해 */
+      if (d === today && r.id === '어3') return
+      const cells: Record<string, string> = {}
+      POS_SEED_HOURS.forEach((h, hi) => {
+        /* 오늘은 지금 시각까지 돌아온 회차만 채운다(앞으로의 시각을 미리 적지 않는다) */
+        if (d === today && `${h}:00` > nowTime()) return
+        cells[`h${h}`] = String(((di * 2 + hi + ri) % 6) + 1)
+        cells[`w${h}`] = '직4'
+      })
+      out[`${r.id}|${d}`] = cells
+    })
+  })
+  return out
+}
+
+export function seedCareNight(today: string): Record<string, CareNightDay> {
+  const out: Record<string, CareNightDay> = {}
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today, -i)
+    const checks1: Record<string, boolean> = {}
+    const checks2: Record<string, boolean> = {}
+    ;['status', 'rail', 'wander', 'door', 'window', 'fire', 'light', 'contact', 'path', 'etc'].forEach((k) => {
+      if (k === 'etc') return
+      checks1[k] = true
+      checks2[k] = true
+    })
+    out[d] = {
+      dayHandover: i === 0 ? '주간 특이사항 없음. 어2 저녁 식사 1/2 섭취, 어5 오후 프로그램 참여.' : '주간 특이사항 없음.',
+      nightHandover: i === 0 ? '야간 순찰 2회 실시. 24:30 어5 배회 1회 — 생활실 안내 후 안정. 02:10 화재경보기 오작동 확인 후 조치.' : '야간 순찰 2회 실시, 특이사항 없음.',
+      prepTime: '21:30',
+      present: '9',
+      capacity: '9',
+      prep: { ext: true, exit: true, clear: true, contact: true, kit: true },
+      checks: { '1': checks1, '2': checks2 },
+      checkAt: { '1': '00', '2': '04' },
+      special: i === 0 ? '24:30 어5 생활실 밖 배회 / 02:10 화재경보기 오작동' : '',
+      action: i === 0 ? '배회 원인 확인 후 낮 프로그램 참여 독려, 시설장 06:30 보고. 경보기 점검 요청.' : '',
+      chief: { hand: true, order: true, time: true, action: true },
+      author: '직4',
+    }
+  }
+  return out
+}
+
+export function seedKitchenDaily(today: string): Record<string, Record<string, string>> {
+  const ws = startOfWeek(today)
+  const cells: Record<string, string> = {}
+  const items = ['floor', 'table', 'serve', 'water', 'kfloor', 'tools', 'dish', 'board', 'sink', 'trash', 'prep', 'keep', 'servekeep', 'expire', 'order', 'ffloor', 'frozen', 'chill', 'utensil', 'towel', 'facility', 'arrange', 'pest', 'vent', 'clean']
+  items.forEach((k, ii) => {
+    for (let dow = 0; dow < 7; dow++) {
+      const d = addDays(ws, dow)
+      if (d > today) continue
+      cells[`${k}|${dow}`] = (ii + dow) % 17 === 5 ? '△' : (ii + dow) % 29 === 7 ? '×' : '○'
+    }
+  })
+  cells['action|2'] = '배수구 냄새 — 세척·소독 실시'
+  return { [ws]: cells }
+}
+
+export function seedMedPlan(residents: Resident[]): Record<string, MedPlanSheet> {
+  const out: Record<string, MedPlanSheet> = {}
+  residents.forEach((r, i) => {
+    const base = 2 + (i % 3)
+    out[r.id] = {
+      slots: {
+        amPre: { count: String(base), time: '07:30' },
+        amPost: { count: '1', time: '09:00' },
+        pmPost: { count: String(Math.max(1, base - 1)), time: '13:00' },
+        evPost: { count: '1', time: '19:00' },
+        bed: { count: '1', time: '21:00' },
+      },
+      memo: i === 0 ? '아침 혈압약 1·당뇨약 1·소화제 1 / 점심 당뇨약 1 / 저녁 혈압약 1 / 취침 수면제 1 (가상 처방)' : '기본 처방(가상)',
+      autoReason: '',
+      updatedAt: new Date().toISOString(),
+    }
+  })
+  return out
+}
+
+/** 2-2 ~ 2-4 · 2-6 · 2-7 · 4-1 · 3-2 기본값을 저장본에 보탠다.
+ *  · 이미 값이 있는 저장본(직접 적은 기록)은 건드리지 않는다. */
 export function withCareSheets(state: AppState): AppState {
-  if (state.careDiet || state.careOral || state.careExcretion) return state
+  let next = state
   const today = todayISO()
-  const days = weekDates(today)
-  const weekStart = startOfWeek(today)
-  const diet: Record<string, Record<string, string>> = {}
-  const oral: Record<string, Record<string, string>> = {}
-  const ex: Record<string, Record<string, string>> = {}
-  ;(state.residents ?? []).forEach((r) => seedCareSheets(r, days, { diet, oral, ex }, weekStart))
-  return { ...state, careDiet: diet, careOral: oral, careExcretion: ex }
+  if (!(next.careDiet || next.careOral || next.careExcretion)) {
+    const days = weekDates(today)
+    const weekStart = startOfWeek(today)
+    const diet: Record<string, Record<string, string>> = {}
+    const oral: Record<string, Record<string, string>> = {}
+    const ex: Record<string, Record<string, string>> = {}
+    ;(next.residents ?? []).forEach((r) => seedCareSheets(r, days, { diet, oral, ex }, weekStart))
+    next = { ...next, careDiet: diet, careOral: oral, careExcretion: ex }
+  }
+  if (!next.carePosition) next = { ...next, carePosition: seedCarePosition(next.residents ?? [], today) }
+  if (!next.careNight) next = { ...next, careNight: seedCareNight(today) }
+  if (!next.kitchenDaily) next = { ...next, kitchenDaily: seedKitchenDaily(today) }
+  if (!next.medPlans) next = { ...next, medPlans: seedMedPlan(next.residents ?? []) }
+  return next
 }
 
 /** 기록지 머리말 수급자 상태 — 가상 데이터 기준 */
@@ -2300,6 +2405,10 @@ export function buildSeed(): AppState {
     careDiet,
     careOral,
     careExcretion,
+    carePosition: seedCarePosition(residents, today),
+    careNight: seedCareNight(today),
+    kitchenDaily: seedKitchenDaily(today),
+    medPlans: seedMedPlan(residents),
     nurse,
     nurseWeek,
     records: {

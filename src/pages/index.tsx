@@ -12,6 +12,11 @@ import { CareDietPage } from './CareDiet'
 import { CareOralPage } from './CareOral'
 import { CareExcretionPage } from './CareExcretion'
 import { CareBathPage } from './CareBath'
+import { CarePositionPage } from './CarePosition'
+import { CareNightPage } from './CareNight'
+import { KitchenDailyPage } from './KitchenDaily'
+import { NurseMedPage } from './NurseMed'
+import { NurseClinicPage } from './NurseClinic'
 import { NursePage } from './Nurse'
 import { VitalPage } from './Vital'
 import { MedsPage } from './Meds'
@@ -116,6 +121,12 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   'care-oral': CareOralPage,
   'care-excretion': CareExcretionPage,
   'care-bath': CareBathPage,
+  'care-position': CarePositionPage,
+  'care-night': CareNightPage,
+  'kitchen-daily': KitchenDailyPage,
+  'nurse-med': NurseMedPage,
+  'nurse-clinic': NurseClinicPage,
+  'nurse-visit': NurseClinicPage,
   nurse: NursePage,
   'm-2-1-2': VitalPage,
   'm-3-2': PressurePage,
@@ -184,7 +195,6 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   'nurse-braden': NurseAssess2,
   'nurse-cog': NurseAssess3,
   'nurse-need': NurseAssess4,
-  'nurse-visit': VisitPage,
   'nurse-pressure': PressureWatchPage,
   'nurse-foley': FoleyPage,
 }

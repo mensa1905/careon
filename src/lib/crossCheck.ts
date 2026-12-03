@@ -1,5 +1,6 @@
 import type { AppState } from './types'
-import { addDays, fmtKo, startOfWeek, weekDates } from './date'
+import { addDays, fmtKo, nowTime, startOfWeek, todayISO, weekDates } from './date'
+import { positionSheetGaps } from './positionCheck'
 
 /* ────────────────────────────────────────────────────────────
  * 서식 교차점검 — 서로 다른 서식에 같은 날 같은 어르신으로 적힌 값이
@@ -22,6 +23,7 @@ export type CrossKind =
   | 'position-conflict' // 제공 ↔ 해당 없음(또는 미제공 ↔ 변경 확인)
   | 'position-missing' // 한쪽만 기록
   | 'pos32-conflict' // 12-8 체위변경 체크 ↔ 2-1 미제공
+  | 'position-sheet' // 3-1 변경 확인 ↔ 2-6 체위변경기록 미작성·미달
 
 export interface CrossIssue {
   /** 같은 불일치를 화면마다 같은 키로 알아보기 위한 id */
@@ -248,6 +250,23 @@ export function crossCheckResident(state: AppState, rid: string, range: CrossRan
       }
     }
   }
+
+  /* ── ④ 체위변경기록(2-6): 3-1이 '변경 확인'인데 2-6이 비어 있는 날 ── */
+  positionSheetGaps(state, rid, range.from, range.to, todayISO(), nowTime()).forEach((g) => {
+    out.push({
+      id: `position-sheet|${rid}|${g.date}`,
+      kind: 'position-sheet',
+      level: g.level,
+      rid,
+      name,
+      date: g.date,
+      item: '체위변경',
+      detail: g.detail,
+      fix: '2-6 체위변경기록에서 그 시각의 체위(①~⑥)를 찍으면 이 알람이 그 자리에서 풀립니다.',
+      screen: 'care-position',
+      alt: { screen: 'nurse', label: '3-1에서 보기' },
+    })
+  })
 
   return out.sort((a, b) => (a.level === b.level ? b.date.localeCompare(a.date) : a.level === 'high' ? -1 : 1))
 }
