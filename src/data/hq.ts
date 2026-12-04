@@ -259,7 +259,9 @@ export function seedOps(m: MemberOrg, today = todayISO()): MemberOps {
 export function ensureHqData(hq: HqState, today = todayISO()): HqState {
   const members = (hq.members ?? []).map((m) => (m.ops ? m : { ...m, ops: seedOps(m, today) }))
   const billing = hq.billing?.length ? hq.billing : seedBilling(members, today)
-  return { ...hq, members, billing }
+  /* 1,000개 회원사 시뮬레이션 자리 — 저장본에 없으면 꺼진 상태로 채운다 */
+  const bench = { on: !!hq.bench?.on, status: hq.bench?.status ?? {}, billing: hq.bench?.billing ?? {} }
+  return { ...hq, members, billing, bench }
 }
 
 export function seedHq(today = todayISO()): HqState {

@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Stat, Toast, Area } from '../components/ui'
 import { PrintPage, PrintTable } from '../components/PrintDocs'
+import { HqMembers, type AlertKey, type MemberFilterPreset } from '../components/HqMembers'
+import { HqBilling } from '../components/HqBilling'
+import { billingRowsFor, benchMembersWith, emptyBench, hqAlerts, type HqAlertItem, type HqBillingRow } from '../lib/hqBench'
 import {
   FACILITY_TYPES,
   HQ_NAME,
   MEMBER_STATUS_TONE,
-  PLAN_TONE,
   SERVICE_FEATURES,
   SERVICE_GROUPS,
   evalSetOf,
@@ -15,7 +17,6 @@ import {
   memberName,
   memberNoText,
   memberOrdinal,
-  seedBilling,
   seedOps,
   won,
 } from '../data/hq'
@@ -26,7 +27,7 @@ import { hasRole } from '../lib/permissions'
 import { addDays, fmtKo, nowStamp, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import { CareOnTile } from '../components/CareOnLogo'
-import type { AppState, CsTicket, FacilityType, HqAudit, HqBilling, HqRelease, MemberOrg } from '../lib/types'
+import type { CsTicket, FacilityType, HqAudit, HqBilling as HqBillingType, HqRelease, MemberOrg } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
  * HQ 본사 슈퍼어드민 — 플랫폼 운영사가 회원사(요양원) 전체를 관리한다
@@ -62,15 +63,13 @@ const AUDIT_TONE: Record<string, 'brand' | 'blue' | 'warn' | 'danger' | 'gray' |
   '서비스 제어': 'violet',
   '정산 · 청구': 'blue',
   '세금계산서': 'brand',
+  '일괄 조치': 'violet',
 }
 
 export function HqShell() {
   const { state, update, setFlash, printDoc, flash } = useStore()
   const [section, setSection] = useState<Section>('dash')
   const [drawer, setDrawer] = useState(false)
-  const [q, setQ] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'전체' | MemberOrg['status']>('전체')
-  const [typeFilter, setTypeFilter] = useState<'전체' | FacilityType>('전체')
   const [memberModal, setMemberModal] = useState<MemberOrg | null>(null)
   const [newMember, setNewMember] = useState(false)
   const [newForm, setNewForm] = useState<{ facilityTypes: FacilityType[]; plan: MemberOrg['plan'] }>({
@@ -85,6 +84,8 @@ export function HqShell() {
   const [ticketFilter, setTicketFilter] = useState<'전체' | CsTicket['status']>('전체')
   const [auditFilter, setAuditFilter] = useState<'전체' | '원격 지원' | '회원사 관리' | '배포' | '문의'>('전체')
   const [releaseKind, setReleaseKind] = useState<'전체' | HqRelease['kind']>('전체')
+  const [memberPreset, setMemberPreset] = useState<MemberFilterPreset | null>(null)
+  const [billingFocus, setBillingFocus] = useState<string[] | null>(null)
 
   const hq = state.hq
   const today = todayISO()
@@ -96,12 +97,21 @@ export function HqShell() {
   const withLive = (m: MemberOrg): MemberOrg =>
     m.primary ? { ...m, residents: admitted, staffCount: liveStaff, evalPct: evalNow.pct, lastAccess: `${today} ${nowStamp().slice(11, 16)}` } : m
 
-  /* 회원 번호 순 — 제1호 아름다운요양원이 항상 맨 위 */
-  const members = [...hq.members].sort((a, b) => (a.memberNo || 0) - (b.memberNo || 0)).map(withLive)
+  /* 회원 번호 순 — 제1호 아름다운요양원이 항상 맨 위
+     · 1,000개 규모 시뮬레이션이 켜져 있으면 가상 회원사를 뒤에 합친다(저장본에는 넣지 않는다) */
+  const realMembers = [...hq.members].sort((a, b) => (a.memberNo || 0) - (b.memberNo || 0)).map(withLive)
+  const benchOn = !!hq.bench?.on
+  const members = benchOn ? [...realMembers, ...benchMembersWith(hq.bench)] : realMembers
   const pendingMembers = members.filter((m) => m.status === '승인대기')
   const openTickets = hq.tickets.filter((t) => t.status !== '답변 완료')
   const pendingRequests = hq.requests.filter((r) => r.status === '대기')
   const memberTickets = (id: string) => hq.tickets.filter((t) => t.memberId === id && t.status !== '답변 완료').length
+
+  /* 이번 달 청구 행 — 가상 회원사 + 실제 회원사를 합쳐 미납·경고를 한 곳에서 계산한다 */
+  const month = today.slice(0, 7)
+  const billingRows = billingRowsFor(hq, members, month)
+  const unpaidIds = new Set(billingRows.filter((r) => r.state === '연체').map((r) => r.member.id))
+  const alerts = hqAlerts(members, month, hq)
 
   const auditAdd = (d: typeof hq, action: HqAudit['action'], detail: string, member?: MemberOrg) => {
     d.audit.unshift({
@@ -139,6 +149,10 @@ export function HqShell() {
   }
 
   const askRemote = (member: MemberOrg) => {
+    if (member.id.startsWith('bench-')) {
+      setFlash('가상 회원사는 실제 데이터가 없어 원격 지원을 열 수 없습니다. 시뮬레이션 목록에서만 조회됩니다.')
+      return
+    }
     if (member.status !== '활성') {
       setFlash(`${member.name}은(는) ${member.status} 상태라 원격 지원을 열 수 없습니다. 먼저 승인·해제해 주세요.`)
       return
@@ -174,6 +188,15 @@ export function HqShell() {
   }
 
   const approveMember = (m: MemberOrg) => {
+    if (m.id.startsWith('bench-')) {
+      update((d) => {
+        d.hq.bench = d.hq.bench ?? emptyBench()
+        d.hq.bench.status[m.id] = '활성'
+        auditAdd(d.hq, '회원 승인', `[시뮬레이션] ${m.name} 가입을 승인했습니다.`, m)
+      })
+      setFlash(`${m.name} 가입을 승인했습니다. (시뮬레이션 — 실제 저장본에는 남지 않습니다)`)
+      return
+    }
     update((d) => {
       const it = d.hq.members.find((x) => x.id === m.id)
       if (!it) return
@@ -186,6 +209,15 @@ export function HqShell() {
   }
 
   const setMemberStatus = (m: MemberOrg, status: MemberOrg['status']) => {
+    if (m.id.startsWith('bench-')) {
+      update((d) => {
+        d.hq.bench = d.hq.bench ?? emptyBench()
+        d.hq.bench.status[m.id] = status
+        auditAdd(d.hq, status === '이용정지' ? '이용 정지' : '이용 해제', `[시뮬레이션] ${m.name} 상태를 ${status}로 바꿨습니다.`, m)
+      })
+      setFlash(`${m.name} 상태를 ${status}로 바꿨습니다. (시뮬레이션)`)
+      return
+    }
     update((d) => {
       const it = d.hq.members.find((x) => x.id === m.id)
       if (it) it.status = status
@@ -194,9 +226,89 @@ export function HqShell() {
     setFlash(status === '이용정지' ? `${m.name} 이용을 정지했습니다. 로그인·원격 지원이 막힙니다.` : `${m.name} 이용 정지를 해제했습니다.`)
   }
 
+  /* ── 1,000개 회원사 규모 시뮬레이션 ── */
+  const toggleBench = (on: boolean) => {
+    update((d) => {
+      d.hq.bench = d.hq.bench ?? emptyBench()
+      d.hq.bench.on = on
+      auditAdd(d.hq, '서비스 제어', on ? '가상 회원사 1,000곳 규모 시뮬레이션을 켰습니다.' : '가상 회원사 1,000곳 규모 시뮬레이션을 껐습니다.')
+    })
+    setFlash(on ? '가상 회원사 1,000곳을 목록에 합쳤습니다. 실제 자료와 섞이지 않는 시뮬레이션입니다.' : '가상 회원사를 목록에서 뺐습니다. 실제 회원사만 보입니다.')
+  }
+
+  const resetBench = () => {
+    update((d) => {
+      const on = !!d.hq.bench?.on
+      d.hq.bench = { ...emptyBench(), on }
+      auditAdd(d.hq, '서비스 제어', '시뮬레이션에서 바꾼 상태·청구 처리를 모두 초기화했습니다.')
+    })
+    setFlash('시뮬레이션 상태를 처음으로 되돌렸습니다.')
+  }
+
+  /* ── 회원사 일괄 조치 ── */
+  const bulkStatus = (ids: string[], status: MemberOrg['status']) => {
+    const targets = members.filter((m) => ids.includes(m.id))
+    if (!targets.length) return
+    update((d) => {
+      d.hq.bench = d.hq.bench ?? emptyBench()
+      targets.forEach((m) => {
+        if (m.id.startsWith('bench-')) {
+          d.hq.bench!.status[m.id] = status
+          return
+        }
+        const it = d.hq.members.find((x) => x.id === m.id)
+        if (it) it.status = status
+      })
+      auditAdd(d.hq, '일괄 조치', `선택한 회원사 ${targets.length.toLocaleString('ko-KR')}곳의 상태를 ${status}(으)로 바꿨습니다.${targets.some((m) => m.id.startsWith('bench-')) ? ' (시뮬레이션 포함)' : ''}`)
+    })
+    setFlash(`회원사 ${targets.length.toLocaleString('ko-KR')}곳의 상태를 ${status}(으)로 바꿨습니다.`)
+  }
+
+  const bulkNotice = (ids: string[], title: string, body: string) => {
+    const id = `rel${Date.now()}`
+    update((d) => {
+      const rel: HqRelease = {
+        id,
+        kind: '공지',
+        title,
+        version: '',
+        body,
+        targets: [...ids],
+        status: '배포됨',
+        createdAt: today,
+        distributedAt: today,
+        author: d.hq.session?.name ?? HQ_NAME,
+      }
+      d.hq.releases.unshift(rel)
+      d.notices.unshift({
+        id: `rel-${id}`,
+        cat: '안내',
+        title,
+        date: today,
+        summary: body.slice(0, 80),
+        body: body.split('\n').filter((x) => x.trim()),
+        pinned: false,
+        readBy: [],
+      })
+      auditAdd(d.hq, '공지 배포', `공지 「${title}」을(를) 선택한 ${ids.length.toLocaleString('ko-KR')}개 회원사에 배포했습니다.`)
+    })
+    setFlash(`공지 「${title}」을(를) ${ids.length.toLocaleString('ko-KR')}개 회원사에 배포했습니다.`)
+  }
+
+  const bulkBilling = (ids: string[]) => {
+    setBillingFocus(ids)
+    setSection('billing')
+    setFlash(`선택한 ${ids.length.toLocaleString('ko-KR')}곳만 보이는 정산 화면으로 이동했습니다.`)
+  }
+
   const saveMember = () => {
     if (!memberModal) return
     const m = memberModal
+    if (m.id.startsWith('bench-')) {
+      setFlash('가상 회원사는 시뮬레이션 데이터라 수정할 수 없습니다. 상태 변경만 일괄 조치로 반영됩니다.')
+      setMemberModal(null)
+      return
+    }
     update((d) => {
       const it = d.hq.members.find((x) => x.id === m.id)
       if (!it) return
@@ -389,13 +501,8 @@ export function HqShell() {
   const goSection = (s: Section) => {
     setSection(s)
     setDrawer(false)
-    setQ('')
+    if (s !== 'members') setMemberPreset(null)
   }
-
-  const visibleMembers = members
-    .filter((m) => statusFilter === '전체' || m.status === statusFilter)
-    .filter((m) => typeFilter === '전체' || m.facilityTypes.includes(typeFilter))
-    .filter((m) => !q.trim() || `${m.name} ${m.ceo} ${m.contact} ${m.phone}`.includes(q.trim()))
 
   const visibleTickets = hq.tickets.filter((t) => ticketFilter === '전체' || t.status === ticketFilter)
   const sortedTickets = [...visibleTickets].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -444,10 +551,16 @@ export function HqShell() {
                 requests={pendingRequests.length}
                 releases={hq.releases}
                 audit={hq.audit}
-                billing={hq.billing ?? []}
+                rows={billingRows}
                 avgEval={Math.round(members.filter((m) => m.status === '활성').reduce((a, m) => a + m.evalPct, 0) / Math.max(1, members.filter((m) => m.status === '활성').length))}
                 go={goSection}
                 openTicket={openTicket}
+                alerts={alerts}
+                benchOn={benchOn}
+                onAlert={(key) => {
+                  setSection('members')
+                  setMemberPreset({ alert: key })
+                }}
               />
             ) : null}
 
@@ -456,7 +569,9 @@ export function HqShell() {
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
                     <h1 className="text-[20px] font-extrabold tracking-tight text-ink-900">회원사 관리</h1>
-                    <p className="mt-0.5 text-[12px] text-ink-500">가입한 요양원의 승인·정지·요금제·원격 지원을 관리합니다. 요양원 내부 직원 관리는 각 기관의 5-1 직원 정보에서 합니다.</p>
+                    <p className="mt-0.5 text-[12px] text-ink-500">
+                      가입한 요양원의 승인·정지·요금제·원격 지원을 관리합니다. <b className="text-ink-700">{members.length.toLocaleString('ko-KR')}곳</b> 규모에서도 검색·필터·일괄 조치로 처리합니다.
+                    </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <Btn size="sm" onClick={() => (window.location.hash = '#apply')} title="홈페이지 가입 신청 화면 열기">
@@ -474,169 +589,22 @@ export function HqShell() {
                     </Btn>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-                  <Stat label="전체 회원사" value={`${members.length}`} unit="곳" />
-                  <Stat label="승인 대기" value={`${pendingMembers.length}`} unit="곳" tone={pendingMembers.length ? 'warn' : 'gray'} />
-                  <Stat label="이용 정지" value={`${members.filter((m) => m.status === '이용정지').length}`} unit="곳" tone="danger" />
-                  <Stat label="원격 요청 대기" value={`${pendingRequests.length}`} unit="건" tone={pendingRequests.length ? 'warn' : 'gray'} />
-                </div>
-
-                <Card>
-                  <div className="flex flex-wrap items-center gap-1.5 border-b border-ink-100 px-3 py-2.5">
-                    {(['전체', '활성', '승인대기', '이용정지'] as const).map((s) => (
-                      <button
-                        key={s}
-                        onClick={() => setStatusFilter(s)}
-                        className={cn(
-                          'rounded-lg border px-2 py-1 text-[11.5px] font-semibold',
-                          statusFilter === s ? 'border-hq-500 bg-hq-50 text-hq-800' : 'border-ink-200 bg-white text-ink-500',
-                        )}
-                      >
-                        {s}
-                        {s !== '전체' ? <span className="num ml-1 text-[10px] text-ink-400">{members.filter((m) => m.status === s).length}</span> : null}
-                      </button>
-                    ))}
-                    <span className="mx-1 h-4 w-px bg-ink-200" />
-                    {[{ value: '전체' as const, label: '유형 전체' }, ...FACILITY_TYPES.map((t) => ({ value: t.value, label: t.short }))].map((t) => (
-                      <button
-                        key={t.value}
-                        onClick={() => setTypeFilter(t.value)}
-                        className={cn(
-                          'rounded-lg border px-2 py-1 text-[11px] font-semibold',
-                          typeFilter === t.value ? 'border-hq-500 bg-hq-50 text-hq-800' : 'border-ink-200 bg-white text-ink-500',
-                        )}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                    <div className="relative ml-auto">
-                      <Icon.search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400" />
-                      <input
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                        placeholder="기관명·대표·연락처"
-                        className="w-[170px] rounded-lg border border-ink-200 bg-white py-1.5 pl-8 pr-2 text-[12px] focus:border-hq-400 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {/* 모바일 카드 */}
-                  <div className="divide-y divide-ink-100 lg:hidden">
-                    {visibleMembers.map((m) => (
-                      <div key={m.id} className="px-3 py-2.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <b className="text-[13px] text-ink-900">{m.name}</b>
-                          <span className="num rounded bg-ink-100 px-1 py-[1px] text-[9.5px] font-bold text-ink-500">{memberNoText(m.memberNo)}</span>
-                          {m.primary ? <Badge tone="brand">{memberOrdinal(m.memberNo)}</Badge> : null}
-                          <Badge tone={MEMBER_STATUS_TONE[m.status]}>{m.status}</Badge>
-                          <Badge tone={PLAN_TONE[m.plan]}>{m.plan}</Badge>
-                        </div>
-                        <div className="mt-0.5 text-[10.5px] text-ink-500">
-                          {facilityText(m.facilityTypes)} · 입소 {m.residents} / 직원 {m.staffCount} · 평가 {m.evalPct}%
-                        </div>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          <Btn size="xs" onClick={() => setMemberModal(m)}>상세</Btn>
-                          <Btn
-                            size="xs"
-                            variant="primary"
-                            disabled={m.status !== '활성' || m.remoteConsent === '중지'}
-                            title={m.status !== '활성' ? '승인·이용 해제 후 원격 지원할 수 있습니다' : m.remoteConsent === '중지' ? '회원사가 원격 지원을 중지했습니다' : undefined}
-                            onClick={() => askRemote(m)}
-                          >
-                            원격 지원
-                          </Btn>
-                          {m.status === '승인대기' ? <Btn size="xs" variant="primary" onClick={() => approveMember(m)}>승인</Btn> : null}
-                          {m.status === '이용정지' ? <Btn size="xs" onClick={() => setMemberStatus(m, '활성')}>해제</Btn> : null}
-                          {memberTickets(m.id) ? <Badge tone="warn">문의 {memberTickets(m.id)}</Badge> : null}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="hidden overflow-x-auto lg:block">
-                    <table className="grid-table min-w-[1020px]">
-                      <thead>
-                        <tr>
-                          <th>기관</th>
-                          <th className="w-[128px]">기관 유형</th>
-                          <th className="w-[112px]">요금제 · 상태</th>
-                          <th className="w-[104px] text-right">입소 / 직원</th>
-                          <th className="w-[86px]">평가</th>
-                          <th className="w-[112px]">최근 접속</th>
-                          <th className="w-[92px]">원격 동의</th>
-                          <th className="w-[64px]">문의</th>
-                          <th className="w-[236px]">조치</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visibleMembers.map((m) => (
-                          <tr key={m.id}>
-                            <td>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="num rounded bg-ink-100 px-1 py-[1px] text-[9.5px] font-bold text-ink-500">{memberNoText(m.memberNo)}</span>
-                                <button onClick={() => setMemberModal(m)} className="text-[12.5px] font-bold text-ink-900 hover:text-hq-700">
-                                  {m.name}
-                                </button>
-                                {m.primary ? <Badge tone="brand">{memberOrdinal(m.memberNo)}</Badge> : null}
-                              </div>
-                              <div className="text-[10.5px] text-ink-400">{m.ceo} · {m.contact} · {m.phone}</div>
-                            </td>
-                            <td className="text-[11px] leading-snug text-ink-600">
-                              {facilityText(m.facilityTypes)}
-                              <div className="text-[9.5px] text-ink-400">사업체 {m.orgs?.length ?? 1}개</div>
-                            </td>
-                            <td>
-                              <div className="flex flex-wrap gap-1">
-                                <Badge tone={PLAN_TONE[m.plan]}>{m.plan}</Badge>
-                                <Badge tone={MEMBER_STATUS_TONE[m.status]}>{m.status}</Badge>
-                              </div>
-                              {m.trialEndsAt ? <div className="mt-0.5 text-[9.5px] text-ink-400">체험 ~{m.trialEndsAt.slice(5)}</div> : null}
-                            </td>
-                            <td className="num text-right text-[11.5px] text-ink-600">{m.residents} / {m.staffCount}</td>
-                            <td>
-                              <div className="flex items-center gap-1.5">
-                                <div className="h-1.5 w-9 overflow-hidden rounded-full bg-ink-100">
-                                  <div className={cn('h-full rounded-full', m.evalPct >= 80 ? 'bg-brand-500' : m.evalPct >= 50 ? 'bg-warn-400' : 'bg-danger-400')} style={{ width: `${m.evalPct}%` }} />
-                                </div>
-                                <span className="num text-[10.5px] font-bold text-ink-600">{m.evalPct}%</span>
-                              </div>
-                            </td>
-                            <td className="num text-[10.5px] text-ink-500">{m.lastAccess}</td>
-                            <td>
-                              <Badge tone={m.remoteConsent === '허용' ? 'brand' : m.remoteConsent === '중지' ? 'danger' : 'warn'}>{m.remoteConsent}</Badge>
-                            </td>
-                            <td className="text-center">
-                              {memberTickets(m.id) ? <Badge tone="warn">{memberTickets(m.id)}</Badge> : <span className="text-[11px] text-ink-300">—</span>}
-                            </td>
-                            <td>
-                              <div className="flex flex-wrap gap-1">
-                                <Btn size="xs" onClick={() => setMemberModal(m)}>상세</Btn>
-                                <Btn
-                                  size="xs"
-                                  variant="primary"
-                                  disabled={m.status !== '활성' || m.remoteConsent === '중지'}
-                                  title={m.status !== '활성' ? '승인·이용 해제 후 원격 지원할 수 있습니다' : m.remoteConsent === '중지' ? '회원사가 원격 지원을 중지했습니다' : undefined}
-                                  onClick={() => askRemote(m)}
-                                >
-                                  원격 지원
-                                </Btn>
-                                {m.status === '승인대기' ? <Btn size="xs" variant="primary" onClick={() => approveMember(m)}>승인</Btn> : null}
-                                {m.status === '활성' ? <Btn size="xs" variant="danger" onClick={() => setMemberStatus(m, '이용정지')}>정지</Btn> : null}
-                                {m.status === '이용정지' ? <Btn size="xs" onClick={() => setMemberStatus(m, '활성')}>해제</Btn> : null}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                        {!visibleMembers.length ? (
-                          <tr>
-                            <td colSpan={9} className="px-3 py-10 text-center text-[12px] text-ink-400">조건에 맞는 회원사가 없습니다.</td>
-                          </tr>
-                        ) : null}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card>
+                <HqMembers
+                  members={members}
+                  benchmarkOn={benchOn}
+                  unpaidIds={unpaidIds}
+                  ticketsOf={memberTickets}
+                  preset={memberPreset}
+                  onToggleBench={toggleBench}
+                  onResetBench={resetBench}
+                  onDetail={setMemberModal}
+                  onRemote={askRemote}
+                  onApprove={approveMember}
+                  onStatus={setMemberStatus}
+                  onBulkStatus={bulkStatus}
+                  onBulkNotice={bulkNotice}
+                  onBulkBilling={bulkBilling}
+                />
               </div>
             ) : null}
 
@@ -771,7 +739,7 @@ export function HqShell() {
 
             {section === 'control' ? <HqControl /> : null}
 
-            {section === 'billing' ? <HqBilling members={members} /> : null}
+            {section === 'billing' ? <HqBilling members={members} focusIds={billingFocus} onClearFocus={() => setBillingFocus(null)} /> : null}
 
             {section === 'audit' ? (
               <div className="space-y-3">
@@ -798,7 +766,7 @@ export function HqShell() {
                       .filter((a) => {
                         if (auditFilter === '전체') return true
                         if (auditFilter === '원격 지원') return a.action.startsWith('원격')
-                        if (auditFilter === '회원사 관리') return ['회원 승인', '이용 정지', '이용 해제', '요금제 변경', '가입 신청'].includes(a.action)
+                        if (auditFilter === '회원사 관리') return ['회원 승인', '이용 정지', '이용 해제', '요금제 변경', '가입 신청', '일괄 조치'].includes(a.action)
                         if (auditFilter === '배포') return a.action === '공지 배포'
                         return a.action === '문의 답변'
                       })
@@ -867,13 +835,20 @@ export function HqShell() {
               >
                 원격 지원
               </Btn>
-              <Btn variant="primary" onClick={saveMember}>저장</Btn>
+              <Btn variant="primary" disabled={memberModal.id.startsWith('bench-')} title={memberModal.id.startsWith('bench-') ? '가상 회원사는 시뮬레이션 데이터라 저장할 수 없습니다' : undefined} onClick={saveMember}>
+                저장
+              </Btn>
             </>
           ) : null
         }
       >
         {memberModal ? (
           <div className="space-y-3">
+            {memberModal.id.startsWith('bench-') ? (
+              <div className="rounded-xl border border-accent-200 bg-accent-50/70 px-3 py-2 text-[11px] leading-relaxed text-accent-800">
+                <b>1,000개 회원사 시뮬레이션의 가상 기관</b> — 실제 자료와 연결되지 않습니다. 상태 변경은 목록의 일괄 조치로 반영되고, 여기서는 저장되지 않습니다.
+              </div>
+            ) : null}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Stat label="입소자" value={`${memberModal.residents}`} unit="명" />
               <Stat label="직원" value={`${memberModal.staffCount}`} unit="명" />
@@ -1242,305 +1217,6 @@ export function HqShell() {
  *  · 홈페이지 공지 띠는 회원사 첫 화면 위에 그대로 뜬다.
  * ──────────────────────────────────────────────────────────────────── */
 
-/* ───────────────────────── HQ-7 정산 · 세금계산서 ─────────────────────────
- * 회원사별 월 구독료를 청구하고, 카드 자동결제·계좌이체 수납과
- * 세금계산서 발행을 한 화면에서 처리한다.
- *  · 청구 실행 → (카드) 바로 결제 완료 / (계좌) 결제 예정 → 납부 확인
- *  · 세금계산서는 청구된 건에만 발행 대기 → 발행 완료로 넘어간다.
- *  · 모든 처리는 본사 감사로그에 남는다.
- * ──────────────────────────────────────────────────────────────────── */
-
-function HqBilling({ members }: { members: MemberOrg[] }) {
-  const { state, update, setFlash } = useStore()
-  const today = todayISO()
-  const [month, setMonth] = useState(today.slice(0, 7))
-  const all = state.hq?.billing ?? seedBilling(members, today)
-  const rowOf = (id: string) => all.find((b) => b.memberId === id && b.month === month)
-  const thisMonth = month === today.slice(0, 7)
-
-  const shiftMonth = (n: number) => {
-    const [y, m] = month.split('-').map(Number)
-    const d = new Date(y, m - 1 + n, 1)
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
-  }
-
-  const audit = (d: AppState, action: '정산 · 청구' | '세금계산서', detail: string, m: MemberOrg) => {
-    d.hq.audit.unshift({
-      id: `au${Date.now()}${Math.random().toString(36).slice(2, 5)}`,
-      at: nowStamp(),
-      actor: d.hq.session?.name ?? HQ_NAME,
-      memberId: m.id,
-      memberName: m.name,
-      action,
-      detail,
-    })
-    if (d.hq.audit.length > 500) d.hq.audit = d.hq.audit.slice(0, 500)
-  }
-
-  const write = (m: MemberOrg, next: Partial<HqBilling>, note?: string, action: '정산 · 청구' | '세금계산서' = '정산 · 청구') =>
-    update((d) => {
-      d.hq.billing = d.hq.billing ?? []
-      const i = d.hq.billing.findIndex((b) => b.memberId === m.id && b.month === month)
-      const base: HqBilling =
-        i >= 0
-          ? d.hq.billing[i]
-          : {
-              id: `bl-${m.id}-${month}`,
-              memberId: m.id,
-              month,
-              plan: m.plan,
-              fee: feeOfPlan(m.plan),
-              method: m.primary ? '카드 자동결제' : '계좌이체',
-              state: '결제 예정',
-              invoice: '해당 없음',
-            }
-      const merged: HqBilling = { ...base, ...next, fee: feeOfPlan(m.plan), plan: m.plan }
-      if (i >= 0) d.hq.billing[i] = merged
-      else d.hq.billing.push(merged)
-      if (note) audit(d, action, note, m)
-    })
-
-  const charge = (m: MemberOrg) => {
-    const cur = rowOf(m.id)
-    const auto = (cur?.method ?? (m.primary ? '카드 자동결제' : '계좌이체')) === '카드 자동결제'
-    const fee = feeOfPlan(m.plan)
-    const free = fee === 0
-    write(
-      m,
-      {
-        method: cur?.method ?? (auto ? '카드 자동결제' : '계좌이체'),
-        state: free || auto ? '결제 완료' : '결제 예정',
-        paidAt: free || auto ? today : undefined,
-        invoice: free ? '해당 없음' : '발행 대기',
-        invoiceNo: undefined,
-        issuedAt: undefined,
-        memo: free ? '체험 — 구독료 면제' : auto ? '카드 자동결제 완료' : '계좌이체 청구 — 입금 대기',
-      },
-      `${month} 구독료 ${won(fee)} 청구${free ? ' (체험 면제)' : auto ? ' · 카드 자동결제 완료' : ' · 계좌이체 입금 대기'}`,
-    )
-    setFlash(`${m.name} — ${month} 청구를 실행했습니다.${auto || free ? ' 결제 완료로 처리했습니다.' : ' 입금되면 [납부 확인]을 눌러 주세요.'}`)
-  }
-
-  const issueInvoice = (m: MemberOrg) => {
-    const no = `${month}-${String(m.memberNo).padStart(3, '0')}`
-    write(m, { invoice: '발행 완료', invoiceNo: no, issuedAt: today }, `${month} 세금계산서 발행 ${no}`, '세금계산서')
-    setFlash(`${m.name} — 세금계산서 ${no}를 발행 완료로 처리했습니다.`)
-  }
-
-  const confirmPaid = (m: MemberOrg) => {
-    write(m, { state: '결제 완료', paidAt: today }, `${month} 납부 확인 ${won(feeOfPlan(m.plan))}`)
-    setFlash(`${m.name} — ${month} 납부를 확인했습니다.`)
-  }
-
-  const setMethod = (m: MemberOrg, method: HqBilling['method']) => {
-    write(m, { method }, undefined)
-  }
-
-  const chargeAll = () => {
-    const targets = members.filter((m) => m.status !== '승인대기' && m.status !== '해지')
-    targets.forEach((m) => {
-      const cur = rowOf(m.id)
-      if (cur && cur.state !== '연체') return
-      charge(m)
-    })
-    setFlash(`이번 달 청구 대상 ${targets.length}곳 중 미청구·연체 건을 일괄 청구했습니다.`)
-  }
-
-  const rows = members.map((m) => {
-    const b = rowOf(m.id)
-    return {
-      m,
-      fee: feeOfPlan(m.plan),
-      method: b?.method ?? (m.primary ? '카드 자동결제' : '계좌이체'),
-      state: b?.state ?? (m.plan === '체험' ? '결제 완료' : '결제 예정'),
-      paidAt: b?.paidAt,
-      invoice: b?.invoice ?? (m.plan === '체험' ? '해당 없음' : '발행 대기'),
-      invoiceNo: b?.invoiceNo,
-      issuedAt: b?.issuedAt,
-      memo: b?.memo,
-      charged: !!b,
-    }
-  })
-  const sumFee = rows.reduce((a, r) => a + r.fee, 0)
-  const sumPaid = rows.filter((r) => r.state === '결제 완료').reduce((a, r) => a + r.fee, 0)
-  const sumPlan = rows.filter((r) => r.state === '결제 예정').reduce((a, r) => a + r.fee, 0)
-  const sumOver = rows.filter((r) => r.state === '연체').reduce((a, r) => a + r.fee, 0)
-  const invWait = rows.filter((r) => r.invoice === '발행 대기').length
-  const tone = (s: HqBilling['state']) => (s === '결제 완료' ? 'brand' : s === '연체' ? 'danger' : 'warn')
-  const invTone = (s: HqBilling['invoice']) => (s === '발행 완료' ? 'brand' : s === '발행 대기' ? 'warn' : 'gray')
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-[20px] font-extrabold tracking-tight text-ink-900">정산 · 세금계산서</h1>
-          <p className="mt-0.5 text-[12px] text-ink-500">
-            회원사별 월 구독료를 청구하고 카드 자동결제·계좌이체 수납과 세금계산서 발행을 처리합니다. 이 화면은 본사 전용이며 요양원 화면에는 나오지 않습니다.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center gap-1 rounded-lg border border-ink-200 bg-white px-1">
-            <button onClick={() => shiftMonth(-1)} className="grid h-7 w-7 place-items-center rounded text-ink-500 hover:bg-ink-50" title="이전 달">
-              <Icon.chevron className="h-3.5 w-3.5 rotate-180" />
-            </button>
-            <span className="num px-1 text-[12.5px] font-bold text-ink-900">{month}</span>
-            <button
-              onClick={() => shiftMonth(1)}
-              disabled={thisMonth}
-              className="grid h-7 w-7 place-items-center rounded text-ink-500 hover:bg-ink-50 disabled:opacity-30"
-              title="다음 달"
-            >
-              <Icon.chevron className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <Btn size="sm" variant="primary" className="font-extrabold shadow-sm" onClick={chargeAll} title="이번 달 청구가 없는 회원사와 연체 건을 한 번에 청구합니다">
-            <Icon.save className="h-3.5 w-3.5" /> 이번 달 청구 실행
-          </Btn>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Stat label="이번 달 청구" value={won(sumFee)} />
-        <Stat label="수납 완료" value={won(sumPaid)} tone="brand" />
-        <Stat label="입금 예정" value={won(sumPlan)} tone={sumPlan ? 'warn' : 'gray'} />
-        <Stat label="연체" value={won(sumOver)} tone={sumOver ? 'danger' : 'gray'} />
-      </div>
-
-      <Banner tone="blue">
-        체험 <b>0원</b> · 베이직 <b>99,000원</b> · 스탠다드 <b>199,000원</b> (월, VAT 별도). 카드 자동결제는 청구와 동시에 수납되고,
-        계좌이체는 입금 확인 후 <b>[납부 확인]</b>을 누릅니다. 세금계산서는 청구된 건만 발행할 수 있습니다.
-        {invWait ? <span className="ml-1 font-bold">지금 발행 대기 {invWait}건.</span> : null}
-      </Banner>
-
-      <Card>
-        <CardHead
-          title={`${month} 회원사별 청구`}
-          sub={`${rows.length}곳 · 청구 ${rows.filter((r) => r.charged).length}건`}
-          icon={<Icon.doc />}
-          right={<Badge tone={sumOver ? 'danger' : 'brand'}>{sumOver ? `미납 ${rows.filter((r) => r.state === '연체').length}곳` : '미납 없음'}</Badge>}
-        />
-
-        {/* 모바일 — 카드 */}
-        <div className="divide-y divide-ink-100 lg:hidden">
-          {rows.map((r) => (
-            <div key={r.m.id} className="px-3 py-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <b className="text-[13px] text-ink-900">{r.m.name}</b>
-                <Badge tone={PLAN_TONE[r.m.plan]}>{r.m.plan}</Badge>
-                <Badge tone={tone(r.state)}>{r.state}</Badge>
-                <span className="ml-auto num text-[12px] font-bold text-ink-800">{won(r.fee)}</span>
-              </div>
-              <div className="mt-0.5 text-[10.5px] text-ink-500">
-                {r.method} · 세금계산서 {r.invoice}
-                {r.paidAt ? ` · 납부 ${r.paidAt}` : ''}
-              </div>
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {r.state !== '결제 완료' || !r.charged ? <Btn size="xs" variant="primary" disabled={r.m.status === '승인대기'} title={r.m.status === '승인대기' ? '가입 승인 후 청구할 수 있습니다' : undefined} onClick={() => charge(r.m)}>청구 실행</Btn> : null}
-                {r.state !== '결제 완료' ? <Btn size="xs" onClick={() => confirmPaid(r.m)}>납부 확인</Btn> : null}
-                {r.invoice === '발행 대기' ? <Btn size="xs" variant="primary" onClick={() => issueInvoice(r.m)}>세금계산서 발행</Btn> : null}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* 데스크톱 — 표 */}
-        <div className="hidden overflow-x-auto lg:block">
-          <table className="grid-table min-w-[960px]">
-            <thead>
-              <tr>
-                <th>회원사</th>
-                <th className="w-[92px]">요금제</th>
-                <th className="w-[104px] text-right">월 구독료</th>
-                <th className="w-[112px]">결제수단</th>
-                <th className="w-[92px]">청구 상태</th>
-                <th className="w-[100px]">납부일</th>
-                <th className="w-[112px]">세금계산서</th>
-                <th className="w-[210px]">조치</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.m.id}>
-                  <td>
-                    <div className="flex items-center gap-1.5">
-                      <span className="num rounded bg-ink-100 px-1 py-[1px] text-[9.5px] font-bold text-ink-500">{memberNoText(r.m.memberNo)}</span>
-                      <b className="text-[12px] text-ink-900">{r.m.name}</b>
-                      {r.m.primary ? <Badge tone="brand">이 화면</Badge> : null}
-                    </div>
-                    <div className="text-[10px] text-ink-400">{r.m.status} · {r.memo || '—'}</div>
-                  </td>
-                  <td>
-                    <Badge tone={PLAN_TONE[r.m.plan]}>{r.m.plan}</Badge>
-                  </td>
-                  <td className="num text-right text-[11.5px] font-bold text-ink-800">{r.fee ? won(r.fee) : '0원'}</td>
-                  <td>
-                    <div className="flex flex-wrap gap-1">
-                      {(['카드 자동결제', '계좌이체'] as const).map((m) => (
-                        <button
-                          key={m}
-                          onClick={() => setMethod(r.m, m)}
-                          className={cn(
-                            'rounded-md border px-1.5 py-[2px] text-[10px] font-bold',
-                            r.method === m ? 'border-hq-500 bg-hq-50 text-hq-800' : 'border-ink-200 bg-white text-ink-400',
-                          )}
-                        >
-                          {m === '카드 자동결제' ? '카드' : '계좌'}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                  <td>
-                    <Badge tone={tone(r.state)}>{r.state}</Badge>
-                  </td>
-                  <td className="num text-[10.5px] text-ink-500">{r.paidAt ?? '—'}</td>
-                  <td>
-                    <Badge tone={invTone(r.invoice)}>{r.invoice}</Badge>
-                    {r.invoiceNo ? <div className="num mt-0.5 text-[9.5px] text-ink-400">{r.invoiceNo}</div> : null}
-                  </td>
-                  <td>
-                    <div className="flex flex-wrap gap-1">
-                      {r.state !== '결제 완료' || !r.charged ? (
-                        <Btn
-                          size="xs"
-                          variant="primary"
-                          disabled={r.m.status === '승인대기'}
-                          title={r.m.status === '승인대기' ? '가입 승인 후 청구할 수 있습니다' : undefined}
-                          onClick={() => charge(r.m)}
-                        >
-                          청구 실행
-                        </Btn>
-                      ) : null}
-                      {r.state !== '결제 완료' ? (
-                        <Btn size="xs" onClick={() => confirmPaid(r.m)}>
-                          납부 확인
-                        </Btn>
-                      ) : null}
-                      {r.invoice === '발행 대기' ? (
-                        <Btn size="xs" variant="primary" onClick={() => issueInvoice(r.m)}>
-                          세금계산서 발행
-                        </Btn>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="bg-ink-50 font-bold">
-                <td colSpan={2} className="px-3 py-2 text-[11.5px] text-ink-700">합계</td>
-                <td className="num px-2 py-2 text-right text-[11.5px]">{won(sumFee)}</td>
-                <td colSpan={5} className="px-2 py-2 text-[10.5px] text-ink-500">
-                  수납 {won(sumPaid)} · 입금 예정 {won(sumPlan)} · 연체 {won(sumOver)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </Card>
-    </div>
-  )
-}
-
 function HqControl() {
   const { state, update, setFlash } = useStore()
   const svc = state.hq?.service ?? { groups: {}, features: {}, banner: { on: false, text: '' } }
@@ -1822,10 +1498,13 @@ function Dash({
   requests,
   releases,
   audit,
-  billing,
+  rows,
   avgEval,
   go,
   openTicket,
+  alerts,
+  benchOn,
+  onAlert,
 }: {
   members: MemberOrg[]
   pending: number
@@ -1833,18 +1512,28 @@ function Dash({
   requests: number
   releases: HqRelease[]
   audit: HqAudit[]
-  billing: HqBilling[]
+  rows: HqBillingRow[]
   avgEval: number
   go: (s: Section) => void
   openTicket: (t: CsTicket) => void
+  alerts: HqAlertItem[]
+  benchOn: boolean
+  onAlert: (key: AlertKey) => void
 }) {
   const active = members.filter((m) => m.status === '활성')
+  const storageOf = (m: MemberOrg) => {
+    const o = m.ops
+    return o ? Math.round((o.storageUsedMb / Math.max(1, o.storageLimitMb)) * 100) : 0
+  }
+  const statusCounts = (['활성', '승인대기', '이용정지', '해지'] as const).map((s) => ({ s, n: members.filter((m) => m.status === s).length }))
+  const planCounts = (['스탠다드', '베이직', '체험'] as const).map((p) => ({ p, n: members.filter((m) => m.plan === p).length }))
+  /* 용량이 가장 찬 회원사부터 — 1,000곳에서도 지켜볼 곳만 보여 준다 */
+  const watch = [...members].sort((a, b) => storageOf(b) - storageOf(a)).slice(0, 6)
   const thisMonth = todayISO().slice(0, 7)
-  const monthRows = billing.filter((b) => b.month === thisMonth)
-  const sumFee = members.reduce((a, m) => a + feeOfPlan(m.plan), 0)
-  const sumPaid = monthRows.filter((b) => b.state === '결제 완료').reduce((a, b) => a + b.fee, 0)
-  const sumOver = monthRows.filter((b) => b.state === '연체').reduce((a, b) => a + b.fee, 0)
-  const invWait = monthRows.filter((b) => b.invoice === '발행 대기').length
+  const sumFee = members.filter((m) => m.status !== '승인대기').reduce((a, m) => a + feeOfPlan(m.plan), 0)
+  const sumPaid = rows.filter((b) => b.state === '결제 완료').reduce((a, b) => a + b.fee, 0)
+  const sumOver = rows.filter((b) => b.state === '연체').reduce((a, b) => a + b.fee, 0)
+  const invWait = rows.filter((b) => b.invoice === '발행 대기').length
   const storage = members.reduce((a, m) => a + (m.ops?.storageUsedMb ?? 0), 0)
   const storageLimit = members.reduce((a, m) => a + (m.ops?.storageLimitMb ?? 0), 0)
   const remoteMonth = audit.filter((a) => a.action === '원격 접속' && a.at.startsWith(thisMonth)).length
@@ -1879,11 +1568,65 @@ function Dash({
         <Stat label="활성 회원사 평균 평가" value={`${avgEval}`} unit="%" tone="violet" />
       </div>
 
+      <Card>
+        <CardHead
+          title="이상 기관 우선 알림"
+          sub={benchOn ? `가상 1,000곳 포함 ${members.length.toLocaleString('ko-KR')}곳에서 지금 손봐야 할 곳만 추렸습니다` : '미납·용량·백업·미접속에서 지금 손봐야 할 곳만 추렸습니다'}
+          icon={<Icon.alert />}
+          right={<Badge tone={alerts.some((a) => a.tone === 'danger' && a.count) ? 'danger' : 'brand'}>조치 필요 {alerts.reduce((a, x) => a + x.count, 0).toLocaleString('ko-KR')}건</Badge>}
+        />
+        <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-5">
+          {alerts.map((a) => (
+            <button
+              key={a.id}
+              onClick={() => onAlert(a.id as AlertKey)}
+              className={cn(
+                'rounded-xl border px-3 py-2 text-left transition hover:shadow-sm',
+                a.count === 0 ? 'border-ink-200 bg-white' : a.tone === 'danger' ? 'border-danger-200 bg-danger-50/50' : 'border-warn-200 bg-warn-50/50',
+              )}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-bold text-ink-600">{a.label}</span>
+                <span className={cn('num text-[16px] font-extrabold', a.count === 0 ? 'text-ink-300' : a.tone === 'danger' ? 'text-danger-600' : 'text-warn-700')}>
+                  {a.count.toLocaleString('ko-KR')}
+                </span>
+              </div>
+              <div className="mt-0.5 truncate text-[10px] text-ink-400">{a.count === 0 ? '없음' : a.sample}{a.count > 2 ? ' 외' : ''}</div>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t border-ink-100 px-3.5 py-2">
+          <span className="text-[10.5px] font-bold text-ink-500">상태 분포</span>
+          <div className="flex min-w-[180px] flex-1 overflow-hidden rounded-full bg-ink-100">
+            {statusCounts.map(({ s, n }) => (
+              <div
+                key={s}
+                className={cn('h-2.5', s === '활성' ? 'bg-brand-500' : s === '승인대기' ? 'bg-warn-400' : s === '이용정지' ? 'bg-danger-400' : 'bg-ink-300')}
+                style={{ width: `${(n / Math.max(1, members.length)) * 100}%` }}
+                title={`${s} ${n}곳`}
+              />
+            ))}
+          </div>
+          {statusCounts.map(({ s, n }) => (
+            <span key={s} className="num text-[10.5px] text-ink-500">
+              {s} <b className="text-ink-800">{n.toLocaleString('ko-KR')}</b>
+            </span>
+          ))}
+          <span className="ml-auto flex flex-wrap items-center gap-2">
+            {planCounts.map(({ p, n }) => (
+              <span key={p} className="num text-[10.5px] text-ink-500">
+                {p} <b className="text-ink-800">{n.toLocaleString('ko-KR')}</b>
+              </span>
+            ))}
+          </span>
+        </div>
+      </Card>
+
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
           <CardHead title="회원사 현황" sub="기관 유형·요금제·평가 달성률" icon={<Icon.grid />} right={<Btn size="xs" onClick={() => go('members')}>전체 관리</Btn>} />
           <div className="divide-y divide-ink-100 sm:hidden">
-            {members.map((m) => (
+            {members.slice(0, 8).map((m) => (
               <div key={m.id} className="flex flex-wrap items-center gap-1.5 px-3 py-2">
                 <b className="text-[12px] text-ink-900">{m.name}</b>
                 {m.primary ? <span className="rounded bg-accent-50 px-1 text-[9px] font-bold text-accent-700">이 화면</span> : null}
@@ -1906,7 +1649,7 @@ function Dash({
                 </tr>
               </thead>
               <tbody>
-                {members.map((m) => (
+                {members.slice(0, 8).map((m) => (
                   <tr key={m.id}>
                     <td>
                       <span className="num mr-1 text-[9.5px] font-bold text-ink-400">{memberNoText(m.memberNo)}</span>
@@ -1927,6 +1670,12 @@ function Dash({
               </tbody>
             </table>
           </div>
+          {members.length > 8 ? (
+            <div className="flex flex-wrap items-center gap-1 border-t border-ink-100 px-3.5 py-2 text-[10.5px] text-ink-500">
+              최근 가입 순 8곳만 표시 · 외 <b className="num text-ink-800">{(members.length - 8).toLocaleString('ko-KR')}</b>곳
+              <button onClick={() => go('members')} className="ml-auto rounded-lg border border-ink-200 px-2 py-0.5 font-semibold text-ink-600 hover:bg-ink-50">회원사 관리에서 전체 보기</button>
+            </div>
+          ) : null}
         </Card>
 
         <div className="space-y-3">
@@ -1998,7 +1747,7 @@ function Dash({
           }
         />
         <div className="divide-y divide-ink-100 sm:hidden">
-          {members.map((m) => {
+          {watch.map((m) => {
             const o = m.ops ?? seedOps(m)
             const pct = Math.round((o.storageUsedMb / Math.max(1, o.storageLimitMb)) * 100)
             return (
@@ -2030,7 +1779,7 @@ function Dash({
               </tr>
             </thead>
             <tbody>
-              {members.map((m) => {
+              {watch.map((m) => {
                 const o = m.ops ?? seedOps(m)
                 const pct = Math.round((o.storageUsedMb / Math.max(1, o.storageLimitMb)) * 100)
                 return (

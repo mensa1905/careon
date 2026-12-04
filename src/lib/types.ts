@@ -1396,6 +1396,7 @@ export type HqAuditAction =
   | '서비스 제어'
   | '정산 · 청구'
   | '세금계산서'
+  | '일괄 조치'
 
 /** 본사 어드민 감사로그 1건 */
 export interface HqAudit {
@@ -1488,6 +1489,22 @@ export interface HqState {
   service: ServiceControl
   /** 정산·세금계산서 — 회원사·월별 청구 1건씩 (HQ-7) */
   billing: HqBilling[]
+  /** 1,000개 회원사 규모 시뮬레이션 — 가상 회원사는 저장하지 않고 화면에서만 합친다 */
+  bench?: HqBench
+}
+
+/**
+ * 본사 1,000개 회원사 시뮬레이션 상태.
+ *  · 가상 회원사 1,000곳은 저장본에 넣지 않고(index 기반으로 매번 같은 값 생성) 화면에서만 합친다.
+ *  · 시뮬레이션에서 바꾼 상태·청구 처리만 이 작은 기록으로 남겨 목록에 반영한다.
+ */
+export interface HqBench {
+  /** 켜면 회원사 목록·정산·대시보드에 가상 1,000곳이 함께 보인다 */
+  on: boolean
+  /** 가상 회원사 상태 변경 — 회원사 id → 상태 */
+  status: Record<string, MemberStatus>
+  /** 월별 청구·수납·세금계산서 처리 — 'YYYY-MM' → 회원사 id → 처리 시각 */
+  billing: Record<string, Record<string, { c?: string; p?: string; i?: string }>>
 }
 
 /**
