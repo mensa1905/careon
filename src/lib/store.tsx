@@ -78,6 +78,12 @@ interface StoreValue {
   /** 지금 떠 있는 사유 창(없으면 null) */
   reason: ReasonOpts | null
   closeReason: () => void
+  /** 이번에 화면을 열면서 읽은 저장본 정보 — 첫 방문·이전 버전 이관 안내 */
+  loadReport: LoadReport
+  /** 다른 버전·백업 저장본 하나를 지금 화면으로 불러오기 */
+  restoreStored: (key: string) => boolean
+  /** 지금 저장본을 JSON 파일로 내려받기(브라우저 초기화·PC 이동 대비) */
+  exportBackup: () => void
 }
 
 /** 사유 입력 창의 요청 내용 */
@@ -758,173 +764,254 @@ function syncResidentTerms(s: AppState): AppState {
   return touched ? { ...s, contracts } : s
 }
 
+/* 저장본을 최신 구조로 올리는 공통 경로 — 첫 화면 불러오기와 [저장본 관리]의 불러오기가 함께 쓴다 */
+function finalizeState(p: AppState): AppState {
+  let next = alignStaffRoles(p)
+  if ((next.v ?? 0) < 16) next = migrateV15(next)
+  if ((next.v ?? 0) < 17) next = migrateV16(next)
+  if ((next.v ?? 0) < 18) next = migrateV17(next)
+  if ((next.v ?? 0) < 19) next = migrateV18(next)
+  if ((next.v ?? 0) < 20) next = migrateV19(next)
+  if ((next.v ?? 0) < 21) next = migrateV20(next)
+  if ((next.v ?? 0) < 22) next = migrateV21(next)
+  if ((next.v ?? 0) < 23) next = migrateV22(next)
+  if ((next.v ?? 0) < 24) next = migrateV23(next)
+  if ((next.v ?? 0) < 25) next = migrateV24(next)
+  if ((next.v ?? 0) < 26) next = migrateV25(next)
+  if ((next.v ?? 0) < 27) next = migrateV26(next)
+  if ((next.v ?? 0) < 28) next = migrateV27(next)
+  if ((next.v ?? 0) < 29) next = migrateV28(next)
+  if ((next.v ?? 0) < 30) next = migrateV29(next)
+  if ((next.v ?? 0) < 31) next = migrateV30(next)
+  /* 본인부담률·등급은 수급자 정보(1-1)가 기준 — 계약서(1-1-1)·본인부담금(6번)이 다른 숫자를
+   * 보이지 않도록 저장본을 읽을 때마다 한 번 맞춰 둔다. */
+  next = syncResidentTerms(next)
+  /* 비급여 세부 항목(식사재료비·상급침실료·이·미용비·간식비·기타)을 읽고 ⑧ 비급여 계를 다시 맞춘다 */
+  next = {
+    ...next,
+    contracts: Object.fromEntries(
+      Object.entries(next.contracts ?? {}).map(([rid, c]) => [rid, withExtraTerms(c, next.residents.find((r) => r.id === rid)?.room)]),
+    ),
+  }
+  /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
+  if (next.hq?.members) next = { ...next, hq: ensureHqData({ ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() }) }
+  next = ensureOrgs(next)
+  /* 입소 시 제공문서·서약·동의서 표준 목록(초상권·응급이송·CCTV 포함)에 저장본을 맞춘다 */
+  next = {
+    ...next,
+    residents: (next.residents ?? []).map(ensureDocs),
+    orgData: Object.fromEntries(
+      Object.entries(next.orgData ?? {}).map(([k, v]) => [k, { ...v, residents: (v.residents ?? []).map(ensureDocs) }]),
+    ),
+  }
+  return withCareSheets(normalizeStaff(next))
+}
+
+/** 이번에 화면을 열면서 어떤 저장본을 읽었는지 — [저장본 관리]와 첫 화면 안내가 쓴다 */
+export interface LoadReport {
+  /** 이 브라우저에 저장본이 없어 시연용 기본 자료로 시작했는가 */
+  fresh: boolean
+  /** 예전 버전 저장본을 옮겨 왔다면 그 저장 키 */
+  from?: string
+  /** 읽은 저장본의 버전 */
+  version: number
+  /** 기록 저장 시각(settings.lastSaved) */
+  savedAt?: string
+  residents: number
+  records: number
+}
+
+let LOAD_REPORT: LoadReport = { fresh: true, version: 0, residents: 0, records: 0 }
+
+export const lastLoadReport = (): LoadReport => LOAD_REPORT
+
+/** 저장본 한 개의 요약 — 목록에 저장 시각·자료 수를 보여 준다(깨진 값은 건너뛴다) */
+function summarize(key: string, parsed: AppState): LoadReport {
+  return {
+    fresh: false,
+    from: key,
+    version: parsed.v ?? 0,
+    savedAt: parsed.settings?.lastSaved,
+    residents: parsed.residents?.length ?? 0,
+    records: Object.values(parsed.records ?? {}).reduce((a, rows) => a + (rows?.length ?? 0), 0),
+  }
+}
+
+/** localStorage에 남아 있는 케어온 저장본 목록 — [저장본 관리] 창 */
+export function storedSnapshots(): { key: string; bytes: number; report: LoadReport }[] {
+  const out: { key: string; bytes: number; report: LoadReport }[] = []
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!key || !key.startsWith('areumdaun-care-')) continue
+      const raw = localStorage.getItem(key)
+      if (!raw) continue
+      try {
+        const parsed = JSON.parse(raw) as AppState
+        if (!usable(parsed)) continue
+        out.push({ key, bytes: raw.length, report: summarize(key, parsed) })
+      } catch {
+        /* 깨진 저장본은 목록에 넣지 않는다 */
+      }
+    }
+  } catch {
+    /* localStorage를 못 쓰는 환경 */
+  }
+  return out.sort((a, b) => (b.report.savedAt ?? '').localeCompare(a.report.savedAt ?? ''))
+}
+
+/** 원하는 저장본 하나를 지금 화면으로 불러온다(같은 이관 경로를 태운다) */
+export function readStoredState(key: string): AppState | null {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as AppState
+    if (!usable(parsed)) return null
+    return finalizeState(parsed)
+  } catch {
+    return null
+  }
+}
+
 function load(): AppState {
-  const finalize = (p: AppState): AppState => {
-    let next = alignStaffRoles(p)
-    if ((next.v ?? 0) < 16) next = migrateV15(next)
-    if ((next.v ?? 0) < 17) next = migrateV16(next)
-    if ((next.v ?? 0) < 18) next = migrateV17(next)
-    if ((next.v ?? 0) < 19) next = migrateV18(next)
-    if ((next.v ?? 0) < 20) next = migrateV19(next)
-    if ((next.v ?? 0) < 21) next = migrateV20(next)
-    if ((next.v ?? 0) < 22) next = migrateV21(next)
-    if ((next.v ?? 0) < 23) next = migrateV22(next)
-    if ((next.v ?? 0) < 24) next = migrateV23(next)
-    if ((next.v ?? 0) < 25) next = migrateV24(next)
-    if ((next.v ?? 0) < 26) next = migrateV25(next)
-    if ((next.v ?? 0) < 27) next = migrateV26(next)
-    if ((next.v ?? 0) < 28) next = migrateV27(next)
-    if ((next.v ?? 0) < 29) next = migrateV28(next)
-    if ((next.v ?? 0) < 30) next = migrateV29(next)
-    if ((next.v ?? 0) < 31) next = migrateV30(next)
-    /* 본인부담률·등급은 수급자 정보(1-1)가 기준 — 계약서(1-1-1)·본인부담금(6번)이 다른 숫자를
-     * 보이지 않도록 저장본을 읽을 때마다 한 번 맞춰 둔다. */
-    next = syncResidentTerms(next)
-    /* 비급여 세부 항목(식사재료비·상급침실료·이·미용비·간식비·기타)을 읽고 ⑧ 비급여 계를 다시 맞춘다 */
-    next = {
-      ...next,
-      contracts: Object.fromEntries(
-        Object.entries(next.contracts ?? {}).map(([rid, c]) => [rid, withExtraTerms(c, next.residents.find((r) => r.id === rid)?.room)]),
-      ),
-    }
-    /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
-    if (next.hq?.members) next = { ...next, hq: ensureHqData({ ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() }) }
-    next = ensureOrgs(next)
-    /* 입소 시 제공문서·서약·동의서 표준 목록(초상권·응급이송·CCTV 포함)에 저장본을 맞춘다 */
-    next = {
-      ...next,
-      residents: (next.residents ?? []).map(ensureDocs),
-      orgData: Object.fromEntries(
-        Object.entries(next.orgData ?? {}).map(([k, v]) => [k, { ...v, residents: (v.residents ?? []).map(ensureDocs) }]),
-      ),
-    }
-    return withCareSheets(normalizeStaff(next))
+  /* 저장본을 읽을 때마다 '어떤 저장본을 읽었는지'를 남긴다 — [저장본 관리]와 첫 화면 안내 */
+  const take = (key: string, state: AppState): AppState => {
+    const next = finalizeState(state)
+    LOAD_REPORT = { ...summarize(key, state), fresh: false, version: next.v ?? 0 }
+    return next
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 31 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 31 && usable(parsed)) return take(STORAGE_KEY, parsed)
     }
     const v30 = localStorage.getItem(LEGACY_V30)
     if (v30) {
       const parsed = JSON.parse(v30) as AppState
-      if (parsed && parsed.v === 30 && usable(parsed)) return finalize(migrateV30(parsed))
+      if (parsed && parsed.v === 30 && usable(parsed)) return take(LEGACY_V30, migrateV30(parsed))
     }
     const v29 = localStorage.getItem(LEGACY_V29)
     if (v29) {
       const parsed = JSON.parse(v29) as AppState
-      if (parsed && parsed.v === 29 && usable(parsed)) return finalize(migrateV29(parsed))
+      if (parsed && parsed.v === 29 && usable(parsed)) return take(LEGACY_V29, migrateV29(parsed))
     }
     const v28 = localStorage.getItem(LEGACY_V28)
     if (v28) {
       const parsed = JSON.parse(v28) as AppState
-      if (parsed && parsed.v === 28 && usable(parsed)) return finalize(migrateV28(parsed))
+      if (parsed && parsed.v === 28 && usable(parsed)) return take(LEGACY_V28, migrateV28(parsed))
     }
     const v27 = localStorage.getItem(LEGACY_V27)
     if (v27) {
       const parsed = JSON.parse(v27) as AppState
-      if (parsed && parsed.v === 27 && usable(parsed)) return finalize(migrateV27(parsed))
+      if (parsed && parsed.v === 27 && usable(parsed)) return take(LEGACY_V27, migrateV27(parsed))
     }
     const v26 = localStorage.getItem(LEGACY_V26)
     if (v26) {
       const parsed = JSON.parse(v26) as AppState
-      if (parsed && parsed.v === 26 && usable(parsed)) return finalize(migrateV26(parsed))
+      if (parsed && parsed.v === 26 && usable(parsed)) return take(LEGACY_V26, migrateV26(parsed))
     }
     const v25 = localStorage.getItem(LEGACY_V25)
     if (v25) {
       const parsed = JSON.parse(v25) as AppState
-      if (parsed && parsed.v === 25 && usable(parsed)) return finalize(migrateV25(parsed))
+      if (parsed && parsed.v === 25 && usable(parsed)) return take(LEGACY_V25, migrateV25(parsed))
     }
     const v24 = localStorage.getItem(LEGACY_V24)
     if (v24) {
       const parsed = JSON.parse(v24) as AppState
-      if (parsed && parsed.v === 24 && usable(parsed)) return finalize(migrateV24(parsed))
+      if (parsed && parsed.v === 24 && usable(parsed)) return take(LEGACY_V24, migrateV24(parsed))
     }
     const v23 = localStorage.getItem(LEGACY_V23)
     if (v23) {
       const parsed = JSON.parse(v23) as AppState
-      if (parsed && parsed.v === 23 && usable(parsed)) return finalize(migrateV23(parsed))
+      if (parsed && parsed.v === 23 && usable(parsed)) return take(LEGACY_V23, migrateV23(parsed))
     }
     const v22 = localStorage.getItem(LEGACY_V22)
     if (v22) {
       const parsed = JSON.parse(v22) as AppState
-      if (parsed && parsed.v === 22 && usable(parsed)) return finalize(migrateV22(parsed))
+      if (parsed && parsed.v === 22 && usable(parsed)) return take(LEGACY_V22, migrateV22(parsed))
     }
     const v21 = localStorage.getItem(LEGACY_V21)
     if (v21) {
       const parsed = JSON.parse(v21) as AppState
-      if (parsed && parsed.v === 21 && usable(parsed)) return finalize(migrateV21(parsed))
+      if (parsed && parsed.v === 21 && usable(parsed)) return take(LEGACY_V21, migrateV21(parsed))
     }
     const v20 = localStorage.getItem(LEGACY_V20)
     if (v20) {
       const parsed = JSON.parse(v20) as AppState
-      if (parsed && parsed.v === 20 && usable(parsed)) return finalize(migrateV20(parsed))
+      if (parsed && parsed.v === 20 && usable(parsed)) return take(LEGACY_V20, migrateV20(parsed))
     }
     const v19 = localStorage.getItem(LEGACY_V19)
     if (v19) {
       const parsed = JSON.parse(v19) as AppState
-      if (parsed && parsed.v === 19 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 19 && usable(parsed)) return take(LEGACY_V19, parsed)
     }
     const v18 = localStorage.getItem(LEGACY_V18)
     if (v18) {
       const parsed = JSON.parse(v18) as AppState
-      if (parsed && parsed.v === 18 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 18 && usable(parsed)) return take(LEGACY_V18, parsed)
     }
     const v17 = localStorage.getItem(LEGACY_V17)
     if (v17) {
       const parsed = JSON.parse(v17) as AppState
-      if (parsed && parsed.v === 17 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 17 && usable(parsed)) return take(LEGACY_V17, parsed)
     }
     const v16 = localStorage.getItem(LEGACY_V16)
     if (v16) {
       const parsed = JSON.parse(v16) as AppState
-      if (parsed && parsed.v === 16 && usable(parsed)) return finalize(migrateV16(parsed))
+      if (parsed && parsed.v === 16 && usable(parsed)) return take(LEGACY_V16, migrateV16(parsed))
     }
     const v15 = localStorage.getItem(LEGACY_V15)
     if (v15) {
       const parsed = JSON.parse(v15) as AppState
-      if (parsed && parsed.v === 15 && usable(parsed)) return finalize(migrateV15(parsed))
+      if (parsed && parsed.v === 15 && usable(parsed)) return take(LEGACY_V15, migrateV15(parsed))
     }
     const v14 = localStorage.getItem(LEGACY_V14)
     if (v14) {
       const parsed = JSON.parse(v14) as AppState
-      if (parsed && parsed.v === 14 && usable(parsed)) return finalize(migrateV14(alignStaffRoles(parsed)))
+      if (parsed && parsed.v === 14 && usable(parsed)) return take(LEGACY_V14, migrateV14(alignStaffRoles(parsed)))
     }
     const v13 = localStorage.getItem(LEGACY_V13)
     if (v13) {
       const parsed = JSON.parse(v13) as AppState
-      if (parsed && parsed.v === 13 && usable(parsed)) return alignStaffRoles(migrateV13(parsed))
+      if (parsed && parsed.v === 13 && usable(parsed)) return take(LEGACY_V13, finalizeState(alignStaffRoles(migrateV13(parsed))))
     }
     const v12 = localStorage.getItem(LEGACY_V12)
     if (v12) {
       const parsed = JSON.parse(v12) as AppState
-      if (parsed && parsed.v === 12 && usable(parsed)) return alignStaffRoles(migrateV12(parsed))
+      if (parsed && parsed.v === 12 && usable(parsed)) return take(LEGACY_V12, finalizeState(alignStaffRoles(migrateV12(parsed))))
     }
     const legacy = localStorage.getItem(LEGACY_KEY)
     if (legacy) {
       const parsed = JSON.parse(legacy) as AppState
-      if (parsed && parsed.v === 11 && usable(parsed)) return alignStaffRoles(migrateV12(migrateV11(parsed)))
+      if (parsed && parsed.v === 11 && usable(parsed)) return take(LEGACY_KEY, finalizeState(alignStaffRoles(migrateV12(migrateV11(parsed)))))
     }
     const v10 = localStorage.getItem(LEGACY_V10)
     if (v10) {
       const parsed = JSON.parse(v10) as AppState
-      if (parsed && parsed.v === 10 && usable(parsed)) return alignStaffRoles(migrateV12(migrateV11(migrateV10(parsed))))
+      if (parsed && parsed.v === 10 && usable(parsed)) return take(LEGACY_V10, finalizeState(alignStaffRoles(migrateV12(migrateV11(migrateV10(parsed))))))
     }
     const v9 = localStorage.getItem(LEGACY_V9)
     if (v9) {
       const parsed = JSON.parse(v9) as AppState
-      if (parsed && parsed.v === 9 && usable(parsed)) return alignStaffRoles(migrateV12(migrateV11(migrateV10(migrateV9(parsed)))))
+      if (parsed && parsed.v === 9 && usable(parsed)) return take(LEGACY_V9, finalizeState(alignStaffRoles(migrateV12(migrateV11(migrateV10(migrateV9(parsed)))))))
     }
     const v8 = localStorage.getItem(LEGACY_V8)
     if (v8) {
       const parsed = JSON.parse(v8) as AppState
-      if (parsed && parsed.v === 8 && usable(parsed)) return alignStaffRoles(migrateV12(migrateV11(migrateV10(migrateV9(migrateV8(parsed))))))
+      if (parsed && parsed.v === 8 && usable(parsed)) return take(LEGACY_V8, finalizeState(alignStaffRoles(migrateV12(migrateV11(migrateV10(migrateV9(migrateV8(parsed))))))))
     }
   } catch {
     /* 손상된 저장값은 새로 만든다 */
   }
-  return ensureOrgs(buildSeed())
+  const fresh = ensureOrgs(buildSeed())
+  LOAD_REPORT = {
+    fresh: true,
+    version: fresh.v ?? 0,
+    residents: fresh.residents?.length ?? 0,
+    records: Object.values(fresh.records ?? {}).reduce((a, rows) => a + (rows?.length ?? 0), 0),
+  }
+  return fresh
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -935,6 +1022,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [focus, setFocus] = useState<FocusIntent | null>(null)
   const [railOpen, setRailOpen] = useState(true)
   const [lastSaved, setLastSaved] = useState('')
+  /* 화면을 열 때 읽은 저장본 정보 — 첫 방문인지, 예전 버전을 이관했는지 */
+  const [loadReport] = useState<LoadReport>(() => lastLoadReport())
   const [flash, setFlash] = useState('')
   const [printNode, setPrintNode] = useState<ReactNode | null>(null)
   const [search, setSearch] = useState('')
@@ -1123,6 +1212,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTabs(['home'])
     replaceScreen('home')
     setFlash('초기 더미 데이터로 되돌렸습니다.')
+    try {
+      sessionStorage.removeItem('areumdaun-firstrun-dismissed')
+    } catch {
+      /* 저장소를 못 쓰는 환경 */
+    }
+  }, [])
+
+  /* 다른 버전·백업 저장본 불러오기 — 같은 이관 경로(finalizeState)를 태운다 */
+  const restoreStored = useCallback((key: string) => {
+    const next = readStoredState(key)
+    if (!next) {
+      setFlash('그 저장본을 읽지 못했습니다. 파일이 손상됐거나 형식이 다릅니다.')
+      return false
+    }
+    setState(next)
+    const first = next.residents?.find((r) => r.id === rid)?.id ?? next.residents?.[0]?.id
+    if (first) setRid(first)
+    screenRef.current = 'home'
+    setScreen('home')
+    setTabs(['home'])
+    replaceScreen('home')
+    setFlash(`저장본을 불러왔습니다 — ${next.residents?.length ?? 0}명 · 기록 ${Object.values(next.records ?? {}).reduce((a, rows) => a + (rows?.length ?? 0), 0)}건.`)
+    return true
+  }, [rid])
+
+  /* 지금 상태를 JSON 파일로 내려받기 — 다른 PC로 옮길 때".json을 보관한다 */
+  const exportBackup = useCallback(() => {
+    try {
+      const blob = new Blob([JSON.stringify(stateRef.current, null, 1)], { type: 'application/json' })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `careon-backup-${todayISO()}.json`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+      setFlash('지금 저장본을 careon-backup 파일로 내려받았습니다.')
+    } catch {
+      setFlash('저장본 파일을 만들지 못했습니다. 브라우저 저장공간을 확인해 주세요.')
+    }
   }, [])
 
   const go = useCallback((key: ScreenKey) => {
@@ -1199,6 +1328,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     askReason,
     reason,
     closeReason,
+    loadReport,
+    restoreStored,
+    exportBackup,
   }
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

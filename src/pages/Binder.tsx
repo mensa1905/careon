@@ -14,7 +14,7 @@ import { BasicPage } from './Basic'
 import { AssessPage } from './Assess'
 import { PlanPage } from './Plan'
 import { ResultPage } from './Result'
-import { consentOf, pledgeConsentSummary } from '../lib/guardian'
+import { consentOf, pledgeConsentSummary, signSlotOf } from '../lib/guardian'
 import { ageOf, fmtKoFull, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import type { AppState, ConsentDoc, Resident, ScreenKey } from '../lib/types'
@@ -552,6 +552,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
   const { state, rid, setRid, go } = useStore()
   const today = todayISO()
   const [preview, setPreview] = useState(false)
+  const [bodyPreview, setBodyPreview] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   /* 단계별 '이 자리에서 작성·수정' 펼침 — 단계 화면(1-1-1~6)에서는 그 단계가 기본으로 열린다 */
   const [editOpen, setEditOpen] = useState<Record<string, boolean>>({})
@@ -572,6 +573,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
   const r = binder.r
   const planChanges = state.plans?.[r.id]?.changes ?? []
   const docs = useMemo(() => printDocs(state, binder, today), [state, binder, today])
+  const pledgeDocs = useMemo(() => printPledgeDocs(state, binder.r), [state, binder.r])
   const step = part ? binder.steps.find((s) => s.key === part) : undefined
   const meta = part ? BINDER_STEPS.find((s) => s.key === part) : undefined
   const idx = meta ? BINDER_STEPS.findIndex((s) => s.key === part) : -1
@@ -641,6 +643,11 @@ export function BinderPage({ part }: { part?: StepKey }) {
               <Btn onClick={() => openStep('contract')} title="1-1-1 입소 계약서에서 기본정보·계약을 고칩니다">
                 <Icon.pen className="h-4 w-4" /> 기본정보·계약
               </Btn>
+              {part === 'pledges' ? (
+                <Btn variant="ghost" onClick={() => setBodyPreview(true)} title="서약·동의서 본문을 서류별 한 장으로 인쇄합니다">
+                  <Icon.print className="h-4 w-4" /> 서류 본문 출력
+                </Btn>
+              ) : null}
               {printBtn}
             </>
           }
@@ -804,6 +811,14 @@ export function BinderPage({ part }: { part?: StepKey }) {
           docs={docs}
           title={`${r.name} 개인 편철 일괄 출력`}
           sub={`표지 + 6단계 서류 ${docs.length}장 · 확인 후 인쇄하거나 PDF로 저장합니다.`}
+        />
+
+        <DocPreviewModal
+          open={bodyPreview}
+          onClose={() => setBodyPreview(false)}
+          docs={pledgeDocs}
+          title={`${r.name} 서약·동의서 본문`}
+          sub={`1-1-3 서류 ${pledgeDocs.length}종 · 서류마다 한 장으로 인쇄해 손으로 서명받습니다.`}
         />
       </>
     )
@@ -1364,10 +1379,19 @@ function PlanBody({ state, r }: { state: AppState; r: Resident }) {
 
 /** 서약서·동의서 본문 — 아름다운요양원 실제 양식 문구 */
 function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; state?: AppState; r?: Resident }) {
-  /* 수급자 제재 동의서 — 동의자(보호자)·확인자(시설장) 전자서명을 본문 서명란에 그대로 찍는다 */
-  const gsig = state && r ? state.signatures?.[`guardian:${r.id}:etc:pledges:restraint`] : undefined
+  /* 보호자 서명 — 서류마다 따로 보관한 슬롯(guardian:수급자:etc:pledges:키)에서 그대로 찍는다 */
+  const gsig = state && r ? state.signatures?.[`guardian:${r.id}:${signSlotOf(`pledges:${spec.key}`)}`] : undefined
   const head = state?.staff.find((s) => s.roles.includes('시설장'))
   const headSig = state && head ? state.signatures?.[`staff:${head.id}`] : undefined
+  const contract = state && r ? state.contracts?.[r.id] : undefined
+  /* 단골 병원 — 3-3 의료서비스제공기록에서 이 어르신의 가장 최근 병원명 */
+  const lastHospital = state && r
+    ? (state.records?.['nurse-clinic'] ?? [])
+        .filter((x) => x.rid === r.id)
+        .map((x) => String(x.values.hospital ?? ''))
+        .filter(Boolean)
+        .slice(-1)[0]
+    : undefined
   return (
     <div className="space-y-1.5">
       <div className="text-center text-[13px] font-bold">{spec.label}</div>
@@ -1377,6 +1401,54 @@ function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; stat
           {p}
         </p>
       ))}
+      {/* 급여제공 안내문 — 1-1-1 계약서·1-1-3 보호자 정보에서 그대로 채운다 */}
+      {spec.key === 'guide' && r ? (
+        <table className="w-full border-collapse text-[10.5px]">
+          <tbody>
+            {[
+              ['급여종류', contract?.serviceType ?? '시설급여(노인요양공동생활가정)'],
+              ['제공 내용', '신체활동 지원(식사·배설·목욕·이동·체위변경), 간호·건강관리(활력·투약·욕창), 인지·신체기능 향상 훈련, 프로그램·상담'],
+              ['제공 일정', contract ? `${contract.scheduleDays} · ${contract.scheduleTimes}${contract.scheduleNote ? ` · ${contract.scheduleNote}` : ''}` : '1-1-1 입소 계약서에서 입력'],
+              ['납부일·방법', contract ? `${contract.payDay} · ${contract.payMethod}` : '—'],
+              ['본인부담률', contract ? copayLabel(contract.copayRate) : '—'],
+              ['상담·불만 접수', '담당 사회복지사·시설장 상담(1-1-4 욕구사정 · 상담일지), 접수 즉시 처리 결과를 보호자에게 알림'],
+              ['보호자 연락처', r.guardian ? `${r.guardian.name}(${r.guardian.relation}) · ${r.guardian.phone}` : '—'],
+            ].map(([k, v]) => (
+              <tr key={k}>
+                <th className="w-[96px] border border-ink-300 bg-ink-50 px-1.5 py-0.5 text-left font-bold">{k}</th>
+                <td className="border border-ink-300 px-1.5 py-0.5">{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      {/* 응급연락 안내문 — 보호자·기관·119 연락 체계 */}
+      {spec.key === 'emergency' && r ? (
+        <table className="w-full border-collapse text-[10.5px]">
+          <thead>
+            <tr>
+              {['구분', '연락처', '연락 순서·내용'].map((h) => (
+                <th key={h} className="border border-ink-300 bg-ink-50 px-1.5 py-0.5 text-left font-bold">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['119 구급', '119', '생명이 위급한 응급상황 — 신고 후 기관에 즉시 알림'],
+              ['보호자(1순위)', r.guardian ? `${r.guardian.name}(${r.guardian.relation}) · ${r.guardian.phone}` : '—', '야간·휴일 포함 가장 먼저 연락, 상태·조치·이송 병원을 안내'],
+              ['기관 대표', state ? `${state.orgInfo.ceo} · ${state.orgInfo.phone}` : '—', '응급조치 총괄·이송 동행 결정'],
+              ['시설장', state ? `${state.orgInfo.director}` : '—', '현장 조치·가족 안내·기록(3-1 간호일지 응급)'],
+              ['단골 병원', lastHospital || '3-3 의료서비스제공기록에서 확인', '진료·이송 병원 — 평소 처방·주치의 기록 열람'],
+            ].map(([k, v, m]) => (
+              <tr key={k}>
+                <th className="w-[82px] border border-ink-300 bg-ink-50 px-1.5 py-0.5 text-left font-bold">{k}</th>
+                <td className="w-[150px] border border-ink-300 px-1.5 py-0.5">{v}</td>
+                <td className="border border-ink-300 px-1.5 py-0.5">{m}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
       {spec.sections?.map((sec) => (
         <div key={sec.title} className="mt-1 space-y-1">
           <div className="mt-2 flex items-center gap-2">
@@ -1439,8 +1511,11 @@ function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; stat
       {spec.signatures?.length ? (
         <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-ink-300 pt-2 text-[10.5px]">
           {spec.signatures.map((sg) => {
-            const isGuardian = sg.includes('보호자')
-            const sig = spec.key === 'restraint' ? (isGuardian ? gsig : headSig) : undefined
+            /* 보호자·수급자란 → 보호자 서명, 확인자(시설장)·기관란 → 시설장 서명 */
+            const isGuardian = sg.includes('보호자') || sg.includes('수급자')
+            const isHead = sg.includes('시설장') || sg.includes('기관')
+            const sig = isGuardian ? gsig : isHead ? headSig : undefined
+            const signerName = isGuardian ? (r?.guardian?.name ?? '') : isHead ? (head?.name ?? '') : ''
             return (
               <div key={sg} className="flex items-end gap-1">
                 <span className="shrink-0 font-semibold">{sg}:</span>
@@ -1451,7 +1526,9 @@ function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; stat
                   </span>
                 ) : (
                   <>
-                    <span className="min-w-[70px] flex-1 border-b border-ink-500" />
+                    <span className="min-w-[70px] flex-1 border-b border-ink-500">
+                      {signerName ? <span className="text-[9.5px] text-ink-600">{signerName}</span> : null}
+                    </span>
                     <span className="shrink-0 text-ink-500">(서명)</span>
                   </>
                 )}
@@ -1461,7 +1538,14 @@ function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; stat
         </div>
       ) : null}
       <div className="flex items-end justify-between pt-1">
-        <span className="text-[10px] text-ink-500">장기요양기관명(기관기호): 아름다운요양원 (00000000000)</span>
+        <span className="text-[10px] text-ink-500">
+          장기요양기관명(기관기호): {state?.orgInfo.name ?? '아름다운요양원'}
+          {state?.orgInfo.orgNo && !/^0+$/.test(state.orgInfo.orgNo) ? (
+            ` (${state.orgInfo.orgNo})`
+          ) : (
+            <span className="text-ink-400"> · 기관기호 미등록 — 7-1 시설정보에서 입력</span>
+          )}
+        </span>
         <span>아름다운요양원장</span>
       </div>
     </div>
@@ -1615,6 +1699,111 @@ function NewResidentModal({ open, onClose }: { open: boolean; onClose: () => voi
 }
 
 /* ───────── 인쇄물 ───────── */
+
+/** 1-1-3 서류 본문 인쇄 — 서약·동의서를 서류별 한 장으로 인쇄한다(손으로 서명받는 원본) */
+function PrintPledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
+  return (
+    <div className="text-[8.8px] leading-relaxed">
+      {spec.purpose ? <p className="text-[8px] text-neutral-600">{spec.purpose}</p> : null}
+      {spec.paragraphs?.map((p, i) => (
+        <p key={i} className="mt-1 whitespace-pre-wrap">
+          {p}
+        </p>
+      ))}
+      {spec.sections?.map((sec) => (
+        <div key={sec.title} className="mt-1.5">
+          <div className="border-b border-neutral-400 pb-0.5 text-[9px] font-bold">■ {sec.title}</div>
+          {sec.paragraphs?.map((p, i) => (
+            <p key={i} className="mt-0.5 whitespace-pre-wrap font-semibold">
+              {p}
+            </p>
+          ))}
+          {sec.bullets?.map((b) => (
+            <p key={b} className="ml-2 whitespace-pre-wrap">
+              · {b}
+            </p>
+          ))}
+          {sec.note ? <p className="mt-0.5 font-semibold">{sec.note}</p> : null}
+          {sec.table?.length ? (
+            <table className="mt-1 w-full border-collapse text-[8px]">
+              <tbody>
+                {sec.table.map(([k, v]) => (
+                  <tr key={k}>
+                    <th className="w-[80px] border border-neutral-500 bg-neutral-50 px-1 py-0.5 text-center font-bold">{k}</th>
+                    <td className="border border-neutral-500 px-1 py-0.5 leading-relaxed">{v}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+          {sec.law ? (
+            <div className="mt-1 whitespace-pre-wrap border border-neutral-500 px-1.5 py-1 text-[7.8px] leading-relaxed">{sec.law}</div>
+          ) : null}
+        </div>
+      ))}
+      {spec.choices?.length ? (
+        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-[1px]">
+          {spec.choices.map((c) => (
+            <span key={c} className="whitespace-nowrap">□ {c}</span>
+          ))}
+        </div>
+      ) : null}
+      {spec.bullets?.length ? (
+        <div className="mt-1">
+          {spec.bullets.map((b) => (
+            <p key={b} className="whitespace-pre-wrap">
+              · {b}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {spec.retention ? <p className="mt-1">· 보유·이용 기간: {spec.retention}</p> : null}
+      <p className="mt-1 font-semibold">· {spec.statement}</p>
+      <p>· 동의자는 언제든지 동의를 철회할 수 있으며, 철회 시에도 이미 제공한 급여에는 영향을 주지 않습니다.</p>
+      {spec.signatures?.length ? (
+        <table className="mt-2 w-full border-collapse text-[8.6px]">
+          <tbody>
+            <tr>
+              {spec.signatures.map((sg) => (
+                <th key={sg} className="border border-neutral-500 bg-neutral-50 px-1 py-1 text-left font-bold">
+                  {sg}
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {spec.signatures.map((sg) => (
+                <td key={sg} className="h-[46px] border border-neutral-500 px-1 py-1 align-bottom text-center text-[8px] text-neutral-500">
+                  (서명)
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      ) : null}
+      <div className="mt-1 flex items-end justify-between text-[8px] text-neutral-600">
+        <span>보관: 수급자 개인 편철 1-1-3</span>
+        <span>아름다운요양원장 (직인)</span>
+      </div>
+    </div>
+  )
+}
+
+function printPledgeDocs(state: AppState, r: Resident): PreviewDoc[] {
+  const head = `${r.name} · ${r.birth} · ${r.grade} · 입소 ${r.admitDate}`
+  const items = BINDER_DOC_ORDER.map((k) => DOC_SPECS.find((d) => d.key === k)).filter(
+    (spec): spec is (typeof DOC_SPECS)[number] => !!spec && spec.consent && spec.key !== 'contract' && spec.key !== 'std',
+  )
+  return items.map((spec) => ({
+    name: spec.label,
+    node: (
+      <PrintPage key={spec.key} title={spec.label} sub={`1-1-3 · ${head}`}>
+        <PrintPledgeBody spec={spec} />
+        <PrintConsentBlock rid={r.id} doc={`pledges:${spec.key}`} title={spec.label} className="mt-2" />
+      </PrintPage>
+    ),
+    hint: `${spec.purpose} — 본문·체크 항목·서명란·보호자 동의란이 한 장에 들어 있습니다.`,
+  }))
+}
 
 function printDocs(state: AppState, b: Binder, today: string): PreviewDoc[] {
   const r = b.r

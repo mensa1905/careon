@@ -14,6 +14,7 @@ const ATT_OPTS: InlineOpt[] = ATT_STATES.map((s) => ({ value: s, label: s, tone:
 import { dowIdx, fmtKoFull } from '../lib/date'
 import type { AttState, AttendanceDay } from '../lib/types'
 import { cn } from '../lib/cn'
+import { holidayOf, restDayName } from '../data/holidays'
 
 /* ────────────────────────────────────────────────────────────
  * 5-3 출퇴근 및 근무관리
@@ -102,12 +103,13 @@ export function AttendancePage() {
     const k = `${staffId}|${today}`
     const cur: AttendanceDay = draft[k] ?? { in: '', out: '', state: '정상', night: false, memo: '' }
     const hhmm = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
+    const name = state.staff.find((s) => s.id === staffId)?.name ?? ''
     if (kind === 'in') {
       draft[k] = { ...cur, in: hhmm }
-      setFlash(`${staffId} 출근 ${hhmm}을 기록했습니다. [저장]을 누르세요.`)
+      setFlash(`${name}님 출근 ${hhmm}을 기록했습니다. [저장]을 누르세요.`)
     } else {
       draft[k] = { ...cur, out: hhmm, night: cur.night || nightHours(cur.in, hhmm) > 0 }
-      setFlash(`${staffId} 퇴근 ${hhmm}을 기록했습니다. [저장]을 누르세요.`)
+      setFlash(`${name}님 퇴근 ${hhmm}을 기록했습니다. [저장]을 누르세요.`)
     }
     setDraft({ ...draft })
   }
@@ -215,7 +217,7 @@ export function AttendancePage() {
           <Badge tone={staffing.tone}>{staffing.summary}</Badge>
           <span className="text-ink-400">현원 {staffing.headcount}명 · 요양보호사 {staffing.rows[0].assigned}/{staffing.rows[0].required}명</span>
           {staffing.emptyDays.length ? <span className="font-semibold text-danger-600">미배치 {staffing.emptyDays.length}일</span> : null}
-          {staffing.shortDays.length ? <span className="font-semibold text-warn-700">기준 미달 {staffing.shortDays.length}일</span> : null}
+          {staffing.shortDays.length ? <span className="font-semibold text-warn-700">하루 8시간 미만 {staffing.shortDays.length}일</span> : null}
           <span className="ml-auto text-[11px] text-ink-400">5-2 근무일정표 기준 · 공동생활가정 9인 기준</span>
         </div>
       </Card>
@@ -369,14 +371,19 @@ export function AttendancePage() {
                   const sym = shiftOf(state.shifts, staffId, d)
                   const plan = planOf(sel, sym)
                   const rec = row(staffId, d)
-                  const h = rec ? workedHours(rec.in, rec.out) : 0
+                  const h = rec ? workedHours(rec.in, rec.out, plan?.overnight) : 0
                   const brk = plan?.breakHours ?? 0
-                  const net = rec ? netHours(rec.in, rec.out, brk) : 0
+                  const net = rec ? netHours(rec.in, rec.out, brk, plan?.overnight) : 0
                   const planTitle = plan ? `${plan.time} · 휴게 ${plan.breakText} · 인정 ${plan.hours}h` : '휴무'
                   return (
                     <tr key={d} className={cn('border-b border-ink-100', d === today && 'bg-brand-50/40')}>
                       <td className="num px-1.5 py-1 text-[11px] text-ink-600">
                         {Number(d.slice(8))}일 <span className="text-[9.5px] text-ink-400">{DOW[dowIdx(d)]}</span>
+                        {holidayOf(d) ? (
+                          <div className="max-w-[52px] truncate text-[8.5px] font-bold text-danger-600" title={holidayOf(d)}>
+                            {holidayOf(d)}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-1 py-1 text-center text-[12px] text-ink-500" title={planTitle}>
                         {sym}
@@ -395,7 +402,7 @@ export function AttendancePage() {
                             <Inp
                               type="time"
                               value={rec?.out ?? ''}
-                              onChange={(v) => patchRow(staffId, d, { out: v, night: nightHours(rec?.in ?? '', v) > 0 })}
+                              onChange={(v) => patchRow(staffId, d, { out: v, night: nightHours(rec?.in ?? '', v, plan?.overnight) > 0 })}
                               className="px-1 py-0.5 text-[11px]"
                             />
                           </td>
@@ -426,8 +433,10 @@ export function AttendancePage() {
                               </Badge>
                             ) : plan ? (
                               <Badge tone="warn">미기록</Badge>
+                            ) : restDayName(d) ? (
+                              <Badge tone="gray">{restDayName(d) === '일요일' ? '휴일' : '공휴일'}</Badge>
                             ) : (
-                              <span className="text-[10.5px] text-ink-300">휴일</span>
+                              <span className="text-[10.5px] text-ink-300">휴무</span>
                             )}
                           </td>
                         </>

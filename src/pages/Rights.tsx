@@ -399,8 +399,8 @@ export function RightsPage() {
             <Field label="접수일">
               <Inp type="date" value={form.date} onChange={(v) => setForm({ ...form, date: v })} />
             </Field>
-            <Field label="접수·신고자" hint="보1~보9, 직1~직7, 본인">
-              <Inp value={form.reporter} onChange={(v) => setForm({ ...form, reporter: v })} placeholder="보1(자) · 직4 · 본인" />
+            <Field label="접수·신고자" hint="보호자 이름 · 직원 이름 · 본인">
+              <Inp value={form.reporter} onChange={(v) => setForm({ ...form, reporter: v })} placeholder="예) 보호자(자) · 요양보호사1 · 본인" />
             </Field>
             <Field label="접수 경로">
               <Pick value={form.channel} ariaLabel="접수 경로" onPick={(v) => setForm({ ...form, channel: v })} options={CHANNELS.map((c) => ({ value: c, label: c }))} />

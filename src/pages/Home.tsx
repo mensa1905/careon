@@ -123,6 +123,49 @@ function MoveBtn({ onClick }: { onClick: () => void }) {
   )
 }
 
+/* 첫 방문·구버전 안내 — 이 브라우저에 기록이 없거나 예전 판을 옮겨 왔을 때 홈 맨 위에 한 번 보여 준다 */
+function FirstRunNote() {
+  const { loadReport } = useStore()
+  const [closed, setClosed] = useState(() => {
+    try {
+      return sessionStorage.getItem('areumdaun-firstrun-dismissed') === '1'
+    } catch {
+      return false
+    }
+  })
+  if (closed) return null
+  if (!loadReport.fresh && (!loadReport.from || loadReport.from === 'areumdaun-care-v31')) return null
+  const fresh = loadReport.fresh
+  const close = () => {
+    setClosed(true)
+    try {
+      sessionStorage.setItem('areumdaun-firstrun-dismissed', '1')
+    } catch {
+      /* 저장소를 못 쓰는 환경 */
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-start gap-2 rounded-xl border border-warn-200 bg-warn-50 px-3 py-2 text-[12px] leading-relaxed text-warn-900">
+      <Icon.alert className="mt-[2px] h-4 w-4 shrink-0 text-warn-600" />
+      <span className="min-w-0 flex-1">
+        {fresh ? (
+          <>
+            <b>이 브라우저에는 저장된 기록이 없어 시연용 기본 자료로 시작했습니다.</b> 다른 PC·브라우저에서 쓰던 기록은 자동으로 넘어오지 않습니다.
+            예전 저장본이 있으면 우측 상단 <b>저장본 관리</b>(초기화 아이콘)에서 불러올 수 있습니다.
+          </>
+        ) : (
+          <>
+            예전 판 저장본(<b>{loadReport.from}</b>)을 지금 판으로 <b>자동 이관</b>해 열었습니다. 금액·서식·권한이 지금 판 기준으로 다시 맞춰집니다.
+          </>
+        )}
+      </span>
+      <button onClick={close} className="shrink-0 rounded-md border border-warn-300 bg-white px-2 py-0.5 text-[11px] font-bold text-warn-800 hover:bg-warn-100">
+        확인
+      </button>
+    </div>
+  )
+}
+
 export function HomePage() {
   const { state, go, today, setRid, printDoc, update, setFlash } = useStore()
   /* 본사 배포(공지·매뉴얼·서식)가 이 목록에 바로 쌓인다 — 코드 기본값 + 배포판 */
@@ -467,6 +510,7 @@ export function HomePage() {
 
   return (
     <div className="animate-in space-y-3">
+      <FirstRunNote />
       {/* ── 머리: 일일 현황 · 날짜 이동 · 기준시각 ── */}
       <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="min-w-0">
@@ -1125,8 +1169,7 @@ export function HomePage() {
       </section>
 
       <p className="pt-1 text-[11px] text-ink-400">
-        케어온 일일현황판과 같은 구성입니다. 메뉴이동을 누르면 해당 업무 화면으로 바로 이동합니다. · 가상 데이터(어1~어9·직1~직7)로
-        동작합니다.
+        케어온 일일현황판과 같은 구성입니다. 메뉴이동을 누르면 해당 업무 화면으로 바로 이동합니다. · 가상 데이터(어르신·직원 모두 가상 이름)로 동작합니다.
       </p>
 
       {/* ── 서식 교차점검 상세 — 어긋난 기록 전체 ── */}

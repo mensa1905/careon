@@ -14,6 +14,8 @@ export interface Plan {
   out: string
   hours: number
   night: boolean
+  /** 퇴근이 다음 날인 근무(●·◉·◐) */
+  overnight: boolean
   state: AttState
   breakHours: number
   breakText: string
@@ -24,11 +26,11 @@ export const ATT_STATES: AttState[] = ['정상', '지각', '조퇴', '결근', '
 
 /** 직원 구분 없이 기호만 볼 때의 계획(주간 ○ 09:00~18:00 · ◉ 인정 17h) */
 export const PLAN_OF: Record<ShiftSymbol, Plan | null> = {
-  '○': { in: '09:00', out: '18:00', hours: 8, night: false, state: '정상', breakHours: 1, breakText: '1h', time: '09:00~18:00' },
-  '●': { in: '17:00', out: '09:00', hours: 16, night: true, state: '정상', breakHours: 0, breakText: '—', time: '17:00~09:00' },
-  '◉': { in: '09:00', out: '09:00', hours: 17, night: true, state: '정상', breakHours: 7, breakText: '7h(주간 6h·야간 1h)', time: '09:00~익일 09:00' },
-  '◐': { in: '21:00', out: '06:00', hours: 8, night: true, state: '정상', breakHours: 0, breakText: '—', time: '21:00~06:00' },
-  '△': { in: '09:00', out: '13:00', hours: 4, night: false, state: '정상', breakHours: 0, breakText: '—', time: '09:00~13:00' },
+  '○': { in: '09:00', out: '18:00', hours: 8, night: false, overnight: false, state: '정상', breakHours: 1, breakText: '1h', time: '09:00~18:00' },
+  '●': { in: '17:00', out: '09:00', hours: 16, night: true, overnight: true, state: '정상', breakHours: 0, breakText: '—', time: '17:00~09:00' },
+  '◉': { in: '09:00', out: '09:00', hours: 17, night: true, overnight: true, state: '정상', breakHours: 7, breakText: '7h(주간 6h·야간 1h)', time: '09:00~익일 09:00' },
+  '◐': { in: '21:00', out: '06:00', hours: 8, night: true, overnight: true, state: '정상', breakHours: 0, breakText: '—', time: '21:00~06:00' },
+  '△': { in: '09:00', out: '13:00', hours: 4, night: false, overnight: false, state: '정상', breakHours: 0, breakText: '—', time: '09:00~13:00' },
   'Ⅹ': null,
   '―': null,
 }
@@ -42,6 +44,7 @@ export function planOf(staff: Pick<Staff, 'roles'> | undefined | null, sym: Shif
     out: p.out,
     hours: p.hours,
     night: p.night,
+    overnight: p.overnight,
     state: '정상',
     breakHours: p.breakHours,
     breakText: p.breakText,
@@ -56,18 +59,22 @@ export const toMin = (t: string) => {
 
 export const fromMin = (m: number) => `${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
-/** 실제 체류시간(시간 단위, 소수 1자리) — 퇴근이 출근보다 이르면 다음 날로 본다 */
-export function workedHours(inT: string, outT: string): number {
+/** 실제 체류시간(시간 단위, 소수 1자리) — 퇴근이 출근보다 이르면 다음 날로 본다.
+ *  overnight(24시간·야간처럼 퇴근이 익일인 근무)이면 출근이 퇴근보다 몇 분 이른 경우
+ *  (예: 계획 09:00인데 08:58 출근, 09:00 퇴근)도 다음 날 퇴근으로 계산한다 —
+ *  이 구분이 없으면 24시간 근무가 0시간으로 잡혀 급여에서 빠진다. */
+export function workedHours(inT: string, outT: string, overnight = false): number {
   const a = toMin(inT)
   let b = toMin(outT)
   if (Number.isNaN(a) || Number.isNaN(b)) return 0
   if (b <= a) b += 1440
+  else if (overnight && b - a < 12 * 60) b += 1440
   return Math.round(((b - a) / 60) * 10) / 10
 }
 
 /** 휴게를 뺀 실근무(인정) 시간 — 24시간 근무는 24h − 휴게 7h = 17h */
-export function netHours(inT: string, outT: string, breakHours = 0): number {
-  const h = workedHours(inT, outT)
+export function netHours(inT: string, outT: string, breakHours = 0, overnight = false): number {
+  const h = workedHours(inT, outT, overnight)
   if (!h) return 0
   return Math.round(Math.max(0, h - breakHours) * 10) / 10
 }
@@ -75,11 +82,12 @@ export function netHours(inT: string, outT: string, breakHours = 0): number {
 const overlap = (s: number, e: number, ws: number, we: number) => Math.max(0, Math.min(e, we) - Math.max(s, ws))
 
 /** 야간근무시간(22:00~06:00) — 자정을 넘는 근무도 계산한다 */
-export function nightHours(inT: string, outT: string): number {
+export function nightHours(inT: string, outT: string, overnight = false): number {
   const a = toMin(inT)
   let b = toMin(outT)
   if (Number.isNaN(a) || Number.isNaN(b)) return 0
   if (b <= a) b += 1440
+  else if (overnight && b - a < 12 * 60) b += 1440
   const mins =
     overlap(a, b, 0, 360) + // 당일 00~06시
     overlap(a, b, 1320, 1440) + // 당일 22~24시
@@ -145,10 +153,10 @@ export function monthStat(
       return
     }
     if (row.state === '휴무') return
-    const h = netHours(row.in, row.out, plan?.breakHours ?? 0)
+    const h = netHours(row.in, row.out, plan?.breakHours ?? 0, plan?.overnight)
     if (h > 0) workedDays += 1
     worked += h
-    night += Math.max(0, nightHours(row.in, row.out) - (sym === '◉' ? 1 : 0))
+    night += Math.max(0, nightHours(row.in, row.out, plan?.overnight) - (sym === '◉' ? 1 : 0))
     if (row.state === '지각') late += 1
     if (row.state === '조퇴') early += 1
     // 주 단위(월~일) 누적 — 40시간 초과분

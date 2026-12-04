@@ -1136,7 +1136,7 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
       </Modal>
 
       <p className="mt-3 text-[11px] text-ink-400">
-        {monthText(month)} · 5-1·5-2의 일정·일지를 그대로 모아 계산합니다. 참여자·진행자는 가상(어1~어9·직1~직7) 데이터입니다.
+        {monthText(month)} · 5-1·5-2의 일정·일지를 그대로 모아 계산합니다. 참여자·진행자는 모두 가상 데이터입니다.
       </p>
     </>
   )

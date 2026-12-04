@@ -31,12 +31,14 @@ import { EVAL_VIEW_EVENT, evalViewHashOn, readEvalView } from './lib/evalView'
 import { TabletBand, TabletButton, TabletLock } from './components/Tablet'
 import { MissingRequestBand } from './components/OfficeBand'
 import { ReasonDialog } from './components/ReasonDialog'
+import { StorageDialog } from './components/StorageTools'
 
 const VISIBLE_COUNT = ALL_ITEMS.filter((i) => !i.hidden).length
 
 /* ───────── 상단 얇은 헤더: 로고·시설명·현황·계정 ───────── */
 function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail: () => void }) {
-  const { state, lastSaved, reset, railOpen, setRailOpen, today, setFlash, go, screen } = useStore()
+  const { state, lastSaved, railOpen, setRailOpen, today, go, screen } = useStore()
+  const [storageOpen, setStorageOpen] = useState(false)
   const out = state.residents.filter((r) => r.status === '외출중').length
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
   const org = activeOrgOf(state)
@@ -130,11 +132,8 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
         </button>
         <TabletButton />
         <button
-          onClick={() => {
-            if (confirm('입력한 내용을 모두 지우고 초기 더미 데이터로 되돌릴까요?')) reset()
-            else setFlash('')
-          }}
-          title="초기화"
+          onClick={() => setStorageOpen(true)}
+          title="저장본 관리 — 이 브라우저 저장본·이전 판 불러오기·JSON 내려받기·초기화"
           className="hidden h-8 w-8 place-items-center rounded-lg border border-ink-200 bg-white text-ink-400 transition hover:border-ink-300 hover:text-ink-700 sm:grid"
         >
           <Icon.reset className="h-4 w-4" />
@@ -148,6 +147,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           <UserSwitcher />
         )}
       </div>
+      <StorageDialog open={storageOpen} onClose={() => setStorageOpen(false)} />
     </header>
   )
 }

@@ -12,8 +12,9 @@ import { access, rolesSuffixOf, rolesTextOf } from '../lib/permissions'
 import { cn } from '../lib/cn'
 import { CHIP_STYLE, SHIFT_META, SYMBOL_ORDER, ShiftCalendar, monthWeeks } from '../components/ShiftCalendar'
 import { SHIFT_LEGEND_TEXT, STAFF_HOURS_TEXT, shiftMetaOf } from '../lib/workhours'
-import { holidaysInMonth, holidayOf, workdaysInMonth } from '../data/holidays'
+import { holidaysInMonth, holidayOf, isRestDay, restDayName, workdaysInMonth } from '../data/holidays'
 import { staffingOf, staffingLine } from '../lib/staffing'
+import { patternMonth, patternSummary, type PatternId } from '../lib/shiftPattern'
 
 const SYMBOLS: ShiftSymbol[] = ['○', '●', '◉', '◐', '△', 'Ⅹ', '―']
 const STYLE: Record<ShiftSymbol, string> = {
@@ -26,14 +27,14 @@ const STYLE: Record<ShiftSymbol, string> = {
   '―': 'bg-ink-50 text-ink-300 border-ink-200',
 }
 
-const PATTERNS = [
+const PATTERNS: { id: PatternId; label: string; desc: string }[] = [
   {
     id: 'pong3',
     label: '퐁당당 3일 순환 (24시간 근무 → 휴무 → 휴무)',
-    desc: '◉ 24시간 근무(09:00~익일 09:00 · 체류 24시간, 휴게 7시간=주간 6h+야간 1h, 공단인정 17시간) 1일 → ― 휴무 2일(48시간 휴무)을 3명이 하루씩 어긋나게 돌립니다.',
+    desc: '◉ 24시간 근무(09:00~익일 09:00 · 체류 24시간, 휴게 7시간=주간 6h+야간 1h, 공단인정 17시간) 1일 → ― 휴무 2일(48시간 휴무)을 3명이 하루씩 어긋나게 돌립니다. 달이 바뀌어도 순환이 끊기지 않게 날짜의 절대 일수로 위상을 잡습니다.',
   },
-  { id: 'week5', label: '주간 5일 (09:00-18:00)', desc: '월~금 ○, 토·일 ―. 휴게 60분, 인정 8시간 기준입니다(조리원은 07:00~16:00).' },
-  { id: 'shift2', label: '2교대 (격주 주·야간)', desc: '한 주 ○, 다음 주 ●를 반복합니다.' },
+  { id: 'week5', label: '주간 5일 (09:00-18:00)', desc: '월~금 ○, 토·일 ―. 휴게 60분, 인정 8시간 기준입니다(조리원은 07:00~16:00). 공휴일도 근무를 고르지 않으면 공휴일은 ―로 비웁니다.' },
+  { id: 'shift2', label: '2교대 (격주 주·야간)', desc: '한 주 ○, 다음 주 ●를 반복합니다. 주(월~일) 단위로 위상을 잡아 달이 바뀌어도 주·야간이 이어집니다.' },
   { id: 'clear', label: '일정 비우기', desc: '해당 월의 일정을 ― 로 초기화합니다.' },
 ]
 
@@ -56,8 +57,11 @@ export function ShiftPage() {
   const [sel, setSel] = useState<string | null>(null)
   const [dayOpen, setDayOpen] = useState<string | null>(null)
   const [applyOpen, setApplyOpen] = useState(false)
-  const [pattern, setPattern] = useState('pong3')
-  const [targets, setTargets] = useState<string[]>(['직4', '직5', '직6'])
+  const [pattern, setPattern] = useState<PatternId>('pong3')
+  /* 퐁당당 교대 직원이 기본 대상 — 명부의 근무형태(5-1)를 그대로 따른다 */
+  const [targets, setTargets] = useState<string[]>(() => state.staff.filter((s) => s.workType === '퐁당당').map((s) => s.id))
+  /* 공휴일도 근무할지 — 요양원은 365일 돌아가므로 기본은 근무(휴무로 비우지 않음) */
+  const [holidayOff, setHolidayOff] = useState(false)
   const gate = useEditGate()
   const editing = gate.editing
 
@@ -81,12 +85,21 @@ export function ShiftPage() {
   const stat = (staffId: string) => {
     let days = 0
     let hours = 0
+    let holidayDays = 0
+    let holidayHours = 0
     dates.forEach((d) => {
       const s = shiftOf(staffId, d)
-      if (s === '○' || s === '●' || s === '◉' || s === '◐' || s === '△') days++
+      if (s === '○' || s === '●' || s === '◉' || s === '◐' || s === '△') {
+        days++
+        /* 공휴일·일요일 근무 — 8 급여관리의 휴일근로 가산 판정에 그대로 쓴다 */
+        if (isRestDay(d)) {
+          holidayDays++
+          holidayHours += shiftHours(s)
+        }
+      }
       hours += shiftHours(s)
     })
-    return { days, hours }
+    return { days, hours, holidayDays, holidayHours }
   }
 
   /** 고시 제51조④ — 연차 등 휴가는 근무시간으로 인정한다(판정에만 반영) */
@@ -107,27 +120,32 @@ export function ShiftPage() {
   const staffing = useMemo(() => staffingOf(state, dates), [state, dates])
   const totalHours = state.staff.reduce((a, s) => a + stat(s.id).hours, 0)
   const nightDays = state.staff.reduce((a, s) => a + dates.filter((d) => ['●', '◉', '◐'].includes(shiftOf(s.id, d))).length, 0)
+  const holidayWork = state.staff.reduce(
+    (a, s) => {
+      const st = stat(s.id)
+      return { days: a.days + st.holidayDays, hours: a.hours + st.holidayHours }
+    },
+    { days: 0, hours: 0 },
+  )
+
+  /** 퐁당당 위상 — 명부의 퐁당당 순서로 고정해, 일부만 골라 적용해도 순환이 바뀌지 않는다 */
+  const pongStaff = state.staff.filter((s) => s.workType === '퐁당당').map((s) => s.id)
+  const offsetOf = (sid: string) => {
+    const i = pongStaff.indexOf(sid)
+    return i >= 0 ? i % 3 : Math.max(0, targets.indexOf(sid)) % 3
+  }
 
   const applyPattern = () => {
     update((d) => {
-      targets.forEach((sid, ti) => {
+      targets.forEach((sid) => {
         const map = { ...(d.shifts[sid] ?? {}) }
-        dates.forEach((date, di) => {
-          const wd = dowIdx(date)
-          if (pattern === 'week5') map[date] = wd >= 5 ? '―' : '○'
-          else if (pattern === 'clear') map[date] = '―'
-          else if (pattern === 'shift2') map[date] = Math.floor(di / 7) % 2 === 0 ? (wd >= 5 ? '―' : '○') : wd >= 5 ? '―' : '●'
-          else if (pattern === 'pong3') {
-            /* 퐁당당 — 24시간 근무 1일 → 휴무 2일(48시간 휴무)을 대상끼리 하루씩 어긋나게 */
-            const phase = (di + ti) % 3
-            map[date] = phase === 0 ? '◉' : '―'
-          }
-        })
+        Object.assign(map, patternMonth(pattern, dates, { offset: pattern === 'pong3' ? offsetOf(sid) : 0, holidayOff }))
         d.shifts[sid] = map
       })
     })
     setApplyOpen(false)
-    setFlash(`${PATTERNS.find((p) => p.id === pattern)?.label} 을(를) ${targets.length}명에게 적용했습니다.`)
+    const p = PATTERNS.find((x) => x.id === pattern)
+    setFlash(`${p?.label} 을(를) ${targets.length}명에게 적용했습니다.${holidayOff ? ' 공휴일은 휴무로 비웠습니다.' : ''}`)
   }
 
   const workingToday = state.staff.filter((s) => ['○', '●', '◉', '◐'].includes(state.shifts[s.id]?.[today] ?? ''))
@@ -147,7 +165,7 @@ export function ShiftPage() {
         <div className="mt-1.5 text-[8.5px] leading-relaxed text-neutral-700">{STAFF_HOURS_TEXT}</div>
         <div className="mt-2">
           <PrintTable
-            head={['성명', '직종', '근무형태', '근무일수', '공단인정시간', '월 기준', '판정']}
+            head={['성명', '직종', '근무형태', '근무일수', '공단인정시간', '휴일근무', '월 기준', '판정']}
             rows={state.staff.map((s) => {
               const st = stat(s.id)
               return [
@@ -156,6 +174,7 @@ export function ShiftPage() {
                 s.workType || '전임',
                 st.days,
                 `${st.hours}시간`,
+                st.holidayDays ? `${st.holidayDays}일 ${st.holidayHours}h` : '-',
                 `${baseHours}시간`,
                 judged(s.id),
               ]
@@ -221,7 +240,7 @@ export function ShiftPage() {
         <div className="mt-1.5 text-[8px] leading-relaxed text-neutral-700">{STAFF_HOURS_TEXT}</div>
         <div className="mt-2">
           <PrintTable
-            head={['성명', '직종', '근무일수', '공단인정시간', '월 기준', '판정']}
+            head={['성명', '직종', '근무일수', '공단인정시간', '휴일근무', '월 기준', '판정']}
             rows={state.staff.map((s) => {
               const st = stat(s.id)
               return [
@@ -229,6 +248,7 @@ export function ShiftPage() {
                 rolesTextOf(s),
                 st.days,
                 `${st.hours}시간`,
+                st.holidayDays ? `${st.holidayDays}일 ${st.holidayHours}h` : '-',
                 `${baseHours}시간`,
                 judged(s.id),
               ]
@@ -327,6 +347,11 @@ export function ShiftPage() {
           <span>
             야간·전일야간 <b className="num font-bold text-ink-900">{nightDays}일</b>
           </span>
+          <span title="일요일·법정공휴일에 편성된 근무 — 8 급여관리 휴일근로 가산 판정에 쓰입니다">
+            휴일 근무{' '}
+            <b className="num font-bold text-ink-900">{holidayWork.days}일</b>
+            <span className="ml-1 text-[11px] text-ink-300">{holidayWork.hours}h · 가산 대상</span>
+          </span>
           <span>
             월 기준 <b className="num font-bold text-ink-900">{baseHours}시간</b>
             <span className="ml-1 text-[11px] text-ink-300">평일−공휴일×8</span>
@@ -353,12 +378,16 @@ export function ShiftPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] font-bold text-ink-800">{r.role}</span>
                 <Badge tone={r.verdict === '감산' ? 'danger' : r.verdict === '가산' ? 'blue' : 'brand'}>
-                  {r.verdict === '감산' ? `감산 위험 ${r.diff}` : r.verdict === '가산' ? `가산 +${r.diff}` : '충족'}
+                  {r.verdict === '감산'
+                    ? `감산 위험 ${Math.max(0, r.hoursRequired - r.hoursAssigned)}h`
+                    : r.verdict === '가산'
+                      ? `가산 +${Math.max(0, r.hoursAssigned - r.hoursRequired)}h`
+                      : '충족'}
                 </Badge>
               </div>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="num text-[19px] font-extrabold text-ink-900">{r.assigned}</span>
-                <span className="text-[11.5px] text-ink-400">/ 기준 {r.required}명</span>
+                <span className="text-[11.5px] text-ink-400">/ 기준 {r.required}명 · {r.hoursAssigned}h</span>
               </div>
               <div className="text-[10.5px] leading-relaxed text-ink-400">{r.detail}</div>
             </div>
@@ -370,7 +399,11 @@ export function ShiftPage() {
             {monthHolidays.length ? <span className="text-ink-400"> — {monthHolidays.map((h) => `${Number(h.date.slice(8))}일 ${h.name}`).join(' · ')}</span> : null}
           </span>
           {staffing.emptyDays.length ? <span className="font-semibold text-danger-600">요양보호사 미배치 {staffing.emptyDays.length}일</span> : null}
-          {staffing.shortDays.length ? <span className="font-semibold text-warn-700">기준 미달 {staffing.shortDays.length}일</span> : null}
+          {staffing.shortDays.length ? <span className="font-semibold text-warn-700">하루 8시간 미만 {staffing.shortDays.length}일</span> : null}
+          <span className="w-full text-[10.5px] text-ink-400">
+            판정은 사람 수가 아니라 월 근무시간(기준 인원 × 월 기준 {staffing.baseHours}시간)으로 비교합니다 — 24시간 격일 근무는 하루에 한
+            명이 서도 17시간으로 잡힙니다.
+          </span>
         </div>
       </Card>
 
@@ -457,6 +490,7 @@ export function ShiftPage() {
                     )
                   })}
                   <th className="w-[52px] border-b border-l border-ink-200 bg-ink-50 px-1 text-center text-[10px] font-semibold text-ink-500">일수</th>
+                  <th className="w-[44px] border-b border-ink-200 bg-ink-50 px-1 text-center text-[10px] font-semibold text-ink-500" title="일요일·법정공휴일 근무">휴일</th>
                   <th className="w-[76px] border-b border-ink-200 bg-ink-50 px-1 text-center text-[10px] font-semibold text-ink-500">공단인정시간</th>
                 </tr>
               </thead>
@@ -491,6 +525,9 @@ export function ShiftPage() {
                         )
                       })}
                       <td className="num border-b border-l border-ink-200 bg-ink-50/60 text-center text-[11.5px] font-bold text-ink-700">{st.days}</td>
+                      <td className={cn('num border-b border-ink-200 bg-ink-50/60 text-center text-[11px]', st.holidayDays ? 'font-bold text-warn-700' : 'text-ink-300')}>
+                        {st.holidayDays || '—'}
+                      </td>
                       <td className="num border-b border-ink-200 bg-ink-50/60 text-center text-[11.5px] font-bold text-accent-700">
                         {st.hours}h
                         {judged(s.id) === '미달' ? <span className="ml-1 text-[9px] font-semibold text-warn-800">미달</span> : null}
@@ -505,7 +542,9 @@ export function ShiftPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[11px] text-ink-400">
           <span>공단인정시간: ○ 8h · ● 16h · ◉ 17h(체류 24h − 휴게 7h) · ◐ 8h · △ 4h · Ⅹ/― 0h 기준 · 휴가(연차)는 근무인정시간에 포함해 판정</span>
-          <span className="text-[11px] text-ink-300">퐁당당(24시간 교대)은 월 기준 대신 편성 근무일수로 보아 &lsquo;교대&rsquo;로 표시합니다.</span>
+          <span className="text-[11px] text-ink-300">
+            판정: 월 기준(평일−공휴일)×8시간 이상이면 충족, 퐁당당(24시간 교대)은 월 기준 대신 편성 근무일수로 보아 &lsquo;교대&rsquo;로 표시합니다. 휴일(일요일·공휴일) 근무는 8 급여관리의 휴일근로 가산으로 이어집니다.
+          </span>
           <span>
             <span className="mr-2 sm:hidden">달력은 옆으로 넘겨서 봅니다.</span>
             {daysInMonth(ym.y, ym.m)}일 · 직원 {state.staff.length}명
@@ -530,7 +569,7 @@ export function ShiftPage() {
         title={dayDate ? `${Number(dayDate.slice(5, 7))}월 ${Number(dayDate.slice(8))}일 (${weekdayKo(dayDate)}) 근무` : ''}
         sub={
           dayDate
-            ? `${dayWorkers.length}명 근무 · 인정 ${dayHours}시간 (야간 ${dayNight}시간) · 표시가 없는 직원은 휴무입니다.`
+            ? `${dayWorkers.length}명 근무 · 인정 ${dayHours}시간 (야간 ${dayNight}시간) · 표시가 없는 직원은 휴무입니다.${restDayName(dayDate) ? ` · ${restDayName(dayDate)}` : ''}`
             : ''
         }
         footer={
@@ -668,9 +707,85 @@ export function ShiftPage() {
             </div>
           </Field>
 
+          <Field label="공휴일 처리" hint="공휴일은 근무로 둘지, 휴무로 비울지 고릅니다">
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { v: false, label: '공휴일도 근무 (요양원 365일)' },
+                { v: true, label: '공휴일은 휴무(―)' },
+              ].map((o) => (
+                <button
+                  key={String(o.v)}
+                  onClick={() => setHolidayOff(o.v)}
+                  className={cn(
+                    'rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition',
+                    holidayOff === o.v ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-400 hover:text-ink-700',
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            {pattern === 'pong3' || pattern === 'clear' ? (
+              <p className="mt-1 text-[11px] text-ink-400">
+                {pattern === 'pong3' ? '퐁당당 3일 순환은 날짜 위상으로만 돌아가므로 이 선택과 상관없이 공휴일에도 근무가 들어갑니다.' : '일정 비우기는 모든 날을 ―로 만듭니다.'}
+              </p>
+            ) : null}
+          </Field>
+
+          {targets.length ? (
+            <Field label={`미리보기 — ${monthLabel} 1~10일 · 이 달 합계`}>
+              <div className="overflow-x-auto rounded-lg border border-ink-200">
+                <table className="w-full min-w-[560px] border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-ink-50 text-[10px] text-ink-500">
+                      <th className="border-b border-ink-200 px-1.5 py-1 text-left font-semibold">직원</th>
+                      {dates.slice(0, 10).map((d) => (
+                        <th key={d} className={cn('border-b border-l border-ink-100 px-0.5 py-1 text-center font-semibold', holidayOf(d) && 'bg-danger-50')}>
+                          {Number(d.slice(8))}
+                          <span className="ml-0.5 text-[8.5px] font-normal text-ink-400">{weekdayKo(d)}</span>
+                        </th>
+                      ))}
+                      <th className="border-b border-l border-ink-200 px-1.5 py-1 text-center font-semibold">근무일</th>
+                      <th className="border-b border-ink-200 px-1.5 py-1 text-center font-semibold">휴일근무</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {targets.map((sid) => {
+                      const s = state.staff.find((x) => x.id === sid)
+                      if (!s) return null
+                      const opt = { offset: pattern === 'pong3' ? offsetOf(sid) : 0, holidayOff }
+                      const preview = patternMonth(pattern, dates.slice(0, 10), opt)
+                      const sum = patternSummary(patternMonth(pattern, dates, opt))
+                      return (
+                        <tr key={sid} className="border-b border-ink-100 last:border-0">
+                          <td className="px-1.5 py-1 text-[11.5px] font-bold text-ink-800">{s.name}</td>
+                          {dates.slice(0, 10).map((d) => (
+                            <td key={d} className={cn('border-l border-ink-100 px-0.5 py-1 text-center font-bold', STYLE[preview[d]])}>
+                              {preview[d]}
+                            </td>
+                          ))}
+                          <td className="num border-l border-ink-200 px-1.5 py-1 text-center font-bold text-ink-800">
+                            {sum.duty + sum.work}일
+                            {sum.duty ? <span className="ml-1 text-[9.5px] font-normal text-accent-700">◉{sum.duty}</span> : null}
+                          </td>
+                          <td className={cn('num px-1.5 py-1 text-center', sum.holidayWork ? 'font-bold text-warn-700' : 'text-ink-300')}>
+                            {sum.holidayWork}일
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-1 text-[11px] text-ink-400">
+                미리보기는 실제 적용과 같은 계산식입니다. 휴일근무는 일요일·법정공휴일에 편성된 근무입니다.
+              </p>
+            </Field>
+          ) : null}
+
           <Banner tone="warn">
             이미 등록된 일정은 덮어씁니다. 퐁당당 3일 순환은 대상 3명을 선택했을 때 ◉(24시간 근무, 휴게 7h · 인정 17h) 1일 →
-            ―(휴무) 2일이 하루씩 돌아가고, 휴무는 연속 48시간이 됩니다.
+            ―(휴무) 2일이 하루씩 돌아가고, 휴무는 연속 48시간이 됩니다. 날짜의 절대 일수로 위상을 잡아 지난달 근무와 이어집니다.
           </Banner>
           <div className="rounded-xl bg-ink-50 p-3 text-[11.5px] text-ink-500">
             오늘({fmtKo(todayISO())}) 근무자: {workingToday.map((s) => s.name).join(' · ') || '없음'} · 이 값이 2-1 요양급여제공 기록의

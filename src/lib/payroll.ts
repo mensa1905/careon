@@ -1,5 +1,6 @@
 import type { AppState, AttState, AttendanceDay, PayAdjust, PayContract, Payroll, ShiftSymbol, Staff } from './types'
 import { monthDates, netHours, nightHours, planOf, shiftOf } from './attendance'
+import { isRestDay } from '../data/holidays'
 
 /* ────────────────────────────────────────────────────────────
  * 11 직원 급여관리 — 근무일정표(5-2)·출퇴근(5-4) 실적과 급여계약(11-3)을 합쳐
@@ -12,6 +13,8 @@ import { monthDates, netHours, nightHours, planOf, shiftOf } from './attendance'
  *  · 인정시간 = 출·퇴근 차이 − 그 근무의 휴게시간
  *  · 야간인정 = 22:00~06:00 − 야간 휴게(◉ 1h)  → ◉ 하루 7h
  *  · 초과근무 = 주(월~일) 40시간을 넘는 시간의 합
+ *  · 휴일근무 = 일요일·법정공휴일(5-2 공휴일 표)에 근무한 인정시간.
+ *    월급에 휴일 유급분이 들어 있으므로 가산분(기본 1.5배 − 1 = 0.5)만 더한다.
  *  · 4대보험·소득세는 참고 계산이다. 실제 원천징수는 국세청 간이세액표와
  *    공제 신고(부양가족·연금보험료)에 따라 정해진다.
  * ──────────────────────────────────────────────────────────── */
@@ -39,7 +42,7 @@ export interface RateDef {
 export const RATE_DEFS: RateDef[] = [
   { key: 'night', label: '야간근로 가산', kind: '수당', unit: '배', note: '22:00~06:00 인정시간 × 시급 × 가산율(기본 0.5)' },
   { key: 'overtime', label: '연장근로 가산', kind: '수당', unit: '배', note: '주 40시간 초과 인정시간 × 시급 × 가산율(기본 1.5)' },
-  { key: 'holiday', label: '휴일근로 가산', kind: '수당', unit: '배', note: '휴일 근무 시 가산율(기본 1.5) — 참고값' },
+  { key: 'holiday', label: '휴일근로 가산', kind: '수당', unit: '배', note: '일요일·공휴일 인정시간 × 시급 × (가산배수 − 1) — 기본 1.5배이면 0.5 가산(휴일 유급분은 월급에 포함)' },
   { key: 'pension', label: '국민연금', kind: '공제', unit: '%', note: '과세소득 × 4.5% (근로자 부담)' },
   { key: 'health', label: '건강보험', kind: '공제', unit: '%', note: '과세소득 × 3.545% (근로자 부담)' },
   { key: 'ltc', label: '장기요양보험', kind: '공제', unit: '%', note: '과세소득 × 0.459% (건강보험료의 12.95%)' },
@@ -77,6 +80,8 @@ export interface WorkAgg {
   workedDays: number
   workedHours: number
   nightHours: number
+  /** 일요일·법정공휴일 근무 인정시간 */
+  holidayHours: number
   overtime: number
   absent: number
   late: number
@@ -86,7 +91,8 @@ export interface WorkAgg {
 
 /** 야간 인정시간 — 22:00~06:00에서 야간 휴게(◉ 1h)를 뺀다 */
 export function nightPayHours(rec: AttendanceDay, sym: ShiftSymbol): number {
-  const h = nightHours(rec.in, rec.out)
+  const overnight = sym === '●' || sym === '◉' || sym === '◐'
+  const h = nightHours(rec.in, rec.out, overnight)
   return Math.max(0, Math.round((h - (sym === '◉' ? 1 : 0)) * 10) / 10)
 }
 
@@ -102,6 +108,7 @@ export function workAgg(
   let workedDays = 0
   let worked = 0
   let night = 0
+  let holiday = 0
   let late = 0
   let early = 0
   let absent = 0
@@ -125,10 +132,11 @@ export function workAgg(
       return
     }
     if (row.state === '휴무') return
-    const h = netHours(row.in, row.out, plan?.breakHours ?? 0)
+    const h = netHours(row.in, row.out, plan?.breakHours ?? 0, plan?.overnight)
     if (h > 0) workedDays += 1
     worked += h
     night += nightPayHours(row, sym)
+    if (isRestDay(d)) holiday += h
     if (row.state === '지각') late += 1
     if (row.state === '조퇴') early += 1
     const dt = new Date(`${d}T00:00:00`)
@@ -145,6 +153,7 @@ export function workAgg(
     workedDays,
     workedHours: Math.round(worked * 10) / 10,
     nightHours: Math.round(night * 10) / 10,
+    holidayHours: Math.round(holiday * 10) / 10,
     overtime: Math.round(Object.values(weekHours).reduce((a, h) => a + Math.max(0, h - 40), 0) * 10) / 10,
     absent,
     late,
@@ -189,6 +198,8 @@ export interface PayResult {
   basePay: number
   nightPay: number
   overtimePay: number
+  /** 휴일근로 가산분 (일요일·공휴일) */
+  holidayPay: number
   duty: number
   meal: number
   other: number
@@ -242,12 +253,15 @@ export function payOf(
 
   const nightPay = r10(work.nightHours * hourly * (rates.night ?? 0))
   const overtimePay = r10(work.overtime * hourly * (rates.overtime ?? 0))
+  /* 휴일 가산 — 휴일 유급분은 월급에 들어 있으므로 (가산배수 − 1)만 더한다 */
+  const holidayRate = Math.max(0, (rates.holiday ?? 1) - 1)
+  const holidayPay = r10(work.holidayHours * hourly * holidayRate)
   const duty = Number(contract.duty) || 0
   const meal = Math.min(Number(contract.meal) || 0, 200000)
   const other = Number(contract.other) || 0
 
-  const includedAllow = inclusive ? nightPay + overtimePay : 0
-  const gross = Math.max(0, basePay + (inclusive ? 0 : nightPay + overtimePay) + duty + meal + other + (adjust.pay ?? 0))
+  const includedAllow = inclusive ? nightPay + overtimePay + holidayPay : 0
+  const gross = Math.max(0, basePay + (inclusive ? 0 : nightPay + overtimePay + holidayPay) + duty + meal + other + (adjust.pay ?? 0))
   const taxable = Math.max(0, gross - meal)
   const pension = r10((taxable * (rates.pension ?? 0)) / 100)
   const health = r10((taxable * (rates.health ?? 0)) / 100)
@@ -272,6 +286,7 @@ export function payOf(
     { key: 'base', label: contract.kind === '월급' ? '기본급' : contract.kind === '시급' ? `기본급(시급 ${hourly.toLocaleString('ko-KR')}원 × ${work.workedHours}h)` : `기본급(일급 × ${work.workedDays}일)`, amount: basePay, kind: 'pay', hint: contract.kind === '월급' ? `월급 ${wage.toLocaleString('ko-KR')}원${absenceCut ? ` − 결근 ${work.absent}일 ${absenceCut.toLocaleString('ko-KR')}원` : ''}` : undefined },
     { key: 'night', label: '야간근로수당', amount: nightPay, kind: inclusive ? 'included' : 'pay', hint: `야간 인정 ${work.nightHours}h × 시급 × ${rates.night}` },
     { key: 'overtime', label: '연장근로수당', amount: overtimePay, kind: inclusive ? 'included' : 'pay', hint: `초과 ${work.overtime}h × 시급 × ${rates.overtime}` },
+    { key: 'holiday', label: '휴일근로수당', amount: holidayPay, kind: inclusive ? 'included' : 'pay', hint: `휴일(일요일·공휴일) 인정 ${work.holidayHours}h × 시급 × ${holidayRate}` },
     { key: 'duty', label: '직책수당', amount: duty, kind: 'pay' },
     { key: 'meal', label: '식대(비과세)', amount: meal, kind: 'pay', hint: '월 20만원까지 비과세' },
     { key: 'other', label: '기타수당', amount: other, kind: 'pay' },
@@ -297,6 +312,7 @@ export function payOf(
     basePay,
     nightPay,
     overtimePay,
+    holidayPay,
     duty,
     meal,
     other,
@@ -335,9 +351,10 @@ export function payrollTotal(rows: PayResult[]) {
       cost: a.cost + r.totalCost,
       night: a.night + r.work.nightHours,
       overtime: a.overtime + r.work.overtime,
+      holiday: a.holiday + r.work.holidayHours,
       hours: a.hours + r.work.workedHours,
     }),
-    { gross: 0, deduct: 0, net: 0, cost: 0, night: 0, overtime: 0, hours: 0 },
+    { gross: 0, deduct: 0, net: 0, cost: 0, night: 0, overtime: 0, holiday: 0, hours: 0 },
   )
 }
 

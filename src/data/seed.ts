@@ -29,6 +29,8 @@ import type {
   Staff,
 } from '../lib/types'
 import { EVAL_SCHEDULE } from './evalSchedule'
+import { isHoliday } from './holidays'
+import { patternCell } from '../lib/shiftPattern'
 
 import { DOC_SPECS } from './consentDocs'
 import { CHECK_SETS } from './checks'
@@ -1623,12 +1625,16 @@ function fillEvalDemo(s: AppState, today: string): AppState {
     }
   }
 
-  /* 시간준수 — 이번 달 출퇴근 기록 */
+  /* 시간준수 — 이번 달 1일 출퇴근은 계획 근무가 있는 직원만 (휴무일에 출퇴근을 만들지 않는다) */
   const monthStart = `${y}-${today.slice(5, 7)}-01`
   s.attendance = { ...s.attendance }
+  s.shifts = { ...(s.shifts ?? {}) }
   s.staff.forEach((st) => {
     const key = `${st.id}|${monthStart}`
-    if (!s.attendance[key]) s.attendance[key] = { in: '08:50', out: '18:10', state: '정상', night: false, memo: '' }
+    if (s.attendance[key]) return
+    const plan = planOf(st, s.shifts[st.id]?.[monthStart] ?? '―')
+    if (!plan) return
+    s.attendance[key] = { in: plan.in, out: plan.out, state: '정상', night: plan.night, memo: '계획 근무(샘플)' }
   })
 
   /* 보수교육 — 요양보호사 전원 이수 */
@@ -1917,13 +1923,13 @@ export function buildSeed(): AppState {
         if (['직4', '직5', '직6'].includes(s.id)) {
           /* 퐁당당 — 24시간 근무(◉) 1일 → 휴무(―) 2일(48시간 휴무)
              세 명이 하루씩 어긋나게 돌아 매일 한 명이 24시간 근무를 선다.
-             달이 바뀌어도 3일 순환이 끊기지 않도록 날짜의 절대 일수로 순환 위상을 잡는다. */
+             달이 바뀌어도 3일 순환이 끊기지 않도록 날짜의 절대 일수로 순환 위상을 잡는다
+             (5-2 일괄등록과 같은 함수 — lib/shiftPattern.ts). */
           const idx = ['직4', '직5', '직6'].indexOf(s.id)
-          const abs = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000)
-          map[date] = ((abs + idx) % 3 + 3) % 3 === 0 ? '◉' : '―'
+          map[date] = patternCell('pong3', date, { offset: idx })
         } else {
-          /* 시설장·대표·요양보호사1·조리원 — 주중 주간(○) */
-          if (wd >= 5) map[date] = '―'
+          /* 시설장·대표·요양보호사1·조리원 — 주중 주간(○), 주말·법정공휴일은 휴무(―) */
+          if (wd >= 5 || isHoliday(date)) map[date] = '―'
           else map[date] = di % 19 === 5 ? 'Ⅹ' : '○'
         }
       })
@@ -1932,30 +1938,39 @@ export function buildSeed(): AppState {
   })
 
   /* 5-4 출퇴근 — 지난 날짜는 계획 근무(5-2) 기준으로 실제 출·퇴근을 채워 둔다
-     (오늘·이후는 미체크로 남겨 [출근 체크]로 기록하는 흐름을 보여 준다) */
+     (오늘·이후는 미체크로 남겨 [출근 체크]로 기록하는 흐름을 보여 준다)
+     · 휴무(―)·휴가(Ⅹ)인 날에는 기록을 만들지 않는다 — 계획이 없는 날에 출퇴근이 찍히면
+       8 급여대장의 인정시간이 실제와 어긋난다.
+     · 지난달·이번 달을 함께 채워 8-2 급여대장이 이번 달 기준으로도 바로 보이게 한다. */
   const attendance: Record<string, AttendanceDay> = {}
   {
-    const md = monthDates(2026, 11)
-    STAFF.forEach((s, si) => {
-      md.forEach((d, di) => {
-        if (d >= today) return
-        const plan = planOf(s, shifts[s.id]?.[d] ?? '―')
-        if (!plan) return
-        const late = (di + si * 3) % 17 === 4
-        const early = (di + si * 5) % 29 === 11
-        const absent = (di + si * 7) % 31 === 9
-        const inT = fromMin(toMin(plan.in) + (late ? 12 : ((di * 7 + si * 3) % 5) - 2))
-        /* 퇴근이 다음 날인 근무(●·◉·◐)는 시각만 저장하므로 퇴근 시각을 계획 그대로 둔다
-           — 5-4는 퇴근이 출근보다 이르면 다음 날로 계산한다(◉ 09:00→09:00 = 체류 24시간). */
-        const outT =
-          plan.out <= plan.in ? plan.out : fromMin(toMin(plan.out) + (early ? -65 : ((di * 5 + si) % 7) - 3))
-        attendance[`${s.id}|${d}`] = {
-          in: inT,
-          out: outT,
-          state: absent ? '결근' : late ? '지각' : early ? '조퇴' : '정상',
-          night: plan.night || nightHours(inT, outT) > 0,
-          memo: absent ? '개인 사정(사전 통보)' : early ? '병원 진료 동행' : '',
-        }
+    const months: [number, number][] = [
+      [thisM === 1 ? thisY - 1 : thisY, thisM === 1 ? 12 : thisM - 1],
+      [thisY, thisM],
+    ]
+    months.forEach(([y, m]) => {
+      const md = monthDates(y, m)
+      STAFF.forEach((s, si) => {
+        md.forEach((d, di) => {
+          if (d >= today) return
+          const plan = planOf(s, shifts[s.id]?.[d] ?? '―')
+          if (!plan) return
+          const late = (di + si * 3) % 17 === 4
+          const early = (di + si * 5) % 29 === 11
+          const absent = (di + si * 7) % 31 === 9
+          const inT = fromMin(toMin(plan.in) + (late ? 12 : ((di * 7 + si * 3) % 5) - 2))
+          /* 퇴근이 다음 날인 근무(●·◉·◐)는 시각만 저장하므로 퇴근 시각을 계획 그대로 둔다
+             — 5-4는 퇴근이 출근보다 이르면 다음 날로 계산한다(◉ 09:00→09:00 = 체류 24시간). */
+          const outT =
+            plan.out <= plan.in ? plan.out : fromMin(toMin(plan.out) + (early ? -65 : ((di * 5 + si) % 7) - 3))
+          attendance[`${s.id}|${d}`] = {
+            in: inT,
+            out: outT,
+            state: absent ? '결근' : late ? '지각' : early ? '조퇴' : '정상',
+            night: plan.night || nightHours(inT, outT, plan.overnight) > 0,
+            memo: absent ? '개인 사정(사전 통보)' : early ? '병원 진료 동행' : '',
+          }
+        })
       })
     })
   }

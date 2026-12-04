@@ -175,7 +175,7 @@ function LedgerPage() {
         <table className="w-full border-collapse text-[8.4px]">
           <thead>
             <tr>
-              {['연번', '성명', '직책', '근무일', '인정시간', '기본급', '야간수당', '연장수당', '직책·식대', '지급계', '4대보험', '소득세', '공제계', '실지급액', '지급'].map((h) => (
+              {['연번', '성명', '직책', '근무일', '인정시간', '기본급', '야간수당', '연장·휴일수당', '직책·식대', '지급계', '4대보험', '소득세', '공제계', '실지급액', '지급'].map((h) => (
                 <th key={h} className="border border-neutral-500 bg-neutral-100 px-1 py-1 text-left font-bold">
                   {h}
                 </th>
@@ -192,7 +192,7 @@ function LedgerPage() {
                 <td className="num border border-neutral-500 px-1 py-1 text-center">{r.work.workedHours}</td>
                 <td className="num border border-neutral-500 px-1 py-1 text-right">{num(r.basePay)}</td>
                 <td className="num border border-neutral-500 px-1 py-1 text-right">{r.contract.inclusive ? '포함' : num(r.nightPay)}</td>
-                <td className="num border border-neutral-500 px-1 py-1 text-right">{r.contract.inclusive ? '포함' : num(r.overtimePay)}</td>
+                <td className="num border border-neutral-500 px-1 py-1 text-right">{r.contract.inclusive ? '포함' : num(r.overtimePay + r.holidayPay)}</td>
                 <td className="num border border-neutral-500 px-1 py-1 text-right">{num(r.duty + r.meal + r.other)}</td>
                 <td className="num border border-neutral-500 px-1 py-1 text-right font-bold">{num(r.gross)}</td>
                 <td className="num border border-neutral-500 px-1 py-1 text-right">{num(r.pension + r.health + r.ltc + r.employ)}</td>
@@ -223,7 +223,8 @@ function LedgerPage() {
         </table>
         <div className="mt-1.5 text-[8.2px] leading-relaxed">
           · 인정시간 = 출·퇴근 차이 − 휴게(주간·조리원 1h, ◉ 24시간 근무 7h). 야간은 22:00~06:00에서 야간 휴게(◉ 1h)를 뺀 시간입니다.
-          <br />· 포괄임금(퐁당당)은 월급액에 야간·연장 가산이 포함되어 지급계에 더하지 않습니다. 4대보험·소득세는 참고 계산입니다.
+          <br />· 연장·휴일수당 = 주 40시간 초과 × 시급 × 1.5 + 일요일·공휴일 인정시간 × 시급 × 0.5(휴일 유급분은 월급 포함).
+          <br />· 포괄임금(퐁당당)은 월급액에 야간·연장·휴일 가산이 포함되어 지급계에 더하지 않습니다. 4대보험·소득세는 참고 계산입니다.
           <br />· 사업주 부담 포함 인건비 {won(total.cost)} (지급 {won(total.gross)} + 사업주 부담 {won(total.cost - total.gross)}).
         </div>
       </PrintPage>,
@@ -286,7 +287,7 @@ function LedgerPage() {
                 지급 {paidRows.length}/{rows.length}명{unpaid ? ` · 미지급 ${unpaid}` : ' · 완료'}
               </Badge>
               <Badge tone={total.night ? 'brand' : 'gray'}>
-                야간 {total.night}h · 연장 {total.overtime}h
+                야간 {total.night}h · 연장 {total.overtime}h{total.holiday ? ` · 휴일 ${total.holiday}h` : ''}
               </Badge>
             </>
           }
@@ -299,7 +300,9 @@ function LedgerPage() {
                 <th className="w-[86px] px-2 py-2 font-semibold">근무</th>
                 <th className="px-2 py-2 text-right font-semibold">기본급</th>
                 <th className="px-2 py-2 text-right font-semibold">야간</th>
-                <th className="px-2 py-2 text-right font-semibold">연장</th>
+                <th className="px-2 py-2 text-right font-semibold" title="연장근로 + 휴일(일요일·공휴일)근로">
+                  연장·휴일
+                </th>
                 <th className="px-2 py-2 text-right font-semibold">직책·식대</th>
                 <th className="px-2 py-2 text-right font-semibold">지급계</th>
                 <th className="px-2 py-2 text-right font-semibold">4대보험</th>
@@ -331,9 +334,10 @@ function LedgerPage() {
                     {num(r.nightPay)}
                     {r.contract.inclusive && r.nightPay ? <span className="ml-1 text-[9px] font-normal text-ink-400">포함</span> : null}
                   </td>
-                  <td className={cn('num px-2 py-2 text-right', r.contract.inclusive ? 'text-ink-400' : r.overtimePay ? 'text-ink-700' : 'text-ink-300')}>
-                    {num(r.overtimePay)}
-                    {r.contract.inclusive && r.overtimePay ? <span className="ml-1 text-[9px] font-normal text-ink-400">포함</span> : null}
+                  <td className={cn('num px-2 py-2 text-right', r.contract.inclusive ? 'text-ink-400' : r.overtimePay + r.holidayPay ? 'text-ink-700' : 'text-ink-300')}>
+                    {num(r.overtimePay + r.holidayPay)}
+                    {r.contract.inclusive && (r.overtimePay || r.holidayPay) ? <span className="ml-1 text-[9px] font-normal text-ink-400">포함</span> : null}
+                    {r.holidayPay ? <div className="text-[9.5px] font-normal text-ink-400">휴일 {r.work.holidayHours}h</div> : null}
                   </td>
                   <td className="num px-2 py-2 text-right text-ink-700">{num(r.duty + r.meal + r.other)}</td>
                   <td className="num px-2 py-2 text-right font-bold text-ink-800">{num(r.gross)}</td>
@@ -388,6 +392,7 @@ function LedgerPage() {
                 <Stat label="인정시간" value={sel.work.workedHours} unit="h" />
                 <Stat label="야간 인정" value={sel.work.nightHours} unit="h" />
                 <Stat label="초과" value={sel.work.overtime} unit="h" tone={sel.work.overtime ? 'warn' : 'gray'} />
+                <Stat label="휴일근무" value={sel.work.holidayHours} unit="h" tone={sel.work.holidayHours ? 'warn' : 'gray'} />
                 <Stat label="시급 환산" value={num(sel.hourly)} unit="원" />
               </div>
               <div className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
@@ -712,7 +717,7 @@ function ContractPage() {
         </table>
         <div className="mt-1.5 text-[8.4px] leading-relaxed">
           · 근로계약서의 임금 조항과 같은 값을 적습니다. 월급제는 월 소정근로 209시간으로 시급을 환산합니다.
-          <br />· 포괄임금은 월급액에 야간·연장 가산을 포함한 경우입니다(퐁당당 24시간 근무 등).
+          <br />· 포괄임금은 월급액에 야간·연장·휴일 가산을 포함한 경우입니다(퐁당당 24시간 근무 등).
         </div>
       </PrintPage>,
     )
@@ -840,7 +845,7 @@ function ContractPage() {
           </table>
         </FormGate>
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
-          월급제는 월 소정근로 209시간으로 시급을 환산합니다. 포괄임금은 월급액에 야간·연장 가산이 포함된 계약(퐁당당 24시간 근무)으로,
+          월급제는 월 소정근로 209시간으로 시급을 환산합니다. 포괄임금은 월급액에 야간·연장·휴일 가산이 포함된 계약(퐁당당 24시간 근무)으로,
           급여대장에서 가산액을 참고로만 보여 주고 지급계에 더하지 않습니다.
         </div>
       </Card>
@@ -1520,8 +1525,9 @@ function SlipPage() {
                 <div>· 시급 환산: {num(sel.hourly)}원</div>
                 <div>· 야간수당: {sel.work.nightHours}h × 시급 × 0.5</div>
                 <div>· 연장수당: {sel.work.overtime}h × 시급 × 1.5</div>
+                <div>· 휴일수당: {sel.work.holidayHours}h(일요일·공휴일) × 시급 × 0.5</div>
                 <div>· 식대 20만원까지 비과세</div>
-                {sel.contract.inclusive ? <div className="text-warn-700">· 포괄임금 — 월급액에 야간·연장 가산 포함</div> : null}
+                {sel.contract.inclusive ? <div className="text-warn-700">· 포괄임금 — 월급액에 야간·연장·휴일 가산 포함</div> : null}
               </div>
             </Card>
             <Banner tone="blue">
