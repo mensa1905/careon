@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react'
 import { useStore } from '../lib/store'
-import { DateWarn } from '../components/DateWarn'
+import { DateWarn, PrintDateWarn } from '../components/DateWarn'
 import { PageHead } from '../components/PageHead'
 import { EvalTabs } from '../components/EvalTabs'
 import { AIBtn, Area, Badge, Btn, Card, CardHead, Choice, Icon, Inp, Sel, Stat } from '../components/ui'
@@ -112,6 +112,8 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
   const dm = useDocMode<Assessment>(source, saveAssessment, `${rid}|${year}`)
   const a = dm.doc
   const editing = dm.editing
+  /* 입소일 이후 작성일 경고는 「신규」 회차에만 — 재사정·상태변화는 입소일 이후가 정상이다 */
+  const isNewRound = (a.reason ?? '신규') === '신규'
   const [aiSec, setAiSec] = useState<string | null>(null)
   const [aiTotal, setAiTotal] = useState(false)
   const [showScale, setShowScale] = useState(true)
@@ -221,6 +223,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
             ]}
           />
         </PrintSection>
+        {isNewRound ? <PrintDateWarn date={a.date} admit={resident.admitDate} label="욕구사정 작성일" /> : null}
         <PrintSection title="평가 요약">
           낙상위험도 {fallTotal}점({fallLevel.label}) · 욕창위험도 {pressTotal}점({pressLevel.label}) · 인지기능 {cogTotal}점({cogLevel.label}) ·
           욕구사정 {done}/11 영역 작성
@@ -368,10 +371,10 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
         </Card>
 
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <Card>
             <CardHead title="욕구사정 기본정보" sub="작성일 · 조사사유 · 작성자" icon={<Icon.user />} />
-            <div className="grid grid-cols-2 gap-0 border-t border-ink-200 sm:grid-cols-4 [&>div]:border-b [&>div]:border-r [&>div]:border-ink-200 [&>div]:px-3 [&>div]:py-2 [&>div]:last:border-r-0">
+            <div className="grid grid-cols-1 gap-0 border-t border-ink-200 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0 [&>div]:border-b [&>div]:border-ink-200 [&>div]:px-3 [&>div]:py-2 sm:[&>div]:border-r sm:[&>div:nth-child(2n)]:border-r-0 lg:[&>div:nth-child(4n+2)]:border-r [&>div:last-child]:border-r-0">
               <div>
                 <div className="label">수급자</div>
                 <div className="text-[13px] font-bold text-ink-900">
@@ -388,7 +391,7 @@ export function AssessPage({ embedded = false }: { embedded?: boolean } = {}) {
                 ) : (
                   <Ro value={a.date} />
                 )}
-                <DateWarn date={a.date} admit={resident.admitDate} label="욕구사정 작성일" />
+                {isNewRound ? <DateWarn date={a.date} admit={resident.admitDate} label="욕구사정 작성일" /> : null}
               </div>
               <div>
                 <div className="label">조사사유</div>

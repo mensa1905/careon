@@ -11,7 +11,7 @@ import { CertFilePanel } from '../components/CertFile'
 import { STANDARD_TERMS, TERMS_PREFIX, TERMS_TITLE } from '../data/contractTerms'
 import { copayLabel, extraMonthlyOf, won } from '../data/fees'
 import { BasicPage } from './Basic'
-import { AssessPage } from './Assess'
+import { AssessPage, assessDone } from './Assess'
 import { PlanPage } from './Plan'
 import { ResultPage } from './Result'
 import { consentOf, pledgeConsentSummary, signSlotOf } from '../lib/guardian'
@@ -204,12 +204,12 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
   const pledge = pledgeConsentSummary(state, r.id)
   const pledgeOk = docsTotal > 0 && docsOk === docsTotal
 
-  /* ── 1-1-4 종합적 욕구사정 ── */
+  /* 1-1-4 종합적 욕구사정 — 영역 완료 수는 1-1-4 화면(Assess)과 같은 기준(11영역)으로 센다 */
   const assess = state.assessments?.[r.id]?.[0]
   const fall = sumOf(assess?.fall)
   const pressure = sumOf(assess?.pressure)
   const cog = sumOf(assess?.cognition)
-  const needAreas = assess?.needs?.checks ? Object.values(assess.needs.checks).filter((v) => (v ?? []).length > 0).length : 0
+  const areaDone = assessDone(assess?.form)
   const assessOk = !!(assess && (fall > 0 || pressure > 0))
 
   /* ── 1-1-5 급여제공계획·변경내역 ── */
@@ -287,7 +287,7 @@ function binderOf(state: AppState, rid: string, today: string): Binder {
         ['낙상(허헌식)', `${fall}점 ${fall >= 5 ? '· 고위험' : ''}`.trim()],
         ['욕창(Braden)', `${pressure}점 ${pressure <= 18 ? '· 체위변경 대상' : ''}`.trim()],
         ['인지(CIST)', `${cog}점`],
-        ['욕구사정', `${needAreas}개 영역 필요`],
+        ['욕구사정', areaDone >= 11 ? '11/11 영역 완료' : `${areaDone}/11 영역 작성 · ${11 - areaDone}개 필요`],
       ],
       action: assess ? '수정' : '작성',
     },
@@ -526,7 +526,7 @@ function FactList({ facts }: { facts: [string, string][] }) {
 /** 6단계 진행 막대 — 지금 어느 단계인지 눈으로 */
 function StepRail({ active, onPick }: { active?: StepKey; onPick: (k: StepKey) => void }) {
   return (
-    <div className="mb-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+    <div className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
       {BINDER_STEPS.map((s) => (
         <button
           key={s.key}
@@ -540,7 +540,7 @@ function StepRail({ active, onPick }: { active?: StepKey; onPick: (k: StepKey) =
           )}
         >
           <span className={cn('num text-[10px] font-bold', s.key === active ? 'text-brand-600' : 'text-ink-400')}>{s.no}</span>
-          <span className="line-clamp-2 text-[11px] font-semibold leading-tight">{s.title}</span>
+          <span className="min-w-0 break-words text-[11.5px] font-semibold leading-snug">{s.title}</span>
         </button>
       ))}
     </div>
@@ -620,10 +620,11 @@ export function BinderPage({ part }: { part?: StepKey }) {
             >
               {c.done}/{c.total}
             </span>
+            <span className="text-[10px] font-semibold opacity-70">완료</span>
           </button>
         ))}
       </div>
-      <span className="hidden shrink-0 text-[11px] text-ink-400 sm:inline">번호는 완료/대상 항목</span>
+      <span className="hidden shrink-0 text-[11px] text-ink-400 sm:inline">배지 숫자는 완료/대상 항목</span>
     </div>
   )
 
