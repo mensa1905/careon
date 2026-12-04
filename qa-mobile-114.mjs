@@ -143,8 +143,12 @@ ok('문서 타일 텍스트 잘림 없음', tiles.length > 0 && tiles.every((x) 
 const t12 = tiles.find((x) => x.no === '1-1-2')
 ok('1-1-2 타일 온전 표기', t12?.text === '표준장기요양이용계획서·인정서', JSON.stringify(t12))
 ok('문서 타일 2열(모바일)', tiles.length === 6 && Math.abs(tiles[0].w - tiles[1].w) < 4 && tiles[0].w < 200, `w=${tiles[0]?.w}`)
-await page.locator('main button[title^="1-1-2 "]').first().scrollIntoViewIfNeeded()
-await page.screenshot({ path: `${OUT}/careon-114-binder-tile-mobile.png`, fullPage: false })
+const railEl = await page.evaluateHandle(() => {
+  const b = [...document.querySelectorAll('main button')].find((x) => x.title === '1-1-2 표준장기요양이용계획서·인정서')
+  return b ? b.parentElement : null
+})
+if (railEl.asElement()) await railEl.asElement().screenshot({ path: `${OUT}/careon-114-binder-tile-mobile.png` })
+else await page.screenshot({ path: `${OUT}/careon-114-binder-tile-mobile.png`, fullPage: false })
 
 /* ───── 거짓 경고: 수정 모드 ───── */
 const editBtn = page.getByRole('button', { name: /^(수정|작성하기)$/ }).first()
