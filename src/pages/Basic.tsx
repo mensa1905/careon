@@ -11,7 +11,7 @@ import {  access, rolesTextOf } from '../lib/permissions'
 import { polish } from '../lib/ai'
 import { ageOf, fmtKo } from '../lib/date'
 import { STAFF_ROLES } from '../data/catalog'
-import { feeOfGrade } from '../data/fees'
+import { extraTotalOf, feeOfGrade } from '../data/fees'
 import type { Resident } from '../lib/types'
 import { useDraft } from '../lib/useDraft'
 import { ContractPanel, ChangePanel, DocsPanel } from './BasicContract'
@@ -76,6 +76,8 @@ export function BasicPage({
           c.dailyFee = String(feeOfGrade(draft.grade).daily)
           c.daysPerMonth = String(feeOfGrade(draft.grade).days)
         }
+        /* 급여일수가 바뀌면 1일 단가 비급여(식사재료비·간식비)의 월 합계도 다시 계산한다 */
+        c.extraFee = String(extraTotalOf(c, Number(c.daysPerMonth) || 30))
       }
     })
     gate.save()

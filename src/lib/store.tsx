@@ -15,9 +15,10 @@ import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
 import { ensureDocs } from '../data/consentDocs'
 import { attachKeysIn, offloadInlineAttachments, sweepAttachments } from './fileStore'
 import { seedApprovals, seedClosings, seedEditLog, seedMissingReqs } from '../data/office'
-import { feeOfGrade } from '../data/fees'
+import { feeOfGrade, withExtraTerms } from '../data/fees'
 
-const STORAGE_KEY = 'areumdaun-care-v30'
+const STORAGE_KEY = 'areumdaun-care-v31'
+const LEGACY_V30 = 'areumdaun-care-v30'
 const LEGACY_V29 = 'areumdaun-care-v29'
 const LEGACY_V28 = 'areumdaun-care-v28'
 const LEGACY_V27 = 'areumdaun-care-v27'
@@ -720,6 +721,21 @@ export function migrateV29(parsed: AppState): AppState {
   return { ...parsed, v: 30, annuals, records: { ...(parsed.records ?? {}), 'nurse-checkup': checkups } }
 }
 
+/*
+ * v30 저장본을 v31로 올린다 — 입소 계약서의 비급여를 [별지 제24호서식] 항목
+ * (④ 식사재료비 · ⑤ 상급침실료 · ⑥ 이·미용비 · ⑦ 간식비·기타)으로 나눈다.
+ *  · 예전 계약은 비급여 합계(extraFee)를 상급침실료로 옮기고 나머지는 0으로 둔다 —
+ *    청구 금액이 바뀌지 않게 하는 안전한 이관이다(필요하면 계약서에서 칸을 채운다).
+ */
+export function migrateV30(parsed: AppState): AppState {
+  const roomOf = new Map((parsed.residents ?? []).map((r) => [r.id, r.room]))
+  const contracts: typeof parsed.contracts = {}
+  Object.entries(parsed.contracts ?? {}).forEach(([rid, c]) => {
+    contracts[rid] = withExtraTerms(c, roomOf.get(rid))
+  })
+  return { ...parsed, v: 31, contracts }
+}
+
 /** 수급자 정보(1-1)의 등급·본인부담률을 계약서(1-1-1)에 맞춘다 — 한 곳에서 읽고 한 곳에서 고친다 */
 function syncResidentTerms(s: AppState): AppState {
   if (!s.contracts) return s
@@ -760,9 +776,17 @@ function load(): AppState {
     if ((next.v ?? 0) < 28) next = migrateV27(next)
     if ((next.v ?? 0) < 29) next = migrateV28(next)
     if ((next.v ?? 0) < 30) next = migrateV29(next)
+    if ((next.v ?? 0) < 31) next = migrateV30(next)
     /* 본인부담률·등급은 수급자 정보(1-1)가 기준 — 계약서(1-1-1)·본인부담금(6번)이 다른 숫자를
      * 보이지 않도록 저장본을 읽을 때마다 한 번 맞춰 둔다. */
     next = syncResidentTerms(next)
+    /* 비급여 세부 항목(식사재료비·상급침실료·이·미용비·간식비·기타)을 읽고 ⑧ 비급여 계를 다시 맞춘다 */
+    next = {
+      ...next,
+      contracts: Object.fromEntries(
+        Object.entries(next.contracts ?? {}).map(([rid, c]) => [rid, withExtraTerms(c, next.residents.find((r) => r.id === rid)?.room)]),
+      ),
+    }
     /* 회원 번호·기관 유형·사업체(기관기호)는 저장본이 오래되어도 읽을 때마다 맞춘다 */
     if (next.hq?.members) next = { ...next, hq: ensureHqData({ ...next.hq, members: normalizeMembers(next.hq.members), service: next.hq.service ?? seedService() }) }
     next = ensureOrgs(next)
@@ -780,7 +804,12 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 30 && usable(parsed)) return finalize(parsed)
+      if (parsed && parsed.v === 31 && usable(parsed)) return finalize(parsed)
+    }
+    const v30 = localStorage.getItem(LEGACY_V30)
+    if (v30) {
+      const parsed = JSON.parse(v30) as AppState
+      if (parsed && parsed.v === 30 && usable(parsed)) return finalize(migrateV30(parsed))
     }
     const v29 = localStorage.getItem(LEGACY_V29)
     if (v29) {

@@ -9,6 +9,7 @@ import { RestraintPrintSection, RestraintRecord } from '../components/RestraintR
 import { BINDER_DOC_ORDER, DOC_SPECS } from '../data/consentDocs'
 import { CertFilePanel } from '../components/CertFile'
 import { STANDARD_TERMS, TERMS_PREFIX, TERMS_TITLE } from '../data/contractTerms'
+import { copayLabel, extraMonthlyOf, won } from '../data/fees'
 import { BasicPage } from './Basic'
 import { AssessPage } from './Assess'
 import { PlanPage } from './Plan'
@@ -1232,13 +1233,19 @@ function StepDocCards({ step, state, r, open }: { step: StepKey; state: AppState
 /** 입소 계약서 본문 */
 function ContractBody({ state, r }: { state: AppState; r: Resident }) {
   const c = state.contracts?.[r.id]
+  const ex = c ? extraMonthlyOf(c, Number(c.daysPerMonth) || 30) : undefined
+  const extraText = ex
+    ? ex.total
+      ? `월 ${won(ex.total)} (④ 식사 ${won(ex.meal)} · ⑤ 상급침실 ${won(ex.room)} · ⑥ 이·미용 ${won(ex.beauty)} · ⑦ 간식 ${won(ex.snack)}${ex.other ? ` · ⑦ 기타 ${won(ex.other)}` : ''})`
+      : '없음'
+    : '없음'
   const rows: [string, string][] = [
     ['계약기간', c ? `${c.from} ~ ${c.to}` : '—'],
     ['급여종류', c?.serviceType ?? '시설급여(노인요양시설)'],
     ['일일수가', c?.dailyFee ? `${Number(c.dailyFee).toLocaleString('ko-KR')}원` : '—'],
     ['월 급여일수', c?.daysPerMonth ? `${c.daysPerMonth}일` : '—'],
-    ['본인부담률', c ? `${c.copayRate}%` : '—'],
-    ['비급여(월)', c?.extraFee && c.extraFee !== '0' ? `${Number(c.extraFee).toLocaleString('ko-KR')}원` : '없음'],
+    ['본인부담률', c ? copayLabel(c.copayRate) : '—'],
+    ['비급여(월)', extraText],
     ['납부', c ? `매월 ${c.payDay}일 · ${c.payMethod}` : '—'],
     ['제공일정', c ? `주 ${c.scheduleDays}일 · ${c.scheduleTimes}${c.scheduleNote ? ` · ${c.scheduleNote}` : ''}` : '—'],
   ]

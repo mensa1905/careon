@@ -5,10 +5,10 @@ import { Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Stat
 import { PrintPage, PrintTable } from '../components/PrintDocs'
 import { billKey, dueOf, monthLabel, seedCms, settleState, shiftMonth } from '../data/billing'
 import { navOf } from '../data/catalog'
-import { won } from '../data/fees'
+import { copayLabel, won } from '../data/fees'
 import { fmtKo, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
-import type { BillRow, CmsAccount } from '../lib/types'
+import type { AppState, BillRow, CmsAccount, Resident } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
  * 9 본인부담금관리 — 청구 → 수납 → 미납·독촉 → CMS → 결산 자료
@@ -71,7 +71,7 @@ const TAB_OF: Record<string, Tab> = {
 }
 
 export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
-  const { state, update, setFlash, printDoc, go } = useStore()
+  const { state, update, setFlash, printDoc, go, setRid } = useStore()
   const { item } = navOf(screen)
   const today = todayISO()
   const [tab, setTab] = useState<Tab>(TAB_OF[screen] ?? 'bill')
@@ -80,6 +80,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
   const [dun, setDun] = useState<{ rid: string; month: string; step: string; memo: string } | null>(null)
   const [cmsEdit, setCmsEdit] = useState<CmsAccount | null>(null)
   const [year, setYear] = useState(today.slice(0, 4))
+  const [detail, setDetail] = useState<{ rid: string; month: string } | null>(null)
 
   const alive = useMemo(() => state.residents.filter((r) => r.status !== '퇴소'), [state.residents])
   const billing = state.billing ?? {}
@@ -89,16 +90,28 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
   }
   const rowOf = (rid: string, m = month) => billing[billKey(m, rid)]
   const nameOf = (rid: string) => state.residents.find((r) => r.id === rid)?.name ?? rid
+  /* 계약서(1-1-1)로 바로 이동 — 본인부담률·비급여를 고치고 돌아오면 이 화면 금액이 그대로 바뀐다 */
+  const openContract = (rid: string) => {
+    setRid(rid)
+    go('binder-1')
+  }
+  const printStatement = (rid: string, m = month) => printDoc(<FeeStatement rid={rid} month={m} />)
 
+  /* 그 달 청구액 — 청구서를 발행한 달은 원장 금액, 아직 발행 전이면 지금 계약서로 다시 계산한다.
+   *  계약서에서 본인부담률·비급여를 고친 뒤 돌아오면 미발행분 예상액이 바로 바뀌는다. */
+  const billAmountOf = (rid: string, m = month) => {
+    const row = billing[billKey(m, rid)]
+    return row && row.state !== '청구 전' ? row.amount : dueFor(rid).amount
+  }
   /* 이번 달 원장 — 아직 청구서를 만들지 않은 사람은 계약 기준 예상액으로 보여 준다 */
   const board = useMemo(
     () =>
       alive.map((r) => {
         const row = billing[billKey(month, r.id)]
         const due = dueFor(r.id)
-        const amount = row?.amount ?? due.amount
-        const paid = row?.paid ?? 0
         const issued = !!row && row.state !== '청구 전'
+        const amount = issued ? (row?.amount ?? due.amount) : due.amount
+        const paid = row?.paid ?? 0
         return { r, row, due, amount, paid, issued, remain: issued ? Math.max(0, amount - paid) : 0, state: row?.state ?? '청구 전' }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -206,8 +219,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
 
   const openSettle = (rid: string, m = month) => {
     const row = rowOf(rid, m)
-    const due = dueFor(rid)
-    const remain = Math.max(0, (row?.amount ?? due.amount) - (row?.paid ?? 0))
+    const remain = Math.max(0, billAmountOf(rid, m) - (row?.paid ?? 0))
     setSettle({ rid, month: m, amount: String(remain), method: row?.method ?? state.contracts[rid]?.payMethod ?? '계좌이체', date: today, memo: '' })
   }
 
@@ -225,7 +237,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
       method: settle.method,
       paidAt: settle.date,
       memo: settle.memo || row?.memo,
-      state: settleState(row?.amount ?? dueFor(settle.rid).amount, paid),
+      state: settleState(billAmountOf(settle.rid, settle.month), paid),
     })
     setFlash(`${nameOf(settle.rid)} 님 ${won(amount)} 수납을 기록했습니다. (누적 ${won(paid)})`)
     setSettle(null)
@@ -279,12 +291,14 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
     printDoc(
       <PrintPage title={`${monthLabel(month)} 본인부담금 청구대장`} sub={`${state.orgInfo.name} · 입소 계약서 기준 · 작성일 ${fmtKo(today)}`} wide sign={false}>
         <PrintTable
-          head={['연번', '수급자', '등급', '계약번호', '청구액', '수납액', '잔액', '상태']}
+          head={['연번', '수급자', '등급', '부담률', '급여 본인부담①', '비급여⑧', '청구액⑩', '수납액', '잔액', '상태']}
           rows={board.map((b, i) => [
             i + 1,
             b.r.name,
             b.r.grade,
-            state.contracts[b.r.id]?.no ?? '-',
+            copayLabel(b.due.rate),
+            won(b.due.copay),
+            won(b.due.extra),
             won(b.amount),
             won(b.paid),
             won(b.remain),
@@ -295,7 +309,9 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
           <span>청구 {totals.issued}명 · 청구액 {won(totals.billed)} · 수납 {won(totals.collected)} · 미수 {won(totals.unpaid)}</span>
           <span>수납률 {totals.rate}%</span>
         </div>
-        <div className="mt-1 text-[8px] text-neutral-600">청구 근거 — 각 수급자 입소 계약서의 일일 수가 × 급여일수 × 본인부담률 + 비급여(상급침실 등)</div>
+        <div className="mt-1 text-[8px] text-neutral-600">
+          청구 근거 — ① 급여 본인부담(일일 수가 × 급여일수 × 본인부담률) + ⑧ 비급여(④ 식사재료비 + ⑤ 상급침실료 + ⑥ 이·미용비 + ⑦ 간식비·기타) = ⑩ 본인부담총액
+        </div>
       </PrintPage>,
     )
 
@@ -361,7 +377,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
       <PageHead
         no={item.no}
         title={item.label}
-        desc="입소 계약서의 수가·일수·본인부담률로 이달 청구액을 만들고, 수납·미납·자동이체를 한 원장에서 관리합니다. 청구대장·수납대장·미납현황·의료비 자료를 그대로 출력합니다."
+        desc="입소 계약서(1-1-1)의 본인부담률과 비급여(식사재료비·상급침실료·이·미용비·간식비·기타)를 자동으로 불러와 이달 청구액을 만들고, 수납·미납·자동이체를 한 원장에서 관리합니다. 청구서는 [별지 제24호서식] 장기요양급여비용 명세서 구조로 출력합니다."
         actions={
           <>
             <Btn onClick={() => setMonth(shiftMonth(month, -1))} title="이전 달">
@@ -436,6 +452,11 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
                     수납 {won(b.paid)} · 잔액 {b.issued ? won(b.remain) : '—'}
                     {b.row?.dunning ? ` · ${b.row.dunning}` : ''}
                   </div>
+                  <div className="mt-1 rounded-lg bg-ink-50 px-2 py-1 text-[10.5px] leading-relaxed text-ink-500">
+                    급여 본인부담 ① {won(b.due.copay)} <span className="text-ink-300">({copayLabel(b.due.rate)}·{b.due.days}일)</span>
+                    <br />
+                    비급여 ⑧ {won(b.due.extra)} <span className="text-ink-300">(상급침실 {won(b.due.extras.room)}·식대 {won(b.due.extras.meal)}·간식 {won(b.due.extras.snack)})</span>
+                  </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {!b.row || b.state === '청구 전' ? (
                       <Btn size="sm" variant="primary" onClick={() => issueOne(b.r.id)}>청구 발행</Btn>
@@ -447,7 +468,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
                     {b.row && b.remain > 0 ? (
                       <Btn size="sm" onClick={() => openDun(b.r.id, month)}>독촉</Btn>
                     ) : null}
-                    <Btn size="sm" onClick={() => go('m-7-10')}>계산</Btn>
+                    <Btn size="sm" onClick={() => setDetail({ rid: b.r.id, month })}>산출 내역</Btn>
                   </div>
                 </div>
               ))}
@@ -456,17 +477,17 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
               <table className="grid-table min-w-[980px]">
                 <thead>
                   <tr>
-                    <th className="w-[42px]">no</th>
-                    <th className="w-[92px]">수급자</th>
-                    <th className="w-[92px]">등급</th>
-                    <th className="w-[78px] text-right">일일수가</th>
-                    <th className="w-[58px] text-right">일수</th>
-                    <th className="w-[64px] text-right">부담률</th>
-                    <th className="w-[104px] text-right">청구액</th>
-                    <th className="w-[104px] text-right">수납액</th>
-                    <th className="w-[96px] text-right">잔액</th>
-                    <th className="w-[104px]">상태</th>
-                    <th className="w-[214px]">조치</th>
+                    <th className="w-[36px]">no</th>
+                    <th className="w-[124px]">수급자</th>
+                    <th className="w-[84px]">등급</th>
+                    <th className="w-[58px] text-right">부담률</th>
+                    <th className="w-[96px] text-right">급여 ①</th>
+                    <th className="w-[96px] text-right">비급여 ⑧</th>
+                    <th className="w-[104px] text-right">청구액 ⑩</th>
+                    <th className="w-[98px] text-right">수납액</th>
+                    <th className="w-[90px] text-right">잔액</th>
+                    <th className="w-[96px]">상태</th>
+                    <th className="w-[216px]">조치</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -476,11 +497,14 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
                       <td>
                         <b className="text-[12.5px] text-ink-900">{b.r.name}</b>
                         <div className="text-[10.5px] text-ink-400">{b.r.room}</div>
+                        <div className="num text-[9.5px] text-ink-400">
+                          {won(b.due.daily)}×{b.due.days}일
+                        </div>
                       </td>
                       <td className="text-[11.5px] text-ink-600">{b.r.grade}</td>
-                      <td className="num text-right text-[11.5px] text-ink-600">{won(b.due.daily)}</td>
-                      <td className="num text-right text-[11.5px] text-ink-600">{b.due.days}</td>
                       <td className="num text-right text-[11.5px] text-ink-600">{b.due.rate}%</td>
+                      <td className="num text-right text-[11.5px] text-ink-700">{won(b.due.copay)}</td>
+                      <td className="num text-right text-[11.5px] text-ink-700">{won(b.due.extra)}</td>
                       <td className="num text-right text-[12px] font-bold text-ink-900">{won(b.amount)}</td>
                       <td className="num text-right text-[12px] text-brand-700">{won(b.paid)}</td>
                       <td className={cn('num text-right text-[12px] font-semibold', b.remain ? 'text-warn-700' : 'text-ink-400')}>{b.issued ? won(b.remain) : '—'}</td>
@@ -506,8 +530,8 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
                               독촉
                             </Btn>
                           ) : null}
-                          <Btn size="xs" onClick={() => go('m-7-10')} title="본인부담금 간편계산기">
-                            계산
+                          <Btn size="xs" onClick={() => setDetail({ rid: b.r.id, month })} title="급여·비급여 산출 근거와 명세서 출력">
+                            내역
                           </Btn>
                         </div>
                       </td>
@@ -530,12 +554,13 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
               </table>
             </div>
             <div className="border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-[11px] leading-relaxed text-ink-500">
-              · <b>청구액</b> = 일일수가 × 급여일수 × 본인부담률 + 비급여(상급침실 등). 수급자의 감경 등급(0·6·12%)은 입소 계약서의 본인부담률을
-              따릅니다.<br />· 청구서 발행 뒤 계약이 바뀌어도 그 달 청구액은 원장에 남습니다 — 다음 달부터 새 계약으로 계산합니다.
+              · <b>청구액 ⑩</b> = 급여 본인부담 ①(일일수가 × 급여일수 × 본인부담률) + 비급여 ⑧(④ 식사재료비 + ⑤ 상급침실료 + ⑥ 이·미용비 + ⑦
+              간식비·기타). 수급자의 감경(0·8·12%)은 입소 계약서의 본인부담률을 따릅니다.<br />· 청구서를 발행하기 전에는 계약서에서 비급여·본인부담률을 고쳐
+              저장하면 이 화면의 예상액과 새로 발행하는 청구서에 바로 반영되고, 이미 발행한 달은 원장에 남은 금액을 그대로 청구합니다.
             </div>
           </Card>
 
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <Card>
               <CardHead title="이달 청구 요약" sub="수급자별 금액을 눌러 수납을 기록합니다" icon={<Icon.grid />} />
               <div className="p-3">
@@ -796,7 +821,7 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
             </div>
           </Card>
 
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
             <Card>
               <CardHead title="수납 내역" sub="최근 3개월 · 방법별로 확인" icon={<Icon.history />} right={<Badge tone="gray">{Object.values(billing).filter((b) => b.paid > 0).length}건</Badge>} />
               <div className="max-h-[360px] overflow-y-auto">
@@ -922,6 +947,111 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
           </Banner>
         </div>
       ) : null}
+
+      {/* 산출 내역 — 급여 ①·②·③ + 비급여 ④~⑦ = ⑩ */}
+      <Modal
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        title={`${detail ? nameOf(detail.rid) : ''} 본인부담금 산출 내역`}
+        sub={detail ? `${monthLabel(detail.month)} · 입소 계약서(1-1-1)의 본인부담률·비급여에서 자동 계산` : ''}
+        size="md"
+        footer={
+          <>
+            <Btn onClick={() => setDetail(null)}>닫기</Btn>
+            {detail ? (
+              <Btn onClick={() => openContract(detail.rid)} title="입소 계약서에서 본인부담률·비급여 수정">
+                <Icon.pen className="h-3.5 w-3.5" /> 계약서 수정
+              </Btn>
+            ) : null}
+            {detail ? (
+              <Btn variant="primary" onClick={() => printStatement(detail.rid, detail.month)}>
+                <Icon.print className="h-3.5 w-3.5" /> 명세서 출력
+              </Btn>
+            ) : null}
+          </>
+        }
+      >
+        {detail
+          ? (() => {
+              const d = dueFor(detail.rid)
+              const res = state.residents.find((x) => x.id === detail.rid)
+              const ledger = rowOf(detail.rid, detail.month)
+              const amount = ledger && ledger.state !== '청구 전' ? ledger.amount : d.amount
+              const paid = ledger?.paid ?? 0
+              const c = state.contracts[detail.rid]
+              return (
+                <div className="space-y-2.5">
+                  <div className="rounded-xl border border-ink-200">
+                    <div className="flex items-center justify-between gap-2 border-b border-ink-100 bg-ink-50/70 px-3 py-2">
+                      <b className="text-[12.5px] text-ink-700">
+                        급여 ③ <span className="font-normal text-ink-400">({res?.grade} · {d.days}일 · {copayLabel(d.rate)})</span>
+                      </b>
+                      <span className="num text-[12.5px] font-bold text-ink-900">{won(d.copay + d.benefit)}</span>
+                    </div>
+                    <div className="space-y-1.5 px-3 py-2.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[12px] font-semibold text-ink-700">① 본인부담금</span>
+                        <span className="flex items-baseline gap-2">
+                          <span className="num text-[10.5px] text-ink-400">{won(d.daily)} × {d.days}일 × {d.rate}%</span>
+                          <b className="num text-[13px] text-ink-900">{won(d.copay)}</b>
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[12px] text-ink-600">② 공단부담금</span>
+                        <span className="flex items-baseline gap-2">
+                          <span className="text-[10.5px] text-ink-400">급여비용 − 본인부담</span>
+                          <b className="num text-[12.5px] text-ink-700">{won(d.benefit)}</b>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-ink-200">
+                    <div className="flex items-center justify-between gap-2 border-b border-ink-100 bg-ink-50/70 px-3 py-2">
+                      <b className="text-[12.5px] text-ink-700">
+                        비급여 ⑧ <span className="font-normal text-ink-400">(계약서 비급여 항목 합계)</span>
+                      </b>
+                      <span className="num text-[12.5px] font-bold text-ink-900">{won(d.extra)}</span>
+                    </div>
+                    <div className="space-y-1.5 px-3 py-2.5">
+                      {d.extras.lines.map((l) => (
+                        <div key={`${l.no}-${l.key}`} className="flex items-baseline justify-between gap-2">
+                          <span className="min-w-0 text-[12px] text-ink-600">
+                            <span className="mr-1 text-[10.5px] text-ink-400">{l.no}</span>
+                            {l.label}
+                          </span>
+                          <span className="flex shrink-0 items-baseline gap-2">
+                            <span className="text-[10.5px] text-ink-400">{l.hint}</span>
+                            <b className={cn('num text-[12.5px]', l.amount ? 'text-ink-800' : 'text-ink-300')}>{won(l.amount)}</b>
+                          </span>
+                        </div>
+                      ))}
+                      {!d.extra ? <div className="text-[11px] text-ink-400">등록된 비급여가 없습니다 — 계약서에서 ④~⑦ 칸을 채워 주세요.</div> : null}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-brand-50 px-3 py-2.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[11.5px] font-semibold text-brand-800">⑩ 본인부담총액 (①+⑧)</span>
+                      <span className="num text-[20px] font-extrabold text-brand-700">{won(amount)}</span>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap gap-x-3 text-[10.5px] text-brand-800/70">
+                      <span>수납 {won(paid)}</span>
+                      <span>잔액 {won(Math.max(0, amount - paid))}</span>
+                      <span>{ledger?.state ?? '청구 전'}</span>
+                      <span>계약 {c?.no ?? '미작성'}</span>
+                    </div>
+                  </div>
+
+                  <p className="text-[10.5px] leading-relaxed text-ink-400">
+                    본인부담률·등급은 1-1 수급자 정보와 계약서가 같은 값을 씁니다. [계약서 수정]에서 비급여 칸을 고쳐 저장하면 이 화면의 예상 청구액과 새로
+                    발행하는 청구서에 바로 반영됩니다. 이미 발행한 달은 원장에 남은 금액을 그대로 청구합니다.
+                  </p>
+                </div>
+              )
+            })()
+          : null}
+      </Modal>
 
       {/* 수납 처리 */}
       <Modal
@@ -1049,9 +1179,226 @@ export function BillingPage({ screen = 'm-7-1' }: { screen?: string }) {
       </Modal>
 
       <p className="mt-3 text-[11px] text-ink-400">
-        기준일 {fmtKo(today)} · 청구액은 입소 계약서(1-1)의 수가·일수·본인부담률·비급여로 계산한 참고 금액입니다. 실제 청구는 공단 청구 결과와
-        보호자 감경 확인 후 확정됩니다. · 납부기한 매월 5일
+        기준일 {fmtKo(today)} · 청구액은 입소 계약서(1-1)의 수가·일수·본인부담률과 비급여(④ 식사재료비·⑤ 상급침실료·⑥ 이·미용비·⑦ 간식비·기타)로
+        계산한 참고 금액입니다. 실제 청구는 공단 청구 결과와 보호자 감경 확인 후 확정됩니다. · 납부기한 매월 5일
       </p>
     </>
+  )
+}
+
+/* ════════════════════════════════════════════════════════════
+ * [별지 제24호서식] 장기요양급여비용 명세서 — 계약서 비급여 칸에서 자동 산출
+ *   ③ 급여 계(①+②) · ⑧ 비급여 계(④+⑤+⑥+⑦) · ⑨ 총액 · ⑩ 본인부담총액
+ *   ⑪ 이미 납부한 금액 · ⑫ 수납금액 — 원장(청구·수납) 상태를 그대로 읽는다.
+ * ════════════════════════════════════════════════════════════ */
+export function FeeStatement({ rid, month }: { rid: string; month: string }) {
+  const { state } = useStore()
+  const r = state.residents.find((x) => x.id === rid)
+  const c = state.contracts[rid]
+  const row = state.billing?.[billKey(month, rid)]
+  const due = dueOf(c, r?.grade, r?.copayRate)
+  const ex = due.extras
+  /* 청구서를 발행한 달은 원장 금액, 아직 발행 전이면 지금 계약서로 계산한 금액 */
+  const amount = row && row.state !== '청구 전' ? row.amount : due.amount
+  const paid = row?.paid ?? 0
+  const done = amount > 0 && paid >= amount
+  const prev = done ? 0 : paid
+  const receipt = Math.max(0, amount - prev)
+  const method = row?.method ?? c?.payMethod ?? '계좌이체'
+  const byCard = done && method === '카드' ? paid : 0
+  const byCashR = done && method === '현금영수증' ? paid : 0
+  const byCash = done && method === '현금' ? paid : 0
+  const sum = done ? paid : 0
+  const y = Number(month.slice(0, 4))
+  const mo = Number(month.slice(5, 7))
+  const lastDay = new Date(y, mo, 0).getDate()
+  const period = `${y}.${mo}.1. ~ ${y}.${mo}.${lastDay}.`
+  const receiptNo = `${c?.no ?? '—'}-${month.replace('-', '')}`
+  const perDay = due.days ? Math.round(due.copay / due.days) : 0
+  const notes: string[] = []
+  if (amount <= 0) notes.push('면제')
+  else if (!paid) notes.push('청구 전(수납 전)')
+  else if (!done) notes.push(`일부 납부 ${won(paid)} · 미수 ${won(amount - paid)}`)
+  if (done && !['카드', '현금', '현금영수증'].includes(method)) notes.push(`수납방법 ${method}`)
+  notes.push(`급여 1일 ${won(perDay)}`)
+
+  const th = 'border border-neutral-500 bg-neutral-100 px-1.5 py-[3px] text-left align-middle font-bold'
+  const td = 'border border-neutral-500 px-1.5 py-[3px] align-middle'
+
+  return (
+    <PrintPage
+      title="장기요양급여비용 명세서"
+      sub="노인장기요양보험법 시행규칙 [별지 제24호서식] <개정 2013.6.10>"
+      sign={false}
+      seal={false}
+    >
+      <div className="mb-1 flex justify-end gap-3 text-[8.6px]">
+        <span>□ 퇴소</span>
+        <span>□ 중간</span>
+      </div>
+      <table className="w-full border-collapse text-[8.4px]">
+        <tbody>
+          <tr>
+            <th className={`${th} w-[92px]`}>장기요양기관기호</th>
+            <td className={td}>{state.orgInfo.orgNo}</td>
+            <th className={`${th} w-[92px]`}>장기요양기관명</th>
+            <td className={td}>{state.orgInfo.name}</td>
+          </tr>
+          <tr>
+            <th className={th}>주소</th>
+            <td className={td}>{state.orgInfo.address}</td>
+            <th className={th}>사업자등록번호</th>
+            <td className={td}>{state.orgInfo.bizNo}</td>
+          </tr>
+        </tbody>
+      </table>
+      <table className="w-full border-collapse border-t-0 text-[8.4px]">
+        <thead>
+          <tr className="bg-neutral-100 text-center">
+            <th className={`${th} text-center`}>성명</th>
+            <th className={`${th} text-center`}>장기요양 인정번호</th>
+            <th className={`${th} text-center`}>급여제공기간</th>
+            <th className={`${th} text-center`}>영수증 번호</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="text-center">
+            <td className={td}>{r?.name ?? rid}</td>
+            <td className={`${td} num`}>{r?.certNo ?? '—'}</td>
+            <td className={`${td} num`}>{period}</td>
+            <td className={`${td} num`}>{receiptNo}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table className="w-full border-collapse border-t-0 text-[8.4px]">
+        <thead>
+          <tr className="bg-neutral-100 text-center">
+            <th className={`${th} text-center`} colSpan={2}>
+              항목
+            </th>
+            <th className={`${th} w-[86px] text-center`}>금액</th>
+            <th className={`${th} text-center`} colSpan={2}>
+              금액산정내역
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th className={`${th} w-[34px] text-center`} rowSpan={3}>
+              급여
+            </th>
+            <td className={`${td} text-center`}>본인부담금①</td>
+            <td className={`${td} num text-right`}>{won(due.copay)}</td>
+            <td className={td}>총액(급여+비급여) ⑨(③+⑧)</td>
+            <td className={`${td} num text-right`}>{won(due.copay + due.benefit + ex.total)}</td>
+          </tr>
+          <tr>
+            <td className={`${td} text-center`}>공단부담금②</td>
+            <td className={`${td} num text-right`}>{won(due.benefit)}</td>
+            <td className={td}>본인부담총액 ⑩(①+⑧)</td>
+            <td className={`${td} num text-right`}>{won(amount)}</td>
+          </tr>
+          <tr>
+            <td className={`${td} text-center`}>급여 계③(①+②)</td>
+            <td className={`${td} num text-right`}>{won(due.copay + due.benefit)}</td>
+            <td className={td}>이미 납부한 금액⑪</td>
+            <td className={`${td} num text-right`}>{won(prev)}</td>
+          </tr>
+          <tr>
+            <th className={`${th} text-center`} rowSpan={6}>
+              비급여
+            </th>
+            <td className={`${td} text-center`}>식사재료비④</td>
+            <td className={`${td} num text-right`}>{won(ex.meal)}</td>
+            <td className={td}>수납금액 ⑫(⑩-⑪)</td>
+            <td className={`${td} num text-right`}>{won(receipt)}</td>
+          </tr>
+          <tr>
+            <td className={`${td} text-center`}>상급침실 이용에 따른 추가비용⑤</td>
+            <td className={`${td} num text-right`}>{won(ex.room)}</td>
+            <td className={`${td} text-center`}>카드</td>
+            <td className={`${td} num text-right`}>{byCard ? won(byCard) : ''}</td>
+          </tr>
+          <tr>
+            <td className={`${td} text-center`}>이·미용비⑥</td>
+            <td className={`${td} num text-right`}>{won(ex.beauty)}</td>
+            <td className={`${td} text-center`}>현금영수증</td>
+            <td className={`${td} num text-right`}>{byCashR ? won(byCashR) : ''}</td>
+          </tr>
+          <tr>
+            <td className={`${td} text-center`}>간식비⑦</td>
+            <td className={`${td} num text-right`}>{won(ex.snack)}</td>
+            <td className={`${td} text-center`}>현금</td>
+            <td className={`${td} num text-right`}>{byCash ? won(byCash) : ''}</td>
+          </tr>
+          <tr>
+            <td className={`${td} text-center`}>기타⑦{c?.extraNote ? `(${c.extraNote})` : ''}</td>
+            <td className={`${td} num text-right`}>{won(ex.other)}</td>
+            <td className={`${td} text-center`}>합계</td>
+            <td className={`${td} num text-right`}>{sum ? won(sum) : ''}</td>
+          </tr>
+          <tr>
+            <td className={`${td} text-center`}>비급여 계⑧(④+⑤+⑥+⑦)</td>
+            <td className={`${td} num text-right`}>{won(ex.total)}</td>
+            <td className={td}>※ 비고</td>
+            <td className={td}>{notes.join(' · ')}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table className="w-full border-collapse border-t-0 text-[8.2px]">
+        <tbody>
+          <tr>
+            <th className={`${th} w-[80px] text-center`} rowSpan={2}>
+              현금영수증
+            </th>
+            <th className={`${th} w-[92px]`}>신분확인번호</th>
+            <td className={td} />
+            <th className={`${th} w-[92px]`}>현금승인번호</th>
+            <td className={td} />
+          </tr>
+          <tr>
+            <th className={th}>발급 구분</th>
+            <td className={td} colSpan={3}>
+              □ 소득세법 □ 조세특례제한법 (해당 없으면 비워 둡니다)
+            </td>
+          </tr>
+          <tr>
+            <th className={`${th} text-center`} rowSpan={2}>
+              신용카드
+              <br />
+              사용하실 때
+            </th>
+            <th className={th}>회원번호</th>
+            <td className={td} />
+            <th className={th}>승인번호</th>
+            <td className={td} />
+          </tr>
+          <tr>
+            <th className={th}>카드종류</th>
+            <td className={td} />
+            <th className={th}>할부 · 유효기간 · 가맹점번호</th>
+            <td className={td} />
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="mt-3 text-center text-[9px]">
+        {y}년 {mo}월 {Number(todayISO().slice(8))}일
+      </div>
+      <div className="mt-1 flex justify-between px-2 text-[9px]">
+        <span>장기요양기관 : {state.orgInfo.name}</span>
+        <span>대표자 : {state.orgInfo.ceo} (인)</span>
+      </div>
+      <div className="mt-2 space-y-0.5 text-[7.4px] leading-relaxed text-neutral-600">
+        <p>
+          * 이 명세서(영수증)는 「소득세법」에 따른 의료비 또는 「조세특례제한법」에 따른 현금영수증(현금영수증 승인번호가 적힌 경우) 공제신청에 사용할 수
+          있습니다. 다만, 지출증빙용으로 발급된 현금영수증(지출증빙)은 공제신청에 사용할 수 없습니다.
+        </p>
+        <p>* 이 명세서(영수증)에 대한 세부내역을 요구할 수 있습니다.</p>
+        <p>* 비고란은 장기요양기관의 임의활용 란으로 사용하며, 복지용구의 경우 품목과 구입·대여를 구분하여 적습니다.</p>
+      </div>
+    </PrintPage>
   )
 }

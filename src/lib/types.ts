@@ -721,8 +721,26 @@ export interface CareContract {
   daysPerMonth: string
   /** 본인부담률(%) */
   copayRate: string
-  /** 비급여(상급침실료 등, 월) */
+  /** ⑧ 비급여 계(월) — 아래 세부 항목의 합계를 자동으로 담는다 */
   extraFee: string
+  /** 상급침실 구분 — 다인실 · 2인실 · 1인실 · 직접입력 */
+  roomType?: string
+  /** ⑤ 상급침실 이용에 따른 추가비용 */
+  roomFee?: string
+  /** 상급침실료 단위 — 일 단가면 월 급여일수를 곱한다 */
+  roomUnit?: '월' | '일'
+  /** ④ 식사재료비(식대) */
+  mealFee?: string
+  mealUnit?: '월' | '일'
+  /** ⑦ 간식비 */
+  snackFee?: string
+  snackUnit?: '월' | '일'
+  /** ⑥ 이·미용비 */
+  beautyFee?: string
+  /** ⑦ 기타 비급여 */
+  otherExtraFee?: string
+  /** 기타 비급여 항목명 — 예) 기저귀·위생소모품 */
+  extraNote?: string
   /** 납부일 */
   payDay: string
   /** 납부방법 */

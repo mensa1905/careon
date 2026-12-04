@@ -1,6 +1,6 @@
 import type { AppState, BillRow, CareContract, CmsAccount, Resident } from '../lib/types'
 import { addDays, todayISO } from '../lib/date'
-import { feeBreakdown, feeOfGrade, won } from './fees'
+import { copayLabel, extraMonthlyOf, feeBreakdown, feeOfGrade, won, type ExtraSummary } from './fees'
 
 /**
  * 본인부담률·등급은 「1-1 수급자 기본정보」가 기준이다.
@@ -39,17 +39,21 @@ export function monthLabel(month: string): string {
 }
 
 export interface DueOf {
-  /** 본인부담금(급여비용 중 본인부담) */
+  /** ① 본인부담금(급여비용 중 본인부담) */
   copay: number
-  /** 비급여(상급침실 등) */
+  /** ② 공단부담금 */
+  benefit: number
+  /** ⑧ 비급여 계(월) */
   extra: number
-  /** 청구 총액 = 본인부담금 + 비급여 */
+  /** ⑩ 본인부담총액(①+⑧) = 청구 총액 */
   amount: number
   /** 산식 — 화면·출력에 그대로 보여 준다 */
   basis: string
   daily: number
   days: number
   rate: number
+  /** 비급여 항목별(④⑤⑥⑦) — 명세서·청구서 산출 근거 */
+  extras: ExtraSummary
 }
 
 /** 계약(입소 계약서)으로 그 달 청구액을 계산한다. 계약이 없으면 등급 수가로 대신한다. */
@@ -59,16 +63,21 @@ export function dueOf(contract: CareContract | undefined, grade?: string, reside
   const daily = Number(contract?.dailyFee) || fee.daily
   const days = Number(contract?.daysPerMonth) || fee.days
   const rate = residentRate !== undefined && Number.isFinite(residentRate) ? residentRate : Number(contract?.copayRate) || 20
-  const extra = Number(contract?.extraFee) || 0
-  const b = feeBreakdown({ daily, days, copayRate: rate, extra })
+  /* 비급여는 계약서의 세부 항목(식사재료비·상급침실료·이·미용비·간식비·기타)에서 계산한다 */
+  const extras = extraMonthlyOf(contract ?? {}, days)
+  const extra = extras.total
+  const b = feeBreakdown({ daily, days, copayRate: rate })
+  const basis = `${copayLabel(rate)} · ${won(daily)} × ${days}일 = ${won(b.total)} → 본인부담 ${won(b.copay)}${extra ? ` + 비급여 ${won(extra)}` : ''}`
   return {
     copay: b.copay,
+    benefit: b.benefit,
     extra,
     amount: b.copay + extra,
-    basis: `${won(daily)} × ${days}일 × ${rate}%${extra ? ` + 비급여 ${won(extra)}` : ''}`,
+    basis,
     daily,
     days,
     rate,
+    extras,
   }
 }
 

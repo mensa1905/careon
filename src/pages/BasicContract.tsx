@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
-import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Sel, Stat } from '../components/ui'
+import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Sel } from '../components/ui'
 import { DocToolbar, FormRow, FormTable, Ro, useDocMode } from '../components/DocMode'
 import { GuardianSignButton, SigImage } from '../components/Signature'
 import { SignProof, stampKo } from '../components/SignProof'
@@ -12,7 +12,7 @@ import { COST_CONFIRM, KEY_NOTICES, PRIVACY_CONSENT, STANDARD_TERMS, TERMS_ADDEN
 import {  access, rolesTextOf } from '../lib/permissions'
 import { polish } from '../lib/ai'
 import { docSnapshot } from '../lib/signDoc'
-import { feeBreakdown, feeOfGrade, GRADE_FEES, won } from '../data/fees'
+import { COPAY_PRESETS, copayLabel, extraMonthlyOf, FEE_UNITS, MEAL_DAY_DEFAULT, ROOM_PRESETS, roomTypeOf, SNACK_DAY_DEFAULT, won, feeBreakdown, feeOfGrade, GRADE_FEES } from '../data/fees'
 import { addDays, todayISO } from '../lib/date'
 import type { CareContract, ChangeRequest, Resident } from '../lib/types'
 import { cn } from '../lib/cn'
@@ -28,6 +28,10 @@ const PAY_METHODS = ['자동이체', '카드', '현금', '계좌이체']
 
 export const blankContract = (r: Resident): CareContract => {
   const fee = feeOfGrade(r.grade)
+  const roomType = roomTypeOf(r.room)
+  const roomFee = ROOM_PRESETS.find((p) => p.value === roomType)?.monthly ?? 0
+  const days = Number(fee.days) || 30
+  const extraFee = roomFee + MEAL_DAY_DEFAULT * days + SNACK_DAY_DEFAULT * days
   return {
     rid: r.id,
     no: `${todayISO().slice(0, 4)}-${r.id.slice(1).padStart(3, '0')}`,
@@ -39,14 +43,24 @@ export const blankContract = (r: Resident): CareContract => {
     dailyFee: String(fee.daily),
     daysPerMonth: String(fee.days),
     copayRate: '20',
-    extraFee: '0',
+    extraFee: String(extraFee),
+    roomType,
+    roomFee: String(roomFee),
+    roomUnit: '월',
+    mealFee: String(MEAL_DAY_DEFAULT),
+    mealUnit: '일',
+    snackFee: String(SNACK_DAY_DEFAULT),
+    snackUnit: '일',
+    beautyFee: '0',
+    otherExtraFee: '0',
+    extraNote: '',
     payDay: '매월 5일',
     payMethod: '자동이체',
     scheduleDays: '주 7일(연중)',
     scheduleTimes: '09:00 ~ 18:00 (야간 당직 상시)',
     scheduleNote: `목욕 ${r.bathDay}요일 · 프로그램 주 5회`,
     special: '',
-    repName: '직1',
+    repName: '직2',
     staffId: r.staffId,
     residentSigned: false,
     guardianSigned: false,
@@ -63,10 +77,17 @@ export function ContractPanel({ resident }: { resident: Resident }) {
   const source = state.contracts[rid] ?? blankContract(resident)
   const hasData = !!state.contracts[rid]
   const doc = useDocMode<CareContract>(source, (v) => update((d) => { d.contracts[rid] = v }), rid)
+  const extras = useMemo(() => extraMonthlyOf(doc.doc, Number(doc.doc.daysPerMonth) || 30), [doc.doc])
   const fee = useMemo(
-    () => feeBreakdown({ daily: doc.doc.dailyFee, days: doc.doc.daysPerMonth, copayRate: doc.doc.copayRate, extra: doc.doc.extraFee }),
-    [doc.doc.dailyFee, doc.doc.daysPerMonth, doc.doc.copayRate, doc.doc.extraFee],
+    () => feeBreakdown({ daily: doc.doc.dailyFee, days: doc.doc.daysPerMonth, copayRate: doc.doc.copayRate, extra: extras.total }),
+    [doc.doc.dailyFee, doc.doc.daysPerMonth, doc.doc.copayRate, extras.total],
   )
+  /* 비급여 칸을 고칠 때마다 ⑧ 비급여 계를 다시 계산해 계약서에 함께 저장한다 */
+  const patchCost = (p: Partial<CareContract>) => {
+    const merged = { ...doc.draft, ...p }
+    const total = extraMonthlyOf(merged, Number(merged.daysPerMonth) || 30).total
+    doc.patch({ ...p, extraFee: String(total) })
+  }
   const [ai, setAi] = useState<null | 'special'>(null)
   const [preview, setPreview] = useState(false)
   const [openCh, setOpenCh] = useState<number | null>(0)
@@ -103,12 +124,15 @@ export function ContractPanel({ resident }: { resident: Resident }) {
           update((d) => {
             const r = d.residents.find((x) => x.id === rid)
             if (r) {
+              /* 계약서의 본인부담률·등급을 수급자 정보(1-1)에도 같이 맞춘다 — 6번 본인부담금이 같은 값으로 계산된다 */
+              r.copayRate = Number(doc.draft.copayRate) || 0
+              r.grade = doc.draft.grade
               const entry = r.docs.find((x) => x.key === 'std')
               if (entry) entry.state = '제공'
               else r.docs.push({ key: 'std', label: '입소 계약서', state: '제공' })
             }
           })
-          setFlash('입소 계약서(이용계약서)을 저장했습니다. 계약서 출력·보호자 서명에 바로 반영됩니다.')
+          setFlash('입소 계약서를 저장했습니다. 본인부담률·비급여가 6번 본인부담금 관리의 청구액에 바로 반영됩니다.')
         }}
         onCancel={doc.cancel}
         onPrint={print}
@@ -136,7 +160,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="space-y-4">
           <Card>
             <CardHead
@@ -198,7 +222,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
                         size="sm"
                         onPick={(v) => {
                           const gf = feeOfGrade(v)
-                          doc.patch({ grade: v, dailyFee: String(gf.daily), daysPerMonth: String(gf.days) })
+                          patchCost({ grade: v, dailyFee: String(gf.daily), daysPerMonth: String(gf.days) })
                         }}
                         options={GRADE_FEES.map((g) => ({ value: g.grade, label: g.grade, hint: `일당 ${won(g.daily)}` }))}
                       />
@@ -215,7 +239,7 @@ export function ContractPanel({ resident }: { resident: Resident }) {
                       <Inp value={doc.draft.dailyFee} onChange={(v) => doc.patch({ dailyFee: v.replace(/[^\d]/g, '') })} className="w-[120px]" />
                       <span className="text-[11.5px] text-ink-400">원/일</span>
                       <span className="text-ink-300">×</span>
-                      <Inp value={doc.draft.daysPerMonth} onChange={(v) => doc.patch({ daysPerMonth: v.replace(/[^\d]/g, '') })} className="w-[64px]" />
+                      <Inp value={doc.draft.daysPerMonth} onChange={(v) => patchCost({ daysPerMonth: v.replace(/[^\d]/g, '') })} className="w-[64px]" />
                       <span className="text-[11.5px] text-ink-400">일/월</span>
                     </div>
                   ) : (
@@ -225,37 +249,19 @@ export function ContractPanel({ resident }: { resident: Resident }) {
                   )}
                 </FormRow>
                 <FormRow label="본인부담률">
-                  {doc.editing ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {['0', '6', '12', '20', '40', '60'].map((r) => (
-                        <button
-                          key={r}
-                          onClick={() => doc.patch({ copayRate: r })}
-                          className={cn(
-                            'rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition',
-                            doc.draft.copayRate === r ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500 hover:border-brand-300',
-                          )}
-                        >
-                          {r}%
-                        </button>
-                      ))}
-                      <span className="text-[11px] text-ink-400">감경 0·6·12% · 일반 20% · 초과 40·60%</span>
-                    </div>
-                  ) : (
-                    <span className="text-[13px] font-semibold text-ink-900">
-                      {doc.doc.copayRate}% <span className="ml-1 text-[11.5px] font-normal text-ink-400">(월 {won(fee.copay)})</span>
-                    </span>
-                  )}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <b className="num text-[13px] text-ink-900">{copayLabel(doc.doc.copayRate)}</b>
+                    <span className="text-[11.5px] text-ink-400">월 본인부담 {won(fee.copay)}</span>
+                    {doc.editing ? <span className="rounded bg-brand-50 px-1.5 py-[1px] text-[10.5px] font-semibold text-brand-700">아래 「비용 산정」에서 고칩니다</span> : null}
+                  </span>
                 </FormRow>
-                <FormRow label="비급여(상급침실료)">
-                  {doc.editing ? (
-                    <div className="flex items-center gap-2">
-                      <Inp value={doc.draft.extraFee} onChange={(v) => doc.patch({ extraFee: v.replace(/[^\d]/g, '') })} className="w-[130px]" />
-                      <span className="text-[11.5px] text-ink-400">원/월</span>
-                    </div>
-                  ) : (
-                    <span className="num text-[13px] font-semibold text-ink-900">{won(Number(doc.doc.extraFee))}</span>
-                  )}
+                <FormRow label="비급여(월)">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <b className="num text-[13px] text-ink-900">{won(extras.total)}</b>
+                    <span className="text-[11.5px] text-ink-400">
+                      ④ 식사재료비 {won(extras.meal)} · ⑤ 상급침실료 {won(extras.room)} · ⑥ 이·미용비 {won(extras.beauty)} · ⑦ 간식·기타 {won(extras.snack + extras.other)}
+                    </span>
+                  </span>
                 </FormRow>
                 <FormRow label="납부일 / 방법">
                   {doc.editing ? (
@@ -319,6 +325,134 @@ export function ContractPanel({ resident }: { resident: Resident }) {
                 </FormRow>
               </tbody>
             </FormTable>
+          </Card>
+
+          <Card>
+            <CardHead
+              title="비용 산정 — 본인부담률·비급여"
+              sub="장기요양급여비용 명세서(별지 제24호서식) 항목 순서 — 급여 ①·②·③ · 비급여 ④~⑧"
+              icon={<Icon.grid />}
+              right={<Badge tone="brand">⑩ 월 {won(fee.copay + extras.total)}</Badge>}
+            />
+            <div className="divide-y divide-ink-100 border-t border-ink-200">
+              <div className="min-w-0 divide-y divide-ink-100">
+                <CostRow no="①" title="본인부담률" hint="급여비용 중 어르신이 부담하는 비율 · 감경은 공단 결정 통지서 기준">
+                  {doc.editing ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {COPAY_PRESETS.map((p) => (
+                        <Chip key={p.value} on={doc.draft.copayRate === p.value} onClick={() => doc.patch({ copayRate: p.value })}>
+                          {p.caption} {p.label}
+                        </Chip>
+                      ))}
+                      <span className="ml-1 flex items-center gap-1">
+                        <Inp
+                          value={doc.draft.copayRate}
+                          ariaLabel="본인부담률 직접입력"
+                          onChange={(v) => {
+                            const digits = v.replace(/[^\d]/g, '').slice(0, 2)
+                            doc.patch({ copayRate: digits === '' ? '' : String(Math.min(100, Number(digits))) })
+                          }}
+                          className="w-[54px] text-center"
+                        />
+                        <span className="text-[11.5px] font-semibold text-ink-400">% 직접입력</span>
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <b className="text-[13px] text-ink-900">{copayLabel(doc.doc.copayRate)}</b>
+                      <span className="text-[11.5px] text-ink-400">월 본인부담 {won(fee.copay)}</span>
+                    </span>
+                  )}
+                </CostRow>
+
+                <CostRow no="④" title="식사재료비(식대)" hint="1일 단가 × 월 급여일수 또는 월 정액">
+                  {doc.editing ? (
+                    <MoneyRow value={doc.draft.mealFee ?? ''} onChange={(v) => patchCost({ mealFee: v })} unit={doc.draft.mealUnit ?? '일'} onUnit={(u) => patchCost({ mealUnit: u })} ariaLabel="식사재료비" />
+                  ) : (
+                    <CostAmount amount={extras.meal} hint={extras.lines[0].hint} />
+                  )}
+                </CostRow>
+
+                <CostRow no="⑤" title="상급침실 이용에 따른 추가비용" hint="방 구분을 고르면 월 금액이 함께 들어갑니다 — 금액은 직접 고칠 수 있습니다">
+                  {doc.editing ? (
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {ROOM_PRESETS.map((p) => (
+                          <Chip
+                            key={p.value}
+                            on={doc.draft.roomType === p.value}
+                            onClick={() => patchCost({ roomType: p.value, roomFee: String(p.monthly), roomUnit: '월' })}
+                          >
+                            {p.label} {p.monthly ? won(p.monthly) : '0원'}
+                          </Chip>
+                        ))}
+                        <Chip on={doc.draft.roomType === '직접입력'} onClick={() => patchCost({ roomType: '직접입력' })}>
+                          직접입력
+                        </Chip>
+                      </div>
+                      <MoneyRow value={doc.draft.roomFee ?? ''} onChange={(v) => patchCost({ roomFee: v })} unit={doc.draft.roomUnit ?? '월'} onUnit={(u) => patchCost({ roomUnit: u })} ariaLabel="상급침실료" />
+                    </div>
+                  ) : (
+                    <CostAmount amount={extras.room} hint={extras.lines[1].hint} />
+                  )}
+                </CostRow>
+
+                <CostRow no="⑥" title="이·미용비" hint="이발·파마 등 실제 소요비용(월)">
+                  {doc.editing ? (
+                    <div className="flex items-center gap-1.5">
+                      <Inp value={doc.draft.beautyFee ?? ''} onChange={(v) => patchCost({ beautyFee: v.replace(/[^\d]/g, '') })} className="w-[112px] text-right" ariaLabel="이·미용비" />
+                      <span className="text-[11.5px] text-ink-400">원 / 월</span>
+                    </div>
+                  ) : (
+                    <CostAmount amount={extras.beauty} hint="월정액" />
+                  )}
+                </CostRow>
+
+                <CostRow no="⑦" title="간식비" hint="1일 단가 × 월 급여일수 또는 월 정액">
+                  {doc.editing ? (
+                    <MoneyRow value={doc.draft.snackFee ?? ''} onChange={(v) => patchCost({ snackFee: v })} unit={doc.draft.snackUnit ?? '일'} onUnit={(u) => patchCost({ snackUnit: u })} ariaLabel="간식비" />
+                  ) : (
+                    <CostAmount amount={extras.snack} hint={extras.lines[3].hint} />
+                  )}
+                </CostRow>
+
+                <CostRow no="⑦" title="기타 비급여" hint="기저귀·위생소모품 등 — 항목명을 함께 적습니다(월)">
+                  {doc.editing ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Inp value={doc.draft.otherExtraFee ?? ''} onChange={(v) => patchCost({ otherExtraFee: v.replace(/[^\d]/g, '') })} className="w-[112px] text-right" ariaLabel="기타 비급여" />
+                      <span className="text-[11.5px] text-ink-400">원 / 월</span>
+                      <Inp value={doc.draft.extraNote ?? ''} onChange={(v) => patchCost({ extraNote: v })} className="w-[176px]" placeholder="항목명 — 예) 기저귀·위생소모품" ariaLabel="기타 비급여 항목명" />
+                    </div>
+                  ) : (
+                    <CostAmount amount={extras.other} hint={doc.doc.extraNote?.trim() || '항목 없음'} />
+                  )}
+                </CostRow>
+              </div>
+
+              {/* 실시간 합계 — 입력하는 즉시 ③·⑧·⑩ 이 바뀐다 */}
+              <div className="bg-ink-50/60 px-3.5 py-3">
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <div className="rounded-xl border border-ink-200 bg-white px-3 py-2">
+                    <div className="text-[11px] font-semibold text-ink-500">③ 급여 계</div>
+                    <div className="num text-[16px] font-extrabold text-ink-900">{won(fee.total)}</div>
+                    <div className="text-[10px] text-ink-400">{won(Number(doc.doc.dailyFee) || 0)} × {doc.doc.daysPerMonth}일</div>
+                  </div>
+                  <div className="rounded-xl border border-ink-200 bg-white px-3 py-2">
+                    <div className="text-[11px] font-semibold text-ink-500">⑧ 비급여 계</div>
+                    <div className="num text-[16px] font-extrabold text-ink-900">{won(extras.total)}</div>
+                    <div className="text-[10px] text-ink-400">④+⑤+⑥+⑦ 합계</div>
+                  </div>
+                  <div className="rounded-xl bg-brand-50 px-3 py-2">
+                    <div className="text-[11px] font-semibold text-brand-800">⑩ 본인부담총액 (①+⑧)</div>
+                    <div className="num text-[18px] font-extrabold text-brand-700">{won(fee.copay + extras.total)}</div>
+                    <div className="num text-[10px] text-brand-800/70">① {won(fee.copay)} + ⑧ {won(extras.total)}</div>
+                  </div>
+                </div>
+                <p className="mt-2 text-[10.5px] leading-relaxed text-ink-400">
+                  1일 단가로 넣은 칸은 월 급여일수 <b className="num text-ink-500">{extras.days}일</b>을 곱해 계산합니다. 저장하면 6번 본인부담금 관리의 청구액·청구서에 같은 값으로 반영됩니다.
+                </p>
+              </div>
+            </div>
           </Card>
 
           <Card>
@@ -534,30 +668,48 @@ export function ContractPanel({ resident }: { resident: Resident }) {
           </Card>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-4 xl:sticky xl:top-2 xl:self-start">
           <Card>
-            <CardHead title="월 비용 계산" sub="수가 × 일수 × 본인부담률" icon={<Icon.check />} />
-            <div className="space-y-2 p-4">
-              {fee.lines.map((l) => (
-                <div key={l.label} className="flex items-start justify-between gap-2 border-b border-dashed border-ink-100 pb-1.5 last:border-0">
-                  <div className="min-w-0">
-                    <div className="text-[12px] font-semibold text-ink-600">{l.label}</div>
-                    <div className="text-[10.5px] text-ink-400">{l.hint}</div>
+            <CardHead
+              title="월 본인부담 요약"
+              sub="급여 ① + 비급여 ④~⑦ = ⑩"
+              icon={<Icon.check />}
+              right={<Badge tone="brand">⑩ {won(fee.copay + extras.total)}</Badge>}
+            />
+            <div className="space-y-1.5 p-4">
+              <div className="flex items-baseline justify-between gap-2 border-b border-dashed border-ink-100 pb-1.5">
+                <div className="min-w-0">
+                  <div className="text-[12px] font-semibold text-ink-600">③ 급여 계</div>
+                  <div className="text-[10.5px] text-ink-400">
+                    {won(Number(doc.doc.dailyFee))} × {doc.doc.daysPerMonth}일
                   </div>
-                  <div className={cn('num shrink-0 text-[13px] font-bold', l.label.includes('합계') ? 'text-brand-700' : 'text-ink-800')}>{won(l.amount)}</div>
                 </div>
-              ))}
-              <div className="rounded-xl bg-brand-50 px-3 py-2.5">
-                <div className="text-[11.5px] font-semibold text-brand-800">수급자 월 납부액</div>
-                <div className="num mt-0.5 text-[19px] font-extrabold text-brand-700">{won(fee.copay + fee.extra)}</div>
-                <div className="mt-0.5 text-[10.5px] text-brand-800/70">본인부담 {won(fee.copay)} + 비급여 {won(fee.extra)}</div>
+                <div className="num shrink-0 text-[13px] font-bold text-ink-800">{won(fee.total)}</div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Stat label="월 급여비용" value={(fee.total / 10000).toFixed(1)} unit="만원" />
-                <Stat label="공단부담" value={(fee.benefit / 10000).toFixed(1)} unit="만원" tone="brand" />
+              <div className="flex items-baseline justify-between gap-2 pl-2">
+                <span className="text-[11.5px] text-ink-500">① 본인부담 ({copayLabel(doc.doc.copayRate)})</span>
+                <span className="num text-[12.5px] font-semibold text-ink-700">{won(fee.copay)}</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 pl-2 border-b border-dashed border-ink-100 pb-1.5">
+                <span className="text-[11.5px] text-ink-500">② 공단부담</span>
+                <span className="num text-[12.5px] font-semibold text-ink-700">{won(fee.benefit)}</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 pb-1.5">
+                <div className="min-w-0">
+                  <div className="text-[12px] font-semibold text-ink-600">⑧ 비급여 계</div>
+                  <div className="text-[10.5px] text-ink-400">{extras.detailed ? '④ 식사 · ⑤ 상급침실 · ⑥ 이·미용 · ⑦ 간식·기타' : '예전 계약 — 합계 기준'}</div>
+                </div>
+                <div className="num shrink-0 text-[13px] font-bold text-ink-800">{won(extras.total)}</div>
+              </div>
+              <div className="mt-1 rounded-xl bg-brand-50 px-3 py-2.5">
+                <div className="text-[11.5px] font-semibold text-brand-800">⑩ 본인부담총액 (①+⑧)</div>
+                <div className="num mt-0.5 text-[19px] font-extrabold text-brand-700">{won(fee.copay + extras.total)}</div>
+                <div className="mt-0.5 text-[10.5px] text-brand-800/70">
+                  {doc.doc.payDay} · {doc.doc.payMethod}
+                </div>
               </div>
               <p className="text-[10.5px] leading-relaxed text-ink-400">
-                2026년 시설급여 수가(가상)로 계산한 참고 금액입니다. 실제 청구 금액은 공단 청구 결과로 확정됩니다.
+                본인부담률·비급여 칸은 계약 정보 아래 「비용 산정」에서 고칩니다. 저장하면 6번 본인부담금 관리가 같은 값으로 계산합니다.
               </p>
             </div>
           </Card>
@@ -611,10 +763,65 @@ export function ContractPanel({ resident }: { resident: Resident }) {
   )
 }
 
+/* ── 비용 산정 칸 — 버튼으로 바로 고르는 입력(모바일에서도 한 번에) ── */
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition',
+        on ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500 hover:border-brand-300',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function MoneyRow({ value, onChange, unit, onUnit, ariaLabel }: { value: string; onChange: (v: string) => void; unit: '월' | '일'; onUnit: (u: '월' | '일') => void; ariaLabel: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Inp value={value} onChange={(v) => onChange(v.replace(/[^\d]/g, ''))} className="w-[112px] text-right" ariaLabel={ariaLabel} />
+      <span className="text-[11.5px] text-ink-400">원</span>
+      <span className="ml-1 flex gap-1">
+        {FEE_UNITS.map((u) => (
+          <Chip key={u} on={unit === u} onClick={() => onUnit(u)}>
+            {u === '일' ? '1일 단가' : '월 정액'}
+          </Chip>
+        ))}
+      </span>
+    </div>
+  )
+}
+
+function CostRow({ no, title, hint, children }: { no: string; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="num grid h-[19px] w-[19px] shrink-0 place-items-center rounded-md bg-ink-100 text-[10.5px] font-extrabold text-ink-500">{no}</span>
+        <b className="text-[12.5px] text-ink-800">{title}</b>
+        {hint ? <span className="text-[10.5px] leading-snug text-ink-400">{hint}</span> : null}
+      </div>
+      <div className="mt-1.5 pl-[25px]">{children}</div>
+    </div>
+  )
+}
+
+function CostAmount({ amount, hint }: { amount: number; hint?: string }) {
+  return (
+    <span className="flex flex-wrap items-baseline gap-2">
+      <b className={cn('num text-[13px]', amount ? 'text-ink-900' : 'text-ink-300')}>{won(amount)}</b>
+      {hint ? <span className="text-[11.5px] text-ink-400">{hint}</span> : null}
+    </span>
+  )
+}
+
 /* ── 계약서 A4 인쇄(세로) — 계약서 본문 ── */
 function ContractDoc({ resident, c, guardianSig, guardianAt }: { resident: Resident; c: CareContract; guardianSig?: string; guardianAt?: string }) {
   const { state } = useStore()
-  const fee = feeBreakdown({ daily: c.dailyFee, days: c.daysPerMonth, copayRate: c.copayRate, extra: c.extraFee })
+  const ex = extraMonthlyOf(c, Number(c.daysPerMonth) || 30)
+  const fee = feeBreakdown({ daily: c.dailyFee, days: c.daysPerMonth, copayRate: c.copayRate, extra: ex.total })
   return (
     <PrintPage title="장기요양급여 이용계약서" sub={`계약번호 ${c.no} · 계약일 ${c.date} · 시설급여(노인요양공동생활가정)`} seal={false}>
       <table className="w-full border-collapse text-[9px]">
@@ -654,9 +861,12 @@ function ContractDoc({ resident, c, guardianSig, guardianAt }: { resident: Resid
             ['급여의 내용', '신체활동 지원, 간호·건강관리, 인지·신체기능 향상 훈련, 목욕·식사·배설 관리, 프로그램·상담 (급여제공계획에 따름)'],
             ['급여 제공 일정', `${c.scheduleDays} · ${c.scheduleTimes}${c.scheduleNote ? ` · ${c.scheduleNote}` : ''}`],
             ['급여비용', `일일 수가 ${won(Number(c.dailyFee))} × 월 ${c.daysPerMonth}일 = ${won(fee.total)} (공단부담 ${won(fee.benefit)})`],
-            ['본인부담금', `월 급여비용의 ${c.copayRate}% = ${won(fee.copay)}${Number(c.extraFee) > 0 ? ` · 비급여(상급침실) ${won(fee.extra)}` : ''}`],
-            ['납부일·방법', `${c.payDay} · ${c.payMethod}`],
-            ['비급여 항목', '식사재료비(경관영양 유동식·간식 포함), 상급침실 이용료(해당자), 이·미용비 — 실제 소요비용만 수납'],
+            ['본인부담금', `월 급여비용의 ${copayLabel(c.copayRate)} = ${won(fee.copay)}`],
+            [
+              '비급여',
+              `④ 식사재료비 ${won(ex.meal)} · ⑤ 상급침실료 ${won(ex.room)} · ⑥ 이·미용비 ${won(ex.beauty)} · ⑦ 간식비 ${won(ex.snack)}${ex.other ? ` · ⑦ ${c.extraNote?.trim() || '기타'} ${won(ex.other)}` : ''} = ⑧ ${won(ex.total)}`,
+            ],
+            ['납부일·방법', `${c.payDay} · ${c.payMethod} · 월 본인부담총액 ${won(fee.copay + ex.total)}`],
             ['담당자', `${state.staff.find((x) => x.id === c.staffId)?.name ?? ''} (급여제공계획 수립·상담 담당)`],
           ].map(([k, v]) => (
             <tr key={k}>
@@ -863,7 +1073,8 @@ export function PrivacyDoc({ resident }: { resident: Resident }) {
 /* ── 별지 제2호 비용 부담 확인서 ── */
 export function CostDoc({ resident, c }: { resident: Resident; c: CareContract }) {
   const { state } = useStore()
-  const fee = feeBreakdown({ daily: c.dailyFee, days: c.daysPerMonth, copayRate: c.copayRate, extra: c.extraFee })
+  const ex = extraMonthlyOf(c, Number(c.daysPerMonth) || 30)
+  const fee = feeBreakdown({ daily: c.dailyFee, days: c.daysPerMonth, copayRate: c.copayRate, extra: ex.total })
   return (
     <PrintPage title={COST_CONFIRM.title} sub={`${resident.name} · ${c.grade} · ${c.from} ~ ${c.to}`} seal={['org']}>
       <div className="text-[8.6px] leading-relaxed">
@@ -876,9 +1087,22 @@ export function CostDoc({ resident, c }: { resident: Resident; c: CareContract }
               </tr>
             ))}
             <tr>
-              <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">이용자 부담 예시</th>
+              <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">③ 급여 계</th>
               <td className="border border-neutral-500 px-1.5 py-1">
-                월 급여비용 {won(fee.total)} · 본인부담 {won(fee.copay)} ({c.copayRate}%){Number(c.extraFee) > 0 ? ` · 비급여 ${won(fee.extra)}` : ''}
+                월 급여비용 {won(fee.total)} — ① 본인부담 {won(fee.copay)} ({copayLabel(c.copayRate)}) · ② 공단부담 {won(fee.benefit)}
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">④~⑦ 비급여</th>
+              <td className="border border-neutral-500 px-1.5 py-1">
+                ④ 식사재료비 {won(ex.meal)} · ⑤ 상급침실료 {won(ex.room)} · ⑥ 이·미용비 {won(ex.beauty)} · ⑦ 간식비 {won(ex.snack)}
+                {ex.other ? ` · ⑦ ${c.extraNote?.trim() || '기타'} ${won(ex.other)}` : ''} → ⑧ 비급여 계 {won(ex.total)}
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1.5 py-1 text-left">⑩ 본인부담총액</th>
+              <td className="border border-neutral-500 px-1.5 py-1 font-bold">
+                ① + ⑧ = {won(fee.copay + ex.total)} (월 납부액)
               </td>
             </tr>
           </tbody>

@@ -32,7 +32,7 @@ import { EVAL_SCHEDULE } from './evalSchedule'
 
 import { DOC_SPECS } from './consentDocs'
 import { CHECK_SETS } from './checks'
-import { feeOfGrade } from './fees'
+import { feeOfGrade, roomTypeOf } from './fees'
 import { sampleSeal } from './seals'
 import { addDays, dowIdx, isoOf, nowStamp, nowTime, startOfWeek, todayISO, weekDates } from '../lib/date'
 import { therapyKindOf } from '../lib/therapy'
@@ -1124,7 +1124,18 @@ function seedContracts(residents: Resident[]): Record<string, CareContract> {
   const out: Record<string, CareContract> = {}
   residents.forEach((r, i) => {
     const fee = feeOfGrade(r.grade)
-    const extra = r.room.includes('1인실') ? 300000 : r.room.includes('2인실') ? 150000 : 0
+    /* 비급여 — 명세서 [별지 제24호서식] 항목 순서대로 넣어 둔다.
+     * ④ 식사재료비(1일 단가) · ⑤ 상급침실료(월) · ⑥ 이·미용비(월) · ⑦ 간식비(1일)·기타(월) */
+    const roomType = roomTypeOf(r.room)
+    const roomFee = roomType === '1인실' ? 300000 : roomType === '2인실' ? 150000 : 0
+    const tube = r.mealForm === '경관유동식'
+    const mealDay = tube ? 5200 : 4500
+    const snackDay = tube ? 0 : 1000
+    const beauty = r.gender === '여' ? 12000 : 8000
+    const other = r.posture === '와상' ? 30000 : r.posture === '준와상' ? 15000 : 0
+    const extraNote = other ? '기저귀·위생소모품' : ''
+    const days = Number(fee.days) || 30
+    const extraFee = roomFee + mealDay * days + snackDay * days + beauty + other
     out[r.id] = {
       rid: r.id,
       no: `2026-${String(i + 1).padStart(3, '0')}`,
@@ -1136,16 +1147,26 @@ function seedContracts(residents: Resident[]): Record<string, CareContract> {
       dailyFee: String(fee.daily),
       daysPerMonth: String(fee.days),
       copayRate: String(r.copayRate ?? 20),
-      extraFee: String(extra),
+      extraFee: String(extraFee),
+      roomType,
+      roomFee: String(roomFee),
+      roomUnit: '월',
+      mealFee: String(mealDay),
+      mealUnit: '일',
+      snackFee: String(snackDay),
+      snackUnit: '일',
+      beautyFee: String(beauty),
+      otherExtraFee: String(other),
+      extraNote,
       payDay: '매월 5일',
       payMethod: i % 2 === 0 ? '자동이체' : '카드',
       scheduleDays: '주 7일(연중)',
       scheduleTimes: '09:00 ~ 18:00 (야간 당직 상시)',
       scheduleNote: `목욕 ${r.bathDay}요일 · 프로그램 주 5회 · 물리(작업)치료 주 3회`,
-      special: extra
-        ? `${r.room} 사용에 따른 상급침실료 월 ${extra.toLocaleString('ko-KR')}원은 급여비용과 별도로 부과하며, 퇴소 시 일할 계산한다.`
+      special: roomFee
+        ? `${r.room} 사용에 따른 상급침실료 월 ${roomFee.toLocaleString('ko-KR')}원은 급여비용과 별도로 부과하며, 퇴소 시 일할 계산한다.`
         : '없음',
-      repName: '직1',
+      repName: '직2',
       staffId: r.staffId,
       residentSigned: !(i === 7),
       guardianSigned: !(i === 7),
@@ -2442,7 +2463,7 @@ export function buildSeed(): AppState {
   })
 
   const state: AppState = {
-    v: 30,
+    v: 31,
     residents,
     /* 공용 태블릿 PIN — 시연용으로 1234를 넣어 두고, 조리원1(직7)은 'PIN 없음' 상태로 둔다 */
     staff: STAFF.map((s) => ({ ...s, pin: s.id === '직7' ? undefined : '1234' })),

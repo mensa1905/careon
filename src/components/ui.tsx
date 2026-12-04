@@ -264,6 +264,7 @@ export function Inp({
   disabled,
   maxLength,
   onEnter,
+  ariaLabel,
 }: {
   value: string
   onChange: (v: string) => void
@@ -274,6 +275,8 @@ export function Inp({
   maxLength?: number
   /** Enter 키로 다음 동작(로그인 등)을 바로 실행한다 */
   onEnter?: () => void
+  /** 화면에 보이는 라벨이 따로 없는 칸의 이름(접근성·화면 검사용) */
+  ariaLabel?: string
 }) {
   return (
     <input
@@ -281,6 +284,7 @@ export function Inp({
       value={value}
       disabled={disabled}
       maxLength={maxLength}
+      aria-label={ariaLabel}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
