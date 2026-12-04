@@ -39,11 +39,11 @@ export function UserManualButton() {
       <button
         onClick={() => setOpen(true)}
         title="사용 매뉴얼 — 처음 시작·기록·편철·평가자 열람·권한"
-        className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2.5 text-[12px] font-semibold text-ink-600 transition hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-800"
+        className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-transparent px-2.5 text-[12px] font-semibold text-hq-100 transition hover:border-white/30 hover:bg-white/10 hover:text-white"
       >
-        <Icon.doc className="h-3.5 w-3.5 text-brand-600" />
+        <Icon.doc className="h-3.5 w-3.5 text-brand-300" />
         <span className="hidden 2xl:inline">사용 매뉴얼</span>
-        <span className="grid h-4 w-4 place-items-center rounded-full bg-brand-500 text-[9px] font-extrabold text-white">?</span>
+        <span className="grid h-4 w-4 place-items-center rounded-full bg-brand-400 text-[9px] font-extrabold text-hq-900">?</span>
       </button>
 
       <Modal

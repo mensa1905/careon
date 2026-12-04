@@ -72,12 +72,12 @@ export function TabletButton() {
         className={cn(
           /* 공용 태블릿은 생활실 태블릿 기능 — 휴대폰 폭에서는 숨겨 상단바가 화면 밖으로 밀리지 않게 한다 */
           'hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition sm:flex',
-          on ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500 hover:bg-ink-50',
+          on ? 'border-brand-400 bg-brand-400/20 text-white' : 'border-white/15 bg-transparent text-hq-100 hover:bg-white/10 hover:text-white',
         )}
       >
         <Icon.grid className="h-3.5 w-3.5" />
         <span className="hidden md:inline">공용 태블릿</span>
-        {on ? <span className="h-1.5 w-1.5 rounded-full bg-brand-500" /> : null}
+        {on ? <span className="h-1.5 w-1.5 rounded-full bg-brand-400" /> : null}
       </button>
 
       <Modal

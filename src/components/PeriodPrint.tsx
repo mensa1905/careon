@@ -101,9 +101,9 @@ export function PeriodPrintButton() {
       <button
         onClick={() => setOpen(true)}
         title="기간 출력 — 시작일~종료일을 정해 여러 기록을 한 번에 인쇄합니다"
-        className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2.5 text-[12px] font-semibold text-ink-600 transition hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-800 sm:flex"
+        className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-transparent px-2.5 text-[12px] font-semibold text-hq-100 transition hover:border-white/30 hover:bg-white/10 hover:text-white sm:flex"
       >
-        <Icon.print className="h-3.5 w-3.5 text-brand-600" />
+        <Icon.print className="h-3.5 w-3.5 text-brand-300" />
         <span className="hidden 2xl:inline">기간 출력</span>
       </button>
       <Modal

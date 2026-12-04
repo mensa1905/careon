@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { StoreProvider, useStore } from './lib/store'
 import { navOf } from './data/catalog'
 import { cn } from './lib/cn'
-import { Badge, Icon, Toast } from './components/ui'
+import { Icon, Toast } from './components/ui'
 import { ResidentRail } from './components/ResidentRail'
 import { Sidebar } from './components/Sidebar'
 import { CareOnTile } from './components/CareOnLogo'
@@ -44,11 +44,11 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
   const org = activeOrgOf(state)
   const evalMenuOn = featureOn(state, 'evalPrep')
   return (
-    <header className="z-30 flex h-[46px] shrink-0 items-center gap-1.5 border-b border-ink-200 bg-white px-2 sm:gap-3 sm:px-4">
+    <header className="z-30 flex h-[46px] shrink-0 items-center gap-1.5 border-b border-hq-900 bg-hq-900 px-2 text-white sm:gap-3 sm:px-4">
       <button
         onClick={onOpenMenu}
         title="메뉴 열기"
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-ink-200 bg-white text-ink-600 transition hover:bg-ink-50 lg:hidden"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 text-hq-100 transition hover:bg-white/20 hover:text-white lg:hidden"
       >
         <Icon.menu className="h-4 w-4" />
       </button>
@@ -58,17 +58,17 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
         onClick={() => go('home')}
         title={`${org?.name ?? '케어온'} · 첫 화면(일일 현황)으로`}
         aria-label={`${org?.name ?? '케어온'} 홈으로`}
-        className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg py-1 pl-0.5 pr-2 text-left transition hover:bg-brand-50/70 active:translate-y-[0.5px]"
+        className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg py-1 pl-0.5 pr-2 text-left transition hover:bg-white/10 active:translate-y-[0.5px]"
       >
         <CareOnTile size={32} className="transition group-hover:shadow-md group-hover:brightness-105" />
         <span className="hidden leading-tight xl:block">
-          <span className="flex items-center gap-1.5 whitespace-nowrap text-[13.5px] font-bold tracking-tight text-ink-900 transition group-hover:text-brand-800">
+          <span className="flex items-center gap-1.5 whitespace-nowrap text-[13.5px] font-bold tracking-tight text-white transition group-hover:text-brand-200">
             <span className="hidden max-w-[86px] truncate sm:inline sm:max-w-none">{org?.name ?? '아름다운요양원'}</span>
-            <span className="hidden rounded-md bg-brand-50 px-1.5 py-[1px] text-[10.5px] font-extrabold tracking-wide text-brand-700 transition group-hover:bg-brand-100 sm:inline-block">
+            <span className="hidden rounded-md bg-brand-400 px-1.5 py-[1px] text-[10.5px] font-extrabold tracking-wide text-hq-900 transition group-hover:bg-brand-300 sm:inline-block">
               CareOn
             </span>
           </span>
-          <span className="hidden whitespace-nowrap text-[10.5px] font-medium text-ink-400 transition group-hover:text-ink-500 2xl:block">
+          <span className="hidden whitespace-nowrap text-[10.5px] font-medium text-hq-300 transition group-hover:text-hq-200 2xl:block">
             장기요양 통합 기록·평가 플랫폼 · 시제품
           </span>
         </span>
@@ -77,12 +77,14 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
       {/* 지금 기관기호(사업체) — 2개 이상이면 눌러서 전환한다 */}
       <OrgSwitcher />
 
-      <span className="mx-1 hidden h-6 w-px bg-ink-200 min-[1400px]:block" />
+      <span className="mx-1 hidden h-6 w-px bg-white/15 min-[1400px]:block" />
 
       {/* 날짜만 남긴다 — 입소·외출 인원은 일일 현황판과 우측 수급자 패널이 이미 보여 준다(헤더 중복 제거) */}
-      <div className="hidden shrink-0 items-center gap-2 text-[12px] text-ink-500 min-[1400px]:flex">
-        <span className="whitespace-nowrap font-semibold text-ink-700">{fmtKoFull(today)}</span>
-        {out ? <Badge tone="warn" className="shrink-0 whitespace-nowrap">외출 {out}</Badge> : null}
+      <div className="hidden shrink-0 items-center gap-2 text-[12px] text-hq-300 min-[1400px]:flex">
+        <span className="whitespace-nowrap font-semibold text-hq-100">{fmtKoFull(today)}</span>
+        {out ? (
+          <span className="chip shrink-0 whitespace-nowrap border-warn-400/50 bg-warn-400/20 text-warn-100">외출 {out}</span>
+        ) : null}
       </div>
 
       <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
@@ -95,18 +97,13 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           className={cn(
             'hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[12px] font-bold transition sm:flex',
             screen === 'evalPrep'
-              ? 'border-manual-800 bg-manual-800 text-white shadow-sm'
-              : 'border-manual-700 bg-manual-700 text-white hover:bg-manual-800',
+              ? 'border-manual-300/70 bg-manual-700 text-white shadow-sm'
+              : 'border-white/15 bg-white/5 text-hq-100 hover:border-white/30 hover:bg-white/10 hover:text-white',
           )}
         >
-          <Icon.doc className="h-3.5 w-3.5 text-manual-100" />
+          <Icon.doc className="h-3.5 w-3.5 text-manual-200" />
           <span className="hidden md:inline">평가 매뉴얼</span>
-          <span
-            className={cn(
-              'num rounded px-1 py-[1px] text-[10.5px] font-extrabold',
-              'bg-manual-100 text-manual-900',
-            )}
-          >
+          <span className="num rounded bg-brand-400 px-1 py-[1px] text-[10.5px] font-extrabold text-hq-900">
             {prep.pct}%
           </span>
           {prep.short ? (
@@ -116,7 +113,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           ) : null}
         </button>
         ) : null}
-        <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-ink-50 px-2.5 py-1 text-[11.5px] font-medium text-ink-500 min-[1600px]:flex">
+        <span className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-white/10 px-2.5 py-1 text-[11.5px] font-medium text-hq-200 min-[1600px]:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-brand-400" />
           자동 저장 {lastSaved ? lastSaved.slice(11) : '—'}
         </span>
@@ -124,7 +121,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           onClick={onOpenRail}
           title="수급자 패널"          className={cn(
             'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition',
-            railOpen ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500 hover:bg-ink-50',
+            railOpen ? 'border-brand-400 bg-brand-400/20 text-white' : 'border-white/15 bg-transparent text-hq-100 hover:bg-white/10 hover:text-white',
           )}
         >
           <Icon.user className="h-3.5 w-3.5" />
@@ -134,13 +131,13 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
         <button
           onClick={() => setStorageOpen(true)}
           title="저장본 관리 — 이 브라우저 저장본·이전 판 불러오기·JSON 내려받기·초기화"
-          className="hidden h-8 w-8 place-items-center rounded-lg border border-ink-200 bg-white text-ink-400 transition hover:border-ink-300 hover:text-ink-700 sm:grid"
+          className="hidden h-8 w-8 place-items-center rounded-lg border border-white/15 bg-transparent text-hq-300 transition hover:bg-white/10 hover:text-white sm:grid"
         >
           <Icon.reset className="h-4 w-4" />
         </button>
         {state.hq?.remote ? (
-          <span className="flex items-center gap-1.5 rounded-lg border border-hq-300 bg-hq-50 px-2.5 py-1 text-[11.5px] font-bold text-hq-800">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+          <span className="flex items-center gap-1.5 rounded-lg border border-brand-400/50 bg-white/10 px-2.5 py-1 text-[11.5px] font-bold text-hq-100">
+            <span className="h-1.5 w-1.5 rounded-full bg-brand-400" />
             본사 운영자 · 원격 지원
           </span>
         ) : (
@@ -247,10 +244,10 @@ function UserSwitcher() {
   return (
     <>
     <label
-      className="ml-0 flex cursor-pointer items-center gap-1 rounded-lg border border-ink-200 bg-white py-1 pl-0.5 pr-1.5 transition hover:border-brand-300 sm:ml-1 sm:gap-2 sm:pl-1 sm:pr-2"
+      className="ml-0 flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/5 py-1 pl-0.5 pr-1.5 transition hover:border-brand-400/70 hover:bg-white/10 sm:ml-1 sm:gap-2 sm:pl-1 sm:pr-2"
       title="접속 직원·직책을 바꿔 권한을 테스트합니다"
     >
-      <span className={cn('grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold', roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600')}>
+      <span className={cn('grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold', roles.includes('대표') ? 'bg-brand-400 text-hq-900' : 'bg-white/15 text-hq-100')}>
         {roles.includes('대표') ? '대' : '직'}
       </span>
       <select
@@ -265,7 +262,7 @@ function UserSwitcher() {
             d.session = { userId: e.target.value, at: new Date().toISOString(), phone: s.phone }
           })
         }}
-        className="hidden max-w-[96px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-ink-700 outline-none sm:block sm:max-w-[150px]"
+        className="hidden max-w-[96px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-white outline-none sm:block sm:max-w-[150px]"
         aria-label="접속 직원·직책 전환"
         title="접속 직원·직책 전환 (같은 휴대폰 로그인으로 다시 들어갑니다)"
       >
@@ -273,7 +270,7 @@ function UserSwitcher() {
           /* 헤더가 좁아도 잘리지 않게 이름 + 첫 직책만 — 전체 직책은 옵션을 펼쳤을 때 보인다 */
           const first = rolesSuffixOf(s).split('·')[0]
           return (
-            <option key={s.id} value={s.id} disabled={!!s.locked}>
+            <option key={s.id} value={s.id} disabled={!!s.locked} className="bg-white text-ink-900">
               {s.name}
               {first ? ` · ${first}` : ''}
               {s.locked ? ' (잠금)' : ''}
@@ -286,7 +283,7 @@ function UserSwitcher() {
         onClick={logout}
         title="로그아웃 — 휴대폰 번호로 다시 로그인"
         aria-label="로그아웃"
-        className="grid h-5 w-5 place-items-center rounded text-ink-400 transition hover:bg-ink-100 hover:text-danger-600"
+        className="grid h-5 w-5 place-items-center rounded text-hq-300 transition hover:bg-white/10 hover:text-white"
       >
         <Icon.close className="h-3 w-3" />
       </button>
@@ -456,7 +453,7 @@ function Shell() {
       {menuDrawer ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink-900/40" onClick={() => setMenuDrawer(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[252px] max-w-[86vw] flex-col bg-white shadow-lift">
+          <div className="absolute inset-y-0 left-0 flex w-[252px] max-w-[86vw] flex-col bg-hq-800 shadow-lift">
             <Sidebar className="w-full" onNavigate={() => setMenuDrawer(false)} onClose={() => setMenuDrawer(false)} />
           </div>
         </div>

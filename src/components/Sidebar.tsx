@@ -78,12 +78,12 @@ export function Sidebar({
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
 
   return (
-    <aside className={cn('flex h-full w-[232px] shrink-0 flex-col border-r border-ink-200 bg-white', className)}>
+    <aside className={cn('flex h-full w-[232px] shrink-0 flex-col border-r border-hq-800 bg-hq-800 text-hq-100', className)}>
       <div className="px-2 pb-1 pt-2">
         <div className="mb-1 flex items-center gap-1.5 px-1">
-          <span className="text-[12px] font-extrabold tracking-tight text-ink-900">케어온</span>
-          <span className="rounded bg-brand-50 px-1 py-[1px] text-[9px] font-extrabold tracking-wide text-brand-700">CareOn</span>
-          <span className="ml-auto max-w-[104px] truncate text-[9.5px] font-medium text-ink-400" title={org ? `${org.name} · ${orgTypeShort(org.type)} · ${orgCodeText(org.code)}` : undefined}>
+          <span className="text-[12px] font-extrabold tracking-tight text-white">케어온</span>
+          <span className="rounded bg-brand-400 px-1 py-[1px] text-[9px] font-extrabold tracking-wide text-hq-900">CareOn</span>
+          <span className="ml-auto max-w-[104px] truncate text-[9.5px] font-medium text-hq-300" title={org ? `${org.name} · ${orgTypeShort(org.type)} · ${orgCodeText(org.code)}` : undefined}>
             {org?.name ?? '아름다운요양원'}
           </span>
         </div>
@@ -96,13 +96,13 @@ export function Sidebar({
           className={cn(
             'flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[12px] font-bold transition',
             isHome
-              ? 'border-brand-300 bg-brand-50 text-brand-700 shadow-[inset_0_0_0_1px_rgba(3,199,90,0.12)]'
-              : 'border-ink-200 bg-white text-ink-700 hover:border-brand-200 hover:bg-ink-50',
+              ? 'border-brand-400 bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(47,203,116,0.25)]'
+              : 'border-white/10 bg-white/[0.03] text-hq-100 hover:border-white/25 hover:bg-white/10 hover:text-white',
           )}
         >
-          <Icon.monitor className={cn('h-4 w-4', isHome ? 'text-brand-600' : 'text-ink-400')} />
+          <Icon.monitor className={cn('h-4 w-4', isHome ? 'text-brand-300' : 'text-hq-400')} />
           일일 현황판
-          {isHome ? <Icon.check className="ml-auto h-3.5 w-3.5 text-brand-600" /> : null}
+          {isHome ? <Icon.check className="ml-auto h-3.5 w-3.5 text-brand-300" /> : null}
         </button>
 
         {evalMenuOn ? (
@@ -115,18 +115,13 @@ export function Sidebar({
           className={cn(
             'mt-1.5 flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[12px] font-bold transition',
             screen === 'evalPrep'
-              ? 'border-manual-800 bg-manual-800 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
-              : 'border-manual-200 bg-manual-50 text-manual-800 hover:border-manual-400 hover:bg-manual-100',
+              ? 'border-manual-300/70 bg-manual-700 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
+              : 'border-white/10 bg-white/[0.03] text-hq-100 hover:border-white/25 hover:bg-white/10 hover:text-white',
           )}
         >
-          <Icon.doc className={cn('h-4 w-4', screen === 'evalPrep' ? 'text-manual-100' : 'text-manual-600')} />
+          <Icon.doc className={cn('h-4 w-4', screen === 'evalPrep' ? 'text-manual-100' : 'text-manual-300')} />
           평가 매뉴얼
-          <span
-            className={cn(
-              'num ml-auto rounded px-1.5 py-[1px] text-[10.5px] font-extrabold',
-              screen === 'evalPrep' ? 'bg-manual-100 text-manual-900' : 'bg-manual-100 text-manual-800',
-            )}
-          >
+          <span className="num ml-auto rounded bg-brand-400 px-1.5 py-[1px] text-[10.5px] font-extrabold text-hq-900">
             {prep.pct}%
           </span>
         </button>
@@ -134,16 +129,16 @@ export function Sidebar({
       </div>
 
       <div className="flex items-center justify-between px-3 pb-1 pt-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-400">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-hq-300">
           <Icon.grid className="h-3.5 w-3.5" />
           업무 메뉴
         </div>
         <div className="flex items-center gap-1">
-          <span className="num rounded-md bg-ink-100 px-1.5 py-[1px] text-[10px] font-bold text-ink-500">{total}</span>
+          <span className="num rounded-md bg-white/10 px-1.5 py-[1px] text-[10px] font-bold text-hq-300">{total}</span>
           {onClose ? (
             <button
               onClick={onClose}
-              className="grid h-6 w-6 place-items-center rounded-md text-ink-400 hover:bg-ink-50 hover:text-ink-700 lg:hidden"
+              className="grid h-6 w-6 place-items-center rounded-md text-hq-300 hover:bg-white/10 hover:text-white lg:hidden"
               title="메뉴 닫기"
             >
               <Icon.close className="h-3.5 w-3.5" />
@@ -154,17 +149,17 @@ export function Sidebar({
 
       <div className="px-2.5 pb-2 pt-1">
         <div className="relative">
-          <Icon.search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400" />
+          <Icon.search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-hq-400" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="메뉴 검색 (1-1-4, 상담, 근무…)"
-            className="w-full rounded-lg border border-ink-200 bg-ink-50/60 py-1 pl-7 pr-6 text-[11.5px] font-medium placeholder:text-ink-400 focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100"
+            className="w-full rounded-lg border border-white/15 bg-white/5 py-1 pl-7 pr-6 text-[11.5px] font-medium text-white placeholder:text-hq-300 focus:border-brand-400 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-brand-400/30"
           />
           {q ? (
             <button
               onClick={() => setQ('')}
-              className="absolute right-1.5 top-1/2 grid h-5 w-5 -translate-y-1/2 place-items-center rounded text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+              className="absolute right-1.5 top-1/2 grid h-5 w-5 -translate-y-1/2 place-items-center rounded text-hq-300 hover:bg-white/10 hover:text-white"
               title="지우기"
             >
               <Icon.close className="h-3 w-3" />
@@ -202,10 +197,10 @@ export function Sidebar({
                   it.key === 'evalPrep'
                     ? on
                       ? 'bg-manual-700 font-bold text-white'
-                      : 'bg-manual-50 font-semibold text-manual-800 hover:bg-manual-100'
+                      : 'font-semibold text-manual-200 hover:bg-white/10 hover:text-white'
                     : on
-                      ? 'bg-brand-50 font-bold text-brand-700'
-                      : cn('text-ink-600 hover:bg-ink-50 hover:text-ink-900', kids > 0 && 'font-bold text-ink-800', it.held && 'text-ink-500'),
+                      ? 'bg-white/10 font-bold text-white'
+                      : cn('text-hq-200 hover:bg-white/10 hover:text-white', kids > 0 && 'font-bold text-hq-100', it.held && 'text-hq-400'),
                 )}
               >
                 {on ? (
@@ -213,16 +208,16 @@ export function Sidebar({
                     className={cn(
                       'absolute top-[6px] bottom-[6px] w-[3px] rounded-full',
                       sub ? '-left-[5px]' : '-left-[10px]',
-                      it.key === 'evalPrep' ? 'bg-manual-600' : 'bg-brand-500',
+                      it.key === 'evalPrep' ? 'bg-manual-300' : 'bg-brand-400',
                     )}
                   />
                 ) : null}
-                {sub ? <span className="mt-[2px] shrink-0 text-[10px] leading-none text-ink-300">└</span> : null}
+                {sub ? <span className="mt-[2px] shrink-0 text-[10px] leading-none text-hq-500">└</span> : null}
                 <span
                   className={cn(
                     'num shrink-0 font-bold',
                     sub ? 'w-[33px] pt-[1px] text-[9px]' : 'w-[29px] text-[10px]',
-                    on ? (it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600') : it.key === 'evalPrep' ? 'text-manual-500' : 'text-ink-400',
+                    on ? (it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-300') : it.key === 'evalPrep' ? 'text-manual-300' : 'text-hq-300',
                   )}
                 >
                   {it.no}
@@ -236,10 +231,10 @@ export function Sidebar({
                 >
                   {it.label}
                 </span>
-                {on ? <Icon.check className={cn('h-3 w-3 shrink-0', it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-600')} /> : null}
+                {on ? <Icon.check className={cn('h-3 w-3 shrink-0', it.key === 'evalPrep' ? 'text-manual-100' : 'text-brand-300')} /> : null}
               </button>
             )
-            return sub ? <div key={it.key} className="ml-3 border-l border-ink-200 pl-[3px]">{btn}</div> : btn
+            return sub ? <div key={it.key} className="ml-3 border-l border-white/10 pl-[3px]">{btn}</div> : btn
           }
 
           return (
@@ -248,14 +243,14 @@ export function Sidebar({
                 onClick={() => (searching ? undefined : toggle(g.id))}
                 className={cn(
                   'flex w-full items-center gap-2 rounded-xl px-2 py-[5px] text-left transition',
-                  isCurrent && !expanded ? 'bg-brand-50' : 'hover:bg-ink-50',
+                  isCurrent && !expanded ? 'bg-white/10' : 'hover:bg-white/5',
                 )}
                 title={g.label}
               >
                 <span
                   className={cn(
                     'num grid h-[20px] w-[20px] shrink-0 place-items-center rounded-[6px] text-[10.5px] font-extrabold',
-                    isCurrent ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-500',
+                    isCurrent ? 'bg-brand-400 text-hq-900' : 'bg-white/10 text-hq-300',
                   )}
                 >
                   {groupNo(g)}
@@ -263,19 +258,19 @@ export function Sidebar({
                 <span
                   className={cn(
                     'min-w-0 flex-1 truncate text-[12px] font-bold',
-                    isCurrent ? 'text-brand-800' : 'text-ink-800',
+                    isCurrent ? 'text-white' : 'text-hq-100',
                   )}
                 >
                   {g.full}
                 </span>
-                <span className={cn('num text-[10px] font-bold', isCurrent ? 'text-brand-500' : 'text-ink-300')}>
+                <span className={cn('num text-[10px] font-bold', isCurrent ? 'text-brand-300' : 'text-hq-300')}>
                   {g.items.length}
                 </span>
                 {searching ? null : (
                   <Icon.chevronDown
                     className={cn(
                       'h-3.5 w-3.5 shrink-0 transition-transform',
-                      isCurrent ? 'text-brand-500' : 'text-ink-400',
+                      isCurrent ? 'text-brand-300' : 'text-hq-400',
                       expanded ? 'rotate-0' : '-rotate-90',
                     )}
                   />
@@ -283,19 +278,19 @@ export function Sidebar({
               </button>
 
               {expanded ? (
-                <div className="ml-[18px] mt-[1px] space-y-[1px] border-l border-ink-100 pl-[9px]">
+                <div className="ml-[18px] mt-[1px] space-y-[1px] border-l border-white/10 pl-[9px]">
                   {rows.map((it, i) => rowOf(it, i))}
 
                   {heldRows.length ? (
-                    <div className="mt-[3px] border-t border-dashed border-ink-200 pt-[3px]">
+                    <div className="mt-[3px] border-t border-dashed border-white/15 pt-[3px]">
                       <button
                         onClick={() => toggleHeld(g.id)}
                         title="지금은 쓰지 않는 서식 — 지우지 않고 여기에 모아 둡니다"
-                        className="flex w-full items-center gap-1.5 rounded-lg px-2 py-[4px] text-left text-[10.5px] font-bold text-ink-400 transition hover:bg-ink-50 hover:text-ink-600"
+                        className="flex w-full items-center gap-1.5 rounded-lg px-2 py-[4px] text-left text-[10.5px] font-bold text-hq-400 transition hover:bg-white/5 hover:text-hq-100"
                       >
                         <Icon.grid className="h-3 w-3" />
                         보류 · 보관 서식
-                        <span className="num rounded bg-ink-100 px-1 text-[9.5px] font-bold text-ink-500">{heldRows.length}</span>
+                        <span className="num rounded bg-white/10 px-1 text-[9.5px] font-bold text-hq-200">{heldRows.length}</span>
                         <Icon.chevronDown className={cn('ml-auto h-3 w-3 transition-transform', heldOn ? 'rotate-0' : '-rotate-90')} />
                       </button>
                       {heldOn ? <div className="mt-[1px] space-y-[1px] opacity-90">{heldRows.map((it, i) => rowOf(it, i))}</div> : null}
@@ -308,20 +303,20 @@ export function Sidebar({
         })}
 
         {!groups.length ? (
-          <div className="px-3 py-8 text-center text-[12px] text-ink-400">일치하는 메뉴가 없습니다.</div>
+          <div className="px-3 py-8 text-center text-[12px] text-hq-400">일치하는 메뉴가 없습니다.</div>
         ) : null}
       </nav>
 
-      <div className="shrink-0 border-t border-ink-100 px-3 py-2.5">
+      <div className="shrink-0 border-t border-white/10 px-3 py-2.5">
         <button
           onClick={() => setHelpOpen(true)}
-          className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 py-1.5 text-[11.5px] font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
+          className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-[11.5px] font-bold text-hq-100 transition hover:border-brand-400/70 hover:bg-white/10 hover:text-white"
           title="고객지원 — 본사 원격 지원 동의·문의"
         >
           <Icon.bell className="h-3.5 w-3.5" /> 고객지원 · 본사 문의
         </button>
-        <div className="text-center text-[10.5px] leading-relaxed text-ink-500">
-          <span className="font-semibold text-ink-700">{org?.name ?? '아름다운요양원'} · 케어온 ERP</span>
+        <div className="text-center text-[10.5px] leading-relaxed text-hq-300">
+          <span className="font-semibold text-hq-100">{org?.name ?? '아름다운요양원'} · 케어온 ERP</span>
           <br />
           {access(state, screen).roleText} 로그인{org ? ` · ${orgTypeShort(org.type)}` : ''}
         </div>

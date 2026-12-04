@@ -22,11 +22,11 @@ export function OrgSwitcher() {
   if (remoteMember) {
     const main = remoteMember.orgs?.find((o) => o.main) ?? remoteMember.orgs?.[0]
     return (
-      <div className="flex max-w-[180px] shrink-0 items-center gap-1.5 rounded-lg border border-hq-300 bg-hq-50 px-2 py-1" title="원격 지원 중 — 그 회원사의 사업체를 보고 있습니다">
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-hq-800 text-[9px] font-extrabold text-white">원</span>
+      <div className="flex max-w-[180px] shrink-0 items-center gap-1.5 rounded-lg border border-brand-400/50 bg-white/10 px-2 py-1" title="원격 지원 중 — 그 회원사의 사업체를 보고 있습니다">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-brand-400 text-[9px] font-extrabold text-hq-900">원</span>
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[11.5px] font-bold text-hq-900">{remoteMember.name}</span>
-          <span className="block truncate text-[9.5px] text-hq-700">
+          <span className="block truncate text-[11.5px] font-bold text-white">{remoteMember.name}</span>
+          <span className="block truncate text-[9.5px] text-hq-300">
             {main ? `${orgTypeShort(main.type)} · ${orgCodeText(main.code)}` : facilityText(remoteMember.facilityTypes)}
           </span>
         </span>
@@ -52,20 +52,20 @@ export function OrgSwitcher() {
         data-org-switch="1"
         className={cn(
           'flex max-w-[188px] items-center gap-1.5 rounded-lg border px-1.5 py-1 text-left transition xl:max-w-[300px] xl:px-2',
-          multi ? 'border-ink-200 bg-white hover:border-brand-300 hover:bg-brand-50/40' : 'border-ink-100 bg-ink-50/60',
+          multi ? 'border-white/15 bg-white/5 hover:border-brand-400/70 hover:bg-white/10' : 'border-white/10 bg-white/5',
         )}
       >
-        <span className="hidden h-5 w-5 place-items-center rounded-md bg-brand-50 text-brand-700 sm:grid">
+        <span className="hidden h-5 w-5 place-items-center rounded-md bg-white/10 text-brand-300 sm:grid">
           <Icon.home className="h-3 w-3" />
         </span>
         <span className="min-w-0 leading-tight">
           <span className="flex items-center gap-1">
-            <span className="max-w-[96px] shrink-0 truncate text-[11.5px] font-bold text-ink-800 xl:max-w-[150px]">{org.name}</span>
-            <span className="hidden rounded bg-ink-100 px-1 py-[1px] text-[9.5px] font-bold text-ink-500 xl:inline">{orgTypeShort(org.type)}</span>
-            <span className="num hidden text-[10px] font-semibold text-ink-400 xl:inline">{orgCodeText(org.code)}</span>
-            {multi ? <Icon.chevronDown className={cn('h-3 w-3 text-ink-400 transition', open ? 'rotate-0' : '-rotate-90')} /> : null}
+            <span className="max-w-[96px] shrink-0 truncate text-[11.5px] font-bold text-white xl:max-w-[150px]">{org.name}</span>
+            <span className="hidden rounded bg-white/10 px-1 py-[1px] text-[9.5px] font-bold text-hq-200 xl:inline">{orgTypeShort(org.type)}</span>
+            <span className="num hidden text-[10px] font-semibold text-hq-300 xl:inline">{orgCodeText(org.code)}</span>
+            {multi ? <Icon.chevronDown className={cn('h-3 w-3 text-hq-300 transition', open ? 'rotate-0' : '-rotate-90')} /> : null}
           </span>
-          <span className="hidden text-[9.5px] text-ink-400 sm:block">{setText}</span>
+          <span className="hidden text-[9.5px] text-hq-300 sm:block">{setText}</span>
         </span>
       </button>
 
