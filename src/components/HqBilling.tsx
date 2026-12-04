@@ -487,7 +487,7 @@ export function HqBilling({
                 {r.paidAt ? ` · 납부 ${r.paidAt}` : ''}
               </div>
               <div className="mt-1.5 flex flex-wrap gap-1">
-                {r.state !== '결제 완료' || !r.charged ? (
+                {r.state !== '결제 완료' ? (
                   <Btn size="xs" variant="primary" disabled={r.member.status === '승인대기'} onClick={() => chargeOne(r.member)}>
                     청구 실행
                   </Btn>
@@ -561,7 +561,7 @@ export function HqBilling({
                   </td>
                   <td>
                     <div className="flex flex-wrap gap-1">
-                      {r.state !== '결제 완료' || !r.charged ? (
+                      {r.state !== '결제 완료' ? (
                         <Btn size="xs" variant="primary" disabled={r.member.status === '승인대기'} title={r.member.status === '승인대기' ? '가입 승인 후 청구할 수 있습니다' : undefined} onClick={() => chargeOne(r.member)}>
                           청구 실행
                         </Btn>
