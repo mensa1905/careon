@@ -10,7 +10,8 @@ import { addDays, daysInMonth, isoOf, todayISO } from './date'
  *  · 10일에 새로 탄 감염내과 6개는 그날부터 5, 4 … 로 따로 줄어든다.
  *  · 병원입원 등 중지 기간에는 차감하지 않고 칸을 비우며 사유를 표시한다.
  *  · 그날 칸에 숫자를 직접 적으면 그날부터 다시 그 숫자에서 차감한다(재개).
- *  · 투약시간은 자동으로 넣지 않고, 그날 실제 시각을 자유롭게 적는다.
+ *  · 투약시간은 처방과의 전/후(timing)에 맞춰 프리셋에서 자동으로 채우고,
+ *    칸에 직접 적은 시각만 그날의 값으로 저장한다(비우면 다시 자동).
  *  · 제공자는 그 칸을 누르면 지금 로그인한 직원으로 채워진다.
  * ──────────────────────────────────────────────────────────── */
 
@@ -35,6 +36,39 @@ const LEGACY: Record<string, { group: MedGroupKey; timing: '전' | '후' | '' }>
 }
 
 export const EMPTY_PLAN: MedPlanSheet = { rows: [], stops: [], memo: '' }
+
+/* ── 투약시간 프리셋 — 처방과의 전/후 구분에 따라 그날 시각을 자동으로 채운다 ──
+ *  · 사용자가 3-2에서 시각을 직접 고치면 그날·그 전후 칸만 그 시각으로 바뀐다.
+ *  · 처방과 줄의 전/후(timing)에 맞는 프리셋만 쓰인다(예: 아침 줄이 '전'뿐이면 아침 전 시각만). */
+export type MedTimePreset = { pre: string; post: string }
+
+export const DEFAULT_TIME_PRESETS: Record<MedGroupKey, MedTimePreset> = {
+  am: { pre: '08:00', post: '09:00' },
+  pm: { pre: '12:00', post: '13:00' },
+  ev: { pre: '18:00', post: '19:00' },
+  bed: { pre: '21:00', post: '' },
+  prn: { pre: '', post: '' },
+}
+
+/** 그 처방과·전후의 자동 투약시간 — 저장된 프리셋이 있으면 그것, 없으면 기본값 */
+export function timePresetOf(plan: MedPlanSheet, group: MedGroupKey, timing: '전' | '후' | ''): string {
+  const p = plan.timePresets?.[group]
+  const merged = p ? { ...DEFAULT_TIME_PRESETS[group], ...p } : DEFAULT_TIME_PRESETS[group]
+  if (timing === '전') return merged.pre
+  if (timing === '후') return merged.post
+  return ''
+}
+
+/** 그 시간대에 실제로 있는 전/후 구분(줄이 없으면 [''], 취침은 '전', 필요시는 '') */
+export function groupTimings(rows: MedRxRow[], group: MedGroupKey): ('전' | '후' | '')[] {
+  const list = rows.filter((r) => r.group === group).map((r) => r.timing)
+  const uniq: ('전' | '후' | '')[] = []
+  list.forEach((t) => {
+    if (!uniq.includes(t)) uniq.push(t)
+  })
+  if (!uniq.length) return [group === 'prn' ? '' : group === 'bed' ? '전' : '']
+  return uniq
+}
 
 export function medPlanOf(state: AppState, rid: string): MedPlanSheet {
   return state.medPlans?.[rid] ?? EMPTY_PLAN
@@ -135,8 +169,12 @@ export interface DayCell {
   date: string
   /** 처방과 줄 id → 그날 남은 개수(빈칸·중지면 null) */
   counts: Record<string, number | null>
-  /** 시간대 키 → 그날 투약시간 */
+  /** 시간대 키 → 그날 직접 적은 투약시간 */
   times: Record<string, string>
+  /** `${시간대}|${전/후}` → 그날 실제로 볼 투약시간(직접 적은 값이 있으면 그것, 없으면 자동 프리셋) */
+  partTimes: Record<string, string>
+  /** `${시간대}|${전/후}` → 직접 적었는가(아니면 자동) */
+  manualTimes: Record<string, boolean>
   /** 시간대 키 → 제공자 직원 id */
   bys: Record<string, string>
   /** 그날 중지 사유 */
@@ -188,12 +226,21 @@ export function monthData(state: AppState, rid: string, ym: string, today: strin
     })
     const times: Record<string, string> = {}
     const bys: Record<string, string> = {}
+    const partTimes: Record<string, string> = {}
+    const manualTimes: Record<string, boolean> = {}
     MED_GROUPS.forEach((g) => {
       times[g.key] = day[`t:${g.key}`]?.t ?? ''
       bys[g.key] = day[`by:${g.key}`]?.by ?? ''
+      groupTimings(rows, g.key).forEach((t) => {
+        const manual = day[`t:${g.key}:${t}`]?.t ?? ''
+        const preset = timePresetOf(plan, g.key, t)
+        const val = manual || preset
+        if (val) partTimes[`${g.key}|${t}`] = val
+        manualTimes[`${g.key}|${t}`] = !!manual
+      })
     })
     const stop = stopOn(plan, date)?.reason
-    days.push({ date, counts, times, bys, stop })
+    days.push({ date, counts, times, partTimes, manualTimes, bys, stop })
   }
   const todayDay = days.find((d) => d.date === today)
   const remain = todayDay ? rows.reduce((a, r) => a + (todayDay.counts[r.id] ?? 0), 0) : 0

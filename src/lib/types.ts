@@ -236,6 +236,10 @@ export interface DocSign {
   source?: 'touch' | 'registered'
   /** 서명 시점 문서 요약 */
   snapshot?: string
+  /** 같은 서명란에 덧붙인 순번 — 1(또는 없음)이 첫 서명, 2·3… 이 공동 제공자 서명 */
+  seq?: number
+  /** 다른 제공자의 등록 서명을 대신 날인했을 때 — 날인한 로그인 계정 이름 */
+  addedBy?: string
 }
 
 export interface Assessment {
@@ -520,6 +524,8 @@ export interface MedPlanSheet {
   stops?: MedStop[]
   /** 필요 시 구간 이름 — 예) '필요 시 / 아침 식전' */
   prnLabel?: string
+  /** 시간대별 전/후 투약시간 프리셋 — 비어 있으면 기본값(아침 08:00/09:00 …) */
+  timePresets?: Partial<Record<MedGroupKey, { pre?: string; post?: string }>>
   /** 예전 저장본 호환 — 시간대별 기본 개수 */
   slots?: Record<string, { count: string; dept?: string; time?: string }>
   /** 상세 투약정보 메모(약품명·용량·개수) */

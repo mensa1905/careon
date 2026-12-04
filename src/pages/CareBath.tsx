@@ -9,7 +9,7 @@ import { docAction } from '../lib/permissions'
 import { DOW, dowIdx, fmtKo, startOfWeek, todayISO, weekDates } from '../lib/date'
 import { PrintPage } from '../components/PrintDocs'
 import { findDocSign, PrintApproval } from '../components/DocSign'
-import { RecordSign } from '../components/RecordSign'
+import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign'
 import { WeekBar } from '../components/CareWeekBar'
 import { cn } from '../lib/cn'
 import type { CareDay } from '../lib/types'
@@ -96,7 +96,7 @@ export function CareBathPage() {
   })
   const otherDays = days.filter((d) => !bathDates.includes(d))
   const doneCount = days.filter((d) => (getDay(d).marks.bath ?? '') === '✓').length
-  const signedCount = bathDates.filter((d) => !!findDocSign(state, 'care-bath', `${rid}|${d}`, 'staff')).length
+  const signedCount = bathDates.filter((d) => recordSigners(state, 'care-bath', `${rid}|${d}`).length > 0).length
 
   const doPrint = () => {
     const rows = bathDates.length ? bathDates : ['']
@@ -147,7 +147,7 @@ export function CareBathPage() {
           <tbody>
             {rows.map((d) => {
               const day = d ? getDay(d) : EMPTY
-              const sig = d ? findDocSign(state, 'care-bath', `${rid}|${d}`, 'staff') : undefined
+              const sigs = d ? recordSigners(state, 'care-bath', `${rid}|${d}`) : []
               return (
                 <Fragment key={`pb-${d || 'blank'}`}>
                   <tr>
@@ -172,11 +172,11 @@ export function CareBathPage() {
                       </td>
                     ))}
                     <td rowSpan={3} className="border border-neutral-500 px-1 py-[1px] text-center align-middle">
-                      {sig ? (
+                      {sigs.length ? (
                         <>
-                          <img src={sig.dataUrl} alt="제공자 서명" style={{ height: 16, margin: '0 auto' }} />
+                          <SignerMarks signers={sigs} height={15} />
                           <div className="text-[6.5px] leading-tight text-neutral-600">
-                            {sig.name} {sig.signedAt.slice(5, 10)}
+                            {sigs.map((s) => s.signedAt.slice(5, 10).replace('-', '.')).join(' · ')}
                           </div>
                         </>
                       ) : (
@@ -346,7 +346,17 @@ export function CareBathPage() {
                             </td>
                           ))}
                           <td rowSpan={3} className="border border-ink-200 px-1 py-1 text-center align-middle">
-                            <BathSignMark rid={rid} date={d} />
+                            <RecordSign
+                              screen="care-bath"
+                              docKey="care-bath"
+                              docNo="2-5"
+                              docTitle="목욕 제공 기록"
+                              scope={`${rid}|${d}`}
+                              snapshot={`목욕 제공 기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
+                              compact
+                              multiple
+                              label="서명"
+                            />
                           </td>
                         </tr>
                         <tr className={cn(planned && 'bg-brand-50/40')}>
@@ -448,7 +458,17 @@ export function CareBathPage() {
                     </div>
                     <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-white px-2 py-1.5">
                       <span className="text-[10.5px] font-bold text-ink-600">제공자 서명</span>
-                      <BathSignMark rid={rid} date={d} />
+                      <RecordSign
+                        screen="care-bath"
+                        docKey="care-bath"
+                        docNo="2-5"
+                        docTitle="목욕 제공 기록"
+                        scope={`${rid}|${d}`}
+                        snapshot={`목욕 제공 기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
+                        compact
+                        multiple
+                        label="서명"
+                      />
                     </div>
                   </div>
                 )
@@ -461,28 +481,7 @@ export function CareBathPage() {
           </div>
         )}
 
-        {/* 제공자 서명 — 표는 조회 모드에서 잠기므로 서명은 표 밖에서 한 번에 한다 */}
-        {bathDates.length ? (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-ink-100 bg-white px-3 py-2 sm:px-4">
-            <span className="text-[11px] font-bold text-ink-500">제공자 서명</span>
-            {bathDates.map((d) => (
-              <span key={`sign-${d}`} className="inline-flex items-center gap-1 rounded-lg border border-ink-200 bg-white px-1.5 py-1">
-                <span className="num text-[10.5px] font-semibold text-ink-600">
-                  {Number(d.slice(5, 7))}.{d.slice(8)}
-                </span>
-                <RecordSign
-                  screen="care-bath"
-                  docKey="care-bath"
-                  docNo="2-5"
-                  docTitle="목욕 제공 기록"
-                  scope={`${rid}|${d}`}
-                  snapshot={`목욕 제공 기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
-                  compact
-                />
-              </span>
-            ))}
-          </div>
-        ) : null}
+        {/* 제공자 서명 — 표·카드의 서명 칸에서 바로 서명한다 */}
 
         {otherDays.length ? (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-ink-100 px-3 py-2">
@@ -517,21 +516,6 @@ export function CareBathPage() {
         summary={`${resident.name} · ${days[0].replace(/-/g, '.')}~${days[6].replace(/-/g, '.')}`}
       />
     </>
-  )
-}
-
-/* 서명이 있으면 서명·이름·날짜를, 없으면 '서명' 자리만 보여 준다(표 안 표시용) */
-function BathSignMark({ rid, date }: { rid: string; date: string }) {
-  const { state } = useStore()
-  const sig = findDocSign(state, 'care-bath', `${rid}|${date}`, 'staff')
-  if (!sig) return <span className="text-[10px] text-ink-300">서명</span>
-  return (
-    <div className="flex flex-col items-center">
-      <img src={sig.dataUrl} alt="제공자 서명" className="h-[26px] w-auto max-w-[96px] object-contain" />
-      <span className="num mt-[1px] text-[9px] leading-none text-ink-500">
-        {sig.name} {sig.signedAt.slice(5, 10).replace('-', '.')}
-      </span>
-    </div>
   )
 }
 

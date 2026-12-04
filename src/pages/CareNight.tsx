@@ -6,8 +6,7 @@ import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
 import { docAction } from '../lib/permissions'
 import { PrintPage } from '../components/PrintDocs'
-import { findDocSign } from '../components/DocSign'
-import { RecordSign } from '../components/RecordSign'
+import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign'
 import { cn } from '../lib/cn'
 import { addDays, DOW, dowIdx, fmtKoFull, todayISO } from '../lib/date'
 import type { CareNightDay } from '../lib/types'
@@ -333,15 +332,8 @@ export function CareNightPage() {
                 <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">점검자 서명</td>
                 <td colSpan={2} className="h-[20px] border border-neutral-500 px-1 py-[1px] text-center">
                   {(() => {
-                    const sig = findDocSign(state, 'care-night', `${date}|${col}`, 'staff')
-                    return sig ? (
-                      <>
-                        <img src={sig.dataUrl} alt={`${col}회차 서명`} style={{ height: 14, margin: '0 auto' }} />
-                        <div className="text-[6px] leading-tight text-neutral-600">{sig.name}</div>
-                      </>
-                    ) : (
-                      ''
-                    )
+                    const sigs = recordSigners(state, 'care-night', `${date}|${col}`)
+                    return sigs.length ? <SignerMarks signers={sigs} height={12} /> : ''
                   })()}
                 </td>
               </tr>
@@ -557,6 +549,7 @@ export function CareNightPage() {
                 scope={`${date}|staff`}
                 snapshot={`야간 순찰 기록 · ${date} · 근무자`}
                 compact
+                multiple
               />
             </div>
           </div>
@@ -688,6 +681,7 @@ export function CareNightPage() {
                   scope={`${date}|${col}`}
                   snapshot={`야간 순찰 ${col}회차 점검 · ${date}`}
                   compact
+                  multiple
                 />
               </div>
             </section>
@@ -715,7 +709,7 @@ export function CareNightPage() {
             </ul>
             <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-ink-50/50 px-2 py-1.5">
               <span className="text-[10.5px] font-bold text-ink-600">근무자 서명 (수칙 확인)</span>
-              <RecordSign screen="care-night" docKey="care-night" docNo="2-7" docTitle="야간 순찰 기록" scope={`${date}|rules`} snapshot={`야간 근무수칙 확인 · ${date}`} compact />
+              <RecordSign screen="care-night" docKey="care-night" docNo="2-7" docTitle="야간 순찰 기록" scope={`${date}|rules`} snapshot={`야간 근무수칙 확인 · ${date}`} compact multiple />
             </div>
           </div>
           <div className="border-t border-ink-100 px-3 py-2.5 md:border-l md:border-t-0 sm:px-4">

@@ -11,7 +11,7 @@ import { NURSE_GROUPS, NURSE_ROWS } from '../data/catalog'
 import { PrintPage } from '../components/PrintDocs'
 import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
-import { RecordSign } from '../components/RecordSign'
+import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign'
 import {   docAction, roleLabel, rolesTextOf, hasRole } from '../lib/permissions'
 import { staffName } from '../lib/office'
 import { cn } from '../lib/cn'
@@ -65,7 +65,8 @@ export function NursePage() {
   const week = state.nurseWeek[key] ?? EMPTY_WEEK
   const days = useMemo(() => weekDates(weekStart), [weekStart])
   /* 주간 기록 담당자 서명 — 이 주에 찍은 서명이 우선, 없으면 5-1에 등록된 그 사람 서명 */
-  const weekSign = state.docSigns?.['nurse|' + rid + '|' + weekStart + '|staff']
+  const weekSigns = recordSigners(state, 'nurse', `${rid}|${weekStart}`)
+  const weekSign = weekSigns[0]
   const authorSign = weekSign ?? state.signatures['staff:' + week.author]
 
   const cell = (date: string, rowKey: string) => week.cells[date]?.[rowKey] ?? ''
@@ -109,9 +110,10 @@ export function NursePage() {
   /* 한 주치 인쇄 — 간호기록 + 투약기록 + 주간 욕창 기록을 한 세트로 */
   const logPage = (ds: string[], ws: string, key?: string) => {
     const w = state.nurseWeek[`${rid}|${ws}`] ?? EMPTY_WEEK
-    const wSign = state.docSigns?.['nurse|' + rid + '|' + ws + '|staff']
-    const wAuthorSign = wSign ?? state.signatures['staff:' + w.author]
-    const headSign = state.docSigns?.['nurse|' + rid + '|' + ws + '|head']
+    const wSigns = recordSigners(state, 'nurse', `${rid}|${ws}`)
+    const wAuthorSign = wSigns[0] ?? state.signatures['staff:' + w.author]
+    const headSigns = recordSigners(state, 'nurse', `${rid}|${ws}`, 'head')
+    const headSign = headSigns[0]
     const cellOf = (d: string, k: string) => w.cells[d]?.[k] ?? ''
     return (
       <PrintPage
@@ -173,6 +175,14 @@ export function NursePage() {
                 </Fragment>
               )
             })}
+            <tr>
+              <th className="border border-neutral-500 bg-neutral-100 px-1 py-0.5 text-left font-bold">날짜별 서명 (작성자)</th>
+              {ds.map((d) => (
+                <td key={`dsg-${d}`} className="h-[24px] border border-neutral-500 px-1 py-0.5 text-center">
+                  <SignerMarks signers={recordSigners(state, 'nurse', `${rid}|day|${d}`)} height={13} />
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
 
@@ -187,17 +197,17 @@ export function NursePage() {
             <tr>
               <th className="border border-neutral-500 px-1 py-0.5 text-left font-bold">담당자 서명</th>
               <td className="border border-neutral-500 px-1 py-0.5 text-center" colSpan={7}>
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex flex-wrap items-center justify-center gap-2">
                   {wAuthorSign ? (
                     <>
-                      <img src={wAuthorSign.dataUrl} alt={`${wSign?.name ?? ''} 서명`} style={{ height: 22 }} />
-                      {wAuthorSign.name ? <span className="text-[7.5px] text-neutral-600">{wAuthorSign.name}</span> : null}
+                      <SignerMarks signers={wSigns} height={22} showName={false} />
+                      {wSigns.length ? null : wAuthorSign.name ? <span className="text-[7.5px] text-neutral-600">{wAuthorSign.name}</span> : null}
                     </>
                   ) : (
-                    wSign ? wSign.name : (state.staff.find((x) => x.id === w.author)?.name ?? '')
+                    state.staff.find((x) => x.id === w.author)?.name ?? ''
                   )}
-                  {wSign ? (
-                    <span style={{ fontSize: 7.5, color: '#777' }}>{wSign.signedAt.slice(0, 10).replace(/-/g, '.')}</span>
+                  {wSigns[0] ? (
+                    <span style={{ fontSize: 7.5, color: '#777' }}>{wSigns[0].signedAt.slice(0, 10).replace(/-/g, '.')}</span>
                   ) : null}
                 </span>
               </td>
@@ -448,6 +458,43 @@ export function NursePage() {
                       </tr>
                     ))
                   })}
+                  <tr>
+                    <td className="n-sec border-b border-r border-ink-200 bg-ink-50 px-0 py-1 text-center align-middle">
+                      <span className="block text-[10px] font-bold leading-tight text-ink-600">
+                        서
+                        <br />명
+                      </span>
+                    </td>
+                    <td className="n-svc border-b border-r border-ink-100 bg-ink-50/60 px-3 py-[5px] text-[12px] font-semibold text-ink-600">
+                      날짜별 서명 (작성자)
+                      <span className="ml-1 block text-[10px] font-normal text-ink-400">그날 기록한 간호조무사 · 2인 이상 가능</span>
+                    </td>
+                    {days.map((date) => {
+                      const isToday = date === todayISO()
+                      return (
+                        <td
+                          key={`dsign-${date}`}
+                          className={cn(
+                            'n-day border-b border-l border-ink-100 px-1 py-1 text-center align-middle',
+                            isWeekend(date) && 'bg-ink-50/40',
+                            isToday && 'bg-brand-50/30',
+                          )}
+                        >
+                          <RecordSign
+                            screen="nurse"
+                            docKey="nurse"
+                            docNo="3-1"
+                            docTitle="간호급여 제공기록"
+                            scope={`${rid}|day|${date}`}
+                            snapshot={`간호급여 제공기록 · ${resident.name} · ${date.replace(/-/g, '.')}`}
+                            compact
+                            multiple
+                            label="서명"
+                          />
+                        </td>
+                      )
+                    })}
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -491,6 +538,7 @@ export function NursePage() {
                       docTitle="간호급여 제공기록"
                       scope={rid + '|' + weekStart}
                       snapshot={`간호급여 제공기록 · ${resident.name} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])}`}
+                      multiple
                     />
                   </div>
                   <div className="rounded-[10px] border border-ink-200 bg-white px-2.5 py-2.5">

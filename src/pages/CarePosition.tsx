@@ -7,7 +7,7 @@ import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../compone
 import { docAction } from '../lib/permissions'
 import { PrintPage } from '../components/PrintDocs'
 import { findDocSign, PrintApproval } from '../components/DocSign'
-import { RecordSign } from '../components/RecordSign'
+import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign'
 import { PositionLinkBanner } from '../components/PositionLink'
 import { cn } from '../lib/cn'
 import { ageOf, DOW, dowIdx, daysInMonth, isoOf, monthDates, nowTime, startOfWeek, todayISO } from '../lib/date'
@@ -185,15 +185,10 @@ export function CarePositionPage() {
                 <tr>
                   <th className="border border-neutral-500 bg-neutral-100 px-0 py-[1px] text-center text-[6.5px] font-medium">서명</th>
                   {h.dates.map((d) => {
-                    const sig = findDocSign(state, 'care-position', `${rid}|${d}`, 'staff')
+                    const sigs = recordSigners(state, 'care-position', `${rid}|${d}`)
                     return (
                       <td key={`ps-${d}`} colSpan={2} className="h-[16px] border border-neutral-500 px-0 py-[1px] text-center align-middle">
-                        {sig ? (
-                          <>
-                            <img src={sig.dataUrl} alt="서명" style={{ height: 11, margin: '0 auto' }} />
-                            <div className="text-[5.5px] leading-tight text-neutral-600">{sig.name}</div>
-                          </>
-                        ) : null}
+                        <SignerMarks signers={sigs} height={10} showName={false} />
                       </td>
                     )
                   })}
@@ -450,6 +445,7 @@ export function CarePositionPage() {
                         scope={`${rid}|${d}`}
                         snapshot={`체위변경기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
                         compact
+                        multiple
                       />
                     </td>
                   ))}
@@ -507,6 +503,7 @@ export function CarePositionPage() {
                 scope={`${rid}|${days.includes(mDay) ? mDay : days[0]}`}
                 snapshot={`체위변경기록 · ${resident.name} · ${(days.includes(mDay) ? mDay : days[0]).replace(/-/g, '.')}`}
                 compact
+                multiple
               />
             </div>
           </div>

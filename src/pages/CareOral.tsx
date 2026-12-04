@@ -8,7 +8,7 @@ import { docAction, rolesSuffixOf, rolesTextOf } from '../lib/permissions'
 import { DOW, dowIdx, fmtKo, isWeekend, startOfWeek, todayISO, weekDates } from '../lib/date'
 import { PrintPage } from '../components/PrintDocs'
 import { findDocSign, PrintApproval } from '../components/DocSign'
-import { RecordSign } from '../components/RecordSign'
+import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign'
 import { WeekBar } from '../components/CareWeekBar'
 import { sheetInput } from '../components/CareCells'
 import type { CareSheet } from '../lib/types'
@@ -165,6 +165,14 @@ export function CareOralPage() {
                 </td>
               ))}
             </tr>
+            <tr>
+              <th colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-left font-bold">서명</th>
+              {days.map((d) => (
+                <td key={`sg-${d}`} className="h-[22px] border border-neutral-500 px-1 py-[1px] text-center">
+                  <SignerMarks signers={recordSigners(state, 'care-oral', `${rid}|${d}`)} height={13} />
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
         <table className="mt-1 w-full border-collapse text-[8.5px]">
@@ -174,7 +182,7 @@ export function CareOralPage() {
               <td className="border border-neutral-500 px-1 py-[2px]">{writer?.name ?? ''} {rolesSuffixOf(writer)}</td>
               <th className="w-[52px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-left font-bold">서명</th>
               <td className="h-[24px] border border-neutral-500 px-1 py-[1px]">
-                {sign ? <img src={sign.dataUrl} alt="서명" style={{ height: 18 }} /> : ''}
+                {sign ? <img src={sign.dataUrl} alt="서명" style={{ height: 18 }} /> : <span className="text-[7px] text-neutral-400">표의 날짜별 서명</span>}
               </td>
             </tr>
           </tbody>
@@ -348,9 +356,56 @@ export function CareOralPage() {
                   </td>
                 ))}
               </tr>
+              <tr>
+                <th className="border-r border-ink-100 bg-ink-50/60 px-2 py-1.5 text-left text-[11.5px] font-semibold text-ink-600">
+                  서명
+                  <div className="text-[9.5px] font-normal text-ink-400">날마다 · 2~3인 공동 가능</div>
+                </th>
+                {days.map((d) => (
+                  <td key={`osg-${d}`} className="border-l border-ink-100 px-1 py-1.5 text-center align-middle">
+                    <RecordSign
+                      screen="care-oral"
+                      docKey="care-oral"
+                      docNo="2-3"
+                      docTitle="구강관리"
+                      scope={`${rid}|${d}`}
+                      snapshot={`구강관리 · ${resident.name} · ${d.replace(/-/g, '.')}`}
+                      compact
+                      multiple
+                      label="서명"
+                    />
+                  </td>
+                ))}
+              </tr>
             </tbody>
           </table>
         </FormGate>
+
+        {/* 모바일 — 날짜별 서명 카드 */}
+        <div className="grid gap-2 border-t border-ink-100 p-2 md:hidden">
+          {days.map((d) => {
+            const n = Object.keys(get(d)).length
+            return (
+              <div key={`mos-${d}`} className="flex items-center justify-between gap-2 rounded-xl border border-ink-200 bg-white px-2.5 py-2">
+                <span className="min-w-0">
+                  <b className="num block text-[12.5px] text-ink-800">{DOW[dowIdx(d)]} {d.slice(5).replace('-', '.')}</b>
+                  <span className="text-[10px] text-ink-400">{n ? `기록 ${n}칸 · ${cell(d, 'count') || 0}회` : '미기록'}</span>
+                </span>
+                <RecordSign
+                  screen="care-oral"
+                  docKey="care-oral"
+                  docNo="2-3"
+                  docTitle="구강관리"
+                  scope={`${rid}|${d}`}
+                  snapshot={`구강관리 · ${resident.name} · ${d.replace(/-/g, '.')}`}
+                  compact
+                  multiple
+                  label="서명"
+                />
+              </div>
+            )
+          })}
+        </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-ink-100 px-3 py-2.5 sm:px-4">
           <span className="text-[11.5px] font-bold text-ink-600">작성자 성명</span>
@@ -361,17 +416,8 @@ export function CareOralPage() {
               {writer?.name ?? '—'} <span className="text-[11px] font-normal text-ink-400">{rolesSuffixOf(writer)}</span>
             </span>
           )}
-          <RecordSign
-            screen="care-oral"
-            docKey="care-oral"
-            docNo="2-3"
-            docTitle="구강관리"
-            scope={`${rid}|${weekStart}`}
-            snapshot={`구강관리 · ${resident.name} · ${fmtKo(days[0])} ~ ${fmtKo(days[6])}`}
-            compact
-          />
           <span className="ml-auto text-[10.5px] leading-relaxed text-ink-400">
-            아침·점심·저녁 식사 후 제공한 방법과 회수를 적습니다 — 평가 지표 25(구강관리)의 현장 확인 자료입니다.
+            서명은 위 표의 날짜 칸에서 날마다 남깁니다(2~3명이 함께 제공했으면 [서명 추가]). 아침·점심·저녁 식사 후 제공한 방법과 회수를 적습니다 — 평가 지표 25(구강관리)의 현장 확인 자료입니다.
           </span>
         </div>
       </Card>

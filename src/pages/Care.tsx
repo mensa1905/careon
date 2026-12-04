@@ -7,7 +7,7 @@ import { CARE_CONDITIONS, CARE_ROWS, CARE_SECTIONS, INTAKE_LEVELS, MEAL_KINDS, W
 import { addDays, dowIdx, fmtKo, startOfWeek, weekDates, DOW, isWeekend, todayISO, isoOf } from '../lib/date'
 import type { CareDay, MenuRecord } from '../lib/types'
 import { PrintPage } from '../components/PrintDocs'
-import { RecordSign } from '../components/RecordSign'
+import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign'
 import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
 import { logEdit } from '../lib/office'
@@ -430,7 +430,7 @@ export function CarePage() {
                   <th className="border border-neutral-500 px-1 py-0.5 text-left font-medium">작성자 성명 (서명)</th>
                   {weekDays.map((d) => {
                     const wid = writerOn(sec.key, d)
-                    const sig = state.signatures[`staff:${wid}`]
+                    const sigs = recordSigners(state, 'care', `${rid}|${d}|${sec.key}`)
                     const note = writerNote(state, wid, d)
                     return (
                       <td key={`w-${d}`} className="border border-neutral-500 px-1 py-0.5 text-center">
@@ -438,7 +438,7 @@ export function CarePage() {
                           {state.staff.find((s) => s.id === wid)?.name ?? ''}
                           <span className="ml-0.5 text-[7px] text-neutral-500">{note.label}</span>
                         </div>
-                        {sig ? <img src={sig.dataUrl} alt="서명" style={{ height: 16, margin: '0 auto' }} /> : null}
+                        <SignerMarks signers={sigs} height={13} showName={false} />
                       </td>
                     )
                   })}
@@ -1026,18 +1026,21 @@ export function CarePage() {
                           value={wid}
                           onPick={(v) => pickWriter(a.key, d, v)}
                         />
-                        {/* 원본 서식의 작성자 성명(서명) 칸 — 5-1에 등록된 서명을 그대로 보여 준다 */}
-                        {(() => {
-                          const s = wid ? state.signatures[`staff:${wid}`] : undefined
-                          return s?.dataUrl ? (
-                            <img
-                              src={s.dataUrl}
-                              alt={`${a.label} ${fmtKo(d)} 작성자 서명`}
-                              title={`${state.staff.find((x) => x.id === wid)?.name ?? ''} 등록 서명`}
-                              className="mx-auto mt-[2px] h-[16px] max-w-[54px] object-contain"
-                            />
-                          ) : null
-                        })()}
+                        {/* 원본 서식의 작성자 성명(서명) 칸 — 5-1 등록 서명으로 바로 날인하고, 함께 제공한 직원도 서명을 더한다 */}
+                        <div className="mt-[3px]">
+                          <RecordSign
+                            screen="care"
+                            docKey="care"
+                            docNo="2-1"
+                            docTitle="요양급여제공 기록"
+                            scope={`${rid}|${d}|${a.key}`}
+                            snapshot={`요양급여제공 기록 · ${resident.name} · ${d.replace(/-/g, '.')} · ${a.label}`}
+                            compact
+                            micro
+                            multiple
+                            label="서명"
+                          />
+                        </div>
                         <div className="mt-[3px] flex items-center justify-center gap-[3px] leading-none">
                           {off ? (
                             <span className="text-[8.5px] font-bold text-danger-600">{note?.label} · 확인</span>

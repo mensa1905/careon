@@ -8,20 +8,10 @@ import { docAction, rolesTextOf } from '../lib/permissions'
 import { DOW, dowIdx, fmtKo, isWeekend, startOfWeek, todayISO, weekDates } from '../lib/date'
 import { PrintPage } from '../components/PrintDocs'
 import { findDocSign, PrintApproval } from '../components/DocSign'
-import { RecordSign } from '../components/RecordSign'
+import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign'
 import { WeekBar } from '../components/CareWeekBar'
 import { MiniPick, MinuteBox } from '../components/CareCells'
 import { cn } from '../lib/cn'
-
-/* 서명 표시(표 안) */
-function SignMark({ rid, date }: { rid: string; date: string }) {
-  const { state } = useStore()
-  const sig = findDocSign(state, 'care-excretion', `${rid}|${date}`, 'staff')
-  if (!sig) return <span className="text-[9px] text-ink-300">서명</span>
-  return (
-    <img src={sig.dataUrl} alt="작성자 서명" className="h-[18px] w-auto max-w-[64px] object-contain" />
-  )
-}
 
 /* ────────────────────────────────────────────────────────────
  * 2-4 배설관찰기록 — 요양기록지(2026) 뒷면 세 번째 표
@@ -228,14 +218,13 @@ export function CareExcretionPage() {
               </tr>
             ))}
             <tr>
-              <th className="border border-neutral-500 bg-neutral-100 px-0 text-center text-[6.5px] font-bold leading-tight">작성자<br />성명</th>
+              <th className="border border-neutral-500 bg-neutral-100 px-0 text-center text-[6.5px] font-bold leading-tight">작성자<br />성명 (서명)</th>
               {days.map((d) => {
                 const w = state.staff.find((s) => s.id === writerOf(d))
-                const sg = findDocSign(state, 'care-excretion', `${rid}|${d}`, 'staff')
                 return (
-                  <td key={`w-${d}`} colSpan={4} className="h-[20px] border border-neutral-500 px-0 text-center text-[6.5px] leading-tight">
+                  <td key={`w-${d}`} colSpan={4} className="h-[20px] border border-neutral-500 px-0 py-[1px] text-center text-[6.5px] leading-tight">
                     {w?.name ?? ''}
-                    {sg ? <img src={sg.dataUrl} alt="서명" style={{ height: 9, margin: '0 auto' }} /> : null}
+                    <SignerMarks signers={recordSigners(state, 'care-excretion', `${rid}|${d}`)} height={9} showName={false} />
                   </td>
                 )
               })}
@@ -490,44 +479,33 @@ export function CareExcretionPage() {
                   성명
                 </th>
                 {days.map((d) => (
-                  <td key={`w-${d}`} colSpan={4} className="border-l border-ink-100 px-1 py-1">
-                    {editing ? (
-                      <Sel value={writerOf(d)} onChange={(v) => setWriter(d, v)} options={staffOpts} className="h-[28px] w-full text-[10.5px]" />
-                    ) : (
-                      <div className="flex items-center justify-center gap-1">
-                        <span className="text-[10.5px] font-semibold text-ink-700">
-                          {state.staff.find((s) => s.id === writerOf(d))?.name ?? '—'}
-                        </span>
-                        <SignMark rid={rid} date={d} />
-                      </div>
-                    )}
-                  </td>
+                  <td key={`w-${d}`} colSpan={4} className="border-l border-ink-100 px-1 py-1 text-center align-middle">
+                  {editing ? (
+                    <Sel value={writerOf(d)} onChange={(v) => setWriter(d, v)} options={staffOpts} className="h-[28px] w-full text-[10.5px]" />
+                  ) : (
+                    <span className="text-[10.5px] font-semibold text-ink-700">
+                      {state.staff.find((s) => s.id === writerOf(d))?.name ?? '—'}
+                    </span>
+                  )}
+                  <div className="mt-1 flex justify-center">
+                    <RecordSign
+                      screen="care-excretion"
+                      docKey="care-excretion"
+                      docNo="2-4"
+                      docTitle="배설관찰기록"
+                      scope={`${rid}|${d}`}
+                      snapshot={`배설관찰기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
+                      compact
+                      multiple
+                      label="서명"
+                    />
+                  </div>
+                </td>
                 ))}
               </tr>
             </tbody>
           </table>
         </FormGate>
-
-        {/* 작성자 서명 — 표가 조회 모드에서 잠기므로 서명은 표 밖에서 요일별로 한다 */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-ink-100 px-3 py-2 sm:px-4">
-          <span className="text-[11px] font-bold text-ink-500">작성자 서명</span>
-          {days.map((d) => (
-            <span key={`exsign-${d}`} className="inline-flex items-center gap-1 rounded-lg border border-ink-200 bg-white px-1.5 py-1">
-              <span className="num text-[10.5px] font-semibold text-ink-600">
-                {Number(d.slice(5, 7))}.{d.slice(8)}
-              </span>
-              <RecordSign
-                screen="care-excretion"
-                docKey="care-excretion"
-                docNo="2-4"
-                docTitle="배설관찰기록"
-                scope={`${rid}|${d}`}
-                snapshot={`배설관찰기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
-                compact
-              />
-            </span>
-          ))}
-        </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink-100 px-3 py-2 text-[10.5px] leading-relaxed text-ink-400 sm:px-4">
           <span>· 시간은 01: ~ 24: 로 고정되어 있습니다 — 새벽·야간 기록도 같은 표에 이어서 적습니다.</span>

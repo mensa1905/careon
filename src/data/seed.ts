@@ -904,6 +904,8 @@ export function seedMedPlan(residents: Resident[], today: string): Record<string
     const rows: MedRxRow[] = [
       { id: `rx-${r.id}-am1`, group: 'am', timing: '전', dept: '신경과', startDate: `${ym}-01`, startCount: 41 - base },
       { id: `rx-${r.id}-am2`, group: 'am', timing: '전', dept: '감염내과', startDate: `${ym}-10`, startCount: 6 },
+      /* 아침 식후 약 — 전/후 투약시간이 함께 자동으로 채워지는 예 */
+      { id: `rx-${r.id}-am3`, group: 'am', timing: '후', dept: '내과', startDate: `${ym}-01`, startCount: 30 },
       { id: `rx-${r.id}-pm1`, group: 'pm', timing: '전', dept: '정형외과', startDate: `${ym}-10`, startCount: 6 },
       { id: `rx-${r.id}-ev1`, group: 'ev', timing: '전', dept: '신경과', startDate: `${ym}-01`, startCount: 35 - base },
       { id: `rx-${r.id}-bed1`, group: 'bed', timing: '전', dept: '감염내과', startDate: `${ym}-12`, startCount: 5 },

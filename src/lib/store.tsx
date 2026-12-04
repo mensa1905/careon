@@ -1058,7 +1058,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     snapshot.current = null
     if (!raw) return
     try {
-      setState(JSON.parse(raw) as AppState)
+      const snap = JSON.parse(raw) as AppState
+      /* 서명은 기록 수정과 별개인 증빙이다 — [취소]로도 지워지지 않게 지금 서명 기록을 그대로 살린다 */
+      setState((prev) => ({ ...snap, docSigns: prev.docSigns ?? snap.docSigns, signatures: prev.signatures ?? snap.signatures }))
     } catch {
       /* 손상된 스냅샷은 무시한다 */
     }
