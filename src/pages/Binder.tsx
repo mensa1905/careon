@@ -15,6 +15,7 @@ import { AssessPage } from './Assess'
 import { PlanPage } from './Plan'
 import { ResultPage } from './Result'
 import { consentOf, pledgeConsentSummary, signSlotOf } from '../lib/guardian'
+import { emergencyRows, guideRows } from '../lib/pledgeInfo'
 import { ageOf, fmtKoFull, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import type { AppState, ConsentDoc, Resident, ScreenKey } from '../lib/types'
@@ -1384,14 +1385,6 @@ function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; stat
   const head = state?.staff.find((s) => s.roles.includes('시설장'))
   const headSig = state && head ? state.signatures?.[`staff:${head.id}`] : undefined
   const contract = state && r ? state.contracts?.[r.id] : undefined
-  /* 단골 병원 — 3-3 의료서비스제공기록에서 이 어르신의 가장 최근 병원명 */
-  const lastHospital = state && r
-    ? (state.records?.['nurse-clinic'] ?? [])
-        .filter((x) => x.rid === r.id)
-        .map((x) => String(x.values.hospital ?? ''))
-        .filter(Boolean)
-        .slice(-1)[0]
-    : undefined
   return (
     <div className="space-y-1.5">
       <div className="text-center text-[13px] font-bold">{spec.label}</div>
@@ -1405,15 +1398,7 @@ function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; stat
       {spec.key === 'guide' && r ? (
         <table className="w-full border-collapse text-[10.5px]">
           <tbody>
-            {[
-              ['급여종류', contract?.serviceType ?? '시설급여(노인요양공동생활가정)'],
-              ['제공 내용', '신체활동 지원(식사·배설·목욕·이동·체위변경), 간호·건강관리(활력·투약·욕창), 인지·신체기능 향상 훈련, 프로그램·상담'],
-              ['제공 일정', contract ? `${contract.scheduleDays} · ${contract.scheduleTimes}${contract.scheduleNote ? ` · ${contract.scheduleNote}` : ''}` : '1-1-1 입소 계약서에서 입력'],
-              ['납부일·방법', contract ? `${contract.payDay} · ${contract.payMethod}` : '—'],
-              ['본인부담률', contract ? copayLabel(contract.copayRate) : '—'],
-              ['상담·불만 접수', '담당 사회복지사·시설장 상담(1-1-4 욕구사정 · 상담일지), 접수 즉시 처리 결과를 보호자에게 알림'],
-              ['보호자 연락처', r.guardian ? `${r.guardian.name}(${r.guardian.relation}) · ${r.guardian.phone}` : '—'],
-            ].map(([k, v]) => (
+            {guideRows(state, r).map(([k, v]) => (
               <tr key={k}>
                 <th className="w-[96px] border border-ink-300 bg-ink-50 px-1.5 py-0.5 text-left font-bold">{k}</th>
                 <td className="border border-ink-300 px-1.5 py-0.5">{v}</td>
@@ -1433,13 +1418,7 @@ function PledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; stat
             </tr>
           </thead>
           <tbody>
-            {[
-              ['119 구급', '119', '생명이 위급한 응급상황 — 신고 후 기관에 즉시 알림'],
-              ['보호자(1순위)', r.guardian ? `${r.guardian.name}(${r.guardian.relation}) · ${r.guardian.phone}` : '—', '야간·휴일 포함 가장 먼저 연락, 상태·조치·이송 병원을 안내'],
-              ['기관 대표', state ? `${state.orgInfo.ceo} · ${state.orgInfo.phone}` : '—', '응급조치 총괄·이송 동행 결정'],
-              ['시설장', state ? `${state.orgInfo.director}` : '—', '현장 조치·가족 안내·기록(3-1 간호일지 응급)'],
-              ['단골 병원', lastHospital || '3-3 의료서비스제공기록에서 확인', '진료·이송 병원 — 평소 처방·주치의 기록 열람'],
-            ].map(([k, v, m]) => (
+            {emergencyRows(state, r).map(([k, v, m]) => (
               <tr key={k}>
                 <th className="w-[82px] border border-ink-300 bg-ink-50 px-1.5 py-0.5 text-left font-bold">{k}</th>
                 <td className="w-[150px] border border-ink-300 px-1.5 py-0.5">{v}</td>
@@ -1701,7 +1680,7 @@ function NewResidentModal({ open, onClose }: { open: boolean; onClose: () => voi
 /* ───────── 인쇄물 ───────── */
 
 /** 1-1-3 서류 본문 인쇄 — 서약·동의서를 서류별 한 장으로 인쇄한다(손으로 서명받는 원본) */
-function PrintPledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
+function PrintPledgeBody({ spec, state, r }: { spec: (typeof DOC_SPECS)[number]; state: AppState; r: Resident }) {
   return (
     <div className="text-[8.8px] leading-relaxed">
       {spec.purpose ? <p className="text-[8px] text-neutral-600">{spec.purpose}</p> : null}
@@ -1710,6 +1689,40 @@ function PrintPledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
           {p}
         </p>
       ))}
+      {spec.key === 'guide' ? (
+        <table className="mt-1 w-full border-collapse text-[8.4px]">
+          <tbody>
+            {guideRows(state, r).map(([k, v]) => (
+              <tr key={k}>
+                <th className="w-[86px] border border-neutral-500 bg-neutral-50 px-1 py-0.5 text-left font-bold">{k}</th>
+                <td className="border border-neutral-500 px-1 py-0.5">{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      {spec.key === 'emergency' ? (
+        <table className="mt-1 w-full border-collapse text-[8.4px]">
+          <thead>
+            <tr>
+              {['구분', '연락처', '연락 순서·내용'].map((h) => (
+                <th key={h} className="border border-neutral-500 bg-neutral-50 px-1 py-0.5 text-left font-bold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {emergencyRows(state, r).map(([k, v, m]) => (
+              <tr key={k}>
+                <th className="w-[72px] border border-neutral-500 bg-neutral-50 px-1 py-0.5 text-left font-bold">{k}</th>
+                <td className="w-[132px] border border-neutral-500 px-1 py-0.5">{v}</td>
+                <td className="border border-neutral-500 px-1 py-0.5">{m}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
       {spec.sections?.map((sec) => (
         <div key={sec.title} className="mt-1.5">
           <div className="border-b border-neutral-400 pb-0.5 text-[9px] font-bold">■ {sec.title}</div>
@@ -1779,7 +1792,23 @@ function PrintPledgeBody({ spec }: { spec: (typeof DOC_SPECS)[number] }) {
             </tr>
           </tbody>
         </table>
-      ) : null}
+      ) : (
+        /* 서명란을 따로 정하지 않은 서류 — 수급자·보호자 서명란을 기본으로 둔다 */
+        <table className="mt-3 w-full border-collapse text-[8.6px]">
+          <tbody>
+            <tr>
+              <th className="w-[16%] border border-neutral-500 bg-neutral-50 px-1 py-1 text-left font-bold">수급자</th>
+              <td className="h-[40px] border border-neutral-500 px-1 py-1 align-bottom text-center text-[8px] text-neutral-500">
+                (서명 또는 인)
+              </td>
+              <th className="w-[16%] border border-neutral-500 bg-neutral-50 px-1 py-1 text-left font-bold">보호자</th>
+              <td className="h-[40px] border border-neutral-500 px-1 py-1 align-bottom text-center text-[8px] text-neutral-500">
+                (서명 또는 인)
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      )}
       <div className="mt-1 flex items-end justify-between text-[8px] text-neutral-600">
         <span>보관: 수급자 개인 편철 1-1-3</span>
         <span>아름다운요양원장 (직인)</span>
@@ -1797,7 +1826,7 @@ function printPledgeDocs(state: AppState, r: Resident): PreviewDoc[] {
     name: spec.label,
     node: (
       <PrintPage key={spec.key} title={spec.label} sub={`1-1-3 · ${head}`}>
-        <PrintPledgeBody spec={spec} />
+        <PrintPledgeBody spec={spec} state={state} r={r} />
         <PrintConsentBlock rid={r.id} doc={`pledges:${spec.key}`} title={spec.label} className="mt-2" />
       </PrintPage>
     ),
