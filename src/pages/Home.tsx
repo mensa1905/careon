@@ -2,19 +2,19 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { cn } from '../lib/cn'
 import { Icon } from '../components/ui'
-import { addDays, fmtKoFull, isoOf, nowTime, parseISO, startOfWeek, todayISO, weekdayKo } from '../lib/date'
+import { addDays, fmtKoFull, isoOf, nowTime, parseISO, todayISO, weekdayKo } from '../lib/date'
 import { PrintPage } from '../components/PrintDocs'
 import { Badge, Btn, Modal } from '../components/ui'
 import { NOTICE_ORDER, OPERATOR_SENDER, type NoticeCat } from '../data/operatorNotices'
 import type { ScreenKey } from '../lib/types'
 import { crossCheckSummary } from '../lib/crossCheck'
-import { positionStatus } from '../lib/positionCheck'
 import { collectAdmitIssues } from '../lib/admitCheck'
-import { CrossIssueList } from '../components/CrossBanner'
+import { CrossGroupList, groupCross } from '../components/CrossGroupList'
+import { dayMissing, missingSummary } from '../lib/homeMissing'
 import { NotifyAdmin } from '../components/NotifyAdmin'
 import { approveQueue, myOpenRequests, rejectedMine, reviewQueue, staffName, unclosedYesterday } from '../lib/office'
 import { access } from '../lib/permissions'
-import { medDoseOf } from '../lib/medPlan'
+import { medDoseDue } from '../lib/medPlan'
 
 /* ────────────────────────────────────────────────────────────
    첫 화면(홈) — 케어포 일일현황판과 같은 구성
@@ -29,8 +29,8 @@ const WD = ['일', '월', '화', '수', '목', '금', '토']
 const PROGRAM_CATS: { label: string; types: string[] }[] = [
   { label: '신체', types: ['신체'] },
   { label: '인지', types: ['인지'] },
-  { label: '여가', types: ['정서'] },
-  { label: '기타', types: ['사회'] },
+  { label: '여가', types: ['정서', '여가'] },
+  { label: '기타', types: ['사회', '기타'] },
   { label: '맞춤형', types: ['기능회복'] },
 ]
 
@@ -105,7 +105,7 @@ function Metric({
         >
           {value}
         </span>
-        {tail ? <span className="num text-[12px] font-semibold text-ink-400">{tail}</span> : null}
+        {tail ? <span className="num text-[12px] font-semibold text-ink-500">{tail}</span> : null}
         {unit ? <span className="text-[11.5px] font-medium text-ink-500">{unit}</span> : null}
       </div>
     </div>
@@ -145,21 +145,26 @@ function FirstRunNote() {
     }
   }
   return (
-    <div className="flex flex-wrap items-start gap-2 rounded-xl border border-warn-200 bg-warn-50 px-3 py-2 text-[12px] leading-relaxed text-warn-900">
-      <Icon.alert className="mt-[2px] h-4 w-4 shrink-0 text-warn-600" />
+    <div
+      className={cn(
+        'flex flex-wrap items-start gap-2 rounded-xl border px-3 py-2 text-[12px] leading-relaxed',
+        fresh ? 'border-warn-200 bg-warn-50 text-warn-900' : 'border-brand-200 bg-brand-50 text-brand-900',
+      )}
+    >
+      <Icon.alert className={cn('mt-[2px] h-4 w-4 shrink-0', fresh ? 'text-warn-600' : 'text-brand-600')} />
       <span className="min-w-0 flex-1">
         {fresh ? (
           <>
-            <b>이 브라우저에는 저장된 기록이 없어 시연용 기본 자료로 시작했습니다.</b> 다른 PC·브라우저에서 쓰던 기록은 자동으로 넘어오지 않습니다.
-            예전 저장본이 있으면 우측 상단 <b>저장본 관리</b>(초기화 아이콘)에서 불러올 수 있습니다.
+            <b>이 브라우저에는 저장된 기록이 없어 시연용 기본 자료로 시작했습니다.</b> 다른 PC에서 쓰던 기록은 우측 상단{' '}
+            <b>저장본 관리</b>에서 불러올 수 있습니다.
           </>
         ) : (
           <>
-            예전 판 저장본(<b>{loadReport.from}</b>)을 지금 판으로 <b>자동 이관</b>해 열었습니다. 금액·서식·권한이 지금 판 기준으로 다시 맞춰집니다.
+            이전에 쓰시던 기록을 <b>새 버전으로 그대로 옮겼습니다.</b> 어르신·직원·기록은 모두 그대로이니 화면 그대로 이어서 쓰시면 됩니다.
           </>
         )}
       </span>
-      <button onClick={close} className="shrink-0 rounded-md border border-warn-300 bg-white px-2 py-0.5 text-[11px] font-bold text-warn-800 hover:bg-warn-100">
+      <button onClick={close} className="shrink-0 rounded-md border border-ink-200 bg-white px-2 py-0.5 text-[11px] font-bold text-ink-700 hover:bg-ink-50">
         확인
       </button>
     </div>
@@ -201,83 +206,19 @@ export function HomePage() {
   const training = staff.filter((s) => symOf(s.id) === '△').length
   const off = staff.filter((s) => symOf(s.id) === '―').length
 
-  /* ── 오늘의 누락·미작성 (평가·기록 누락을 한 번에) ── */
-  const weekStart = startOfWeek(today)
-  const admittedNow = state.residents.filter((r) => r.status !== '퇴소')
-  const missing: { rid?: string; screen: ScreenKey; label: string; desc: string }[] = []
-  admittedNow.forEach((r) => {
-    const day = state.care[`${r.id}|${today}`]
-    if (!day || !Object.values(day.marks ?? {}).some((v) => v && v.trim())) {
-      missing.push({ rid: r.id, screen: 'care', label: '2-1 요양급여제공 기록 미작성', desc: '오늘 기록이 비어 있습니다' })
-    }
-    const week = state.nurseWeek[`${r.id}|${weekStart}`]
-    if (!week || !Object.keys(week.cells ?? {}).length) {
-      missing.push({ rid: r.id, screen: 'nurse', label: '3-1 간호·건강기록 미작성', desc: '이번 주 활력징후 기록 없음' })
-    }
-    /* 2-6 체위변경기록 — 간호기록지 「변경 확인」 대상자인데 오늘 회차가 비면 즉시 알람 */
-    const pos = positionStatus(state, r.id, today, now)
-    if (pos && (pos.level === 1 || pos.level === 2)) {
-      missing.push({
-        rid: r.id,
-        screen: 'care-position',
-        label: `2-6 체위변경기록 ${pos.level === 1 ? '미작성' : `미달 ${pos.missing.length}회`}`,
-        desc: `간호기록지 「변경 확인」 대상 — ${pos.since}부터 작성 필요 (오늘 ${pos.done.length}/${pos.due.length}회)`,
-      })
-    }
-    if (!state.plans[r.id]) {
-      missing.push({ rid: r.id, screen: 'plan', label: '급여제공계획 미수립', desc: '욕구사정 후 계획을 작성하세요' })
-    } else if (!state.results[r.id]) {
-      missing.push({ rid: r.id, screen: 'result', label: '급여제공결과평가 미작성', desc: '반기 결과평가가 없습니다' })
-    }
-    const c = state.contracts[r.id]
-    const signed = state.signatures[`guardian:${r.id}:contract`]
-    if (c && !c.guardianSigned && !signed) {
-      missing.push({ rid: r.id, screen: 'basic', label: '입소 계약서 보호자 서명 대기', desc: '1-1 입소 계약서에서 서명 요청' })
-    }
-    const lastCounsel = state.counsel.filter((x) => x.rid === r.id).map((x) => x.date).sort().slice(-1)[0]
-    if (!lastCounsel || addDays(today, -180) > lastCounsel) {
-      missing.push({ rid: r.id, screen: 'counsel', label: '상담일지 반기 점검 필요', desc: lastCounsel ? `최근 ${lastCounsel}` : '상담 기록 없음' })
-    }
-  })
-  ;(state.records['m-1-5'] ?? [])
-    .filter((x) => !x.values.backDate && x.values.outDate < today)
-    .forEach((x) => missing.push({ rid: x.rid, screen: 'm-1-5', label: `${x.rid} 외출·외박 복귀 미확인`, desc: `${x.values.outDate} ${x.values.kind} — 귀원 확인 필요` }))
+  /* ── 오늘의 누락·미작성 — 급여제공 시간대(아침 09:30·점심 13:30·저녁 19:00·마감 21:00)를
+   *    반영해, 아직 시각이 오지 않은 기록은 누락으로 세지 않고 '예정'으로 나눈다. ── */
+  const dayRec = useMemo(() => dayMissing(state, date, today, now), [state, date, today, now])
+  const missing = dayRec.missing
+  const upcoming = dayRec.upcoming
+  const missingChips = useMemo(() => missingSummary(missing), [missing])
 
-  /* 오늘 투약 제공이 빠진 어르신 — 3-2 투약기록(처방과·시간대) 기준.
-   *  3-2에 적은 처방이 없는 예전 저장본만 3-1 [활력·투약]의 medChecks로 센다. */
-  admittedNow.forEach((r) => {
-    const dose = medDoseOf(state, r.id, today)
-    if (dose) {
-      if (dose.total && dose.checked < dose.total)
-        missing.push({
-          rid: r.id,
-          screen: 'nurse-med',
-          label: '투약 제공 미확인(3-2)',
-          desc: `오늘 ${dose.total - dose.checked}개 시간대 미기록 (${dose.checked}/${dose.total} 확인)`,
-        })
-      return
-    }
-    const orders = (state.meds ?? []).filter((m) => m.rid === r.id && (!m.from || m.from <= today) && (!m.to || m.to >= today))
-    const total = orders.reduce((a, o) => a + o.times.length, 0)
-    if (!total) return
-    const checked = orders.reduce((a, o) => a + (state.medChecks[`${o.id}|${today}`] ?? []).length, 0)
-    if (checked < total) missing.push({ rid: r.id, screen: 'nurse-med', label: '투약 체크 미완료(3-2)', desc: `오늘 ${total - checked}/${total}회분 미체크` })
-  })
-
-  /* ── 입소일 역전(3-2·3-4-1~4·1-1-4) — 시설장이 먼저 봐야 하는 날짜 경고 ── */
+  /* ── 입소일 역전(3-2·3-4-1~4·1-1-4) — 시설장이 먼저 봐야 하는 날짜 경고(누락 건수와 따로 센다) ── */
   const dateIssues = collectAdmitIssues(state)
-  dateIssues.forEach((x) =>
-    missing.push({
-      rid: x.rid,
-      screen: x.screen as ScreenKey,
-      label: `${x.no} ${x.label} 날짜 경고`,
-      desc: x.message,
-    }),
-  )
 
   /* ── 인수인계 요약: 요양·간호·외출·응급 특이사항 ── */
   const handoverRows: { rid: string; tag: string; text: string; screen: ScreenKey }[] = []
-  admittedNow.forEach((r) => {
+  admitted.forEach((r) => {
     ;[0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, -n)).forEach((d) => {
       const day = state.care[`${r.id}|${d}`]
       Object.entries(day?.notes ?? {}).forEach(([, v]) => {
@@ -287,13 +228,13 @@ export function HomePage() {
     const nd = state.nurse[`${r.id}|${today}`]
     if (nd?.special?.trim()) handoverRows.push({ rid: r.id, tag: '간호', text: nd.special, screen: 'nurse' })
     if (nd?.detail?.trim()) handoverRows.push({ rid: r.id, tag: '간호', text: nd.detail, screen: 'nurse' })
-    /* 투약 — 오늘 남은 시간대가 있으면 인수인계에 한 줄 남긴다(3-2로 바로감) */
-    const dose = medDoseOf(state, r.id, today)
-    if (dose && dose.total && dose.checked < dose.total)
+    /* 투약 — 지난 시간대 중 아직 확인 안 된 건이 있으면 인수인계에 한 줄 남긴다(3-2로 바로감) */
+    const dose = medDoseDue(state, r.id, today, now)
+    if (dose && dose.dueTotal > dose.dueChecked)
       handoverRows.push({
         rid: r.id,
         tag: '투약',
-        text: `3-2 투약기록 ${dose.checked}/${dose.total}시간대 확인 — 남은 시간대 투약 여부 확인 필요`,
+        text: `3-2 투약기록 ${dose.dueChecked}/${dose.dueTotal}시간대 확인 — 지난 시간대 투약 확인 필요`,
         screen: 'nurse-med',
       })
   })
@@ -410,6 +351,8 @@ export function HomePage() {
   const unread = notices.filter((n) => !readNotices.includes(n.id)).length
   /* 서식 교차점검 — 3-1 간호기록지 · 12-8 욕창관리 · 2-1 요양급여 불일치(이번 주) */
   const cross = useMemo(() => crossCheckSummary(state, todayISO()), [state])
+  /* 같은 유형은 한 줄로 묶어 센다 — 이름만 바뀐 문장이 6줄 늘어서지 않게 */
+  const crossGroupCount = useMemo(() => groupCross(cross.week).length, [cross])
   const [crossOpen, setCrossOpen] = useState(false)
   const selNotice = noticeOpen && noticeOpen !== 'list' ? notices.find((n) => n.id === noticeOpen) ?? null : null
 
@@ -514,7 +457,7 @@ export function HomePage() {
       {/* ── 머리: 일일 현황 · 날짜 이동 · 기준시각 ── */}
       <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="min-w-0">
-          <div className="mb-1 flex items-center gap-1.5 text-[11.5px] text-ink-400">
+          <div className="mb-1 flex items-center gap-1.5 text-[11.5px] text-ink-500">
             <Icon.home className="h-3.5 w-3.5 text-brand-600" />
             <span className="font-semibold text-ink-600">홈</span>
             <Icon.chevron className="h-3 w-3" />
@@ -564,7 +507,7 @@ export function HomePage() {
           <div className="flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-[8px] text-[12px] font-medium text-ink-500 shadow-sm">
             <Icon.clock className="h-3.5 w-3.5 text-brand-600" />
             <span className="num font-bold text-ink-800">{now}</span>
-            <span>분 기준</span>
+            <span>기준</span>
             <button
               onClick={() => setNow(nowTime())}
               title="새로고침"
@@ -582,7 +525,7 @@ export function HomePage() {
           <h2 className="flex items-center gap-1.5 text-[14.5px] font-bold tracking-tight text-ink-900">
             <Icon.check className="h-4 w-4 text-brand-600" /> 내 업무
           </h2>
-          <span className="text-[11.5px] text-ink-400">내가 검토·승인할 서류와 받은 요청, 마감할 기록입니다.</span>
+          <span className="text-[11.5px] text-ink-500">내가 검토·승인할 서류와 받은 요청, 마감할 기록입니다.</span>
           {canClose ? (
             <button
               onClick={() => go('closing')}
@@ -592,7 +535,7 @@ export function HomePage() {
             </button>
           ) : null}
         </div>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-5">
           {[
             { key: 'review', label: '검토할 서류', value: myWork.review, unit: '건', to: 'approval', tone: myWork.review ? 'warn' : 'ink' },
             { key: 'approve', label: '승인할 서류', value: myWork.approve, unit: '건', to: 'approval', tone: myWork.approve ? 'blue' : 'ink' },
@@ -619,7 +562,7 @@ export function HomePage() {
             >
               <span className="min-w-0 flex-1">
                 <span className="block text-[11.5px] font-medium text-ink-500">{t.label}</span>
-                <span className="mt-0.5 block text-[11px] text-ink-400">{t.value ? '눌러서 바로가기' : '없음'}</span>
+                <span className="mt-0.5 block text-[11px] text-ink-500">{t.value ? '눌러서 바로가기' : '없음'}</span>
               </span>
               <span
                 className={cn(
@@ -628,11 +571,100 @@ export function HomePage() {
                 )}
               >
                 {t.value}
-                <span className="ml-0.5 text-[11px] font-bold text-ink-400">{t.unit}</span>
+                <span className="ml-0.5 text-[11px] font-bold text-ink-500">{t.unit}</span>
               </span>
             </button>
           ))}
         </div>
+      </section>
+
+      {/* ── 누락·미작성 — 내 업무 바로 아래에서 가장 먼저 확인 ── */}
+      <section
+        data-missing-card
+        className="rounded-2xl border border-ink-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className="flex items-center gap-1.5 text-[14.5px] font-bold tracking-tight text-ink-900">
+            <Icon.alert className="h-4 w-4 text-warn-600" /> 오늘의 누락·미작성
+          </h2>
+          <span className="text-[11.5px] text-ink-600">
+            {date === today ? `${now} 기준` : `${date.slice(5).replace('-', '.')} 하루 마감 기준`} · 급여제공 시각이 지난 기록만 셉니다.
+          </span>
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            {dateIssues.length ? <Badge tone="danger">시설장 확인 {dateIssues.length}</Badge> : null}
+            {upcoming.length ? <Badge tone="gray">예정 {upcoming.length}</Badge> : null}
+            <Badge tone={missing.length ? 'warn' : 'brand'}>{missing.length ? `${missing.length}건` : '모두 완료'}</Badge>
+          </span>
+        </div>
+
+        {dateIssues.length ? (
+          <button
+            onClick={() => {
+              setRid(dateIssues[0].rid)
+              go(dateIssues[0].screen as ScreenKey)
+            }}
+            className="mt-2 flex w-full items-start gap-1.5 rounded-lg border border-danger-200 bg-danger-50 px-2 py-1.5 text-left text-[11px] font-semibold leading-relaxed text-danger-700"
+          >
+            <Icon.alert className="mt-[1px] h-3.5 w-3.5 shrink-0" />
+            <span>
+              입소일 기준 날짜가 어긋난 기록 {dateIssues.length}건 — {dateIssues[0].name} {dateIssues[0].no} {dateIssues[0].label}
+              {dateIssues.length > 1 ? ` 외 ${dateIssues.length - 1}건` : ''}. 눌러서 확인하세요.
+            </span>
+          </button>
+        ) : null}
+
+        {missingChips.length ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            {missingChips.map((c) => (
+              <span key={c.label} className="rounded-md bg-ink-50 px-1.5 py-[2px] text-[10.5px] font-semibold text-ink-600">
+                {c.label} <b className="num text-ink-800">{c.n}</b>
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+          {missing.length ? (
+            missing.slice(0, 9).map((m, i) => (
+              <button
+                key={`${m.screen}-${m.rid ?? ''}-${i}`}
+                onClick={() => {
+                  if (m.rid) setRid(m.rid)
+                  go(m.screen)
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-ink-50"
+              >
+                <span className="mt-[5px] h-1.5 w-1.5 shrink-0 self-start rounded-full bg-warn-500" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    {m.rid ? <b className="shrink-0 text-[12px] text-ink-800">{m.rid}</b> : null}
+                    <span className="truncate text-[11.5px] font-medium text-ink-700">{m.label}</span>
+                  </span>
+                  <span className="block truncate text-[10.5px] text-ink-500">{m.desc}</span>
+                </span>
+                <Icon.chevron className="h-3 w-3 shrink-0 text-ink-400" />
+              </button>
+            ))
+          ) : (
+            <div className="grid h-[58px] place-items-center rounded-lg bg-brand-50/40 text-center text-[11.5px] font-semibold text-brand-700 sm:col-span-2 xl:col-span-3">
+              지금 시각 기준으로 밀린 기록이 없습니다.
+            </div>
+          )}
+        </div>
+        {missing.length > 9 ? (
+          <div className="mt-1 px-1 text-[10.5px] text-ink-500">외 {missing.length - 9}건 — 2-8 하루 마감에서 어르신별로 확인할 수 있습니다.</div>
+        ) : null}
+        {upcoming.length ? (
+          <p className="mt-2 rounded-lg bg-ink-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-ink-600">
+            <b className="font-bold text-ink-700">예정 {upcoming.length}건</b> ·{' '}
+            {upcoming
+              .slice(0, 4)
+              .map((u) => `${u.rid ? `${u.rid} ` : ''}${u.label}`)
+              .join(' / ')}
+            {upcoming.length > 4 ? ` 외 ${upcoming.length - 4}건` : ''}
+            <span className="text-ink-500"> — 아직 시간이 되지 않아 누락으로 세지 않았습니다.</span>
+          </p>
+        ) : null}
       </section>
 
       {/* ── 1단: 수급자 · 직원 · (목욕/야간·면회·프로그램) ── */}
@@ -646,16 +678,16 @@ export function HomePage() {
             </div>
             <div className="flex flex-1 flex-col justify-center">
               <div className="grid grid-cols-2 gap-x-1 gap-y-3">
-                <Metric big label="입소자(신규입소)" value={admitted.length} tail={`(${newAdmits})`} unit="명" />
-                <Metric big label="외출/외박(산정제외)" value={`${outNow.length}/${stayedOut}`} unit="명" />
-                <Metric big label="퇴소자" value={state.residents.filter((r) => r.status === '퇴소').length} unit="명" />
-                <Metric big label="평균 입소자수" value={admitted.length} unit="명" strong />
+                <Metric big label="재원(입소자)" value={admitted.length} tail={`신규 ${newAdmits}명`} />
+                <Metric big label="외출중" value={outNow.length} unit="명" />
+                <Metric big label="외박(산정제외)" value={stayedOut} unit="명" />
+                <Metric big label="퇴소자" value={state.residents.filter((r) => r.status === '퇴소').length} unit="명" strong />
               </div>
               <div className="mt-5">
                 <Bar pct={ratio} />
               </div>
-              <p className="mt-2 text-[11.5px] font-medium text-ink-500">
-                평균 대비 현원 비율 {ratio}% · {admitted.length}/{capacity}명
+              <p className="mt-2 text-[11.5px] font-medium text-ink-600">
+                현원 <span className="num font-bold text-ink-800">{admitted.length}/{capacity}</span>명 · 정원 대비 {ratio}%
               </p>
             </div>
           </div>
@@ -668,7 +700,7 @@ export function HomePage() {
             </div>
             <div className="flex flex-1 flex-col justify-center">
               <div className="grid grid-cols-2 gap-x-1 gap-y-3">
-                <Metric big label="근무일정(야간근무)" value={working.length} tail={`(${night})`} unit="명" tone="brand" />
+                <Metric big label="근무 인원(야간)" value={working.length} tail={`야간 ${night}명`} tone="brand" />
                 <Metric big label="휴가" value={vacation} unit="명" />
                 <Metric big label="교육,공가" value={training} unit="명" />
                 <Metric big label="휴무" value={off} unit="명" />
@@ -676,7 +708,7 @@ export function HomePage() {
               <div className="mt-5">
                 <Bar pct={workPct} />
               </div>
-              <p className="mt-2 text-[11.5px] font-medium text-ink-500">
+              <p className="mt-2 text-[11.5px] font-medium text-ink-600">
                 전체 {staff.length}명 중 {working.length}명 근무
               </p>
             </div>
@@ -718,7 +750,7 @@ export function HomePage() {
           <div className="flex flex-col rounded-xl border border-ink-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="flex items-center justify-between">
               <h2 className="text-[13.5px] font-bold text-ink-800">면회일정</h2>
-              <button onClick={() => go('m-10-7')} className="text-[11.5px] font-semibold text-ink-400 hover:text-brand-700">
+              <button onClick={() => go('m-10-7')} className="text-[11.5px] font-semibold text-ink-500 hover:text-brand-700">
                 총 <span className="num font-bold text-ink-700">{visits.length}</span>건
               </button>
             </div>
@@ -742,7 +774,7 @@ export function HomePage() {
                   ))}
                 </div>
               ) : (
-                <p className="grid h-full min-h-[52px] place-items-center text-center text-[11.5px] text-ink-400">
+                <p className="grid h-full min-h-[52px] place-items-center text-center text-[11.5px] text-ink-500">
                   금일 면회일정이 없습니다.
                 </p>
               )}
@@ -761,6 +793,9 @@ export function HomePage() {
                   return (
                     <button
                       key={row.label}
+                      data-prog={row.label}
+                      data-prog-done={row.done}
+                      data-prog-planned={row.planned}
                       onClick={() => go('progRec')}
                       className="group flex items-center gap-2 text-left"
                       title={`${row.label} · ${row.done}/${row.planned}건`}
@@ -774,18 +809,30 @@ export function HomePage() {
                       >
                         {row.planned ? (
                           <span
-                            className="absolute inset-y-0 left-0 rounded-[5px] bg-brand-500/90"
-                            style={{ width: `${Math.max(24, pct)}%` }}
+                            data-prog-fill={Math.round(pct)}
+                            className="absolute inset-y-0 left-0 rounded-[5px] bg-brand-500"
+                            style={{ width: `${Math.round(pct)}%` }}
                           />
                         ) : null}
                         {row.time ? (
-                          <span className="num absolute inset-0 flex items-center justify-center text-[11.5px] font-bold text-white">
+                          <span
+                            data-prog-time
+                            className={cn(
+                              'num absolute inset-0 flex items-center justify-center text-[11.5px] font-bold',
+                              pct >= 45 ? 'text-white' : 'text-ink-700',
+                            )}
+                          >
                             {row.time}
                           </span>
                         ) : null}
                       </span>
-                      <span className="num w-[48px] shrink-0 text-right text-[12px] font-bold text-ink-800">
-                        {row.done}/{row.planned}건
+                      <span
+                        className={cn(
+                          'num w-[54px] shrink-0 whitespace-nowrap text-right text-[12px] font-bold',
+                          row.planned ? 'text-ink-800' : 'text-[11px] font-semibold text-ink-400',
+                        )}
+                      >
+                        {row.planned ? `${row.done}/${row.planned}건` : '일정 없음'}
                       </span>
                     </button>
                   )
@@ -796,7 +843,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ── 2단: 일정 계획 · 누락·미작성 · 인수인계/알림센터 ── */}
+      {/* ── 2단: 일정 계획 · 인수인계 · 알림센터 ── */}
       <section className="grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
         {/* 일정 계획(달력) */}
         <div className="flex flex-col rounded-xl border border-ink-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
@@ -883,7 +930,7 @@ export function HomePage() {
               <span className="text-[11.5px] font-bold text-ink-600">
                 {fmtShort(date)} 일정 <span className="num text-brand-700">{dayEvents.length}</span>건
                 {dayCounsels ? (
-                  <span className="ml-1.5 font-medium text-ink-400">상담 <b className="num font-bold text-accent-700">{dayCounsels}</b>건</span>
+                  <span className="ml-1.5 font-medium text-ink-500">상담 <b className="num font-bold text-accent-700">{dayCounsels}</b>건</span>
                 ) : null}
               </span>
               <button
@@ -902,16 +949,16 @@ export function HomePage() {
                     onClick={() => go(e.to)}
                     className="flex w-full items-center gap-2 rounded-lg px-1.5 py-[3px] text-left transition hover:bg-ink-50"
                   >
-                    <span className="num w-[38px] shrink-0 text-[11px] font-bold text-ink-400">{e.time || '―'}</span>
+                    <span className="num w-[38px] shrink-0 whitespace-nowrap text-[11px] font-bold text-ink-500">{e.time || '―'}</span>
                     {e.tag ? (
                       <span className="shrink-0 rounded bg-accent-50 px-1 py-[1px] text-[9.5px] font-bold text-accent-700">{e.tag}</span>
                     ) : null}
                     <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink-800">{e.title}</span>
-                    <span className="max-w-[110px] shrink-0 truncate text-[10.5px] text-ink-400">{e.sub}</span>
+                    <span className="max-w-[110px] shrink-0 truncate text-[10.5px] text-ink-500">{e.sub}</span>
                   </button>
                 ))
               ) : (
-                <div className="rounded-lg bg-ink-50 px-2 py-4 text-center text-[11.5px] text-ink-400">
+                <div className="rounded-lg bg-ink-50 px-2 py-4 text-center text-[11.5px] text-ink-500">
                   선택한 날짜의 일정이 없습니다.
                 </div>
               )}
@@ -919,72 +966,18 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* 2열: 오늘의 누락·미작성 (원클릭 점프) */}
-        <div className="flex min-w-0 flex-col rounded-xl border border-ink-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[14.5px] font-bold text-ink-900">오늘의 누락·미작성</h2>
-            <span className="flex items-center gap-1.5">
-              {dateIssues.length ? <Badge tone="danger">시설장 확인 {dateIssues.length}</Badge> : null}
-              <Badge tone={missing.length ? 'warn' : 'brand'}>{missing.length ? `${missing.length}건` : '모두 완료'}</Badge>
-            </span>
-          </div>
-          {dateIssues.length ? (
-            <button
-              onClick={() => {
-                setRid(dateIssues[0].rid)
-                go(dateIssues[0].screen as ScreenKey)
-              }}
-              className="mt-2 flex items-start gap-1.5 rounded-lg border border-danger-200 bg-danger-50 px-2 py-1.5 text-left text-[11px] font-semibold leading-relaxed text-danger-700"
-            >
-              <Icon.alert className="mt-[1px] h-3.5 w-3.5 shrink-0" />
-              <span>
-                입소일 기준 날짜가 어긋난 기록 {dateIssues.length}건 — {dateIssues[0].name} {dateIssues[0].no} {dateIssues[0].label}
-                {dateIssues.length > 1 ? ` 외 ${dateIssues.length - 1}건` : ''}. 눌러서 확인하세요.
-              </span>
-            </button>
-          ) : null}
-          <div className="mt-2 space-y-1">
-            {missing.length ? (
-              missing.slice(0, 5).map((m, i) => (
-                <button
-                  key={`${m.screen}-${m.rid ?? ''}-${i}`}
-                  onClick={() => {
-                    if (m.rid) setRid(m.rid)
-                    go(m.screen)
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-ink-50"
-                >
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-warn-50 text-[10px] font-bold text-warn-700">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      {m.rid ? <b className="text-[12px] text-ink-800">{m.rid}</b> : null}
-                      <span className="truncate text-[11.5px] text-ink-600">{m.label}</span>
-                    </span>
-                    <span className="block text-[10.5px] text-ink-400">{m.desc}</span>
-                  </span>
-                  <Icon.chevron className="h-3 w-3 shrink-0 text-ink-300" />
-                </button>
-              ))
-            ) : (
-              <div className="grid h-[120px] place-items-center rounded-lg bg-brand-50/40 text-center text-[11.5px] text-brand-700">
-                오늘 기록·서명·복귀 확인이 모두 완료되었습니다.
-              </div>
-            )}
-            {missing.length > 5 ? <div className="px-2 pt-0.5 text-[10.5px] text-ink-400">외 {missing.length - 5}건 — 평가 매뉴얼에서 전체 목록을 볼 수 있습니다.</div> : null}
-          </div>
-        </div>
-
-        {/* 3열: 인수인계 요약(위) · 알림센터(맨 아래 구석) */}
-        <div className="grid min-w-0 content-between gap-3">
-          {/* 인수인계 요약 */}
-          <div className="flex min-w-0 flex-col rounded-xl border border-ink-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        {/* 2열: 인수인계 요약 — 카드 안에서 따로 스크롤하지 않고 그대로 펼친다(모바일 이중 스크롤 방지) */}
+        <div
+          data-handover-card
+          className="flex min-w-0 flex-col rounded-xl border border-ink-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+        >
             <div className="flex items-center justify-between">
               <h2 className="text-[14.5px] font-bold text-ink-900">인수인계 요약</h2>
               <button onClick={() => printDoc(handoverPrint())} className="text-[11.5px] font-semibold text-ink-400 hover:text-brand-700">
                 출력
               </button>
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-ink-400">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-ink-500">
               <span>요양·간호·외출·투약·고충·재난 특이사항</span>
               {nextShift.length ? (
                 <span className="text-ink-500">
@@ -992,7 +985,7 @@ export function HomePage() {
                 </span>
               ) : null}
             </div>
-            <div className="mt-2 max-h-[178px] space-y-1.5 overflow-y-auto pr-0.5">
+            <div className="mt-2 space-y-1.5">
               {handoverRows.length ? (
                 handoverRows.map((h, i) => (
                   <button
@@ -1014,15 +1007,15 @@ export function HomePage() {
                   </button>
                 ))
               ) : (
-                <div className="grid h-[120px] place-items-center rounded-lg bg-ink-50 text-center text-[11.5px] text-ink-400">
+                <div className="grid h-[120px] place-items-center rounded-lg bg-ink-50 text-center text-[11.5px] text-ink-500">
                   오늘 특이사항·외출·응급 기록이 없습니다.
                 </div>
               )}
             </div>
           </div>
 
-          {/* 알림센터 — 운영사가 고객 기관에 보내는 공지. 맨 아래·연한 회색의 낮은 카드로 */}
-          <div id="notice-center" className="flex min-w-0 flex-col rounded-xl border border-ink-200/70 bg-ink-50/70 p-3.5">
+        {/* 3열: 알림센터 — 운영사 공지·서식 교차점검 */}
+        <div id="notice-center" className="flex min-w-0 flex-col rounded-xl border border-ink-200/70 bg-ink-50/70 p-3.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
@@ -1037,7 +1030,7 @@ export function HomePage() {
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-1 pl-[21px] text-[10.5px] text-ink-400">서비스 공지·고시·점검 안내</p>
+                <p className="mt-1 pl-[21px] text-[10.5px] text-ink-500">서비스 공지·고시·점검 안내</p>
               </div>
               <button
                 onClick={() => setNoticeOpen('list')}
@@ -1054,7 +1047,7 @@ export function HomePage() {
               >
                 발송 관리
               </button>
-              <span className="text-[10px] text-ink-400">보호자·직원 발송 내역</span>
+              <span className="text-[10px] text-ink-500">보호자·직원 발송 내역</span>
             </div>
             {/* 서식 교차점검 — 3-1·3-2·2-1이 서로 어긋난 건. 있으면 운영사 알림보다 위에 띄운다 */}
             <div
@@ -1076,6 +1069,11 @@ export function HomePage() {
                 >
                   {cross.week.length ? `불일치 ${cross.week.length}건` : '불일치 없음'}
                 </span>
+                {cross.week.length ? (
+                  <span className="num rounded bg-danger-50 px-1 py-[1px] text-[9.5px] font-bold text-danger-700">
+                    {crossGroupCount}묶음
+                  </span>
+                ) : null}
                 {cross.today.length ? <span className="text-[9.5px] font-bold text-danger-600">오늘 {cross.today.length}건</span> : null}
                 <span className="hidden text-[9.5px] text-ink-400 sm:inline">3-1 ↔ 3-2 ↔ 2-1</span>
                 <button
@@ -1085,44 +1083,17 @@ export function HomePage() {
                   전체 <span className="num">{cross.week.length}</span>건
                 </button>
               </div>
-              <div className="mt-1 space-y-0.5">
-                {cross.week.length ? (
-                  cross.week.slice(0, 3).map((i) => (
-                    <button
-                      key={i.id}
-                      onClick={() => {
-                        setRid(i.rid)
-                        go(i.screen)
-                      }}
-                      title={i.fix}
-                      className="flex w-full items-start gap-1.5 rounded px-1 py-[3px] text-left transition hover:bg-danger-50/70"
-                    >
-                      <span
-                        className={cn(
-                          'mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full',
-                          i.level === 'high' ? 'bg-danger-500' : 'bg-warn-500',
-                        )}
-                      />
-                      <span className="min-w-0">
-                        <span className="flex flex-wrap items-center gap-x-1.5">
-                          <b className="text-[11px] text-ink-800">{i.name}</b>
-                          <span className="num text-[10px] font-semibold text-danger-700">{fmtShort(i.date)}</span>
-                          <span className="rounded bg-ink-100 px-1 text-[9.5px] font-bold text-ink-500">{i.item}</span>
-                        </span>
-                        <span className="mt-[1px] line-clamp-1 block text-[10.5px] leading-snug text-ink-600">{i.detail}</span>
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="rounded bg-brand-50/60 px-2 py-1 text-[10.5px] font-semibold text-brand-700">
-                    이번 주는 세 서식이 모두 맞습니다.
-                  </div>
-                )}
-                {cross.week.length > 3 ? (
-                  <button onClick={() => setCrossOpen(true)} className="px-1 pt-0.5 text-[10px] font-semibold text-danger-700 hover:underline">
-                    외 {cross.week.length - 3}건 더 보기
-                  </button>
-                ) : null}
+              <div className="mt-1">
+                <CrossGroupList
+                  items={cross.week}
+                  compact
+                  maxGroups={3}
+                  onJump={(i, screen) => {
+                    setRid(i.rid)
+                    go((screen ?? i.screen) as ScreenKey)
+                  }}
+                  onMore={() => setCrossOpen(true)}
+                />
               </div>
             </div>
 
@@ -1149,11 +1120,11 @@ export function HomePage() {
                       [{n.cat}]
                     </span>
                     <span
-                      className={cn('min-w-0 flex-1 truncate text-[11px]', isRead ? 'text-ink-400' : 'font-medium text-ink-700')}
+                      className={cn('min-w-0 flex-1 truncate text-[11px]', isRead ? 'text-ink-500' : 'font-medium text-ink-700')}
                     >
                       {n.title}
                     </span>
-                    <span className="num shrink-0 text-[10px] text-ink-400">{fmtShort(n.date)}</span>
+                    <span className="num shrink-0 whitespace-nowrap text-[10px] text-ink-500">{fmtShort(n.date)}</span>
                   </button>
                 )
               })}
@@ -1164,11 +1135,10 @@ export function HomePage() {
             >
               운영사 알림 전체 보기 <Icon.chevron className="h-3 w-3" />
             </button>
-          </div>
         </div>
       </section>
 
-      <p className="pt-1 text-[11px] text-ink-400">
+      <p className="pt-1 text-[11px] text-ink-500">
         케어온 일일현황판과 같은 구성입니다. 메뉴이동을 누르면 해당 업무 화면으로 바로 이동합니다. · 가상 데이터(어르신·직원 모두 가상 이름)로 동작합니다.
       </p>
 
@@ -1181,12 +1151,12 @@ export function HomePage() {
         sub="3-1 간호기록지 · 12-8 욕창관리 · 2-1 요양급여를 같은 날짜·어르신 기준으로 맞춰 봤습니다. 누르면 그 화면으로 이동합니다."
         footer={<Btn onClick={() => setCrossOpen(false)}>닫기</Btn>}
       >
-        <CrossIssueList
+        <CrossGroupList
           items={cross.week}
           onJump={(i, screen) => {
             setCrossOpen(false)
             setRid(i.rid)
-            go(screen ?? i.screen)
+            go((screen ?? i.screen) as ScreenKey)
           }}
         />
       </Modal>
@@ -1246,7 +1216,7 @@ export function HomePage() {
                 <p key={i}>{p}</p>
               ))}
             </div>
-            <p className="mt-4 border-t border-ink-100 pt-2.5 text-[11px] leading-relaxed text-ink-400">
+            <p className="mt-4 border-t border-ink-100 pt-2.5 text-[11px] leading-relaxed text-ink-500">
               이 알림은 운영사가 모든 고객 기관에 보내는 안내입니다. 기관에서 직접 등록한 공지·자료는 기관 공지·자료실에
               있습니다.
             </p>
@@ -1270,7 +1240,7 @@ export function HomePage() {
                           [{n.cat}]
                         </span>
                         <b className={cn('text-[13px]', isRead ? 'font-semibold text-ink-600' : 'text-ink-900')}>{n.title}</b>
-                        <span className="num ml-auto text-[11px] text-ink-400">{fmtKoFull(n.date)}</span>
+                        <span className="num ml-auto whitespace-nowrap text-[11px] text-ink-500">{fmtKoFull(n.date)}</span>
                       </span>
                       <span className="mt-1 block text-[12px] leading-snug text-ink-500">{n.summary}</span>
                     </span>

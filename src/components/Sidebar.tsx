@@ -63,12 +63,6 @@ export function Sidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, state.permMatrix, state.session, screen])
 
-  const hiddenCount = useMemo(
-    () => NAV.reduce((n, g) => n + g.items.filter((it) => !it.hidden && !allowed(it.key)).length, 0),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.permMatrix, state.session, screen, state.activeOrg, state.hq?.service],
-  )
-
   const searching = query.length > 0
   const toggle = (id: string) =>
     setOpenIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]))
@@ -326,12 +320,10 @@ export function Sidebar({
         >
           <Icon.bell className="h-3.5 w-3.5" /> 고객지원 · 본사 문의
         </button>
-        <div className="text-[10.5px] leading-relaxed text-ink-400">
-          케어포·실버케어존 1~8 대분류 · {total}개 화면
+        <div className="text-center text-[10.5px] leading-relaxed text-ink-500">
+          <span className="font-semibold text-ink-700">{org?.name ?? '아름다운요양원'} · 케어온 ERP</span>
           <br />
-          {access(state, screen).roleText} 로그인 · 열람 권한 없는 메뉴 {hiddenCount}개 숨김
-          <br />
-          {org ? `${orgTypeShort(org.type)} · ${orgCodeText(org.code)}` : '시제품'} — 가상 데이터
+          {access(state, screen).roleText} 로그인{org ? ` · ${orgTypeShort(org.type)}` : ''}
         </div>
       </div>
 

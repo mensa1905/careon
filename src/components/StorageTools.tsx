@@ -55,8 +55,8 @@ export function StorageDialog({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         ) : loadReport.from && loadReport.from !== 'areumdaun-care-v31' ? (
           <div className="rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-[12px] leading-relaxed text-brand-900">
-            예전 저장본(<b>{loadReport.from}</b> · v{loadReport.version})을 지금 판으로 옮겨 열었습니다. 금액·서식·권한이 지금 판 기준으로
-            다시 맞춰집니다.
+            이전에 쓰시던 기록을 <b>새 버전으로 그대로 옮겼습니다.</b> 어르신·직원·기록은 모두 그대로이니 화면 그대로 이어서 쓰시면
+            됩니다.
           </div>
         ) : null}
 
@@ -103,7 +103,6 @@ export function StorageDialog({ open, onClose }: { open: boolean; onClose: () =>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[12px] font-semibold text-ink-800">
                       {versionLabel(s.key, s.report.version)}
-                      <span className="ml-1 text-[10.5px] font-normal text-ink-400">{s.key}</span>
                     </span>
                     <span className="block text-[11px] text-ink-500">
                       저장 {fmtSaved(s.report.savedAt)} · 수급자 {s.report.residents}명 · 기록 {s.report.records}건 · {fmtBytes(s.bytes)}

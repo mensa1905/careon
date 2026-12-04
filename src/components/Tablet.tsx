@@ -70,7 +70,8 @@ export function TabletButton() {
         onClick={() => setOpen(true)}
         title="공용 태블릿 — 이름·PIN으로 직원을 바꿔 기록합니다"
         className={cn(
-          'flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition',
+          /* 공용 태블릿은 생활실 태블릿 기능 — 휴대폰 폭에서는 숨겨 상단바가 화면 밖으로 밀리지 않게 한다 */
+          'hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition sm:flex',
           on ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500 hover:bg-ink-50',
         )}
       >

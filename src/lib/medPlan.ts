@@ -304,4 +304,58 @@ export function medDoseOf(state: AppState, rid: string, date: string): { total: 
   return { total, checked }
 }
 
+/* ── 시간대별 제공 기준 시각 ──
+ *   홈·하루 마감이 '아직 오지 않은 투약 시간대'를 누락으로 세지 않게 쓴다.
+ *   필요 시(prn) 처방은 하루가 다 지나야 센다. */
+export const MED_GROUP_DUE: Record<MedGroupKey, string> = {
+  am: '09:00',
+  pm: '13:00',
+  ev: '19:00',
+  bed: '22:00',
+  prn: '23:59',
+}
+
+/**
+ * 그날 투약 현황 — 전체 시간대와 '지금 시각까지 제공해야 하는 시간대'를 나눠 센다.
+ *   total/checked      : 그날 처방된 전체 시간대
+ *   dueTotal/dueChecked: 기준 시각이 지난 시간대(지금 누락으로 볼 수 있는 것)
+ *   next               : 아직 오지 않은 다음 시간대
+ */
+export function medDoseDue(
+  state: AppState,
+  rid: string,
+  date: string,
+  nowHM: string,
+): { total: number; checked: number; dueTotal: number; dueChecked: number; next: { label: string; at: string } | null } | null {
+  const ym = date.slice(0, 7)
+  const plan = medPlanOf(state, rid)
+  const rows = rowsOf(plan, ym)
+  if (!rows.length) return null
+  const day = monthData(state, rid, ym, date).days.find((d) => d.date === date)
+  if (!day) return null
+  let total = 0
+  let checked = 0
+  let dueTotal = 0
+  let dueChecked = 0
+  let next: { label: string; at: string } | null = null
+  MED_GROUPS.forEach((g) => {
+    const has = rowsInGroup(rows, g.key).some((r) => {
+      const c = day.counts[r.id]
+      return c !== null && c !== undefined && c > 0
+    })
+    if (!has) return
+    const done = !!(day.times[g.key] ?? '').trim() || !!(day.bys[g.key] ?? '').trim()
+    total += 1
+    if (done) checked += 1
+    const at = MED_GROUP_DUE[g.key]
+    if (nowHM >= at) {
+      dueTotal += 1
+      if (done) dueChecked += 1
+    } else if (!next) {
+      next = { label: g.label, at }
+    }
+  })
+  return { total, checked, dueTotal, dueChecked, next }
+}
+
 export const todayOf = () => todayISO()

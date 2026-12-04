@@ -44,7 +44,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
   const org = activeOrgOf(state)
   const evalMenuOn = featureOn(state, 'evalPrep')
   return (
-    <header className="z-30 flex h-[46px] shrink-0 items-center gap-2 border-b border-ink-200 bg-white px-2.5 sm:gap-3 sm:px-4">
+    <header className="z-30 flex h-[46px] shrink-0 items-center gap-1.5 border-b border-ink-200 bg-white px-2 sm:gap-3 sm:px-4">
       <button
         onClick={onOpenMenu}
         title="메뉴 열기"
@@ -62,13 +62,13 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
       >
         <CareOnTile size={32} className="transition group-hover:shadow-md group-hover:brightness-105" />
         <span className="hidden leading-tight xl:block">
-          <span className="flex items-center gap-1.5 text-[13.5px] font-bold tracking-tight text-ink-900 transition group-hover:text-brand-800">
+          <span className="flex items-center gap-1.5 whitespace-nowrap text-[13.5px] font-bold tracking-tight text-ink-900 transition group-hover:text-brand-800">
             <span className="hidden max-w-[86px] truncate sm:inline sm:max-w-none">{org?.name ?? '아름다운요양원'}</span>
             <span className="hidden rounded-md bg-brand-50 px-1.5 py-[1px] text-[10.5px] font-extrabold tracking-wide text-brand-700 transition group-hover:bg-brand-100 sm:inline-block">
               CareOn
             </span>
           </span>
-          <span className="hidden text-[10.5px] font-medium text-ink-400 transition group-hover:text-ink-500 sm:block">
+          <span className="hidden whitespace-nowrap text-[10.5px] font-medium text-ink-400 transition group-hover:text-ink-500 2xl:block">
             장기요양 통합 기록·평가 플랫폼 · 시제품
           </span>
         </span>
@@ -85,7 +85,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
         {out ? <Badge tone="warn" className="shrink-0 whitespace-nowrap">외출 {out}</Badge> : null}
       </div>
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
         <UserManualButton />
         <PeriodPrintButton />
         {evalMenuOn ? (
@@ -247,7 +247,7 @@ function UserSwitcher() {
   return (
     <>
     <label
-      className="ml-1 flex cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white py-1 pl-1 pr-2 transition hover:border-brand-300"
+      className="ml-0 flex cursor-pointer items-center gap-1 rounded-lg border border-ink-200 bg-white py-1 pl-0.5 pr-1.5 transition hover:border-brand-300 sm:ml-1 sm:gap-2 sm:pl-1 sm:pr-2"
       title="접속 직원·직책을 바꿔 권한을 테스트합니다"
     >
       <span className={cn('grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold', roles.includes('대표') ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-600')}>
