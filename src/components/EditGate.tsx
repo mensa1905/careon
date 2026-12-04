@@ -131,6 +131,12 @@ function useViewTapToEdit(active: boolean, onTap: () => void) {
       if (Date.now() - d.t > 900) return
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return
       if (!inGate(e) && !gateAt(e.clientX, e.clientY)) return
+      /* 기록 서명란(RecordSign)은 조회 모드에서도 그 자리에서 바로 서명한다 —
+       * 서명은 기록 수정이 아니므로 수정 모드로 바꾸지 않는다. */
+      const signHit = (e.composedPath?.() ?? []).some(
+        (n) => n instanceof HTMLElement && !!n.closest?.('[data-rec-sign]'),
+      )
+      if (signHit) return
       /* 표의 '기록판으로 이동' 칸 — 조회 모드에서도 수정 모드로 들어가지 않고
        * 그 날짜·항목을 위 기록판에서 열어 준다(버튼 클릭은 disabled fieldset이 삼킨다). */
       if (jumpRequest) {
