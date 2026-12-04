@@ -76,7 +76,7 @@ export function TabletButton() {
         )}
       >
         <Icon.grid className="h-3.5 w-3.5" />
-        <span className="hidden md:inline">공용 태블릿</span>
+        <span className="hidden lg:inline">공용 태블릿</span>
         {on ? <span className="h-1.5 w-1.5 rounded-full bg-brand-400" /> : null}
       </button>
 

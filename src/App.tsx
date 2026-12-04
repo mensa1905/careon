@@ -44,7 +44,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
   const org = activeOrgOf(state)
   const evalMenuOn = featureOn(state, 'evalPrep')
   return (
-    <header className="z-30 flex h-[46px] shrink-0 items-center gap-1.5 border-b border-hq-900 bg-hq-900 px-2 text-white sm:gap-3 sm:px-4">
+    <header className="z-30 flex h-[46px] shrink-0 items-center gap-1.5 border-b border-hq-900 bg-hq-900 px-2 text-white sm:gap-2 sm:px-4">
       <button
         onClick={onOpenMenu}
         title="메뉴 열기"
@@ -69,7 +69,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
             </span>
           </span>
           <span className="hidden whitespace-nowrap text-[10.5px] font-medium text-hq-300 transition group-hover:text-hq-200 2xl:block">
-            장기요양 통합 기록·평가 플랫폼 · 시제품
+            기록·평가 통합 플랫폼 · 시제품
           </span>
         </span>
       </button>
@@ -102,7 +102,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           )}
         >
           <Icon.doc className="h-3.5 w-3.5 text-manual-200" />
-          <span className="hidden md:inline">평가 매뉴얼</span>
+          <span className="hidden lg:inline">평가 매뉴얼</span>
           <span className="num rounded bg-brand-400 px-1 py-[1px] text-[10.5px] font-extrabold text-hq-900">
             {prep.pct}%
           </span>
@@ -262,7 +262,7 @@ function UserSwitcher() {
             d.session = { userId: e.target.value, at: new Date().toISOString(), phone: s.phone }
           })
         }}
-        className="hidden max-w-[96px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-white outline-none sm:block sm:max-w-[150px]"
+        className="hidden max-w-[96px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-white outline-none md:block md:max-w-[150px]"
         aria-label="접속 직원·직책 전환"
         title="접속 직원·직책 전환 (같은 휴대폰 로그인으로 다시 들어갑니다)"
       >
