@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../lib/store'
-import { access, rolesTextOf } from '../lib/permissions'
+import { access, hasRole, rolesTextOf } from '../lib/permissions'
 import { SignModal, deviceSummary, signDocLink } from './Signature'
 import { cn } from '../lib/cn'
 import { Badge, Btn, Icon } from './ui'
@@ -16,6 +16,10 @@ import type { AppState, DocSign } from '../lib/types'
  *   ④ multiple — 한 기록을 둘·셋이 함께 제공했을 때처럼 같은 서명란에
  *      1명 이상(2인·3인…)이 차례로 서명한다. 첫 서명은 기존 키 그대로,
  *      덧붙인 서명은 `…|staff#2`, `#3` 키로 남아 10-12에 모두 보인다.
+ *   ⑤ 다른 직원을 골라 대신 서명하는 창은 대표(원장)·시설장에게만 뜬다.
+ *      일반 직원(요양보호사·간호조무사·조리원…)은 고르는 단계 없이 자기 서명만
+ *      들어가고, 남의 서명은 지울 수 없다.
+ *   ⑥ 서명은 몇 명이든 한 줄에 한 명씩 위아래(세로)로 쌓아 보여 준다.
  *  · 저장 키: `${docKey}|${scope}|staff` (+ 공동 서명 `#2` …)
  * ──────────────────────────────────────────────────────────── */
 
@@ -46,7 +50,7 @@ export function recordSigners(state: AppState, docKey: string, scope: string, ce
   return out
 }
 
-/** 인쇄 서식용 — 서명된 제공자들의 서명을 나란히(좁으면 줄바꿈) 찍는다 */
+/** 인쇄 서식용 — 서명된 제공자들의 서명을 한 줄에 한 명씩 위아래로 찍는다 */
 export function SignerMarks({
   signers,
   height = 16,
@@ -58,14 +62,21 @@ export function SignerMarks({
   showName?: boolean
   className?: string
 }) {
-  if (!signers.length) return <span className="text-[6.5px] text-neutral-400">서명</span>
+  if (!signers.length) return <span className="text-[7px] text-neutral-400">서명</span>
+  /* 세로로 쌓아 가로가 넉넉해졌으니 서명·이름을 한 단계 키운다(인쇄 가독성) */
+  const h = Math.max(11, Math.round(height * 1.2))
   return (
-    <span className={cn('inline-flex flex-wrap items-center justify-center gap-x-[3px] gap-y-[1px] align-middle', className)}>
+    <span className={cn('inline-flex flex-col items-center justify-center gap-y-[1px] align-middle', className)}>
       {signers.map((s) => (
         <span key={s.key} className="inline-flex flex-col items-center leading-none">
-          <img src={s.dataUrl} alt={`${s.name} 서명`} style={{ height }} className="w-auto max-w-[64px] object-contain" />
+          <img
+            src={s.dataUrl}
+            alt={`${s.name} 서명`}
+            style={{ height: h, maxWidth: `min(${Math.round(h * 3.6)}px, 100%)` }}
+            className="w-auto max-w-full object-contain"
+          />
           {showName ? (
-            <span className="text-[5.5px] leading-tight text-neutral-600">
+            <span className="text-[6.5px] leading-tight text-neutral-600">
               {s.name}
               {signers.length > 1 ? ` ${seqOf(s.key)}` : ''}
             </span>
@@ -121,6 +132,11 @@ export function RecordSign({
   const [addOpen, setAddOpen] = useState(false)
   const canSign = ac.canSign && !!me
   const signedByMe = !!me && signers.some((s) => s.staffId === me.id)
+  /* 대표(원장)·시설장만 다른 직원을 골라 대신 서명할 수 있다.
+   * 일반 직원은 고르는 단계 없이 자기 서명만 넣고, 남의 서명은 지우지 못한다. */
+  const isManager = !!me && (hasRole(me, '대표') || hasRole(me, '시설장'))
+  const othersSigned = signers.some((s) => s.staffId !== me?.id)
+  const canRemoveSigner = (s: DocSign) => canSign && (isManager || s.staffId === me?.id)
   const nextIdx = signers.reduce((n, s) => Math.max(n, seqOf(s.key)), 0) + 1
   const keyFor = () => (multiple && signers.length > 0 ? `${base}#${nextIdx}` : base)
 
@@ -170,8 +186,13 @@ export function RecordSign({
     setFlash(`${docNo} ${docTitle} — ${me.name} 님의 등록 서명을 바로 날인했습니다.`)
   }
 
-  /** 다른 제공자의 5-1 등록 서명을 이 기록에 날인한다(공동 제공) */
+  /** 다른 제공자의 5-1 등록 서명을 이 기록에 날인한다(공동 제공) — 대표·시설장만 */
   const stampOther = (id: string) => {
+    if (!isManager) {
+      setFlash('다른 직원의 서명은 대표(원장)·시설장만 대신 넣을 수 있습니다.')
+      setAddOpen(false)
+      return
+    }
     const who = state.staff.find((s) => s.id === id)
     const sg = state.signatures?.[`staff:${id}`]
     if (!who || !sg?.dataUrl) return
@@ -190,16 +211,23 @@ export function RecordSign({
     setFlash(`${docNo} ${docTitle} — ${who.name} 님의 등록 서명을 함께 날인했습니다. (${me?.name ?? ''} 님이 대신 눌렀습니다)`)
   }
 
+  /** 내 등록 서명이 있으면 한 번에 날인, 없으면 본인 서명 패드(휴대폰) */
+  const stampOrPad = () => {
+    if (mine?.dataUrl) stamp()
+    else setOpen(true)
+  }
+
   const start = () => {
     if (!canSign) {
       setFlash('이 화면의 서명 권한이 없습니다. 5-4 권한 설정에서 대표가 조정합니다.')
       return
     }
-    if (mine?.dataUrl) {
-      stamp()
+    /* 대표·시설장만 누가 서명할지 고르는 창을 연다 — 일반 직원은 바로 본인 서명 */
+    if (isManager) {
+      setAddOpen(true)
       return
     }
-    setOpen(true)
+    stampOrPad()
   }
 
   const complete = (dataUrl: string, meta: { signedAt: string; device: string }) => {
@@ -236,6 +264,11 @@ export function RecordSign({
   }
 
   const remove = (s: DocSign) => {
+    /* 자기 서명은 본인이, 다른 직원의 서명은 대표·시설장만 지운다 */
+    if (!canRemoveSigner(s)) {
+      setFlash(`${s.name} 님의 서명은 본인 또는 대표(원장)·시설장만 지울 수 있습니다.`)
+      return
+    }
     if (!confirm(`${s.name} 님의 서명을 이 기록에서 지울까요? (10-12 서명 증빙에서도 함께 지워집니다)`)) return
     update((d) => {
       delete d.docSigns[s.key]
@@ -246,101 +279,152 @@ export function RecordSign({
   const others = state.staff.filter(
     (s) => !s.locked && s.id !== me?.id && !!state.signatures?.[`staff:${s.id}`]?.dataUrl && !signers.some((x) => x.staffId === s.id),
   )
-  const padBtn = compact ? 'text-[8.5px]' : 'text-[10px]'
+  const padBtn = compact ? 'text-[9.5px]' : 'text-[10.5px]'
+  /* 서명은 한 줄에 한 명씩 위아래로 쌓는다(가로 나열하지 않는다).
+   * 세로로 쌓이면 가로 폭에 여유가 생기므로 서명 이미지·이름을 한 단계 크게 쓴다. */
+  const signH = micro ? 29 : compact ? 36 : 48
+  /* 칸이 좁으면 칸 폭 안에서만 줄어든다 — 서명이 잘리지 않게(min(설계폭, 100%)) */
+  const signW = micro ? 96 : compact ? 132 : 172
+  const signName = micro ? 'text-[8.5px]' : compact ? 'text-[10px]' : 'text-[11px]'
+
+  /** 서명이 있는 칸에서 지금 눌러야 할 동작 */
+  const action = signers.length ? (
+    canSign ? (
+      isManager ? (
+        multiple ? (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={() => setAddOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') setAddOpen(true)
+            }}
+            data-add-sign
+            title="이 기록을 함께 제공한 직원을 골라 서명합니다(2인·3인 공동 제공)"
+            className={cn(
+              'cursor-pointer rounded-[5px] border border-dashed border-brand-400/70 bg-white text-center font-bold leading-none text-brand-700 transition hover:bg-brand-50',
+              micro ? 'px-1.5 py-[3px] text-[9px]' : cn('px-1.5 py-[3px]', padBtn),
+            )}
+          >
+            {micro ? '+' : '+ 서명 추가'}
+          </span>
+        ) : (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={() => setOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') setOpen(true)
+            }}
+            className="cursor-pointer text-[9px] font-semibold leading-none text-ink-400 underline decoration-dotted hover:text-brand-700"
+            title="이 서명 칸을 다시 씁니다"
+          >
+            다시 쓰기
+          </span>
+        )
+      ) : signedByMe ? (
+        multiple ? null : (
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={() => setOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') setOpen(true)
+            }}
+            className="cursor-pointer text-[9px] font-semibold leading-none text-ink-400 underline decoration-dotted hover:text-brand-700"
+            title="내 서명을 다시 씁니다"
+          >
+            다시 쓰기
+          </span>
+        )
+      ) : multiple || !othersSigned ? (
+        /* 일반 직원 — 고르는 단계 없이 내 서명을 바로 넣는다 */
+        <span
+          role="button"
+          tabIndex={0}
+          data-sign-now
+          onClick={stampOrPad}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') stampOrPad()
+          }}
+          title={mine?.dataUrl ? `${me?.name ?? ''} 님의 등록 서명으로 바로 날인합니다` : '처음 한 번은 본인 휴대폰에서 서명을 등록합니다'}
+          className={cn(
+            'cursor-pointer rounded-[5px] border border-brand-400/70 bg-white text-center font-bold leading-none text-brand-700 shadow-[0_1px_0_rgba(3,199,90,0.15)] transition hover:bg-brand-50',
+            micro ? 'px-1.5 py-[3px] text-[8.5px]' : compact ? 'px-2 py-[4px] text-[10px]' : 'px-2.5 py-[6px] text-[11px]',
+          )}
+        >
+          내 서명
+        </span>
+      ) : null
+    ) : null
+  ) : canSign ? (
+    <span
+      role="button"
+      tabIndex={0}
+      data-sign-now
+      onClick={start}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') start()
+      }}
+      title={
+        isManager
+          ? '서명할 사람을 고릅니다 — 본인 또는 다른 직원'
+          : mine?.dataUrl
+            ? `${me?.name ?? ''} 님의 등록 서명으로 바로 날인합니다`
+            : '처음 한 번은 본인 휴대폰에서 서명을 등록합니다'
+      }
+      className={cn(
+        'cursor-pointer rounded-[5px] border border-brand-400/70 bg-white text-center font-bold leading-none text-brand-700 shadow-[0_1px_0_rgba(3,199,90,0.15)] transition hover:bg-brand-50',
+        micro ? 'px-1.5 py-[3px] text-[8.5px]' : compact ? 'px-2 py-[5px] text-[10px]' : 'px-2.5 py-[7px] text-[11px]',
+      )}
+    >
+      {label ?? '서명하기'}
+    </span>
+  ) : (
+    <span className="text-[9px] text-ink-300">서명 전</span>
+  )
 
   return (
     <>
       <div
         data-rec-sign={base}
         data-signers={signers.length}
-        className={cn('flex flex-wrap items-center justify-center gap-x-1.5 gap-y-[2px]', className)}
+        className={cn('flex flex-col items-center justify-center gap-y-[3px]', className)}
       >
         {signers.map((s) => (
-          <span key={s.key} className="group inline-flex flex-col items-center leading-none">
+          <span key={s.key} className="group flex w-full flex-col items-center leading-none">
             <img
               src={s.dataUrl}
               alt={`${s.name} 서명`}
               title={`${s.name} ${s.role} · ${s.signedAt.slice(0, 16).replace('T', ' ')} · ${s.addedBy ? `${s.addedBy} 님이 대신 날인` : s.device}`}
-              className={cn('w-auto object-contain', micro ? 'h-[19px] max-w-[62px]' : compact ? 'h-[22px] max-w-[84px]' : 'h-[30px] max-w-[108px]')}
+              style={{ height: signH, maxWidth: `min(${signW}px, 100%)` }}
+              className="w-auto max-w-full object-contain"
             />
-            {micro ? null : (
-              <span className="num mt-[1px] text-[8px] leading-none text-ink-500">
-                {s.name} {s.signedAt.slice(5, 10).replace('-', '.')}
+            <span className={cn('mt-[1px] flex max-w-full items-center gap-[3px] leading-none', signName)}>
+              <span className="num truncate text-ink-500">
+                {s.name}
+                {micro ? '' : ` ${s.signedAt.slice(5, 10).replace('-', '.')}`}
                 {s.addedBy ? '*' : ''}
               </span>
-            )}
-            {canSign ? (
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={() => remove(s)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') remove(s)
-                }}
-                aria-label={`${s.name} 서명 지우기`}
-                title="이 서명 지우기"
-                className="mt-[1px] hidden cursor-pointer text-[8px] leading-none text-ink-400 underline decoration-dotted hover:text-danger-600 group-hover:block"
-              >
-                지우기
-              </span>
-            ) : null}
+              {canRemoveSigner(s) ? (
+                <button
+                  type="button"
+                  onClick={() => remove(s)}
+                  aria-label={`${s.name} 서명 지우기`}
+                  title="이 서명 지우기"
+                  className={cn(
+                    'shrink-0 cursor-pointer font-bold leading-none text-ink-300 transition hover:text-danger-600',
+                    s.staffId === me?.id ? 'block' : 'hidden group-hover:block',
+                  )}
+                >
+                  ×
+                </button>
+              ) : null}
+            </span>
           </span>
         ))}
 
-        {signers.length ? (
-          canSign ? (
-            multiple ? (
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={() => setAddOpen(true)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') setAddOpen(true)
-                }}
-                data-add-sign
-                title="이 기록을 함께 제공한 직원을 더 서명합니다(2인·3인 공동 제공)"
-                className={cn(
-                  'cursor-pointer rounded-[5px] border border-dashed border-brand-400/70 bg-white text-center font-bold leading-none text-brand-700 transition hover:bg-brand-50',
-                  micro ? 'grid h-[17px] w-[17px] place-items-center text-[11px]' : cn('px-1.5 py-[3px]', padBtn),
-                )}
-              >
-                {micro ? '+' : '+ 서명 추가'}
-              </span>
-            ) : (
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={() => setOpen(true)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') setOpen(true)
-                }}
-                className="cursor-pointer text-[8px] font-semibold leading-none text-ink-400 underline decoration-dotted hover:text-brand-700"
-                title="이 서명 칸을 다시 씁니다"
-              >
-                다시 쓰기
-              </span>
-            )
-          ) : null
-        ) : canSign ? (
-          <span
-            role="button"
-            tabIndex={0}
-            data-sign-now
-            onClick={start}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') start()
-            }}
-            title={mine?.dataUrl ? `${me?.name ?? ''} 님의 등록 서명으로 바로 날인합니다` : '처음 한 번은 본인 휴대폰에서 서명을 등록합니다'}
-            className={cn(
-              'cursor-pointer rounded-[5px] border border-brand-400/70 bg-white text-center font-bold leading-none text-brand-700 shadow-[0_1px_0_rgba(3,199,90,0.15)] transition hover:bg-brand-50',
-              micro ? 'px-1.5 py-[3px] text-[8.5px]' : compact ? 'px-2 py-[5px] text-[10px]' : 'px-2.5 py-[7px] text-[11px]',
-            )}
-          >
-            {label ?? '서명하기'}
-          </span>
-        ) : (
-          <span className="text-[9px] text-ink-300">서명 전</span>
-        )}
+        {action}
       </div>
 
       {/* 공동 제공자 서명 — 5-1에 등록된 다른 직원의 서명을 함께 날인하거나, 내 휴대폰으로 서명
@@ -357,9 +441,12 @@ export function RecordSign({
               >
                 <div className="flex items-start justify-between gap-4 border-b border-ink-100 px-5 py-4">
                   <div>
-                    <h3 className="text-[16px] font-bold text-ink-900">{docNo} {docTitle} — 제공자 서명 추가</h3>
+                    <h3 className="text-[16px] font-bold text-ink-900">
+                      {docNo} {docTitle} — {signers.length ? '제공자 서명 추가' : '서명할 사람 선택'}
+                    </h3>
                     <p className="mt-0.5 text-[12.5px] text-ink-500">
-                      이 기록을 둘·셋이 함께 제공했다면 제공자마다 서명을 남깁니다. 서명란에는 모두 함께 찍힙니다.
+                      대표(원장)·시설장만 다른 직원을 골라 대신 서명할 수 있습니다. 이 기록을 둘·셋이 함께 제공했다면 제공자마다
+                      서명을 남기고, 서명란에는 한 줄에 한 명씩 위아래로 찍힙니다.
                     </p>
                   </div>
                   <button

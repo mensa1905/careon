@@ -15,6 +15,7 @@ import { initHistoryNav, pushScreen, replaceScreen } from './historyNav'
 import { ensureDocs } from '../data/consentDocs'
 import { attachKeysIn, offloadInlineAttachments, sweepAttachments } from './fileStore'
 import { seedApprovals, seedClosings, seedEditLog, seedMissingReqs } from '../data/office'
+import { DEMO_SIGNATURES } from '../data/signatures'
 import { feeOfGrade, withExtraTerms } from '../data/fees'
 
 const STORAGE_KEY = 'areumdaun-care-v31'
@@ -764,6 +765,41 @@ function syncResidentTerms(s: AppState): AppState {
   return touched ? { ...s, contracts } : s
 }
 
+/**
+ * 직원 전자서명이 비어 있으면 시제품 기본 사인(필기체)으로 채운다.
+ *  · 이미 있는 서명(본인이 휴대폰에서 직접 그린 서명 포함)은 절대 덮어쓰지 않는다.
+ *  · 저장본을 가진 브라우저도 새로고침만 하면 전 직원 서명으로 바로 시험할 수 있다.
+ */
+export function ensureStaffSignatures(s: AppState): AppState {
+  const base = s.signatures ?? {}
+  const signatures: typeof base = { ...base }
+  const staff: Staff[] = []
+  let touchedStaff = false
+  for (const st of s.staff ?? []) {
+    const key = `staff:${st.id}`
+    const url = DEMO_SIGNATURES[st.id]
+    if (!base[key]?.dataUrl && url) {
+      signatures[key] = {
+        key,
+        kind: 'staff',
+        signerId: st.id,
+        signerName: st.name,
+        dataUrl: url,
+        signedAt: new Date().toISOString(),
+        device: '모바일 터치 · 시제품 기본 서명',
+      }
+      if (!st.signDone) {
+        staff.push({ ...st, signDone: true })
+        touchedStaff = true
+        continue
+      }
+    }
+    staff.push(st)
+  }
+  if (Object.keys(signatures).length === Object.keys(base).length && !touchedStaff) return s
+  return { ...s, signatures, staff }
+}
+
 /* 저장본을 최신 구조로 올리는 공통 경로 — 첫 화면 불러오기와 [저장본 관리]의 불러오기가 함께 쓴다 */
 function finalizeState(p: AppState): AppState {
   let next = alignStaffRoles(p)
@@ -804,7 +840,7 @@ function finalizeState(p: AppState): AppState {
       Object.entries(next.orgData ?? {}).map(([k, v]) => [k, { ...v, residents: (v.residents ?? []).map(ensureDocs) }]),
     ),
   }
-  return withCareSheets(normalizeStaff(next))
+  return ensureStaffSignatures(withCareSheets(normalizeStaff(next)))
 }
 
 /** 이번에 화면을 열면서 어떤 저장본을 읽었는지 — [저장본 관리]와 첫 화면 안내가 쓴다 */

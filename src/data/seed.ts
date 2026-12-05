@@ -36,6 +36,7 @@ import { DOC_SPECS } from './consentDocs'
 import { CHECK_SETS } from './checks'
 import { feeOfGrade, roomTypeOf } from './fees'
 import { sampleSeal } from './seals'
+import { DEMO_SIGNATURES, DEMO_SIGN_TEXT } from './signatures'
 import { addDays, dowIdx, isoOf, nowStamp, nowTime, startOfWeek, todayISO, weekDates } from '../lib/date'
 import { therapyKindOf } from '../lib/therapy'
 import { BRADEN_ITEMS, COG_ITEMS, FALL_ITEMS, PROGRAMS } from '../data/catalog'
@@ -415,7 +416,7 @@ const STAFF: Staff[] = [
     contract: '근로계약 완료',
     insurance: '4대보험 가입',
     permissions: ['수급자 정보', '제공기록', '식사·간식 기록', '프로그램 기록'],
-    signDone: false,
+    signDone: true,
     memo: '퐁당당 교대 — 24시간 근무(09:00~익일 09:00) → 휴무 → 휴무(48시간 휴무). 체류 24시간 중 휴게 7시간(주간 6h·야간 1h)을 뺀 17시간 인정.',
   },
   {
@@ -1826,22 +1827,28 @@ function fillEvalDemo(s: AppState, today: string): AppState {
  *  · 실제 인물의 필체가 아니라 글자로 만든 가상 서명(SVG)이다.
  * ──────────────────────────────────────────────────────────── */
 function demoSignature(staffId: string, name: string, signedAt: string): SignatureEvidence {
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="72" viewBox="0 0 200 72">` +
-    `<rect width="200" height="72" fill="#ffffff"/>` +
-    `<text x="14" y="48" font-family="'Segoe Script','Brush Script MT','Nanum Brush Script',cursive" font-size="34" ` +
-    `fill="#1f2937" transform="rotate(-4 14 48)">${name}</text>` +
-    `<path d="M12 58 C 48 52, 84 64, 120 56 S 168 50, 190 58" stroke="#1f2937" stroke-width="2.2" fill="none" stroke-linecap="round"/>` +
-    `</svg>`
+  const svg = DEMO_SIGNATURES[staffId]
   return {
     key: `staff:${staffId}`,
     kind: 'staff',
     signerId: staffId,
     signerName: name,
-    dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+    dataUrl: svg ?? fallbackSignature(name),
     signedAt,
     device: '모바일 터치 · Android · 시제품 기본 서명',
   }
+}
+
+/** 기본 사인 이미지가 없는 직원(새로 등록한 계정) — 이름을 필기체 글꼴로 임시 표시 */
+function fallbackSignature(name: string): string {
+  const label = DEMO_SIGN_TEXT[name] ?? name
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="72" viewBox="0 0 200 72">` +
+    `<text x="14" y="48" font-family="'Segoe Script','Brush Script MT','Nanum Brush Script',cursive" font-size="34" ` +
+    `fill="#1d2433" transform="rotate(-4 14 48)">${label}</text>` +
+    `<path d="M12 58 C 48 52, 84 64, 120 56 S 168 50, 190 58" stroke="#1d2433" stroke-width="2.2" fill="none" stroke-linecap="round"/>` +
+    `</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
 export function buildSeed(): AppState {
@@ -2806,11 +2813,11 @@ export function buildSeed(): AppState {
     evalFiles: {},
     evalPrints: [],
     evalTarget: '2026-12-31',
-    signatures: {
-      /* 시설장·대표는 이미 한 번 등록한 서명이 있다 — [서명하기]를 누르면 바로 날인된다 */
-      'staff:직1': demoSignature('직1', '김병조', nowIso),
-      'staff:직2': demoSignature('직2', '이상훈', nowIso),
-    },
+    signatures: Object.fromEntries(
+      /* 전 직원이 한 번 등록한 서명을 갖고 시작한다 — [서명하기]·서명란을 누르면 바로 날인된다.
+       * 요양보호사1~4는 '요양1~4', 조리원1은 '조리1'처럼 호칭으로 쓴 필기체 사인(시제품). */
+      STAFF.map((s) => [`staff:${s.id}`, demoSignature(s.id, s.name, nowIso)]),
+    ),
     docSigns: {},
     signRequests: [],
     /* 2-8 하루 마감 · 빠진 기록 요청 · 전자결재 · 수정 사유 이력 · 공용 태블릿 */
