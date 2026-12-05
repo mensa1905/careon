@@ -1400,6 +1400,8 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('elecDate', '전기 점검일', { kind: 'date' }),
       f('elecChecker', '전기 점검자(담당)', { auto: 'author' }),
       f('elecUse', '용도', { placeholder: '예: 가정용' }),
+      f('gasNote', '가스 점검 종합(특이사항)', { kind: 'multi', span: 3, placeholder: '원본 마지막 줄 — 예: 특이사항 없음' }),
+      f('elecNote', '전기 점검 종합(특이사항)', { kind: 'multi', span: 3, placeholder: '원본 마지막 줄 — 예: 특이사항 없음' }),
     ],
     checkTables: [
       {
