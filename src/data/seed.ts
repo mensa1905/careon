@@ -51,6 +51,7 @@ import { seedHq } from './hq'
 import { OPERATOR_NOTICES } from './operatorNotices'
 import { mergeDemoRecords } from './recordsDemo'
 import { DEFAULT_PASSWORD, addDaysISO, hashPw } from '../lib/accounts'
+import { seedCommittee } from '../lib/committee'
 import type { AssessForm } from '../lib/types'
 
 const CERT = (i: number) => `L2026000${i}`
@@ -1821,7 +1822,7 @@ function fillEvalDemo(s: AppState, today: string): AppState {
       time: '14:00',
       place: '2층 회의실',
       attendStats: '재적위원 5인 · 5인 출석',
-      attendees: '직1(위원장), 직2(종사자 대표), 보2(보호자 대표), 보5(외부위원)',
+      attendees: '김병조(시설장·위원장), 요양보호사1(종사자 대표), 박정숙(보호자 대표), 최영수(외부위원)',
       absent: '없음',
       agenda: '1) 분기 운영 결과보고 2) 분기 운영 예정사항 3) 어르신 현황 4) 노인인권 교육 5) 건의사항',
       result: '원안 가결. (샘플)',
@@ -2903,6 +2904,8 @@ export function buildSeed(): AppState {
        * 요양보호사1~4는 '요양1~4', 조리원1은 '조리1'처럼 호칭으로 쓴 필기체 사인(시제품). */
       STAFF.map((s) => [`staff:${s.id}`, demoSignature(s.id, s.name, nowIso)]),
     ),
+    /* 운영위원 명부 — 내부 위원은 직원 전자서명을 그대로 쓰고, 보호자 대표·외부위원은 패드로 등록한다 */
+    committee: seedCommittee(STAFF),
     docSigns: {},
     signRequests: [],
     /* 2-8 하루 마감 · 빠진 기록 요청 · 전자결재 · 수정 사유 이력 · 공용 태블릿 */

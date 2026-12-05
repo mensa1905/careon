@@ -6,6 +6,7 @@ import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFormDef } from '../data/evalForms'
 import { autoFields, defaultPeriod, fillKey, handFields, initialValues, orgFormTitle, periodLabel, type FormCtx } from '../lib/evalForms'
 import { EvalFormPaper } from './EvalFormPaper'
+import { CommitteeAttendPicker } from './CommitteeSign'
 
 /* ────────────────────────────────────────────────────────────
  * 공단서식 양식 출력 — 실버케어투데이와 같은 3걸음
@@ -245,6 +246,8 @@ export function EvalFormIssueModal({
               <Icon.doc className="h-3.5 w-3.5" /> 서류함에서 이 서류 쓰기·열기
             </button>
           </div>
+
+          {form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
 
           {hand.length ? (
             <section>

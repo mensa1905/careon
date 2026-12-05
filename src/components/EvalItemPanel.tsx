@@ -12,6 +12,9 @@ import { nextSubState, subChecksOf, subKey, orgFormTitle, type SubState } from '
 import { resolveKickList, type KickState } from '../lib/evalKicks'
 import { type EvalKick } from '../data/evalKicks'
 import { menuText } from '../data/catalog'
+import { CommitteeSignPanel } from './CommitteeSign'
+import { EvalCheckList } from './EvalCheckList'
+import { GrievanceTriple } from './GrievanceTriple'
 
 /* ────────────────────────────────────────────────────────────
  * 지표 행을 눌렀을 때 그 줄 아래에서 열리는 패널
@@ -83,6 +86,11 @@ const KICK_STYLE: Record<KickState, string> = {
 }
 const KICK_LABEL: Record<KickState, string> = { 불인정: '불인정', 위험: '감점 위험', 주의: '주의', 미확인: '미확인', 통과: '통과' }
 
+/* 지표 패널 안에서 따로 체크하는 묶음 — 1번 운영규정 11개 항목처럼 항목마다 하나씩 */
+const CHECK_GROUP: Record<number, { formNo: number; title: string; hint?: string }> = {
+  4: { formNo: 915, title: '급여제공지침 등 13개 항목 비치', hint: '지침 10종 + 직원 인권침해 대응·고충처리·야간근무 지침 — 항목마다 따로 확인' },
+}
+
 export function EvalItemPanel({
   item,
   st,
@@ -153,10 +161,19 @@ export function EvalItemPanel({
     const at = fmtKo(todayISO())
     update((d) => {
       d.evalKicks = d.evalKicks ?? {}
-      const cur = d.evalKicks[kick.id]?.state
-      if (!cur) d.evalKicks[kick.id] = { state: '확인', at, by }
-      else if (cur === '확인') d.evalKicks[kick.id] = { state: '위험', at, by }
-      else delete d.evalKicks[kick.id]
+      /* 누를 때마다 확인 ↔ 해제 두 단계만 — 느낌표(위험)는 따로 보강이 필요할 때만 남긴다 */
+      if (d.evalKicks[kick.id]?.state === '확인') delete d.evalKicks[kick.id]
+      else d.evalKicks[kick.id] = { state: '확인', at, by }
+    })
+  }
+
+  const markRisk = (kick: EvalKick) => {
+    const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
+    const at = fmtKo(todayISO())
+    update((d) => {
+      d.evalKicks = d.evalKicks ?? {}
+      if (d.evalKicks[kick.id]?.state === '위험') delete d.evalKicks[kick.id]
+      else d.evalKicks[kick.id] = { state: '위험', at, by }
     })
   }
 
@@ -181,10 +198,17 @@ export function EvalItemPanel({
   const writtenNo = new Set(
     (state.evalFormDocs ?? []).filter((d) => d.itemNo === item.no).map((d) => d.formNo),
   )
+  /* 현장·면담 지표는 서류를 보는 지표가 아니다 — 체크박스 목록만 바로 보여 준다.
+   * 6번은 고충처리 3요소 카드가 서류·현장 확인을 한곳에서 맡는다(같은 줄이 두 번 보이지 않게). */
+  const isField = manual.mode === 'field'
+  const docsInCard = item.no === 6
+  const hideDocsCard = isField || docsInCard
+  const checkGroup = CHECK_GROUP[item.no]
 
   return (
     <div className="border-t-2 border-brand-200 bg-ink-50/70 px-2 py-2.5 sm:px-4 sm:py-3">
-      {/* ① 서류 버튼 바 — 패널 맨 위. 설명보다 먼저 눈에 들어오게 */}
+      {/* ① 서류 버튼 바 — 패널 맨 위. 설명보다 먼저 눈에 들어오게 (현장·면담 지표는 서류 카드 없음) */}
+      {!hideDocsCard ? (
       <div className="overflow-hidden rounded-xl border border-ink-300 bg-white shadow-card">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ink-200 bg-ink-50/80 px-3 py-2">
           <span className="grid h-5 w-5 place-items-center rounded-md bg-brand-600 text-white">
@@ -200,15 +224,16 @@ export function EvalItemPanel({
         </div>
 
         <div className="divide-y divide-ink-100">
-          {mainForms.map(({ form }) => (
+          {mainForms.map(({ form }, idx) => (
             <div key={form.no} className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2">
               <span
                 className={cn(
                   'grid h-7 shrink-0 place-items-center rounded-md px-1.5 text-[10.5px] font-extrabold',
                   form.self ? 'bg-ink-100 text-ink-600' : 'bg-hq-50 text-hq-700 ring-1 ring-hq-200',
                 )}
+                title={`${item.no}번 지표의 ${idx + 1}번째 서류`}
               >
-                {form.self ? '자체' : form.no}
+                {item.no}-{idx + 1}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-bold text-ink-900">{orgFormTitle(form, state)}</span>
@@ -251,6 +276,27 @@ export function EvalItemPanel({
           </button>
         </div>
       </div>
+      ) : null}
+
+      {/* 현장·면담 지표의 머리 — 서류 카드 대신 이 한 줄만 */}
+      {isField ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-manual-200 bg-manual-50/60 px-3 py-2">
+          <span className="grid h-5 w-5 place-items-center rounded-md bg-manual-600 text-white">
+            <Icon.check className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-[12.5px] font-extrabold text-ink-800">현장·면담 확인</span>
+          <span className="text-[11px] text-ink-600">{manual.period} · 서류가 아니라 눈으로 보고 물어서 확인하는 지표입니다</span>
+          <span className="ml-auto rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-manual-700 ring-1 ring-manual-200">
+            확인 {sub.done}/{sub.total}
+          </span>
+        </div>
+      ) : null}
+
+      {/* 운영위원 개인별 서명 등록 — 3번 운영위원회 */}
+      {item.no === 3 ? <CommitteeSignPanel /> : null}
+
+      {/* 6번 직원권익향상 — 고충처리 3요소(지침·대장·현장 확인) */}
+      {item.no === 6 ? <GrievanceTriple itemNo={item.no} onWrite={onWrite} onIssue={onIssue} onLedger={onLedger} /> : null}
 
       {/* ② 판정 요약 */}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11.5px]">
@@ -293,14 +339,14 @@ export function EvalItemPanel({
         </div>
       ) : null}
 
-      {/* ③ 하위 점검 — 고치고 [저장] */}
+      {/* ③ 하위 점검 — 고치고 [저장]. 현장·면담 지표는 여기가 곧 체크리스트다 */}
       <div className="mt-2 overflow-hidden rounded-xl border border-ink-300 bg-white shadow-card">
         <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 bg-ink-50/80 px-3 py-2">
           <span className="grid h-5 w-5 place-items-center rounded-md bg-brand-50 text-brand-700">
             <Icon.check className="h-3.5 w-3.5" />
           </span>
-          <span className="text-[12.5px] font-extrabold text-ink-800">하위 점검</span>
-          <span className="text-[11px] text-ink-500">항목을 누르면 확인 → 해당 없음 → 미확인</span>
+          <span className="text-[12.5px] font-extrabold text-ink-800">{isField ? '현장·면담에서 확인할 세부사항' : '하위 점검'}</span>
+          <span className="text-[11px] text-ink-500">누르면 확인(녹색) — 다시 누르면 해제</span>
           <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200">
             {doneDraft + naDraft}/{sub.total}
           </span>
@@ -326,7 +372,7 @@ export function EvalItemPanel({
                 key={i}
                 type="button"
                 onClick={() => toggle(i)}
-                title="누르면 미확인 → 확인 → 해당 없음 순서로 바뀝니다"
+                title="누르면 확인(녹색) — 다시 누르면 해제"
                 className="flex w-full items-start gap-2.5 px-3 py-2 text-left transition hover:bg-brand-50/40"
               >
                 <span className={cn('mt-[1px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border text-[11px] font-bold', SUB_STYLE[now].box)}>
@@ -353,6 +399,9 @@ export function EvalItemPanel({
           )}
         </div>
       </div>
+
+      {/* ③-1 서식 체크 칸을 항목마다 따로 — 급여제공지침 13개 / 고충처리 비치·운영 */}
+      {checkGroup ? <EvalCheckList itemNo={item.no} formNo={checkGroup.formNo} title={checkGroup.title} hint={checkGroup.hint} /> : null}
 
       {/* ④ 감점 방지 킥 */}
       {kicks.length ? (
@@ -388,8 +437,21 @@ export function EvalItemPanel({
                     <span className="ml-1 text-[9.5px] font-bold text-ink-400">{kick.kind === 'auto' ? '자동 판정' : kick.kind === 'field' ? '직접 확인' : '서식 칸'}</span>
                   </div>
                   {reason ? <div className="break-keep text-[10.5px] font-medium text-danger-700">{reason}</div> : null}
-                  {!reason && ks === '미확인' ? <div className="text-[10px] text-ink-400">눌러서 확인하면 이 지표의 킥 체크로 남습니다.</div> : null}
+                  {!reason && ks === '미확인' ? <div className="text-[10px] text-ink-400">눌러서 확인하면 녹색 체크로 남습니다 — 다시 누르면 해제.</div> : null}
                 </div>
+                {kick.kind !== 'auto' ? (
+                  <button
+                    type="button"
+                    onClick={() => markRisk(kick)}
+                    title="아직 보강이 필요할 때만 남기는 작은 표시"
+                    className={cn(
+                      'shrink-0 rounded px-1 py-[1px] text-[9.5px] font-bold underline-offset-2 hover:underline',
+                      ks === '위험' ? 'text-danger-600' : 'text-ink-400',
+                    )}
+                  >
+                    {ks === '위험' ? '보강 표시 해제' : '보강 필요'}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => onKickGo(kick)}
@@ -406,7 +468,8 @@ export function EvalItemPanel({
         </div>
       ) : null}
 
-      {/* ⑤ 평가자가 확인하는 것 — 매뉴얼 원문 */}
+      {/* ⑤ 평가자가 확인하는 것 — 매뉴얼 원문 (현장·면담 지표는 위 체크리스트가 같은 내용이라 생략) */}
+      {!isField ? (
       <div className="mt-2 overflow-hidden rounded-xl border border-ink-200 bg-white">
         <div className="border-b border-ink-100 bg-ink-50/60 px-3 py-1.5 text-[11.5px] font-extrabold text-ink-700">평가자가 확인하는 것</div>
         <div className="px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
@@ -434,6 +497,7 @@ export function EvalItemPanel({
           ) : null}
         </div>
       </div>
+      ) : null}
 
     </div>
   )

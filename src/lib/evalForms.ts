@@ -5,7 +5,8 @@ import { fmtKo, todayISO } from './date'
 
 /* ────────────────────────────────────────────────────────────
  * 평가 준비 — 하위 점검(①②③) 상태와 공단서식 자동 채움
- *  · 하위 점검: 미확인 → 확인 → 해당 없음 순서로 눌러 바꾼다. 저장은 store에 남는다.
+ *  · 하위 점검: 누를 때마다 확인 ↔ 미확인 두 단계만 돈다(2026-12-05 단순화).
+ *    예전 저장본의 '해당 없음' 표시는 그대로 읽어 센다.
  *  · 공단서식: 앱 기록으로 채울 수 있는 칸(auto)과 손으로 쓰는 칸을 나눈다.
  * ──────────────────────────────────────────────────────────── */
 
@@ -31,9 +32,8 @@ export function subChecksOf(state: AppState, item: ManualItem) {
   return { list, done, na, total: list.length, all: list.length > 0 && done + na === list.length }
 }
 
-/** 다음 상태 — 누를 때마다 미확인 → 확인 → 해당 없음 → 미확인 */
-export const nextSubState = (s: SubState): SubState =>
-  s === '미확인' ? '확인' : s === '확인' ? '해당 없음' : '미확인'
+/** 다음 상태 — 누를 때마다 확인 ↔ 미확인 (녹색 체크가 생기고, 다시 누르면 사라진다) */
+export const nextSubState = (s: SubState): SubState => (s === '확인' ? '미확인' : '확인')
 
 /* ───────────── 공단서식 자동 채움 ───────────── */
 

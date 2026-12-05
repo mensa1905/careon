@@ -1054,6 +1054,20 @@ export interface EvalSubCheck {
   by: string
 }
 
+/** 운영위원 — 한 사람마다 서명을 한 번 등록해 두고 회의록(공단서식 8)마다 다시 쓴다 */
+export interface CommitteeMember {
+  id: string
+  name: string
+  /** 시설장 · 종사자 대표 · 보호자 대표 · 외부위원 등 */
+  role: string
+  /** 내부 직원이면 직원 id — 등록된 전자서명(signatures['staff:id'])을 그대로 쓴다 */
+  staffId?: string
+  phone?: string
+  /** 손서명 패드로 등록한 서명 (내부 직원 서명보다 우선) */
+  sig?: { dataUrl: string; at: string; device?: string }
+  at: string
+}
+
 /** 평가 준비 — 킥(감점 방지) 사람 확인 기록 */
 export interface EvalKickMark {
   /** 확인 = 이 함정은 밟지 않았다 · 위험 = 아직 보강이 필요하다 */
@@ -1882,6 +1896,10 @@ export interface AppState {
   orgData: Record<string, OrgSnapshot>
   /** 전자서명 증빙 — 'staff:직3' · 'guardian:어1:contract' */
   signatures: Record<string, SignatureEvidence>
+  /** 운영위원 명부 — 사람마다 등록한 서명을 회의록(공단서식 8) 서명란에 다시 찍는다 */
+  committee?: CommitteeMember[]
+  /** 회의록 참석 위원 — 기간(YYYY-MM) → 위원 id[] */
+  committeeAttend?: Record<string, string[]>
   /** 서류 결재란 [서명하기] 기록 — '문서키|범위|칸' (예: 'care|어2|2026-11-30|staff') */
   docSigns: Record<string, DocSign>
   /** 보호자 서명 요청·회수 이력 */

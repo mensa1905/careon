@@ -9,6 +9,8 @@ import { downloadAttach, putAttach } from '../lib/fileStore'
 import { kicksOf, type EvalKick } from '../data/evalKicks'
 import { resolveKick } from '../lib/evalKicks'
 import { autoFields, defaultPeriod, initialValues, orgFormTitle, type FormCtx } from '../lib/evalForms'
+import { CommitteeAttendPicker } from './CommitteeSign'
+import { attendeesOf } from '../lib/committee'
 
 /* ────────────────────────────────────────────────────────────
  * 서류 쓰기 — 매뉴얼이 요구하는 칸을 「라벨–칸」 표로 세워 둔 양식지
@@ -68,6 +70,15 @@ export function EvalFormWriteModal({
 
   const ctx: FormCtx | null = form ? { state, form, period, rid } : null
   const auto = useMemo(() => (form ? autoFields(form) : []), [form])
+
+  /* 공단서식 8 — 고른 참석 위원을 '출석위원' 칸에 그대로 적어 둔다(비어 있을 때만) */
+  useEffect(() => {
+    if (!open || form?.no !== 8) return
+    const names = attendeesOf(state, period)
+      .map((m) => `${m.name}(${m.role})`)
+      .join(', ')
+    setValues((p) => (p.attendees ? p : { ...p, attendees: names }))
+  }, [open, form?.no, period, state.committeeAttend, state.committee]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* 파일 첨부 — 모달 맨 위에서 바로. 한글·엑셀·PDF·사진 등 어떤 형식이든 여러 건을
      한 번에 올린다. 내용(바이너리)은 IndexedDB(careon_files)에 두고, 지표 보관함
@@ -335,6 +346,8 @@ export function EvalFormWriteModal({
             )}
           </div>
 
+          {form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
+
           {form.target === '어르신별' ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11.5px] font-bold text-ink-600">어르신</span>
@@ -424,7 +437,7 @@ export function EvalFormWriteModal({
                     )}
                   >
                     <span className="num shrink-0 rounded bg-white px-1 text-[10px] font-bold text-ink-500 ring-1 ring-ink-200">
-                      {s.self ? '자체' : s.no}
+                      {s.self ? '자체' : `공단 ${s.no}`}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-semibold">{s.title}</span>
                     <Icon.chevron className="h-3.5 w-3.5 shrink-0 text-ink-300" />
@@ -534,8 +547,8 @@ function FieldBox({
 
 /* ────────────────────────────────────────────────────────────
  * 원장님이 자주 놓치는 감점 포인트(Q&A 킥) — 작성 모달 안의 클릭 체크
- *  · 누를 때마다 미확인 → 확인 → 위험 → 미확인 순서로 바뀐다.
- *  · '위험'은 보강이 필요하다는 표시로 남고, 대시보드·평가 매뉴얼에 그대로 뜬다.
+ *  · 누를 때마다 확인 ↔ 해제 두 단계만 돈다(2026-12-05 단순화).
+ *  · '보강 필요'는 따로 작은 글씨 버튼으로만 남긴다 — 기본 클릭에 느낌표가 섞이지 않게.
  * ──────────────────────────────────────────────────────────── */
 function KickChecklist({ itemNo }: { itemNo: number }) {
   const { state, update, setFlash } = useStore()
@@ -549,13 +562,19 @@ function KickChecklist({ itemNo }: { itemNo: number }) {
     const at = fmtKo(todayISO())
     update((d) => {
       d.evalKicks = d.evalKicks ?? {}
-      const cur = d.evalKicks[k.id]?.state
-      if (!cur) d.evalKicks[k.id] = { state: '확인', at, by }
-      else if (cur === '확인') d.evalKicks[k.id] = { state: '위험', at, by }
-      else delete d.evalKicks[k.id]
+      if (d.evalKicks[k.id]?.state === '확인') delete d.evalKicks[k.id]
+      else d.evalKicks[k.id] = { state: '확인', at, by }
     })
-    const nxt = !markOf(k.id) ? '확인' : markOf(k.id) === '확인' ? '보강 필요(위험)' : '미확인'
-    setFlash(`Q&A 킥 · ${k.label} — ${nxt}`)
+  }
+
+  const markRisk = (k: EvalKick) => {
+    const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
+    const at = fmtKo(todayISO())
+    update((d) => {
+      d.evalKicks = d.evalKicks ?? {}
+      if (d.evalKicks[k.id]?.state === '위험') delete d.evalKicks[k.id]
+      else d.evalKicks[k.id] = { state: '위험', at, by }
+    })
   }
 
   return (
@@ -605,6 +624,26 @@ function KickChecklist({ itemNo }: { itemNo: number }) {
                 <span className="block text-[11.5px] font-semibold text-ink-800">{k.label}</span>
                 <span className={cn('block truncate text-[10px]', live.reason ? 'font-medium text-danger-600' : 'text-ink-500')}>{line}</span>
               </span>
+              {!auto ? (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    markRisk(k)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.stopPropagation()
+                      markRisk(k)
+                    }
+                  }}
+                  className={cn('shrink-0 rounded px-1 text-[9.5px] font-bold underline-offset-2 hover:underline', st === '위험' ? 'text-danger-600' : 'text-ink-400')}
+                  title="아직 보강이 필요할 때만 남기는 작은 표시"
+                >
+                  {st === '위험' ? '보강 표시 해제' : '보강'}
+                </span>
+              ) : null}
               <span
                 className={cn(
                   'shrink-0 rounded px-1.5 py-[1px] text-[9.5px] font-bold',

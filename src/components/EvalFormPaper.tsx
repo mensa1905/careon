@@ -2,6 +2,7 @@ import type { EvalFormDef } from '../data/evalForms'
 import type { FormCtx } from '../lib/evalForms'
 import { orgFormTitle } from '../lib/evalForms'
 import { fmtKo, todayISO } from '../lib/date'
+import { attendeesOf, memberSigOf } from '../lib/committee'
 
 /* ────────────────────────────────────────────────────────────
  * 공단서식 양식지 — 화면 미리보기와 인쇄가 같은 종이를 쓴다.
@@ -142,6 +143,9 @@ export function EvalFormPaper({
 
       {head ? <div className="mt-3 border-t border-neutral-400 pt-1 text-[9.5px] text-neutral-700">{head}</div> : null}
 
+      {/* 공단서식 8 — 참석 위원 서명란: 운영위원 명부에 등록해 둔 서명이 자동으로 찍힌다 */}
+      {form.no === 8 ? <AttendeeSignBlock ctx={ctx} /> : null}
+
       <div className="mt-4 flex items-end justify-between text-[9px] text-neutral-500">
         <span>
           {form.no}. {orgFormTitle(form, ctx.state)} · {ctx.state.orgInfo?.name ?? '아름다운요양원'} · 출력 {fmtKo(todayISO())} ·{' '}
@@ -149,6 +153,40 @@ export function EvalFormPaper({
         </span>
         <span>1/1</span>
       </div>
+    </div>
+  )
+}
+
+function AttendeeSignBlock({ ctx }: { ctx: FormCtx }) {
+  const list = attendeesOf(ctx.state, ctx.period)
+  return (
+    <div className="mt-3 border border-neutral-500" data-sign-block="committee">
+      <div className="border-b border-neutral-400 bg-neutral-100 px-2 py-[3px] text-[9px] font-bold">
+        참석 위원 서명 <span className="font-normal text-neutral-600">(직책·이름·서명 — 등록된 서명이 자동으로 찍힙니다)</span>
+      </div>
+      {list.length ? (
+        <div className="grid grid-cols-5">
+          {list.map((m) => {
+            const ev = memberSigOf(ctx.state, m)
+            return (
+              <div key={m.id} className="border-r border-neutral-300 px-1 py-1 text-center last:border-r-0">
+                <div className="truncate text-[8px] text-neutral-600">{m.role}</div>
+                <div className="text-[9.5px] font-semibold">{m.name}</div>
+                <div className="mt-0.5 flex h-[30px] items-end justify-center">
+                  {ev ? (
+                    <img src={ev.dataUrl} alt={`${m.name} 서명`} style={{ maxHeight: 28, maxWidth: '100%', objectFit: 'contain' }} />
+                  ) : (
+                    <span className="text-[7.5px] text-neutral-400">(서명)</span>
+                  )}
+                </div>
+                <div className="text-[7px] text-neutral-500">{ev ? ev.at.slice(0, 10).replace(/-/g, '.') : ''}</div>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="px-2 py-3 text-center text-[8.5px] text-neutral-500">참석 위원을 회의록 작성 창에서 골라 주세요</div>
+      )}
     </div>
   )
 }
