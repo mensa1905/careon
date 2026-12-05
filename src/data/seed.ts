@@ -1847,8 +1847,9 @@ function fillEvalDemo(s: AppState, today: string): AppState {
     },
   ]
 
-  /* ── 3 운영위원회 — 서식 8 회의록 4분기분. 3분기만 종사자 대표 발언이 비어 있다(감점 시연) ── */
-  const qDoc = (q: number, date: string, missingSpeech: boolean) => ({
+  /* ── 3 운영위원회 — 서식 8 회의록 4분기분. 3분기만 종사자 대표 발언이 비어 있다(감점 시연) ──
+     · 건의사항은 분기마다 실제 문장으로 두고, 다음 분기 회의록이 '전 분기 건의사항에 대한 조치'로 불러온다. */
+  const qDoc = (q: number, date: string, missingSpeech: boolean, extra: Record<string, string> = {}) => ({
     id: `dem-f8q${q}`,
     formNo: 8,
     itemNo: 3,
@@ -1865,27 +1866,43 @@ function fillEvalDemo(s: AppState, today: string): AppState {
       time: '14:00',
       place: '2층 회의실',
       attendStats: '재적위원 5인 · 5인 출석',
-      attendees: '김병조(시설장·위원장), 요양보호사1(종사자 대표), 박정숙(보호자 대표), 최영수(외부위원)',
+      attendees: '김병조(위원장), 요양보호사1(종사자 대표), 박정숙(보호자 대표), 최영수(외부위원)',
       absent: '없음',
-      agenda: '1) 분기 운영 결과보고 2) 분기 운영 예정사항 3) 어르신 현황 4) 노인인권 교육 5) 건의사항',
+      agenda: '1) 분기 운영 결과보고 2) 분기 운영 예정사항 3) 어르신 현황 4) 노인인권에 관한 사항 5) 건의사항',
       result: '원안 가결. (샘플)',
       staffRep: '예',
       guardRep: '예',
-      body: '종사자 대표와 보호자 대표가 각각 의견을 제시하고 회의록에 남김. (샘플)',
-      speechStaff: missingSpeech ? '' : '직원대표: 야간 순찰 인력을 1명 더 두었으면 합니다. (샘플)',
-      speechGuard: '보호자대표: 면회 시간을 주말 오후로 늘려 주세요. (샘플)',
+      body: '1) 분기 운영 결과를 보고하고 다음 분기 계획을 논의함. 2) 어르신 건강·식사량 변화를 확인함. 3) 노인인권 교육 결과를 공유함. (샘플)',
+      speechStaff: missingSpeech ? '' : '야간 순찰 인력을 1명 더 두었으면 합니다. (샘플)',
+      speechGuard: '면회 시간을 주말 오후로 늘려 주세요. (샘플)',
       improve: '야간 순찰 인력 보강 요청 — 다음 분기 근무표에 반영. (샘플)',
       improveDone: '반영',
-      rightsEdu: q >= 2 ? `${date} 노인인권보호·학대예방 교육 결과 보고(샘플)` : '',
-      request: '없음',
+      rightsEdu: `${date} 노인인권보호·학대예방 교육 결과 보고(샘플)`,
+      request: '',
+      prevAction: '',
+      ...extra,
     },
   })
   s.evalFormDocs = [
     ...(s.evalFormDocs ?? []),
-    qDoc(1, `${y}-03-13`, false),
-    qDoc(2, `${y}-06-12`, false),
-    qDoc(3, `${y}-09-11`, true),
-    qDoc(4, addDays(today, -10), false),
+    qDoc(1, `${y}-03-13`, false, {
+      request: '1) 겨울철 난방 시간을 늘려 주세요. 2) 면회 시간을 주말 오후까지 연장해 주세요. (샘플)',
+    }),
+    qDoc(2, `${y}-06-12`, false, {
+      prevAction:
+        '1분기 건의사항 ① 난방 시간 연장 → 오전·오후 2회로 늘려 시행(2분기). ② 주말 면회 연장 → 토·일 14:00~17:00로 시행. (샘플)',
+      request: '1) 주말 면회 예약을 2건까지 허용해 주세요. 2) 저녁 식사 시간을 30분 늦춰 주세요. (샘플)',
+    }),
+    qDoc(3, `${y}-09-11`, true, {
+      prevAction:
+        '2분기 건의사항 ① 주말 면회 2건 허용 → 예약제로 시행 중. ② 저녁 식사 시간 30분 연장 → 18:00로 조정. (샘플)',
+      request: '1) 겨울철 실내 온도 유지 — 난방 시간을 오전·오후 2회로 늘려 주세요. 2) 욕실 미끄럼 방지 매트를 교체해 주세요. (샘플)',
+    }),
+    qDoc(4, addDays(today, -10), false, {
+      prevAction:
+        '3분기 건의사항 ① 난방 시간 연장 → 10월부터 오전·오후 2회로 시행. ② 욕실 매트 교체 → 11/20 전량 교체 완료. (샘플)',
+      request: '1) 겨울철 외출 시 보온용 담요를 비치해 주세요. (샘플)',
+    }),
     /* 1 운영규정 — 필수 11항목 중 (5)특별보호 · (8)배상책임이 비어 있다(감점 시연) */
     {
       id: 'dem-f901',

@@ -42,6 +42,12 @@ export function memberSigOf(
   return undefined
 }
 
+/** 회의록 '출석위원'에 적는 한 사람 표기 — 김병조(위원장), 요양보호사1(종사자 대표) */
+export function attendeeLabel(m: CommitteeMember): string {
+  const role = m.role.includes('위원장') ? '위원장' : m.role === '기타' ? '위원' : m.role
+  return `${m.name}(${role})`
+}
+
 /** 회의록 참석 위원 — 그 기간에 고른 위원(빈 배열이면 아무도 안 고른 것), 기록이 없으면 명부 전원 */
 export function attendeesOf(state: AppState, period: string): CommitteeMember[] {
   const all = committeeOf(state)

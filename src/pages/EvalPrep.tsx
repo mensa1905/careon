@@ -277,8 +277,6 @@ export function EvalPrepPage() {
         desc={
           <>
             {set.source} <b className="num text-ink-700">{items.length}지표·{sum.pointTotal}점</b>
-            <br />
-            지표를 펼치면 서류 <b>[작성]·[수정]·[출력]</b> 버튼이 맨 위에 있어요 — 파일 첨부는 [작성]·[수정] 창에서 합니다.
           </>
         }
         actions={
@@ -674,10 +672,6 @@ export function EvalPrepPage() {
         open={writeTarget !== null}
         target={writeTarget}
         onClose={() => setWriteTarget(null)}
-        onPick={(form) => {
-          if (!writeTarget) return
-          setWriteTarget({ ...writeTarget, form })
-        }}
         onIssue={(form, values, period, rid) => {
           const itemNo = writeTarget?.itemNo ?? 0
           setWriteTarget(null)

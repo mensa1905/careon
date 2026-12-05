@@ -1037,6 +1037,8 @@ export interface EvalFile {
   type?: string
   /** IndexedDB(`careon_files`) 참조 `idb:<key>` — 예전 저장본에는 없다 */
   ref?: string
+  /** 첨부 칸 — 계획 공문 / 결과 공문 / 본 문서(보고서). 예전 첨부는 비어 있다(보고서로 본다) */
+  slot?: 'plan' | 'result' | 'report'
 }
 
 /** 평가 준비 — 출력 기록 */

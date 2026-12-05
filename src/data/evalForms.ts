@@ -44,6 +44,8 @@ export interface FormField {
   /** 넓게 쓰는 칸 (1~3) */
   span?: 1 | 2 | 3
   placeholder?: string
+  /** 한 번에 넣는 빠른 입력 — 긴 글 대신 '첨부파일 참조' 같은 문구를 누른다 */
+  quick?: string[]
 }
 
 export interface FormTable {
@@ -92,11 +94,11 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('time', '회의 시간', { kind: 'text', placeholder: '예: 14:00~15:30' }),
       f('place', '장 소', { required: true, placeholder: '예: 2층 프로그램실' }),
       f('attendStats', '출석 현황', { placeholder: '재적위원 5인 · 5인 출석' }),
-      f('attendees', '출석위원', { kind: 'multi', span: 3, required: true, placeholder: '예: 홍길동(위원장·시설장), 김○○(종사자 대표), 이○○(보호자 대표)' }),
+      f('attendees', '출석위원', { kind: 'multi', span: 3, required: true, placeholder: '예: 김병조(위원장), 요양보호사1(종사자 대표), 박정숙(보호자 대표), 최영수(외부위원)' }),
       f('absent', '불참위원', { kind: 'multi' }),
-      /* 흐름: 안건 → 회의 내용 → 결과 → 발언 요약 → 처우개선·인권교육·건의사항 */
+      /* 흐름: 안건 → 회의 내용 → 결과 → 발언 요약 → 처우개선·인권·건의사항 (2026-12-05 사용자 지시) */
       f('agenda', '안건', { kind: 'multi', required: true }),
-      f('body', '회의 내용', { kind: 'multi', span: 3, required: true, placeholder: '안건별 논의 경과·검토 내용을 적어 주세요' }),
+      f('body', '회의 내용', { kind: 'multi', span: 3, required: true, placeholder: '안건별 논의 경과 — 위원장·종사자 대표·보호자 대표 발언을 구분해 적습니다' }),
       f('result', '결과', { kind: 'multi', required: true, placeholder: '안건별 결정·반영 사항' }),
       f('staffRep', '종사자 대표 참석', { kind: 'radio', options: ['예', '아니오'] }),
       f('speechStaff', '종사자 대표 발언 요지', { kind: 'multi', span: 3, placeholder: '예: 야간 순찰 인력을 1명 더 두었으면 합니다.' }),
@@ -104,15 +106,9 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('speechGuard', '보호자 대표 발언 요지', { kind: 'multi', span: 3, placeholder: '예: 면회 시간을 주말 오후로 늘려 주세요.' }),
       f('improve', '종사자 처우개선 의견', { kind: 'multi', span: 3 }),
       f('improveDone', '처우개선 의견 반영', { kind: 'radio', options: ['반영', '미반영'] }),
-      f('rightsEdu', '노인인권보호 교육 보고(교육일·내용)', { kind: 'multi', span: 3 }),
+      f('rightsEdu', '노인 인권에 관한 사항', { kind: 'multi', span: 3, placeholder: '분기별 종사자 교육 — 교육일·내용·참석자 (예: 2026-09-11 노인인권보호·학대예방 교육)' }),
       f('request', '건의사항', { kind: 'multi', span: 3 }),
-    ],
-    tables: [
-      {
-        title: '안건별 운영위원 의견 및 건의',
-        cols: ['안건 번호', '발언자', '유형(시설장·직원대표·보호자대표·외부위원)', '발언 요지'],
-        rows: 6,
-      },
+      f('prevAction', '전 분기 건의사항에 대한 조치', { kind: 'multi', span: 3, placeholder: '전 분기 회의록의 건의사항과 이번 분기 조치 결과를 적습니다 — 위의 안내를 그대로 참조하세요' }),
     ],
     note: '붙임 1. 참석자 서명 1부(직책·이름·서명). 끝.',
   },
@@ -341,6 +337,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     period: 'month',
     fields: [
       f('date', '교육 일시', { kind: 'date', auto: 'month', required: true }),
+      f('kind', '교육 구분', { kind: 'radio', options: ['신규', '정기', '인권', '재난', '구강', '직무', '임종'] }),
       f('place', '교육 장소', {}),
       f('lecturer', '강사명', {}),
       f('subject', '교육 내용', { kind: 'multi', span: 3, required: true }),
@@ -348,14 +345,20 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('attendees', '참석자명', { kind: 'multi', auto: 'staffNames', required: true }),
       f('time', '교육 시간', { placeholder: '예: 1시간' }),
     ],
-    note: '참석자 서명은 붙임 서명부로 보관한다.',
+    note: '신규직원은 급여개시일(입사일)로부터 7일 이내에 운영규정·급여제공지침 교육을 마치고, 그 경과일수를 교육 내용에 적는다.',
   },
   {
     no: 52,
     title: '고충 접수 및 처리대장',
     target: '기관',
     period: 'range',
-    fields: [f('author', '담당자', { auto: 'author' })],
+    fields: [
+      f('author', '담당자', { auto: 'author' }),
+      /* 지표 6④ — 고충처리는 지침·대장·함 세 가지가 함께 있어야 인정된다 */
+      f('rule', '고충처리지침 비치', { kind: 'check' }),
+      f('box', '고충처리함 설치', { kind: 'check' }),
+      f('ledger', '접수·처리 대장 기록', { kind: 'check' }),
+    ],
     tables: [
       {
         cols: ['접수일', '대상(직원·수급자)', '고충 내용', '처리 내용', '처리일', '담당자'],
@@ -514,8 +517,10 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     period: 'month',
     fields: [f('month', '해당 월', { auto: 'month' }), f('writer', '작성자', { auto: 'author' })],
     tables: [
-      { cols: ['측정일', '혈압', '맥박', '체온', '체중', '특이사항'], rows: 3 },
+      /* 간호기록지 「수급자 건강관리(월)」 실측 구성 — 혈압·맥박·체온·호흡·체중·당뇨·피부 */
+      { cols: ['측정일', '혈압', '맥박', '체온', '호흡', '체중(kg)', '당뇨(식전/식후)', '피부·욕창'], rows: 3 },
     ],
+    note: '피부 칸에는 체위변경 관리·욕창방지 도구·욕창 여부·외상 처치 부위를 함께 적는다.',
   },
   {
     no: 74,
@@ -602,7 +607,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '어르신별',
     period: 'month',
     fields: [f('month', '해당 월', { auto: 'month' }), f('writer', '작성자', { auto: 'author' })],
-    tables: [{ cols: ['일자', '시간', '배설 상태(양·색·형태)', '조치'], rows: 5 }],
+    tables: [{ cols: ['일자', '시간', '배설 상태(양·색·형태)', '조치'], rows: 5, cellHint: '대변 ○일반 △잔변 ☐설사 / 소변 ○다량 △소량' }],
   },
   {
     no: 83,
@@ -709,7 +714,10 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     period: 'month',
     fields: [
       f('date', '진찰일', { kind: 'date', auto: 'month', required: true }),
+      f('kind', '진료 구분', { kind: 'radio', options: ['촉탁', '가정간호', '외래', '입원', '퇴원'] }),
+      f('hospital', '병원명', { placeholder: '촉탁의 · 협약의료기관 · 외래 병원' }),
       f('doctor', '의사명', { required: true }),
+      f('reason', '진료 사유', { kind: 'multi', span: 3 }),
       f('opinion', '진찰 소견', { kind: 'multi', span: 3, required: true }),
       f('rx', '처방·조치', { kind: 'multi', span: 3 }),
     ],
@@ -732,6 +740,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('writer', '작성자(영양사)', { auto: 'author' }),
       f('target', '대상 인원', { auto: 'residentCount' }),
       f('postDate', '게시일', { kind: 'date' }),
+      f('postPlace', '게시 장소', { placeholder: '예: 식당 입구 게시판' }),
       f('dislike', '기피식품·대체식 제공', { kind: 'multi', span: 3, placeholder: '예: 어3 생선 기피 — 두부·계란으로 대체 제공' }),
     ],
     tables: [{ cols: ['일자', '아침', '점심', '저녁', '간식'], rows: 7, cellHint: '1식 4찬' }],
@@ -758,7 +767,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('chk8', '(8) 배상책임·면책', { kind: 'check' }),
       f('chk9', '(9) 개정방법·절차', { kind: 'check' }),
       f('chk10', '(10) 운영위원회 설치·운영(제14장 90~99조)', { kind: 'check' }),
-      f('chk11', '(11) 기관 추가 항목(직접 확정)', { kind: 'check' }),
+      f('chk11', '(11) [확인 필요] 11번째 항목 — 매뉴얼 p.15 표에서 확인 후 확정', { kind: 'check' }),
       f('procMeet', '개정 절차) 운영위원회 심의', { kind: 'check' }),
       f('procStaff', '개정 절차) 직원회의 공람', { kind: 'check' }),
       f('procBoard', '개정 절차) 공람 게시', { kind: 'check' }),
@@ -773,16 +782,31 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'year',
     self: true,
+    /* 2026-12-05 사용자 지시 — '목표' 칸은 사업계획서에서 쓰지 않는다(빼 버린다).
+     *  긴 글을 쓰지 않고 첨부파일(사업계획서·예산안)로 갈음하는 칸에는 빠른 입력을 둔다. */
     fields: [
       f('year', '사업 연도', { auto: 'year' }),
-      f('field', '분야', { kind: 'radio', options: ['급여제공', '기관운영', '지역사회'] }),
-      f('name', '세부사업명', { required: true }),
-      f('goal', '목표', { kind: 'multi', span: 2 }),
-      f('body', '내용·대상', { kind: 'multi', span: 3 }),
-      f('budget', '예산(총수입·총지출)', { placeholder: '예: 수입 00만원 / 지출 00만원' }),
-      f('plan', '추진 일정', { kind: 'multi', span: 2 }),
-      f('review', '전년도 결과평가·차기 반영', { kind: 'multi', span: 3 }),
+      f('field', '분야', { kind: 'radio', options: ['기관운영', '서비스제공', '직원관리'] }),
+      f('name', '세부사업명', { required: true, placeholder: '예: 2027 사업계획서' }),
+      f('body', '내용 및 대상', { kind: 'multi', span: 3, quick: ['첨부파일 참조'] }),
+      f('budget', '예산 및 총지출', { placeholder: '예: 총수입 00만원 / 총지출 00만원', quick: ['예산안 참조'] }),
+      f('plan', '추진 일정', { kind: 'multi', span: 2, quick: ['사업계획서 참조'] }),
+      f('review', '전년도 결과 및 차기 반영', { kind: 'multi', span: 3, quick: ['사업계획서 참조'] }),
     ],
+    /* 사업계획서 원본(공문)의 표 구조 — 3분야 × 세부사업 6요소, 예산 수립 내역 */
+    tables: [
+      {
+        title: '세부사업',
+        cols: ['분야', '세부사업명', '내용·대상', '예산', '추진일정', '전년도 반영'],
+        rows: 3,
+      },
+      {
+        title: '예산 수립 내역',
+        cols: ['구분', '금액(원)', '비고'],
+        rowLabels: ['총수입', '총지출', '인건비 비율'],
+      },
+    ],
+    note: '분야는 기관운영·서비스제공·직원관리 3분야를 모두 세운다. 총수입과 총지출이 다르면 차액 사유를 비고에 적는다.',
   },
   {
     no: 903,

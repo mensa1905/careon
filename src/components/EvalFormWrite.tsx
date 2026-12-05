@@ -1,43 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
-import { Btn, Icon, Modal } from '../components/ui'
+import { Icon, Modal } from '../components/ui'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFormDef, FormField } from '../data/evalForms'
 import type { EvalFile } from '../lib/types'
 import { downloadAttach, putAttach } from '../lib/fileStore'
-import { kicksOf, type EvalKick } from '../data/evalKicks'
-import { resolveKick } from '../lib/evalKicks'
-import { autoFields, defaultPeriod, initialValues, orgFormTitle, type FormCtx } from '../lib/evalForms'
+import { defaultPeriod, initialValues, orgFormTitle, type FormCtx } from '../lib/evalForms'
 import { CommitteeAttendPicker } from './CommitteeSign'
-import { attendeesOf } from '../lib/committee'
+import { attendeesOf, attendeeLabel } from '../lib/committee'
 
 /* ────────────────────────────────────────────────────────────
  * 서류 쓰기 — 매뉴얼이 요구하는 칸을 「라벨–칸」 표로 세워 둔 양식지
  *  · 필수 칸 *, 앱 기록에서 자동으로 채운 칸은 '자동' 표시(고칠 수 있음)
- *  · 아래쪽에서 다른 서류로 갈아탈 수 있다 (실버케어 '그 밖에 쓸 서류 9'와 같은 자리)
- *  · 저장하면 서류함에 남고, 그 서류에서 [공단 양식으로] 출력으로 이어진다.
+ *  · 맨 위 파일 첨부는 계획 · 결과 · 보고서 3칸 고정(2026-12-05 사용자 지시)
+ *  · 저장하면 서류함에 남고 평가 판정에 바로 반영된다.
+ *  · 버튼은 [저장] 하나 — 임시저장·지난 기록은 위쪽 한 줄에 작게 둔다.
  * ──────────────────────────────────────────────────────────── */
 
 export interface WriteTarget {
   form: EvalFormDef
   itemNo: number
-  /** 이 지표에 붙은 서식들 — 아래 '그 밖에 쓸 서류' */
+  /** 이 지표에 붙은 서식들 (다른 서식으로 갈아타기 — 화면에는 세우지 않는다) */
   siblings: EvalFormDef[]
 }
+
+/* 첨부 3칸 — 계획 공문 · 결과 공문 · 본 문서(사업계획서·결과보고서·회의록) */
+const SLOTS = [
+  { key: 'plan', label: '계획', hint: '공문' },
+  { key: 'result', label: '결과', hint: '공문' },
+  { key: 'report', label: '보고서', hint: '본 문서' },
+] as const
+type Slot = (typeof SLOTS)[number]['key']
+const slotOf = (f: EvalFile): Slot => f.slot ?? 'report'
 
 export function EvalFormWriteModal({
   open,
   target,
   onClose,
-  onPick,
   onIssue,
 }: {
   open: boolean
   target: WriteTarget | null
   onClose: () => void
-  /** 다른 서식으로 갈아타기 */
-  onPick: (form: EvalFormDef) => void
   /** 저장한 서류를 공단 양식으로 출력 */
   onIssue: (form: EvalFormDef, values: Record<string, string>, period: string, rid?: string) => void
 }) {
@@ -62,37 +67,54 @@ export function EvalFormWriteModal({
       .sort((a, b) => b.at.localeCompare(a.at))[0]
     setRid(r)
     setPeriod(p)
-    setValues(initialValues(ctx, prev?.values))
+    const next = initialValues(ctx, prev?.values)
+    /* 운영위원회 회의록 — 분기를 비워 두지 않는다(지금 달로 채운다) */
+    if (form.no === 8 && !next.quarter) {
+      const m = Number(p.slice(5, 7)) || Number(todayISO().slice(5, 7)) || 12
+      next.quarter = `${Math.floor((m - 1) / 3) + 1}분기`
+    }
+    setValues(next)
     setDocId(prev?.id ?? null)
     setTried(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, form?.no])
 
   const ctx: FormCtx | null = form ? { state, form, period, rid } : null
-  const auto = useMemo(() => (form ? autoFields(form) : []), [form])
 
-  /* 공단서식 8 — 고른 참석 위원을 '출석위원' 칸에 그대로 적어 둔다(비어 있을 때만) */
+  /* 공단서식 8 — 고른 참석 위원을 '출석위원' 칸에 실명·직책으로 적어 둔다(비어 있을 때만) */
   useEffect(() => {
     if (!open || form?.no !== 8) return
-    const names = attendeesOf(state, period)
-      .map((m) => `${m.name}(${m.role})`)
-      .join(', ')
+    const names = attendeesOf(state, period).map(attendeeLabel).join(', ')
     setValues((p) => (p.attendees ? p : { ...p, attendees: names }))
   }, [open, form?.no, period, state.committeeAttend, state.committee]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* 파일 첨부 — 모달 맨 위에서 바로. 한글·엑셀·PDF·사진 등 어떤 형식이든 여러 건을
-     한 번에 올린다. 내용(바이너리)은 IndexedDB(careon_files)에 두고, 지표 보관함
-     (evalAttach)에는 파일명·형식·크기·등록일과 `idb:` 참조만 남긴다. */
+  /* 전 분기 건의사항 — 4분기를 열면 3분기 회의록의 '건의사항' 원문을 그대로 참조한다 */
+  const prevQuarter = useMemo(() => {
+    if (form?.no !== 8) return null
+    const q = Number((values.quarter ?? '').replace('분기', ''))
+    if (!q) return null
+    const year = Number(period.slice(0, 4)) || Number(todayISO().slice(0, 4))
+    const prevQ = q === 1 ? 4 : q - 1
+    const prevYear = q === 1 ? year - 1 : year
+    const hit = [...(state.evalFormDocs ?? [])]
+      .filter((d) => d.formNo === 8 && d.id !== docId)
+      .filter((d) => (d.values?.quarter ?? '') === `${prevQ}분기`)
+      .filter((d) => Number(String(d.values?.date ?? d.period).slice(0, 4)) === prevYear)
+      .sort((a, b) => b.at.localeCompare(a.at))[0]
+    return { label: `${prevYear}년 ${prevQ}분기`, request: (hit?.values?.request ?? '').trim(), at: hit?.at ?? '' }
+  }, [form?.no, values.quarter, period, state.evalFormDocs, docId])
+
+  /* 파일 첨부 — 칸마다 따로. 내용은 IndexedDB(careon_files)에 두고 목록에는 참조만 남긴다. */
   const itemNo = target?.itemNo ?? 0
   const attach = state.evalAttach?.[String(itemNo)] ?? []
-  const fileRef = useRef<HTMLInputElement | null>(null)
-  const [busy, setBusy] = useState(false)
+  const fileRefs = useRef<Record<string, HTMLInputElement | null>>({})
+  const [busy, setBusy] = useState<Slot | null>(null)
 
-  const addPicked = async (list: FileList | null) => {
+  const addPicked = async (list: FileList | null, slot: Slot) => {
     if (!target || !list?.length) return
     /* 입력값을 비우기 전에 목록을 먼저 복사한다 */
     const picked = Array.from(list).slice(0, 20)
-    setBusy(true)
+    setBusy(slot)
     const rows: EvalFile[] = []
     let tooBig = 0
     for (const f of picked) {
@@ -113,25 +135,25 @@ export function EvalFormWriteModal({
       } catch {
         /* 읽지 못한 파일도 이름·형식·크기는 목록에 남긴다 */
       }
-      rows.push({ name: f.name, date: todayISO(), size: f.size, type: f.type, ref })
+      rows.push({ name: f.name, date: todayISO(), size: f.size, type: f.type, ref, slot })
     }
-    setBusy(false)
+    setBusy(null)
     if (!rows.length) {
       setFlash('20MB가 넘는 파일은 첨부할 수 없습니다 — 파일을 나눠 올려 주세요.')
       return
     }
     update((d) => {
       d.evalAttach = d.evalAttach ?? {}
-      const next = [...rows, ...(d.evalAttach[String(itemNo)] ?? [])]
+      const next = [...(d.evalAttach[String(itemNo)] ?? []), ...rows]
       d.evalAttach[String(itemNo)] = next
       if (next[0]) d.evalFiles[String(itemNo)] = { name: next[0].name, date: next[0].date }
     })
-    setFlash(`파일 ${rows.length}건을 첨부했습니다.${tooBig ? ` (${tooBig}건은 20MB를 넘어 제외)` : ''}`)
+    setFlash(`${SLOTS.find((s) => s.key === slot)?.label} 칸에 파일 ${rows.length}건을 첨부했습니다.${tooBig ? ` (${tooBig}건은 20MB를 넘어 제외)` : ''}`)
   }
 
-  const removeAttach = (idx: number) => {
+  const removeAttach = (file: EvalFile) => {
     update((d) => {
-      const next = (d.evalAttach?.[String(itemNo)] ?? []).filter((_, i) => i !== idx)
+      const next = (d.evalAttach?.[String(itemNo)] ?? []).filter((f) => f !== file)
       d.evalAttach = { ...(d.evalAttach ?? {}), [String(itemNo)]: next }
       if (next[0]) d.evalFiles[String(itemNo)] = { name: next[0].name, date: next[0].date }
       else delete d.evalFiles[String(itemNo)]
@@ -241,9 +263,9 @@ export function EvalFormWriteModal({
     >
       {form ? (
         <div className="space-y-3">
-          {target ? <KickChecklist itemNo={target.itemNo} /> : null}
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2">
-            <span className="text-[11.5px] font-bold text-ink-700">작성일 {fmtKo(todayISO())} · 오늘</span>
+          {/* 작성일 · 기간 · 지난 기록 — 한 줄 */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <span className="text-[11.5px] font-bold text-ink-700">작성일 {fmtKo(todayISO())}</span>
             {form.period !== 'none' ? (
               <label className="flex items-center gap-1.5 text-[11.5px] text-ink-600">
                 <span className="font-semibold">기간</span>
@@ -258,7 +280,7 @@ export function EvalFormWriteModal({
             <button
               type="button"
               onClick={loadPrev}
-              className="flex items-center gap-1 rounded-md border border-ink-200 bg-white px-2 py-[3px] text-[11.5px] font-semibold text-ink-600 hover:bg-ink-50"
+              className="flex items-center gap-1 rounded-md px-1.5 py-[3px] text-[11.5px] font-semibold text-ink-500 hover:text-ink-800"
             >
               <Icon.history className="h-3.5 w-3.5" /> 지난 기록 불러오기
             </button>
@@ -270,83 +292,99 @@ export function EvalFormWriteModal({
               임시저장
             </button>
             {docId ? <span className="rounded bg-brand-50 px-1.5 py-[2px] text-[10.5px] font-bold text-brand-700">서류함에 있음</span> : null}
-            <span className="ml-auto text-[10.5px] text-ink-400">
-              자동으로 채운 칸 {auto.length}개 · 손으로 쓰는 칸 {form.fields.length - auto.length}개
-            </span>
           </div>
 
-          {/* 파일 첨부 — 작성일 줄 바로 아래. 입력 칸을 다 내려가지 않아도 바로 보이고 바로 올린다 */}
-          <div className="overflow-hidden rounded-xl border border-amber-200 bg-amber-50/50" data-attach-box="eval">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2">
-              <Icon.doc className="h-4 w-4 shrink-0 text-amber-600" />
-              <span className="text-[12.5px] font-extrabold text-ink-800">파일 첨부</span>
-              <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200" data-attach-count>
-                {attach.length}건
-              </span>
-              <span className="hidden text-[10.5px] text-ink-500 sm:inline">사진·PDF·한글·엑셀 등 어떤 파일이든 여러 건을 한 번에</span>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                disabled={busy}
-                title="한글·엑셀·PDF·사진 등 어떤 파일이든 여러 건을 한 번에 첨부합니다"
-                className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-[12px] font-bold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-60"
-              >
-                <Icon.plus className="h-3.5 w-3.5" /> {busy ? '올리는 중…' : '파일 첨부'}
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                multiple
-                className="hidden"
-                data-attach-input="eval"
-                onChange={(e) => {
-                  void addPicked(e.target.files)
-                  e.target.value = ''
-                }}
-              />
-            </div>
-            {attach.length ? (
-              <ul className="max-h-44 divide-y divide-amber-100 overflow-y-auto border-t border-amber-100 bg-white">
-                {attach.map((f, i) => (
-                  <li key={`${f.name}-${f.date}-${i}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 text-[11.5px]">
-                    <span className="num shrink-0 rounded bg-amber-50 px-1.5 py-[1px] text-[9.5px] font-extrabold text-amber-700 ring-1 ring-amber-200">
-                      {fileKindOf(f)}
+          {/* 파일 첨부 3칸 — 계획 · 결과 · 보고서 (2026-12-05 사용자 지시) */}
+          <div className="grid gap-2 sm:grid-cols-3" data-attach-box="eval" data-attach-slots="3">
+            {SLOTS.map((s) => {
+              const files = attach.filter((f) => slotOf(f) === s.key)
+              return (
+                <div key={s.key} className="overflow-hidden rounded-xl border border-ink-200 bg-white" data-attach-slot={s.key}>
+                  <div className="flex items-center gap-1.5 border-b border-ink-100 bg-ink-50/70 px-2.5 py-1.5">
+                    <Icon.doc className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                    <span className="text-[12px] font-bold text-ink-800">{s.label}</span>
+                    <span className="truncate text-[10px] text-ink-400">{s.hint}</span>
+                    <span className="num ml-auto rounded bg-white px-1 text-[10px] font-bold text-ink-500 ring-1 ring-ink-200" data-attach-count={s.key}>
+                      {files.length}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold text-ink-800" title={f.name}>
-                      {f.name}
-                    </span>
-                    {f.size ? <span className="num text-[10.5px] text-ink-400">{fileSizeOf(f.size)}</span> : null}
-                    <span className="num text-[10.5px] text-ink-400">{fmtKo(f.date)}</span>
-                    {f.ref ? (
-                      <button
-                        type="button"
-                        onClick={() => void downloadOne(f)}
-                        title="이 첨부 내려받기"
-                        aria-label={`${f.name} 내려받기`}
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded text-ink-400 hover:bg-ink-100 hover:text-ink-700"
-                      >
-                        <Icon.download className="h-3.5 w-3.5" />
-                      </button>
-                    ) : null}
+                  </div>
+                  <div className="px-2 py-1.5">
                     <button
                       type="button"
-                      onClick={() => removeAttach(i)}
-                      title="이 첨부 빼기"
-                      className="shrink-0 rounded px-1 py-[1px] text-[11px] font-bold text-ink-400 hover:bg-danger-50 hover:text-danger-600"
+                      onClick={() => fileRefs.current[s.key]?.click()}
+                      disabled={busy !== null}
+                      title={`${s.label} 칸에 파일을 올립니다 — 한글·엑셀·PDF·사진 모두`}
+                      className="w-full rounded-lg border border-dashed border-ink-300 bg-ink-50/40 py-1 text-[11.5px] font-bold text-ink-600 transition hover:border-amber-400 hover:bg-amber-50/50 hover:text-amber-700 disabled:opacity-60"
                     >
-                      빼기
+                      <Icon.plus className="mr-0.5 inline h-3 w-3 align-[-1px]" /> {busy === s.key ? '올리는 중…' : '파일 첨부'}
                     </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="border-t border-amber-100 bg-white px-3 py-2 text-[11px] text-ink-500">
-                아직 첨부한 파일이 없습니다 — 사진·PDF·한글·엑셀 등 어떤 파일이든 여러 건을 한 번에 올릴 수 있습니다.
-              </div>
-            )}
+                    <input
+                      ref={(el) => {
+                        fileRefs.current[s.key] = el
+                      }}
+                      type="file"
+                      multiple
+                      className="hidden"
+                      data-attach-input={s.key}
+                      onChange={(e) => {
+                        void addPicked(e.target.files, s.key)
+                        e.target.value = ''
+                      }}
+                    />
+                    {files.length ? (
+                      <ul className="mt-1 space-y-px">
+                        {files.map((f) => (
+                          <li key={`${f.name}-${f.date}-${f.ref ?? ''}`} className="flex items-center gap-1 text-[10.5px]">
+                            <span className="num shrink-0 rounded bg-amber-50 px-1 text-[9px] font-bold text-amber-700">{fileKindOf(f)}</span>
+                            <span className="min-w-0 flex-1 truncate font-semibold text-ink-700" title={`${f.name} · ${fileSizeOf(f.size ?? 0)}`}>
+                              {f.name}
+                            </span>
+                            {f.ref ? (
+                              <button
+                                type="button"
+                                onClick={() => void downloadOne(f)}
+                                title="내려받기"
+                                aria-label={`${f.name} 내려받기`}
+                                className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+                              >
+                                <Icon.download className="h-3 w-3" />
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => removeAttach(f)}
+                              title="빼기"
+                              className="shrink-0 rounded px-0.5 text-[10px] font-bold text-ink-400 hover:text-danger-600"
+                            >
+                              빼기
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                </div>
+              )
+            })}
           </div>
 
           {form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
+
+          {/* 운영위원회 — 전 분기 건의사항을 그대로 읽어 와 참조로 보여 준다 */}
+          {form.no === 8 && prevQuarter ? (
+            <div className="rounded-xl border border-brand-200 bg-brand-50/50 px-3 py-2" data-prev-quarter={prevQuarter.label}>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-brand-700 ring-1 ring-brand-200">{prevQuarter.label} 건의사항</span>
+                <span className="text-[10.5px] text-ink-500">
+                  {prevQuarter.at ? `${prevQuarter.at} 회의록에서 자동으로 불러왔습니다` : '지난 회의록에서 자동으로 불러옵니다'}
+                </span>
+              </div>
+              <div className="mt-1 whitespace-pre-wrap break-keep text-[12px] font-semibold leading-relaxed text-ink-800">
+                {prevQuarter.request || '전 분기 회의록에 적힌 건의사항이 없습니다 — 이번 분기 건의사항을 적어 주세요.'}
+              </div>
+              <div className="mt-1 text-[10.5px] text-ink-500">아래 <b>전 분기 건의사항에 대한 조치</b> 칸에 이 건의사항을 어떻게 처리했는지 적습니다.</div>
+            </div>
+          ) : null}
 
           {form.target === '어르신별' ? (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -376,7 +414,11 @@ export function EvalFormWriteModal({
               </colgroup>
               <tbody>
                 {form.fields.map((f, i) => (
-                  <tr key={f.key} className={cn('border-t border-ink-100', i === 0 && 'border-t-0')}>
+                  <tr
+                    key={f.key}
+                    className={cn('border-t border-ink-100', i === 0 && 'border-t-0', form.no === 8 && f.key === 'prevAction' && 'bg-brand-50/30')}
+                    data-field-row={f.key}
+                  >
                     <th className="border-r border-ink-100 bg-ink-50/70 px-2.5 py-2 text-left align-top">
                       <span className="text-[11.5px] font-bold text-ink-700">
                         {f.label}
@@ -394,6 +436,7 @@ export function EvalFormWriteModal({
                         value={values[f.key] ?? ''}
                         onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))}
                         invalid={tried && !!f.required && !(values[f.key] ?? '').trim()}
+                        placeholder={f.key === 'prevAction' && prevQuarter?.request ? prevQuarter.request : f.placeholder}
                       />
                     </td>
                   </tr>
@@ -408,42 +451,17 @@ export function EvalFormWriteModal({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => ctx && onIssue(form, values, period, rid)}
-              title="이 내용으로 공단서식 양식을 미리 보고 인쇄합니다"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-hq-800 px-3.5 text-[12.5px] font-bold text-white shadow-sm transition hover:bg-hq-900"
-            >
-              <Icon.print className="h-4 w-4" /> 출력
-            </button>
-            <span className="text-[10.5px] text-ink-400">쓴 내용은 그대로 양식지에 채워집니다.</span>
-          </div>
-
-          {target?.siblings?.length ? (
-            <div className="rounded-xl border border-ink-200">
-              <div className="border-b border-ink-100 bg-ink-50/60 px-3 py-1.5 text-[11.5px] font-bold text-ink-700">
-                그 밖에 쓸 서류 {target.siblings.length}
-              </div>
-              <div className="grid gap-1 p-2 sm:grid-cols-2">
-                {target.siblings.map((s) => (
-                  <button
-                    key={s.no}
-                    type="button"
-                    onClick={() => onPick(s)}
-                    className={cn(
-                      'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[11.5px] transition',
-                      s.no === form.no ? 'border-brand-300 bg-brand-50 text-brand-800' : 'border-ink-100 text-ink-600 hover:bg-ink-50',
-                    )}
-                  >
-                    <span className="num shrink-0 rounded bg-white px-1 text-[10px] font-bold text-ink-500 ring-1 ring-ink-200">
-                      {s.self ? '자체' : `공단 ${s.no}`}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">{s.title}</span>
-                    <Icon.chevron className="h-3.5 w-3.5 shrink-0 text-ink-300" />
-                  </button>
-                ))}
-              </div>
+          {/* 공단서식만 — 쓴 내용을 양식지로 확인한다. 자체 서식은 인쇄하지 않는다 */}
+          {!form.self ? (
+            <div>
+              <button
+                type="button"
+                onClick={() => ctx && onIssue(form, values, period, rid)}
+                title="이 내용으로 공단서식 양식을 미리 보고 인쇄합니다"
+                className="text-[11.5px] font-semibold text-ink-500 underline-offset-2 hover:text-hq-800 hover:underline"
+              >
+                공단 양식으로 보기
+              </button>
             </div>
           ) : null}
         </div>
@@ -470,36 +488,35 @@ function FieldBox({
   value,
   onChange,
   invalid,
+  placeholder,
 }: {
   field: FormField
   value: string
   onChange: (v: string) => void
   invalid?: boolean
+  placeholder?: string
 }) {
   const base = cn(
     'w-full rounded-md border bg-white px-2 py-1.5 text-[12px] text-ink-800 placeholder:text-ink-300 focus:outline-none focus:ring-2',
     invalid ? 'border-danger-400 focus:ring-danger-100' : 'border-ink-200 focus:border-brand-400 focus:ring-brand-100',
   )
-  if (field.kind === 'check') {
-    const on = !!value
-    return (
+  const ph = placeholder ?? field.placeholder
+  const control =
+    field.kind === 'check' ? (
       <button
         type="button"
-        onClick={() => onChange(on ? '' : '확인')}
+        onClick={() => onChange(value ? '' : '확인')}
         className={cn(
           'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11.5px] font-semibold transition',
-          on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300',
+          value ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300',
         )}
       >
-        <span className={cn('grid h-4 w-4 place-items-center rounded border text-[10px]', on ? 'border-white bg-white text-brand-700' : 'border-ink-300')}>
-          {on ? '✓' : ''}
+        <span className={cn('grid h-4 w-4 place-items-center rounded border text-[10px]', value ? 'border-white bg-white text-brand-700' : 'border-ink-300')}>
+          {value ? '✓' : ''}
         </span>
-        {on ? '확인' : '눌러서 확인'}
+        {value ? '확인' : '눌러서 확인'}
       </button>
-    )
-  }
-  if (field.kind === 'radio') {
-    return (
+    ) : field.kind === 'radio' ? (
       <div className="flex flex-wrap gap-1.5">
         {(field.options ?? []).map((o) => {
           const on = value === o
@@ -521,141 +538,42 @@ function FieldBox({
           )
         })}
       </div>
-    )
-  }
-  if (field.kind === 'multi') {
-    return (
+    ) : field.kind === 'multi' ? (
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={field.placeholder}
+        placeholder={ph}
         rows={2}
         className={cn(base, 'min-h-[52px] resize-y leading-relaxed')}
       />
+    ) : (
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        type={field.kind === 'date' ? 'date' : field.kind === 'time' ? 'time' : 'text'}
+        placeholder={ph}
+        className={base}
+      />
     )
-  }
-  return (
-    <input
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      type={field.kind === 'date' ? 'date' : field.kind === 'time' ? 'time' : 'text'}
-      placeholder={field.placeholder}
-      className={base}
-    />
-  )
-}
-
-/* ────────────────────────────────────────────────────────────
- * 원장님이 자주 놓치는 감점 포인트(Q&A 킥) — 작성 모달 안의 클릭 체크
- *  · 누를 때마다 확인 ↔ 해제 두 단계만 돈다(2026-12-05 단순화).
- *  · '보강 필요'는 따로 작은 글씨 버튼으로만 남긴다 — 기본 클릭에 느낌표가 섞이지 않게.
- * ──────────────────────────────────────────────────────────── */
-function KickChecklist({ itemNo }: { itemNo: number }) {
-  const { state, update, setFlash } = useStore()
-  const list = kicksOf(itemNo)
-  if (!list.length) return null
-  const markOf = (id: string) => state.evalKicks?.[id]?.state
-  const done = list.filter((k) => (k.kind === 'auto' ? resolveKick(state, todayISO(), k).state === '통과' : markOf(k.id) === '확인')).length
-
-  const toggle = (k: EvalKick) => {
-    const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
-    const at = fmtKo(todayISO())
-    update((d) => {
-      d.evalKicks = d.evalKicks ?? {}
-      if (d.evalKicks[k.id]?.state === '확인') delete d.evalKicks[k.id]
-      else d.evalKicks[k.id] = { state: '확인', at, by }
-    })
-  }
-
-  const markRisk = (k: EvalKick) => {
-    const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
-    const at = fmtKo(todayISO())
-    update((d) => {
-      d.evalKicks = d.evalKicks ?? {}
-      if (d.evalKicks[k.id]?.state === '위험') delete d.evalKicks[k.id]
-      else d.evalKicks[k.id] = { state: '위험', at, by }
-    })
-  }
 
   return (
-    <div className="rounded-xl border border-warn-200 bg-warn-50/70 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Icon.alert className="h-4 w-4 text-warn-600" />
-        <span className="text-[12px] font-extrabold text-warn-800">원장님이 자주 놓치는 감점 포인트 (Q&amp;A 킥)</span>
-        <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-warn-700 ring-1 ring-warn-200">
-          확인 {done}/{list.length}
-        </span>
-        <span className="ml-auto text-[10.5px] text-warn-700/80">자동 항목은 기록을 고치면 다시 계산 · 직접 확인 항목은 눌러서 확인</span>
-      </div>
-      <div className="mt-1.5 space-y-1">
-        {list.map((k) => {
-          const live = resolveKick(state, todayISO(), k)
-          const auto = k.kind === 'auto'
-          const st = auto ? (live.state === '통과' ? '확인' : live.state === '미확인' ? '' : live.state) : markOf(k.id) ?? ''
-          const line = live.reason || (k.probe === 'manual' ? '눌러서 확인하면 이 지표의 킥 체크로 남습니다.' : k.label)
-          const bad = st === '위험' || st === '불인정'
-          return (
+    <div>
+      {control}
+      {field.quick?.length ? (
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          <span className="text-[10px] text-ink-400">빠른 입력</span>
+          {field.quick.map((q) => (
             <button
-              key={k.id}
+              key={q}
               type="button"
-              onClick={() => {
-                if (auto) {
-                  setFlash('자동 판정 항목입니다 — 기록·서식 칸을 고치면 다시 계산됩니다.')
-                  return
-                }
-                toggle(k)
-              }}
-              title={k.basis ?? k.reason}
-              className={cn(
-                'flex w-full items-start gap-2 rounded-lg border bg-white px-2 py-1 text-left transition',
-                st === '확인' ? 'border-brand-300' : bad ? 'border-danger-300' : 'border-ink-200 hover:border-warn-300',
-                auto && 'cursor-default',
-              )}
+              onClick={() => onChange(q)}
+              className="rounded-md border border-ink-200 bg-white px-1.5 py-[1px] text-[10.5px] font-semibold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
             >
-              <span
-                className={cn(
-                  'mt-[1px] grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] font-bold',
-                  st === '확인' ? 'border-brand-600 bg-brand-600 text-white' : bad ? 'border-danger-500 bg-danger-500 text-white' : 'border-ink-300 text-transparent',
-                )}
-              >
-                {st === '확인' ? '✓' : bad ? '!' : '·'}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[11.5px] font-semibold text-ink-800">{k.label}</span>
-                <span className={cn('block truncate text-[10px]', live.reason ? 'font-medium text-danger-600' : 'text-ink-500')}>{line}</span>
-              </span>
-              {!auto ? (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    markRisk(k)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.stopPropagation()
-                      markRisk(k)
-                    }
-                  }}
-                  className={cn('shrink-0 rounded px-1 text-[9.5px] font-bold underline-offset-2 hover:underline', st === '위험' ? 'text-danger-600' : 'text-ink-400')}
-                  title="아직 보강이 필요할 때만 남기는 작은 표시"
-                >
-                  {st === '위험' ? '보강 표시 해제' : '보강'}
-                </span>
-              ) : null}
-              <span
-                className={cn(
-                  'shrink-0 rounded px-1.5 py-[1px] text-[9.5px] font-bold',
-                  k.severity === '불인정' ? 'bg-danger-50 text-danger-700' : k.severity === '감점' ? 'bg-warn-50 text-warn-700' : 'bg-ink-100 text-ink-500',
-                )}
-              >
-                {k.severity}{auto ? ' · 자동' : ''}
-              </span>
+              {q}
             </button>
-          )
-        })}
-      </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   )
 }
