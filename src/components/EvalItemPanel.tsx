@@ -263,7 +263,7 @@ export function EvalItemPanel({
                       <Icon.plus className="h-3.5 w-3.5" /> 작성
                     </ActBtn>
                   )}
-                  {!form.self ? (
+                  {!form.noPrint ? (
                     <ActBtn tone="print" small onClick={() => onIssue(form)} title="공단서식 양식으로 미리 보고 인쇄합니다">
                       <Icon.print className="h-3.5 w-3.5" /> 출력
                     </ActBtn>

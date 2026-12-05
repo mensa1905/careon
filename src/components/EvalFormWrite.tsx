@@ -451,8 +451,8 @@ export function EvalFormWriteModal({
             </div>
           ) : null}
 
-          {/* 공단서식만 — 쓴 내용을 양식지로 확인한다. 자체 서식은 인쇄하지 않는다 */}
-          {!form.self ? (
+          {/* 인쇄하는 서식만 — 쓴 내용을 양식지로 확인한다 */}
+          {!form.noPrint ? (
             <div>
               <button
                 type="button"

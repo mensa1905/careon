@@ -72,6 +72,8 @@ export interface EvalFormDef {
   note?: string
   /** 자체 서식(공단서식 번호 없음) */
   self?: boolean
+  /** 인쇄하지 않는 서식 — 첨부파일로 갈음하는 사업계획서 등 */
+  noPrint?: boolean
 }
 
 const f = (
@@ -782,6 +784,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'year',
     self: true,
+    noPrint: true,
     /* 2026-12-05 사용자 지시 — '목표' 칸은 사업계획서에서 쓰지 않는다(빼 버린다).
      *  긴 글을 쓰지 않고 첨부파일(사업계획서·예산안)로 갈음하는 칸에는 빠른 입력을 둔다. */
     fields: [
@@ -839,7 +842,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     fields: [f('month', '해당 월', { auto: 'month' }), f('author', '점검자', { auto: 'author' })],
     tables: [
       {
-        cols: ['일자', '오전 환기(시각)', '오후 환기(시각)', '실내온도', '습도', '비고'],
+        cols: ['일자', '1차 환기(시각)', '2차 환기(시각)', '3차 환기(시각)', '실내온도', '습도', '비고'],
         rows: 7,
         cellHint: '1일 3회 이상',
       },
@@ -855,7 +858,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     tables: [
       {
         cols: ['점검 항목', '결과', '조치'],
-        rowLabels: ['문턱 제거', '복도·화장실 안전손잡이', '미끄럼방지 매트', '야간 조명', '호출벨 작동', '침대 높이·난간'],
+        rowLabels: ['안전손잡이(화장실·샤워기 포함)', '낙상주의·고위험 안내표시', '문턱·적치물 제거', '휠체어 이동공간', '미끄럼방지 매트', '야간 조명', '호출벨 작동', '침대 높이·난간', '직원 이동방법 시연'],
         cellHint: '적 / 부적',
       },
     ],
@@ -869,7 +872,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     fields: [f('author', '담당자', { auto: 'author' })],
     tables: [
       {
-        cols: ['구분(이용·제공·열람)', '이용일자', '요청자(성명·연락처)', '파일명·형태', '이용목적', '이용시간', '담당자'],
+        cols: ['구분(이용·제공·열람)', '이용일자', '요청자(성명·연락처)', '파일명·형태·내용', '이용목적(사유)', '이용시간', '이용장소', '담당자(성명·서명)'],
         rows: 3,
       },
     ],
@@ -885,7 +888,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     tables: [
       {
         cols: ['게시물', '게시 여부', '게시일', '비고'],
-        rowLabels: ['비급여 비용', '식단표', '직원 배치', '프로그램 일정', '화재·영업·배상책임 보험 증권'],
+        rowLabels: ['운영규정 개요', '종사자 근무체계(직종별 배치·주휴일)', '제공 급여의 종류', '시설 규모·설비', '화재·영업·배상책임보험 증권 사본', '최종 평가결과', '월간 프로그램 일정'],
         cellHint: '○ / ×',
       },
     ],
