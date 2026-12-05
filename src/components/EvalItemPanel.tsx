@@ -15,6 +15,9 @@ import { menuText } from '../data/catalog'
 import { CommitteeSignPanel } from './CommitteeSign'
 import { EvalCheckList } from './EvalCheckList'
 import { GrievanceTriple } from './GrievanceTriple'
+import { StaffRightsNotice } from './StaffRightsNotice'
+import { DisasterTriple } from './DisasterTriple'
+import { FacilitySafety } from './FacilitySafety'
 
 /* ────────────────────────────────────────────────────────────
  * 지표 행을 눌렀을 때 그 줄 아래에서 열리는 패널
@@ -91,6 +94,9 @@ const CHECK_GROUP: Record<number, { formNo: number; title: string; hint?: string
   4: { formNo: 915, title: '급여제공지침 등 13개 항목 비치', hint: '지침 10종 + 직원 인권침해 대응·고충처리·야간근무 지침 — 항목마다 따로 확인' },
 }
 
+/* 8번 질향상노력 — 하위 점검 줄 오른쪽에 붙는 [작성]/[수정] 서식 (MYBOX 실서식) */
+const QI_FORM: Record<string, number> = { '④': 926, '⑤': 927 }
+
 export function EvalItemPanel({
   item,
   st,
@@ -131,7 +137,17 @@ export function EvalItemPanel({
   const kicks = resolveKickList(state, todayISO(), item.no)
   const kickBlocked = kicks.filter((x) => x.state === '위험' || x.state === '불인정').length
   const kickOpen = kicks.filter((x) => x.state === '미확인').length
-  const files = state.evalAttach?.[String(item.no)] ?? (state.evalFiles[String(item.no)] ? [state.evalFiles[String(item.no)]] : [])
+  /* 5번은 직원이 5-5 자가 문진에서 올린 건강진단 결과통보서(5-self:직N)도 함께 센다 */
+  const selfFiles =
+    item.no === 5
+      ? Object.entries(state.evalAttach ?? {})
+          .filter(([k]) => k.startsWith('5-self:'))
+          .flatMap(([, v]) => v)
+      : []
+  const files = [
+    ...(state.evalAttach?.[String(item.no)] ?? (state.evalFiles[String(item.no)] ? [state.evalFiles[String(item.no)]] : [])),
+    ...selfFiles,
+  ]
   const per = st.per
   const missing = per ? state.residents.filter((r) => r.status !== '퇴소' && per[r.id] === false) : []
 
@@ -202,7 +218,10 @@ export function EvalItemPanel({
    * 6번은 고충처리 3요소 카드가 서류·현장 확인을 한곳에서 맡는다(같은 줄이 두 번 보이지 않게). */
   const isField = manual.mode === 'field'
   const docsInCard = item.no === 6
-  const hideDocsCard = isField || docsInCard
+  /* 8·11·12번은 지표마다 서류 카드 대신 전용 3요소/2줄 카드를 쓴다(2026-12-05 사용자 지시)
+   *  — 8번은 ①~③·⑥ 전산 확인이라 상단 '서류 작성·출력' 카드를 두지 않는다. */
+  const ownCardItem = item.no === 7 || item.no === 8 || item.no === 11 || item.no === 12
+  const hideDocsCard = isField || docsInCard || ownCardItem
   const checkGroup = CHECK_GROUP[item.no]
 
   return (
@@ -264,7 +283,9 @@ export function EvalItemPanel({
           <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-[3px] text-[11px] font-bold text-ink-600 ring-1 ring-ink-200">
             <Icon.doc className="h-3.5 w-3.5 text-amber-600" /> 파일 첨부 {files.length}건
           </span>
-          <span className="text-[11px] text-ink-500">[작성]·[수정] 창 맨 위에서 첨부합니다</span>
+          <span className="text-[11px] text-ink-500">
+            {item.no === 5 ? '[작성]·[수정] 창 또는 직원 5-5 자가 문진에서 첨부합니다' : '[작성]·[수정] 창 맨 위에서 첨부합니다'}
+          </span>
           <button
             type="button"
             onClick={onLedger}
@@ -297,6 +318,15 @@ export function EvalItemPanel({
 
       {/* 6번 직원권익향상 — 고충처리 3요소(지침·대장·현장 확인) */}
       {item.no === 6 ? <GrievanceTriple itemNo={item.no} onWrite={onWrite} onIssue={onIssue} onLedger={onLedger} /> : null}
+
+      {/* 7번 직원인권보호 ③ — 1-1-3 직원 인권보호 안내·서약서와 실시간 연동 */}
+      {item.no === 7 ? <StaffRightsNotice itemNo={item.no} /> : null}
+
+      {/* 11번 재난상황대응 — 매뉴얼·훈련일지·현장 시연 3요소 */}
+      {item.no === 11 ? <DisasterTriple itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
+
+      {/* 12번 시설안전 — 12-1 소방 / 12-2 전기·가스 / 12-3 법정점검·부적합 조치 */}
+      {item.no === 12 ? <FacilitySafety itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
 
       {/* ② 판정 요약 */}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11.5px]">
@@ -367,26 +397,57 @@ export function EvalItemPanel({
         <div className="divide-y divide-ink-100">
           {sub.list.map((s, i) => {
             const now = stateOf(i)
-            return (
+            /* 8번 ④·⑤ — 그 줄 오른쪽에 바로 [작성]/[수정] (MYBOX 실서식: 인권지킴이·친환경 ESG) */
+            const qiNo = item.no === 8 ? QI_FORM[s.m] : undefined
+            const qiForm = qiNo ? formOf(qiNo) : undefined
+            const qiLatest = qiNo ? (state.evalFormDocs ?? []).filter((d) => d.formNo === qiNo).sort((a, b) => b.at.localeCompare(a.at))[0] : undefined
+            const check = (
               <button
-                key={i}
                 type="button"
                 onClick={() => toggle(i)}
                 title="누르면 확인(녹색) — 다시 누르면 해제"
-                className="flex w-full items-start gap-2.5 px-3 py-2 text-left transition hover:bg-brand-50/40"
+                className={cn('flex min-w-0 flex-1 items-start gap-2.5 px-3 py-2 text-left transition hover:bg-brand-50/40', qiForm && 'pr-1')}
               >
                 <span className={cn('mt-[1px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border text-[11px] font-bold', SUB_STYLE[now].box)}>
                   {now === '확인' ? '✓' : now === '해당 없음' ? '–' : ''}
                 </span>
                 <span className="num mt-[1px] w-4 shrink-0 text-[11.5px] font-bold text-ink-400">{s.m}</span>
-                <span className={cn('min-w-0 flex-1 break-keep text-[12px] leading-relaxed', now === '확인' ? 'text-ink-800' : 'text-ink-600')}>
-                  {s.t}
+                <span className="min-w-0 flex-1">
+                  <span className={cn('block break-keep text-[12px] leading-relaxed', now === '확인' ? 'text-ink-800' : 'text-ink-600')}>{s.t}</span>
+                  {qiForm ? (
+                    <span className={cn('mt-[2px] block text-[10px] font-semibold', qiLatest ? 'text-brand-700' : 'text-ink-400')}>
+                      {qiLatest ? `최근 기록 ${qiLatest.at.slice(0, 10).replace(/-/g, '.')} · ${qiLatest.author}` : '아직 기록 없음 — 오른쪽 [작성]으로 계획·결과를 남기세요'}
+                    </span>
+                  ) : null}
                 </span>
                 <span className={cn('shrink-0 rounded-md border px-1.5 py-[1px] text-[10px] font-bold', SUB_STYLE[now].chip)}>{now}</span>
               </button>
             )
+            if (!qiForm) {
+              return <div key={i}>{check}</div>
+            }
+            return (
+              <div key={i} className="flex items-stretch" data-qi-row={s.m}>
+                {check}
+                <span className="flex shrink-0 items-center gap-1 pr-3">
+                  <ActBtn
+                    tone={qiLatest ? 'edit' : 'write'}
+                    onClick={() => onWrite(qiForm)}
+                    title={qiLatest ? `${qiForm.title} — 지난 기록을 고칩니다` : `${qiForm.title} — 새로 작성합니다`}
+                  >
+                    {qiLatest ? '수정' : '작성'}
+                  </ActBtn>
+                </span>
+              </div>
+            )
           })}
         </div>
+        {item.no === 8 ? (
+          <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 bg-amber-50/40 px-3 py-1 text-[10.5px] text-ink-500">
+            <span className="rounded bg-white px-1.5 py-[1px] font-bold text-ink-600 ring-1 ring-ink-200">증빙 첨부 {files.length}건</span>
+            <span>영수증·증빙사진은 ④·⑤ [작성] 창 맨 위 파일 첨부로 올립니다</span>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 bg-ink-50/50 px-3 py-1.5 text-[10.5px] text-ink-500">
           {allDraft ? (
             <span className={kickBlocked ? 'font-bold text-danger-600' : 'font-bold text-brand-700'}>

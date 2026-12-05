@@ -143,6 +143,8 @@ export const NAV: NavGroup[] = [
       { key: 'shift', no: '5-2', label: '근무일정표', desc: '격일당직 패턴 일괄등록·공단인정시간', resident: false, section: 'plan' },
       { key: 'm-8-4', no: '5-3', label: '출퇴근 및 근무관리', desc: '출퇴근 기록·근무 확인', resident: false, section: 'run' },
       { key: 'perms', no: '5-4', label: '직책별 권한 설정(대표)', desc: '문서×직책 조회/작성/본인수정/타인수정 — 직책별 기본 잠금', resident: false, section: 'plan' },
+      /* 2026-12-05 사용자 지시 — 일반 직원은 7번 기초설정 대신 본인 건강 문진을 직접 쓴다 */
+      { key: 'staff-health', no: '5-5', label: '내 건강·근골격계 자가 문진', desc: '본인 건강진단 결과통보서(결핵 포함) 첨부 · 근골격계 증상조사표(공단서식 49) 작성·서명 → 5번 직원건강관리에 자동 반영', resident: false, section: 'run' },
     ],
   },
   {

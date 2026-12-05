@@ -150,6 +150,7 @@ export const DOCS: DocDef[] = [
   { key: 'edu', no: '5-6', label: '교육일지', group: '직원' },
   { key: 'm-8-5', no: '5-5', label: '회의록(운영위원회)', group: '직원' },
   { key: 'm-8-8', no: '5-8', label: '건강검진·근골격계', group: '직원' },
+  { key: 'staff-health', no: '5-5', label: '내 건강·근골격계 자가 문진', group: '직원' },
   { key: 'payroll', no: '8-2', label: '직원 급여관리(급여대장·요율)', group: '급여' },
   { key: 'payslip', no: '8-5', label: '급여명세서·간이지급명세서', group: '급여' },
   { key: 'm-7-10', no: '7-1', label: '본인부담금 계산', group: '본인부담금' },
@@ -285,6 +286,9 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
     sign: ROS,
   },
 }
+
+/* 내 건강·근골격계 자가 문진은 전 직원이 자기 것을 직접 쓴다 — 직책과 상관없이 작성·서명 */
+for (const role of ROLES) ROLE_DEFAULTS[role]['staff-health'] = { ...RW }
 
 /** 최초 권한 매트릭스(모든 문서 × 모든 직책) */
 export function defaultMatrix(): PermMatrix {

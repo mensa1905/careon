@@ -241,6 +241,28 @@ export const DOC_SPECS: DocSpec[] = [
     statement: '위 내용을 설명받고 이에 동의합니다. 수급자(보호자)·요양보호사 등·장기요양기관이 상호 존중할 때 ‘좋은 돌봄’이 완성됩니다.',
   },
   {
+    key: 'staffNotice',
+    label: '직원 인권보호 안내 및 서약서',
+    consent: true,
+    purpose:
+      '수급자·보호자에게 장기요양요원(요양보호사 등)의 인권을 침해하지 않도록 안내하고 서약받는 서류 — 평가 지표 7 ③ 수급자(보호자) 안내 기록과 연결',
+    paragraphs: [
+      '아름다운요양원은 장기요양요원(요양보호사 등)이 수급자와 보호자로부터 인권을 침해받지 않도록 보호하며, 급여 제공 과정에서 서로의 인격을 존중하는 것을 원칙으로 합니다.',
+      '아래 사항을 안내드리며, 수급자와 보호자는 장기요양요원의 인권을 존중하고 침해 행위를 하지 않을 것을 서약합니다.',
+    ],
+    bullets: [
+      '폭언·폭행·협박·성희롱·성폭력 등 신체적·언어적·정서적 침해 금지',
+      '「노인장기요양보험법」 제28조의2 급여 외 행위(가족만을 위한 행위, 생업 지원, 일상생활에 지장이 없는 행위) 요구 금지',
+      '불필요한 신체접촉, 사생활·인격을 침해하는 언행 금지',
+      '침해가 발생하면 기관의 고충처리 절차로 신고할 수 있고, 기관은 업무 전환·상담 등 필요한 조치를 합니다',
+    ],
+    choices: ['안내 방법: 대면 설명', '안내 방법: 유선(전화) 안내', '안내 방법: 문자 발송', '안내 방법: 가정통신문·우편 발송'],
+    retention: '입소 기간 및 퇴소 후 5년',
+    signatures: ['수급자', '보호자', '담당자'],
+    statement:
+      '위 내용을 안내받았으며, 장기요양요원의 인권을 존중하고 침해 행위를 하지 않을 것을 서약합니다.',
+  },
+  {
     key: 'rights',
     label: '수급자 권리 안내',
     consent: true,
@@ -282,7 +304,7 @@ export const DOC_SPECS: DocSpec[] = [
 export const DOC_SPEC_MAP: Record<string, DocSpec> = Object.fromEntries(DOC_SPECS.map((d) => [d.key, d]))
 
 /** 「2026 개인편철.hwp」의 서류 순서 — 계약서 다음에 오는 서약·동의서 순서 그대로 */
-export const BINDER_DOC_ORDER = ['pledge', 'safety', 'privacy', 'proxy', 'cctv', 'portrait', 'emergencyCare', 'restraint', 'coop', 'rights', 'guide', 'emergency', 'std']
+export const BINDER_DOC_ORDER = ['pledge', 'safety', 'privacy', 'proxy', 'cctv', 'portrait', 'emergencyCare', 'restraint', 'coop', 'staffNotice', 'rights', 'guide', 'emergency', 'std']
 
 /** 저장본의 수급자 docs를 표준 목록에 맞춘다 — 빠진 서류는 '미작성'으로 채운다 */
 export function ensureDocs<T extends { docs?: { key: string; label: string; state: '제공' | '미작성' | '필요시 안내' }[] }>(r: T): T {

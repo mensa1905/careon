@@ -7,7 +7,7 @@ import { useStore } from '../lib/store'
 import { computeEvalStatus, summarize, activeEvalItems } from '../lib/evalStatus'
 import { cn } from '../lib/cn'
 import { Icon, Modal, Btn } from './ui'
-import { access, roleLabel } from '../lib/permissions'
+import { access, hasRole, isCeoLogin, meOf, roleLabel } from '../lib/permissions'
 import { activeOrgOf, orgCodeText, orgTypeShort } from '../lib/orgs'
 import { featureOn, groupOn } from '../lib/service'
 import { SupportPanel } from './Accounts'
@@ -49,11 +49,15 @@ export function Sidebar({
 
   /* 직책 권한: 열람 권한이 없는 메뉴는 목록에서 감춘다(지금 화면은 예외) */
   const allowed = (key: string) => screen === key || access(state, key).canView
+  /* 2026-12-05 사용자 지시 — 7번 기초설정 및 운영관리는 관리자(대표·시설장)만 본다.
+   *  일반 직원(요양보호사·간호조무사·조리원 등)은 5-5 「내 건강·근골격계 자가 문진」을 쓴다. */
+  const manager = hasRole(meOf(state), '대표') || hasRole(meOf(state), '시설장') || isCeoLogin(state)
   const groups = useMemo(() => {
     /* 볼 수 있는 항목이 하나도 없는 대분류는 머리줄만 남기지 않고 통째로 감춘다
      *  — 직책 전용 메뉴가 '0개'로 비어 보이지 않게. */
     const base = NAV.map((g) => ({ ...g, items: g.items.filter((it) => !it.hidden && allowed(it.key)) }))
       .filter((g) => g.items.length > 0)
+      .filter((g) => manager || g.id !== '7')
       /* 본사가 서비스 제어에서 끈 대분류는 회원사 화면에서 통째로 감춘다 */
       .filter((g) => groupOn(state, g.id))
     if (!query) return base

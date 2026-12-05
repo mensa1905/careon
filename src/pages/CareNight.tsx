@@ -237,132 +237,122 @@ export function CareNightPage() {
   }, [log])
   const staffName = (id?: string) => state.staff.find((s) => s.id === id)?.name ?? ''
 
+  /* 인쇄 — 1차(24:00)·2차(04:00)를 『똑같은 양식 두 장』으로 각각 한 페이지씩 찍는다.
+   *  한 표에 차수 칸만 나눠 넣던 예전 양식은 “한 장으로 두 번을 표현했다”고 지적받았다(2026-12-05). */
+  const roundSheet = (col: '1' | '2') => (
+    <div className="mt-1">
+      <table className="w-full border-collapse text-[8px]">
+        <tbody>
+          <tr>
+            <td colSpan={4} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] text-center text-[9px] font-bold">
+              {col}차 야간 안전점검일지 — {col === '1' ? '당일 24:00' : '익일 04:00'}
+            </td>
+          </tr>
+          <tr>
+            <td className="border border-neutral-500 px-1 py-[2px]">일자 {date.replace(/-/g, '.')} ({DOW[dowIdx(date)]})</td>
+            <td className="border border-neutral-500 px-1 py-[2px]">순찰 {patrolDayOf(log, col)} {patrolTimeOf(log, col) || '—'}</td>
+            <td className="border border-neutral-500 px-1 py-[2px]">점검자 {staffName(log.author) || '—'}</td>
+            <td className="border border-neutral-500 px-1 py-[2px]">현원 {log.present || admitted.length}명</td>
+          </tr>
+          {CHECK_GROUPS.map((g) =>
+            g.items.map((it, i) => (
+              <tr key={`p-${col}-${g.key}-${it.key}`}>
+                {i === 0 ? (
+                  <td rowSpan={g.items.length} className="w-[64px] border border-neutral-500 bg-neutral-100 px-1 py-[1px] text-center font-bold">
+                    {g.label}
+                  </td>
+                ) : null}
+                <td className="border border-neutral-500 px-1 py-[1px]">{it.label}</td>
+                <td className="w-[34px] border border-neutral-500 px-1 py-[1px] text-center">{log.checks?.[col]?.[it.key] ? '√' : ''}</td>
+                <td className="w-[120px] border border-neutral-500 px-1 py-[1px]" />
+              </tr>
+            )),
+          )}
+          <tr>
+            <td className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">특이사항</td>
+            <td colSpan={3} className="h-[30px] border border-neutral-500 px-1 py-[1px] align-top whitespace-pre-wrap">
+              {specialOf(log, col)}
+            </td>
+          </tr>
+          <tr>
+            <td className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">조치사항</td>
+            <td colSpan={3} className="h-[24px] border border-neutral-500 px-1 py-[1px] align-top whitespace-pre-wrap">
+              {actionOf(log, col)}
+            </td>
+          </tr>
+          <tr>
+            <td className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">점검자 서명</td>
+            <td colSpan={3} className="h-[26px] border border-neutral-500 px-1 py-[1px]">
+              {(() => {
+                const sigs = recordSigners(state, 'care-night', `${date}|${col}`)
+                return sigs.length ? <SignerMarks signers={sigs} height={13} /> : ''
+              })()}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+
   const doPrint = () =>
     printDoc(
-      <PrintPage
-        title="일일 업무인계 · 야간 안전점검일지"
-        sub={`${fmtKoFull(date)} · ${state.orgInfo?.name ?? '아름다운요양원'}`}
-        approval="none"
-        seal={['org']}
-      >
-        <table className="w-full border-collapse text-[8px]">
-          <tbody>
-            <tr>
-              <td colSpan={10} className="border border-neutral-500 px-1 py-[2px] text-center text-[10px] font-bold">
-                {date.slice(0, 4)}년 {Number(date.slice(5, 7))}월 {Number(date.slice(8))}일 ({DOW[dowIdx(date)]}요일)
-              </td>
-            </tr>
-            <tr>
-              <td colSpan={10} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">일일 업무인계</td>
-            </tr>
-            <tr>
-              <td colSpan={5} className="border border-neutral-500 px-1 py-[2px] align-top">
-                <div className="text-[7px] font-bold text-neutral-500">주간</div>
-                <div className="min-h-[24px] whitespace-pre-wrap">{log.dayHandover}</div>
-              </td>
-              <td colSpan={5} className="border border-neutral-500 px-1 py-[2px] align-top">
-                <div className="text-[7px] font-bold text-neutral-500">야간</div>
-                <div className="min-h-[24px] whitespace-pre-wrap">{log.nightHandover}</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <table className="mt-1 w-full border-collapse text-[7.5px]">
-          <tbody>
-            <tr>
-              <td colSpan={4} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">야간근무 준비 (√표시)</td>
-              <td colSpan={2} className="border border-neutral-500 px-1 py-[2px]">
-                시간 {log.prepTime || '—'}
-              </td>
-              <td colSpan={2} className="border border-neutral-500 px-1 py-[2px]">
-                현원 {log.present || admitted.length}명 / 정원 {log.capacity || state.residents.length}명
-              </td>
-              <td colSpan={2} rowSpan={2} className="border border-neutral-500 px-1 py-[2px] text-center align-middle">
-                근무자 {staffName(log.author)}
-              </td>
-            </tr>
-            <tr>
-              <td colSpan={8} className="border border-neutral-500 px-1 py-[2px] leading-[1.5]">
-                {PREP_ITEMS.map((p) => `${log.prep?.[p.key] ? '☑' : '□'}${p.label}`).join('   ')}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        {(['1', '2'] as const).map((col) => (
-          <table key={`pt-${col}`} className="mt-1 w-full border-collapse text-[7.5px]">
+      <>
+        <PrintPage
+          title="야간 안전점검일지 (1차 · 당일 24:00)"
+          sub={`${fmtKoFull(date)} · ${state.orgInfo?.name ?? '아름다운요양원'} · 근무자 ${staffName(log.author) || '—'}`}
+          approval="none"
+          seal={['org']}
+        >
+          {roundSheet('1')}
+          <table className="w-full border-collapse text-[7.5px]">
             <tbody>
               <tr>
-                <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">
-                  {col === '1' ? '1회차' : '2회차'} 야간 순찰
-                </td>
-                <td className="border border-neutral-500 px-1 py-[2px]">
-                  순찰 시간 {patrolDayOf(log, col)} {patrolTimeOf(log, col) || '—'}
-                </td>
-                <td className="border border-neutral-500 px-1 py-[2px]">점검자 {staffName(log.author)}</td>
-              </tr>
-              {CHECK_GROUPS.map((g) =>
-                g.items.map((it, i) => (
-                  <tr key={`pr-${col}-${g.key}-${it.key}`}>
-                    {i === 0 ? (
-                      <td rowSpan={g.items.length} className="w-[56px] border border-neutral-500 bg-neutral-100 px-1 py-[1px] text-center font-bold">
-                        {g.label}
-                      </td>
-                    ) : null}
-                    <td className="border border-neutral-500 px-1 py-[1px]">{it.label}</td>
-                    <td colSpan={2} className="border border-neutral-500 px-1 py-[1px] text-center">
-                      {log.checks?.[col]?.[it.key] ? '√' : ''}
-                    </td>
-                  </tr>
-                )),
-              )}
-              <tr>
-                <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">특이사항</td>
-                <td colSpan={2} className="h-[22px] border border-neutral-500 px-1 py-[1px] align-top whitespace-pre-wrap">
-                  {specialOf(log, col)}
+                <td className="w-[70px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">일일 업무인계</td>
+                <td className="border border-neutral-500 px-1 py-[2px] align-top whitespace-pre-wrap">
+                  <b>주간</b> {log.dayHandover || '—'}
                 </td>
               </tr>
               <tr>
-                <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">조치사항</td>
-                <td colSpan={2} className="h-[22px] border border-neutral-500 px-1 py-[1px] align-top whitespace-pre-wrap">
-                  {actionOf(log, col)}
-                </td>
-              </tr>
-              <tr>
-                <td colSpan={2} className="border border-neutral-500 bg-neutral-100 px-1 py-[1px] font-bold">점검자 서명</td>
-                <td colSpan={2} className="h-[20px] border border-neutral-500 px-1 py-[1px] text-center">
-                  {(() => {
-                    const sigs = recordSigners(state, 'care-night', `${date}|${col}`)
-                    return sigs.length ? <SignerMarks signers={sigs} height={12} /> : ''
-                  })()}
+                <td className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">야간근무 준비</td>
+                <td className="border border-neutral-500 px-1 py-[2px] leading-[1.5]">
+                  시간 {log.prepTime || '—'} · {PREP_ITEMS.map((p) => `${log.prep?.[p.key] ? '☑' : '□'}${p.label}`).join('  ')}
                 </td>
               </tr>
             </tbody>
           </table>
-        ))}
-
-        <table className="mt-1 w-full border-collapse text-[7.5px]">
-          <tbody>
-            <tr>
-              <td className="w-[64px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">야간근무수칙</td>
-              <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px] leading-[1.4]">
-                {RULES.map((r, i) => (
-                  <div key={`rule-${i}`}>* {r}</div>
-                ))}
-                <div className="mt-1 text-center">근무자 서명 ____________________</div>
-              </td>
-            </tr>
-            <tr>
-              <td className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">시설장 확인 (√표시)</td>
-              <td className="border border-neutral-500 px-1 py-[2px] text-[7px] leading-[1.5]">
-                {CHIEF_ITEMS.map((c) => `${log.chief?.[c.key] ? '☑' : '□'}${c.label}`).join('  ')}
-                <div className="mt-1 text-center">시설장 서명 ____________________</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div className="mt-1 text-[7px] text-neutral-500">■ 아름다운요양원 『일일 업무인계 및 야간 안전점검일지』 양식 준용(가상 데이터)</div>
-      </PrintPage>,
+        </PrintPage>
+        <PrintPage
+          title="야간 안전점검일지 (2차 · 익일 04:00)"
+          sub={`${fmtKoFull(date)} · ${state.orgInfo?.name ?? '아름다운요양원'} · 근무자 ${staffName(log.author) || '—'}`}
+          approval="none"
+          seal={['org']}
+        >
+          {roundSheet('2')}
+          <div style={{ height: 6 }} />
+          <table className="w-full border-collapse text-[7.5px]">
+            <tbody>
+              <tr>
+                <td className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">일일 업무인계(야간)</td>
+                <td className="border border-neutral-500 px-1 py-[2px] align-top whitespace-pre-wrap">{log.nightHandover || '—'}</td>
+              </tr>
+              <tr>
+                <td className="w-[70px] border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">야간근무수칙</td>
+                <td className="border border-neutral-500 px-1 py-[2px] text-[6.5px] leading-[1.4]">
+                  {RULES.map((r, i) => (
+                    <div key={`rule-${i}`}>* {r}</div>
+                  ))}
+                </td>
+              </tr>
+              <tr>
+                <td className="border border-neutral-500 bg-neutral-100 px-1 py-[2px] font-bold">시설장 확인</td>
+                <td className="border border-neutral-500 px-1 py-[2px] text-[7px] leading-[1.5]">
+                  {CHIEF_ITEMS.map((c) => `${log.chief?.[c.key] ? '☑' : '□'}${c.label}`).join('  ')}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </PrintPage>
+      </>,
     )
 
   return (
@@ -371,7 +361,7 @@ export function CareNightPage() {
         no="2-7"
         title="야간 순찰 기록"
         sign={false}
-        desc="『일일 업무인계 및 야간 안전점검일지』 그대로입니다 — 주간·야간 업무인계, 야간 안전취약요인 5항목, 1회차(당일 24시경)·2회차(익일 04시경) 순찰 점검, 회차별 특이사항·조치사항, 근무자·시설장 확인까지 하루 한 장으로 남깁니다."
+        desc="『일일 업무인계 및 야간 안전점검일지』 그대로입니다 — 주간·야간 업무인계와 야간 안전취약요인 5항목을 남기고, 1차(당일 24:00)와 2차(익일 04:00) 점검표를 똑같은 양식 두 장으로 각각 작성합니다. 두 장 모두 점검항목·특이사항·점검자 서명이 있어야 인정됩니다."
         actions={
           <Btn onClick={doPrint}>
             <Icon.print className="h-4 w-4" /> 일지 출력
@@ -556,37 +546,56 @@ export function CareNightPage() {
         </FormGate>
       </Card>
 
-      {/* 야간근무 점검 — 1일 2회를 위아래 두 블록으로 */}
-      <Card className="mb-3">
-        <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 bg-ink-50/60 px-3 py-2 sm:px-4">
-          <span className="text-[12.5px] font-bold text-ink-900">야간근무 점검</span>
-          <span className="text-[10.5px] font-medium text-ink-500">1일 2회 — 1회차(당일 24시경) · 2회차(익일 04시경)를 회차별로 적습니다</span>
-          <span className="ml-auto text-[10.5px] text-ink-400">항목을 누르면 √ 가 찍힙니다</span>
-        </div>
+      {/* 야간근무 점검 — 1차(24:00)·2차(04:00)를 『똑같은 양식 두 장』으로 나란히(PC) / 위아래(모바일) */}
+      <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 py-2">
+        <span className="text-[12.5px] font-extrabold text-ink-900">야간근무 점검 — 1일 2회</span>
+        <span className="text-[10.5px] leading-snug text-ink-500">
+          1차(당일 24:00)와 2차(익일 04:00)를 <b className="text-ink-700">각각 한 장씩</b> 씁니다 — 두 장 모두 점검항목·특이사항·점검자 서명이 있어야 인정됩니다.
+        </span>
+        <span className="ml-auto flex items-center gap-1.5">
+          <Badge tone={counts.one && counts.one === ALL_CHECKS.length ? 'brand' : 'warn'}>1차 {counts.one}/{ALL_CHECKS.length}</Badge>
+          <Badge tone={counts.two && counts.two === ALL_CHECKS.length ? 'brand' : 'warn'}>2차 {counts.two}/{ALL_CHECKS.length}</Badge>
+        </span>
+      </div>
+      <div className="mb-3 grid gap-3 md:grid-cols-2" data-night-rounds>
         {(['1', '2'] as const).map((col) => {
           const day = patrolDayOf(log, col)
           const time = patrolTimeOf(log, col)
+          const roundDone = counts.per[col] === ALL_CHECKS.length && !!specialOf(log, col).trim()
           return (
-            <section key={`round-${col}`} className={cn('border-b border-ink-100 last:border-b-0', col === '2' && 'bg-ink-50/20')}>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 pb-1 pt-2.5 sm:px-4">
+            <div key={`round-${col}`} data-night-round={col}>
+            <Card className="h-full overflow-hidden">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-ink-200 bg-ink-50/70 px-3 py-2">
                 <span
                   className={cn(
                     'grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[11.5px] font-extrabold',
-                    counts.per[col] === ALL_CHECKS.length ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700 ring-1 ring-brand-200',
+                    roundDone ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700 ring-1 ring-brand-200',
                   )}
                 >
                   {col}
                 </span>
-                <b className="text-[12.5px] text-ink-900">{col}회차 야간 순찰</b>
-                <span className="text-[10.5px] text-ink-400">{col === '1' ? '당일 24시경' : '익일 04시경'}</span>
-                <label className="ml-1 flex items-center gap-1 text-[10.5px] font-bold text-ink-600">
+                <b className="text-[13px] text-ink-900">{col}차 야간 안전점검일지</b>
+                <span className="rounded bg-white px-1.5 py-[1px] text-[10px] font-bold text-ink-500 ring-1 ring-ink-200">
+                  {col === '1' ? '당일 24:00' : '익일 04:00'}
+                </span>
+                <Badge tone={counts.per[col] === ALL_CHECKS.length ? 'brand' : counts.per[col] ? 'warn' : 'gray'}>
+                  {counts.per[col]}/{ALL_CHECKS.length}항목
+                </Badge>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ink-100 px-3 py-1.5">
+                <label className="flex items-center gap-1 text-[10.5px] font-bold text-ink-600">
+                  일자
+                  <span className="num rounded bg-ink-50 px-1.5 py-[1px] text-[11px] text-ink-800">{date.replace(/-/g, '.')} ({DOW[dowIdx(date)]})</span>
+                </label>
+                <label className="flex items-center gap-1 text-[10.5px] font-bold text-ink-600">
                   순찰 시간
                   <select
                     value={day}
                     disabled={!editing}
                     onChange={(e) => setCheckDay(col, e.target.value)}
                     aria-label={`${col}회차 순찰 날짜 구분`}
-                    className="h-[30px] rounded-md border border-ink-200 bg-white px-1 text-[11px] font-semibold disabled:border-transparent disabled:bg-transparent"
+                    className="h-[28px] rounded-md border border-ink-200 bg-white px-1 text-[11px] font-semibold disabled:border-transparent disabled:bg-transparent"
                   >
                     <option value="당일">당일</option>
                     <option value="익일">익일</option>
@@ -606,17 +615,16 @@ export function CareNightPage() {
                     maxLength={5}
                     title="24시간제로 적습니다 — 예) 24:00 · 04:00"
                     aria-label={`${col}회차 순찰 시간 (24시간제)`}
-                    className="num h-[30px] w-[70px] rounded-md border border-ink-200 px-1.5 text-center text-[12px] font-bold read-only:border-transparent read-only:bg-transparent"
+                    className="num h-[28px] w-[62px] rounded-md border border-ink-200 px-1 text-center text-[12px] font-bold read-only:border-transparent read-only:bg-transparent"
                   />
                 </label>
-                <Badge tone={counts.per[col] === ALL_CHECKS.length ? 'brand' : counts.per[col] ? 'warn' : 'gray'}>
-                  {counts.per[col]}/{ALL_CHECKS.length}항목
-                </Badge>
+                <span className="ml-auto text-[10.5px] font-semibold text-ink-500">점검자 {staffName(log.author) || '미지정'}</span>
               </div>
-              <div className="px-3 pb-1 pt-1 sm:px-4">
-                <div className="grid gap-1.5 md:grid-cols-3">
+
+              <div className="px-3 py-2">
+                <div className="grid gap-1.5">
                   {CHECK_GROUPS.map((g) => (
-                    <div key={`g-${col}-${g.key}`} className="overflow-hidden rounded-xl border border-ink-200 bg-white">
+                    <div key={`g-${col}-${g.key}`} className="overflow-hidden rounded-lg border border-ink-200 bg-white">
                       <div className="border-b border-ink-100 bg-ink-50/70 px-2 py-1 text-[10.5px] font-bold text-ink-600">{g.label}</div>
                       {g.items.map((it) => {
                         const on = !!log.checks?.[col]?.[it.key]
@@ -645,17 +653,21 @@ export function CareNightPage() {
                   ))}
                 </div>
               </div>
-              <div className="grid gap-2 px-3 pb-2 pt-1 sm:px-4 md:grid-cols-2">
+
+              <div className="grid gap-2 px-3 pb-2">
                 <label className="block">
-                  <span className="mb-1 block text-[10.5px] font-bold text-ink-500">특이사항</span>
+                  <span className="mb-1 block text-[10.5px] font-bold text-ink-500">특이사항 <span className="text-danger-600">*</span></span>
                   <textarea
                     value={specialOf(log, col)}
                     readOnly={!editing}
                     onChange={(e) => setRoundNote(col, 'special', e.target.value)}
                     rows={rowsFor(specialOf(log, col))}
                     aria-label={`${col}회차 특이사항`}
-                    placeholder={col === '1' ? '예) 24:30 어5 생활실 밖 배회' : '예) 02:10 화재경보기 오작동 점검'}
-                    className="w-full rounded-md border border-ink-200 bg-white px-2 py-1 text-[11px] leading-relaxed read-only:border-transparent read-only:bg-transparent"
+                    placeholder={col === '1' ? '예) 24:30 어5 생활실 밖 배회 — 없으면 ‘특이사항 없음’' : '예) 02:10 화재경보기 오작동 점검 — 없으면 ‘특이사항 없음’'}
+                    className={cn(
+                      'w-full rounded-md border bg-white px-2 py-1 text-[11px] leading-relaxed read-only:border-transparent read-only:bg-transparent',
+                      editing && !specialOf(log, col).trim() ? 'border-warn-300' : 'border-ink-200',
+                    )}
                   />
                 </label>
                 <label className="block">
@@ -671,7 +683,7 @@ export function CareNightPage() {
                   />
                 </label>
               </div>
-              <div className="flex items-center justify-between gap-2 border-t border-ink-100 bg-white px-3 py-2 sm:px-4">
+              <div className="flex items-center justify-between gap-2 border-t border-ink-100 bg-white px-3 py-2">
                 <span className="text-[10.5px] font-bold text-ink-600">{col}회차 점검자 서명</span>
                 <RecordSign
                   screen="care-night"
@@ -684,15 +696,11 @@ export function CareNightPage() {
                   multiple
                 />
               </div>
-            </section>
+            </Card>
+            </div>
           )
         })}
-        <div className="grid grid-cols-3 gap-2 border-t border-ink-100 px-3 py-2.5 sm:px-4">
-          <Stat label="야간근무 준비" value={`${counts.prep}/${PREP_ITEMS.length}`} unit="항목" tone={counts.prep === PREP_ITEMS.length ? 'brand' : 'warn'} />
-          <Stat label="1회차 점검" value={`${counts.one}/10`} unit="항목" tone={counts.one ? 'brand' : 'warn'} />
-          <Stat label="2회차 점검" value={`${counts.two}/10`} unit="항목" tone={counts.two ? 'brand' : 'warn'} />
-        </div>
-      </Card>
+      </div>
 
       {/* 야간근무수칙 · 시설장 확인 */}
       <Card className="mb-3">
@@ -743,7 +751,7 @@ export function CareNightPage() {
           </div>
         </div>
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
-          · 야간(22시~익일 06시) 순찰은 1회차(당일 24시경)·2회차(익일 04시경) 두 차례가 기본입니다(2시간 단위 순찰). 회차마다 순찰 시간과 특이사항·조치사항을 따로 남깁니다.
+          · 야간(22시~익일 06시) 순찰은 1차(당일 24:00)·2차(익일 04:00) 두 장을 각각 씁니다(2시간 단위 순찰). 한 장에 24시·04시를 함께 적는 방식은 지적 대상이라 쓰지 않습니다.
           <br />· 이 기록이 평가 매뉴얼 「야간보호」 지표의 증빙입니다. 하루 한 장씩 남기면 최근 7일 야간 점검이 자동 집계됩니다.
         </div>
       </Card>
@@ -755,7 +763,7 @@ export function CareNightPage() {
           setFlash('야간 순찰 기록을 저장했습니다.')
         }}
         onCancel={() => gate.cancel()}
-        summary={`${date} · 1회차 ${counts.one}/10 · 2회차 ${counts.two}/10`}
+        summary={`${date} · 1차(24:00) ${counts.one}/10 · 2차(04:00) ${counts.two}/10`}
       />
     </>
   )

@@ -13,6 +13,7 @@ import {
   consentKey,
   consentLabel,
   consentOf,
+  methodLabelOf,
   signSlotOf,
   signTypeOf,
 } from '../lib/guardian'
@@ -147,7 +148,7 @@ export function GuardianConsentPanel({
             onPick={(v) => patch({ method: v as ConsentMethod })}
             options={CONSENT_METHODS.map((m) => ({
               value: m,
-              label: m === '모바일 전자서명' ? '모바일 전자서명 링크' : m,
+              label: methodLabelOf(doc, m),
             }))}
           />
         </Field>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
 import { Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick } from '../components/ui'
@@ -11,6 +11,10 @@ import type { Staff } from '../lib/types'
 import { cn } from '../lib/cn'
 import { shiftMetaOf, planOfStaff, isCook } from '../lib/workhours'
 import { InvitePanel, StaffAccountPanel } from '../components/Accounts'
+import { DEFAULT_PASSWORD, hashPw, nextStaffId } from '../lib/accounts'
+import { putAttach } from '../lib/fileStore'
+import { fmtKo, todayISO } from '../lib/date'
+import type { EvalFile } from '../lib/types'
 
 /** 근무형태 — 기관에서 쓰는 이름을 그대로 고를 수 있게 둔다(퐁당당은 3일 순환 근무) */
 export const WORK_TYPES = ['주간', '퐁당당', '오후', '야간', '교대', '격일', '시간제']
@@ -39,6 +43,193 @@ export function StaffPage() {
   const lockedCount = state.staff.filter((x) => x.locked).length
   /* 초대·가입 승인·계정 잠금은 대표(원장) 또는 그 권한을 받은 시설장만 */
   const canManage = canManagePerms(state) || canEditAnyPerms(state)
+
+  /* ── 2026-12-05 신규 입사 등록 · 퇴사 처리 ───────────────────────── */
+  const [hireOpen, setHireOpen] = useState(false)
+  const [hire, setHire] = useState({
+    name: '',
+    roles: ['요양보호사'] as string[],
+    hireDate: todayISO(),
+    workType: '주간',
+    phone: '',
+    loginId: '',
+    checkupDate: '',
+    checkupResult: '정상',
+    tb: '음성',
+    painParts: [] as string[],
+    etc: '',
+  })
+  const [hireFiles, setHireFiles] = useState<EvalFile[]>([])
+  const [hireBusy, setHireBusy] = useState(false)
+  const hireFile = useRef<HTMLInputElement | null>(null)
+  const [exitOpen, setExitOpen] = useState(false)
+  const [exitTarget, setExitTarget] = useState(sid)
+  const [exitDate, setExitDate] = useState(todayISO())
+  const [exitLock, setExitLock] = useState(true)
+  const [exitMemo, setExitMemo] = useState('')
+  const hireNextId = nextStaffId(state)
+
+  const openHire = () => {
+    setHire({
+      name: '',
+      roles: ['요양보호사'],
+      hireDate: todayISO(),
+      workType: '주간',
+      phone: '',
+      loginId: nextStaffId(state).replace('직', 'staff0') + '',
+      checkupDate: '',
+      checkupResult: '정상',
+      tb: '음성',
+      painParts: [],
+      etc: '',
+    })
+    setHireFiles([])
+    setHireOpen(true)
+  }
+
+  const pickHireFile = async (list: FileList | null) => {
+    if (!list?.length) return
+    setHireBusy(true)
+    const out: EvalFile[] = []
+    for (const f of Array.from(list).slice(0, 10)) {
+      if (f.size > 20 * 1024 * 1024) continue
+      let ref: string | undefined
+      try {
+        const dataUrl = await new Promise<string>((res, rej) => {
+          const fr = new FileReader()
+          fr.onload = () => res(String(fr.result))
+          fr.onerror = () => rej(fr.error)
+          fr.readAsDataURL(f)
+        })
+        const saved = await putAttach({ name: f.name, type: f.type || 'application/octet-stream', size: f.size, dataUrl, at: todayISO() })
+        ref = saved.dataUrl?.startsWith('idb:') ? saved.dataUrl : undefined
+      } catch {
+        /* 이름만 남긴다 */
+      }
+      out.push({ name: f.name, date: todayISO(), size: f.size, type: f.type, ref })
+    }
+    setHireBusy(false)
+    setHireFiles((p) => [...out, ...p])
+  }
+
+  const saveHire = () => {
+    if (!hire.name.trim()) {
+      setFlash('신규 직원의 이름을 적어 주세요.')
+      return
+    }
+    if (!hire.hireDate) {
+      setFlash('입사일을 적어 주세요.')
+      return
+    }
+    let newId = ''
+    update((d) => {
+      newId = nextStaffId(d)
+      const loginId = hire.loginId.trim() && !d.staff.some((x) => x.loginId === hire.loginId.trim()) ? hire.loginId.trim() : `staff${String(d.staff.length + 1).padStart(2, '0')}`
+      const preset = ROLE_PRESETS.find((p) => p.role === hire.roles[0])?.perms ?? ['수급자 정보', '제공기록']
+      const st: Staff = {
+        id: newId,
+        name: hire.name.trim(),
+        roles: hire.roles.length ? [...hire.roles] : ['요양보호사'],
+        workType: hire.workType,
+        birth: '1990-01-01',
+        hireDate: hire.hireDate,
+        phone: hire.phone,
+        loginId,
+        pwHash: hashPw(DEFAULT_PASSWORD),
+        locked: false,
+        contract: '미작성',
+        insurance: '미가입',
+        permissions: preset,
+        signDone: false,
+        memo: `신규 입사 등록 ${fmtKo(todayISO())} · 초기 비밀번호 ${DEFAULT_PASSWORD}`,
+      }
+      d.staff.push(st)
+      /* 신규 입사자 건강검진 결과통보서 — 본인 자가 문진(5-5)과 같은 자리에 보관 */
+      if (hireFiles.length) {
+        d.evalAttach = d.evalAttach ?? {}
+        d.evalAttach[`5-self:${newId}`] = [...hireFiles]
+      }
+      /* 근골격계 증상조사·건강검진을 함께 남기면 5번 직원건강관리에 바로 반영된다 */
+      if (hire.checkupDate || hire.painParts.length || hireFiles.length) {
+        d.records = d.records ?? {}
+        const list = d.records['m-8-8'] ?? []
+        list.unshift({
+          id: `hc${Date.now()}`,
+          values: {
+            year: hire.hireDate.slice(0, 4),
+            staff: newId,
+            checkup: '실시',
+            date: hire.checkupDate || hire.hireDate,
+            agency: '',
+            result: hire.checkupResult,
+            tb: hire.tb,
+            musculo: hire.painParts.length ? '유소견' : '이상 없음',
+            musculoParts: hire.painParts.join(', '),
+            musculoEtc: hire.etc,
+            files: hireFiles.map((f) => f.name).join(', '),
+            action: hire.painParts.length ? '입사 시 업무 조정·보건관리 상담' : '',
+            memo: `입사 등록 시 건강검진·근골격계 문진(${fmtKo(todayISO())})`,
+          },
+        })
+        d.records['m-8-8'] = list
+      }
+      /* 입사 등록 자체를 인사 기록으로 남긴다 */
+      d.records['m-9-5'] = [
+        {
+          id: `hire${Date.now()}`,
+          values: {
+            date: hire.hireDate,
+            kind: '입사',
+            title: `${hire.name.trim()} 입사 등록`,
+            staff: newId,
+            body: `${rolesText(hire.roles)} · ${hire.workType} · 건강검진 결과통보서 ${hireFiles.length}건 첨부`,
+          },
+        },
+        ...(d.records['m-9-5'] ?? []),
+      ]
+    })
+    setHireOpen(false)
+    setSid(newId)
+    setTab('list')
+    setFlash(`${hire.name.trim()} 님을 ${newId}로 입사 등록했습니다 — 초기 비밀번호 ${DEFAULT_PASSWORD}, 5-1에서 서명을 등록해 주세요.`)
+  }
+
+  const openExit = (id?: string) => {
+    setExitTarget(id ?? sid)
+    setExitDate(todayISO())
+    setExitLock(true)
+    setExitMemo('')
+    setExitOpen(true)
+  }
+
+  const saveExit = () => {
+    const target = state.staff.find((x) => x.id === exitTarget)
+    if (!target) return
+    update((d) => {
+      const it = d.staff.find((x) => x.id === exitTarget)
+      if (!it) return
+      if (exitLock) {
+        it.locked = true
+        it.lockedAt = `${exitDate} 퇴사`
+      }
+      it.memo = [it.memo, `퇴사 처리 ${exitDate}${exitMemo ? ` · ${exitMemo}` : ''}${exitLock ? ' · 계정 잠금' : ''}`].filter(Boolean).join(' / ')
+      d.records['m-9-5'] = [
+        {
+          id: `exit${Date.now()}`,
+          values: {
+            date: exitDate,
+            kind: '퇴사',
+            title: `${it.name} 퇴사 처리`,
+            staff: it.id,
+            body: `${rolesTextOf(it)} · ${exitLock ? '계정 잠금' : '계정 유지'}${exitMemo ? ` · ${exitMemo}` : ''}`,
+          },
+        },
+        ...(d.records['m-9-5'] ?? []),
+      ]
+    })
+    setExitOpen(false)
+    setFlash(`${target.name} 님을 퇴사 처리했습니다${exitLock ? ' — 계정을 잠가 로그인·전환에서 차단됩니다' : ''}. (${exitDate})`)
+  }
 
   const saveSignature = (dataUrl: string, meta: { signedAt: string; device: string }) => {
     if (!dataUrl) return
@@ -134,6 +325,28 @@ export function StaffPage() {
             <Badge tone="gray">재직 {state.staff.filter((x) => !x.locked).length}명</Badge>
             {pending.length ? <Badge tone="warn">가입 승인 대기 {pending.length}</Badge> : null}
             {lockedCount ? <Badge tone="danger">잠금 {lockedCount}</Badge> : null}
+            {canManage ? (
+              <button
+                type="button"
+                onClick={openHire}
+                data-hire-open
+                title="이름·직책·입사일·근무형태 + 건강검진 결과통보서·근골격계 증상조사를 함께 등록"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-[13px] font-extrabold text-white shadow-sm transition hover:bg-brand-700"
+              >
+                <Icon.plus className="h-4 w-4" /> 신규 직원 입사 등록
+              </button>
+            ) : null}
+            {canManage ? (
+              <button
+                type="button"
+                onClick={() => openExit()}
+                data-exit-open
+                title="퇴사일을 적고 계정을 잠급니다"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-danger-300 bg-white px-3 text-[12.5px] font-bold text-danger-700 transition hover:bg-danger-50"
+              >
+                퇴사 처리
+              </button>
+            ) : null}
             {canManage ? (
               <Btn size="sm" onClick={() => setTab('invite')} title="초대 코드 발급 · 가입 신청 승인">
                 <Icon.plus className="h-3.5 w-3.5" /> 직원 초대
@@ -257,7 +470,17 @@ export function StaffPage() {
               title="인적사항"
               sub={staffLabel(draft)}
               icon={<Icon.user />}
-              right={<Badge tone="brand">{draft.contract}</Badge>}
+              right={
+                <>
+                  <Badge tone="brand">{draft.contract}</Badge>
+                  {canManage && !draft.locked ? (
+                    <Btn size="xs" variant="danger" onClick={() => openExit(draft.id)} title="이 직원의 퇴사일을 적고 계정을 잠급니다">
+                      퇴사 처리
+                    </Btn>
+                  ) : null}
+                  {draft.locked ? <Badge tone="danger">퇴사·잠금</Badge> : null}
+                </>
+              }
             />
             <FormGate editing={editing} className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="성명" required>
@@ -509,6 +732,173 @@ export function StaffPage() {
           </div>
         </div>
       </Modal>
+      {/* 신규 직원 입사 등록 — 이름·직책·입사일·근무형태 + 건강검진 결과통보서·근골격계 증상조사 */}
+      <Modal
+        open={hireOpen}
+        onClose={() => setHireOpen(false)}
+        size="lg"
+        title="신규 직원 입사 등록"
+        sub={`새 직원 번호 ${hireNextId} · 초기 비밀번호 ${DEFAULT_PASSWORD} · 건강검진 결과통보서와 근골격계 증상조사를 함께 받습니다`}
+        footer={
+          <>
+            <Btn onClick={() => setHireOpen(false)}>취소</Btn>
+            <Btn variant="primary" onClick={saveHire}>
+              <Icon.save className="h-4 w-4" /> 입사 등록
+            </Btn>
+          </>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2" data-hire-modal>
+          <Field label="성명" required>
+            <Inp value={hire.name} onChange={(v) => setHire({ ...hire, name: v })} placeholder="예: 직9" />
+          </Field>
+          <Field label="입사일" required>
+            <Inp type="date" value={hire.hireDate} onChange={(v) => setHire({ ...hire, hireDate: v })} />
+          </Field>
+          <Field label="근무형태" required>
+            <Pick value={hire.workType} ariaLabel="근무형태" size="sm" onPick={(v) => setHire({ ...hire, workType: v })} options={WORK_TYPES.map((w) => ({ value: w, label: w }))} />
+          </Field>
+          <Field label="휴대폰 (로그인 번호)">
+            <Inp value={hire.phone} onChange={(v) => setHire({ ...hire, phone: v })} placeholder="010-0000-0000" />
+          </Field>
+          <Field label="아이디">
+            <Inp value={hire.loginId} onChange={(v) => setHire({ ...hire, loginId: v })} placeholder={`예: staff${String(state.staff.length + 1).padStart(2, '0')}`} />
+          </Field>
+          <Field label="직책 (복수 선택)" className="sm:col-span-2">
+            <div className="flex flex-wrap gap-1.5">
+              {ROLES.map((r) => {
+                const on = hire.roles.includes(r)
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setHire({ ...hire, roles: on ? hire.roles.filter((x) => x !== r) : [...hire.roles, r] })}
+                    aria-pressed={on}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[12px] font-bold transition',
+                      on ? 'border-brand-400 bg-brand-50 text-brand-800' : 'border-ink-200 bg-white text-ink-400',
+                    )}
+                  >
+                    <span className={cn('grid h-4 w-4 place-items-center rounded border', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300 bg-white')}>{on ? '✓' : ''}</span>
+                    {roleLabel(r)}
+                  </button>
+                )
+              })}
+            </div>
+          </Field>
+
+          <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12.5px] font-extrabold text-ink-800">건강검진 결과통보서(결핵 포함) 첨부</span>
+              <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200">{hireFiles.length}건</span>
+              <button
+                type="button"
+                onClick={() => hireFile.current?.click()}
+                disabled={hireBusy}
+                className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-[12px] font-bold text-white hover:bg-amber-700 disabled:opacity-60"
+              >
+                <Icon.plus className="h-3.5 w-3.5" /> {hireBusy ? '올리는 중…' : '파일 첨부'}
+              </button>
+              <input ref={hireFile} type="file" multiple className="hidden" onChange={(e) => { void pickHireFile(e.target.files); e.target.value = '' }} />
+            </div>
+            {hireFiles.length ? (
+              <ul className="mt-1.5 divide-y divide-amber-100 overflow-hidden rounded-lg border border-amber-200 bg-white">
+                {hireFiles.map((f, i) => (
+                  <li key={`${f.name}-${i}`} className="flex items-center gap-2 px-2 py-1 text-[11px]">
+                    <Icon.doc className="h-3 w-3 text-ink-400" />
+                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                    <button type="button" onClick={() => setHireFiles((p) => p.filter((_, x) => x !== i))} className="text-ink-300 hover:text-danger-600" title="빼기">
+                      <Icon.close className="h-3 w-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-[10.5px] text-ink-500">근무 시작일까지 받아 두는 서류입니다. 파일이 없으면 아래 검진일만 적어도 기록됩니다.</p>
+            )}
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1 block text-[10.5px] font-bold text-ink-500">검진일</span>
+                <Inp type="date" value={hire.checkupDate} onChange={(v) => setHire({ ...hire, checkupDate: v })} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[10.5px] font-bold text-ink-500">판정</span>
+                <Pick value={hire.checkupResult} ariaLabel="검진 판정" size="sm" onPick={(v) => setHire({ ...hire, checkupResult: v })} options={['정상', '유소견(일반)', '유소견(2차 검진 필요)'].map((v) => ({ value: v, label: v }))} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[10.5px] font-bold text-ink-500">결핵 검사</span>
+                <Pick value={hire.tb} ariaLabel="결핵 검사" size="sm" onPick={(v) => setHire({ ...hire, tb: v })} options={['음성', '양성', '미실시'].map((v) => ({ value: v, label: v, tone: v === '미실시' ? 'off' : undefined }))} />
+              </label>
+            </div>
+          </div>
+
+          <div className="sm:col-span-2 rounded-xl border border-manual-200 bg-manual-50/40 p-3">
+            <div className="mb-1 text-[12.5px] font-extrabold text-ink-800">근골격계 증상조사(공단서식 49)</div>
+            <p className="mb-1.5 text-[10.5px] text-ink-500">입사 시 확인한 통증 부위를 찍습니다 — 자세한 조사는 직원이 5-5 「내 건강·근골격계 자가 문진」에서 직접 작성·서명합니다.</p>
+            <div className="flex flex-wrap gap-1.5">
+              {['목', '어깨', '팔/팔꿈치', '손목/손', '허리', '다리', '발'].map((part) => {
+                const on = hire.painParts.includes(part)
+                return (
+                  <button
+                    key={part}
+                    type="button"
+                    onClick={() => setHire({ ...hire, painParts: on ? hire.painParts.filter((x) => x !== part) : [...hire.painParts, part] })}
+                    aria-pressed={on}
+                    className={cn('rounded-lg border px-2 py-1 text-[11.5px] font-bold transition', on ? 'border-warn-400 bg-warn-50 text-warn-800' : 'border-ink-200 bg-white text-ink-500')}
+                  >
+                    {part}
+                  </button>
+                )
+              })}
+            </div>
+            <label className="mt-2 block">
+              <span className="mb-1 block text-[10.5px] font-bold text-ink-500">특이사항</span>
+              <Inp value={hire.etc} onChange={(v) => setHire({ ...hire, etc: v })} placeholder="예: 허리 통증 3년, 중량물 작업 시 통증 심함" />
+            </label>
+          </div>
+        </div>
+      </Modal>
+
+      {/* 퇴사 처리 — 퇴사일 입력 + 계정 잠금 */}
+      <Modal
+        open={exitOpen}
+        onClose={() => setExitOpen(false)}
+        size="md"
+        title="퇴사 처리"
+        sub="퇴사일을 남기고 계정을 잠급니다. 잠근 계정은 로그인·계정 전환에서 즉시 차단됩니다."
+        footer={
+          <>
+            <Btn onClick={() => setExitOpen(false)}>취소</Btn>
+            <Btn variant="danger" onClick={saveExit}>
+              <Icon.check className="h-4 w-4" /> 퇴사 처리
+            </Btn>
+          </>
+        }
+      >
+        <div className="space-y-3" data-exit-modal>
+          <Field label="직원">
+            <Pick
+              value={exitTarget}
+              ariaLabel="퇴사 처리할 직원"
+              onPick={setExitTarget}
+              options={state.staff.filter((x) => !x.locked).map((x) => ({ value: x.id, label: `${x.name} · ${rolesTextOf(x)}` }))}
+            />
+          </Field>
+          <Field label="퇴사일" required>
+            <Inp type="date" value={exitDate} onChange={setExitDate} />
+          </Field>
+          <label className="flex items-start gap-2 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2 text-[12px]">
+            <input type="checkbox" checked={exitLock} onChange={(e) => setExitLock(e.target.checked)} className="mt-[2px] h-4 w-4 accent-danger-600" />
+            <span>
+              <b className="text-ink-800">계정 잠금</b> — 퇴사자는 즉시 잠급니다. 이미 열려 있던 화면도 다음 이동부터 막힙니다.
+            </span>
+          </label>
+          <Field label="사유·인수인계 (선택)">
+            <Inp value={exitMemo} onChange={setExitMemo} placeholder="예: 개인 사정 · 근무기록 인수인계 완료" />
+          </Field>
+        </div>
+      </Modal>
+
       <SignModal
         open={sigOpen}
         onClose={() => setSigOpen(false)}

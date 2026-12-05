@@ -40,6 +40,16 @@ export function consentKey(rid: string, doc: string): string {
   return `${rid}|${doc}`
 }
 
+/** 안내·동의 방법을 화면에 보일 때 — 직원 인권보호 안내서는 '안내방법'으로 읽는다 */
+export function methodLabelOf(doc: string, method: string): string {
+  if (doc === 'pledges:staffNotice') {
+    if (method === '직접 서명') return '대면 설명·서면 서명'
+    if (method === '모바일 전자서명') return '문자·모바일 안내(전자서명)'
+    if (method === '유선 확인') return '유선(전화) 안내'
+  }
+  return method === '모바일 전자서명' ? '모바일 전자서명 링크' : method
+}
+
 export const CONSENT_STATES: ConsentState[] = ['동의 완료', '서명 대기', '미동의']
 export const CONSENT_METHODS: ConsentMethod[] = ['직접 서명', '모바일 전자서명', '유선 확인']
 

@@ -32,6 +32,7 @@ import { StaffPage } from './StaffPage'
 import { ShiftPage } from './Shift'
 import { EduPage } from './Edu'
 import { HealthPage } from './Health'
+import { StaffHealthSelfPage } from './StaffHealthSelf'
 import { EvalItemsPage } from './EvalItems'
 import { EvalPrepPage } from './EvalPrep'
 import { SignCenterPage } from './SignCenter'
@@ -158,6 +159,7 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   edu: EduPage,
   'm-8-5': MinutesPage,
   'm-8-8': HealthPage,
+  'staff-health': StaffHealthSelfPage,
   'm-9-1': OrgPage,
   'm-6-2': Checklist62,
   'm-6-3': Checklist63,

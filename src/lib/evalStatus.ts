@@ -5,6 +5,7 @@ import { manualFallback, manualOf } from '../data/evalManual'
 import { subChecksOf } from './evalForms'
 import { kickSummary, type KickItemSummary } from './evalKicks'
 import { addDays, parseISO, startOfWeek, todayISO, toISO } from './date'
+import { consentOf } from './guardian'
 
 export type Verdict = '충족' | '진행 중' | '주의' | '부족' | '현장 확인'
 
@@ -262,19 +263,41 @@ export function computeEvalStatus(
 
       case 'staffHealth': {
         const y = today.slice(0, 4)
+        /* 건강검진 결과통보서(결핵 포함)와 근골격계 증상조사가 함께 남아야 '완료' —
+         * 직원이 5-5 「내 건강·근골격계 자가 문진」에서 직접 저장하면 그대로 반영된다. */
         const done = new Set(
           rows(s, 'm-8-8')
-            .filter((r) => val(r, 'checkup') === '실시' && String(val(r, 'year')).startsWith(y))
+            .filter((r) => val(r, 'checkup') === '실시' && String(val(r, 'year')).startsWith(y) && !!String(val(r, 'musculo')).trim())
             .map((r) => val(r, 'staff')),
         )
-        const missing = staff.filter((x) => !done.has(x.id)).map((x) => x.id)
+        const missing = staff.filter((x) => !done.has(x.id))
         return {
           done: done.size,
           need: staff.length,
           note: done.size
-            ? `건강검진 실시 ${done.size}/${staff.length}명${missing.length ? ` · 미실시 ${missing.slice(0, 4).join(', ')}` : ''}`
-            : '직원 건강검진 기록 없음 · 연간관리현황에 등록',
-          formula: '연간관리현황 건강검진=실시 인원',
+            ? `전체 직원 ${staff.length}명 중 ${done.size}명 완료${missing.length ? ` (미작성: ${missing.slice(0, 4).map((x) => x.name).join('·')}${missing.length > 4 ? ` 외 ${missing.length - 4}명` : ''})` : ''}`
+            : `전체 직원 ${staff.length}명 중 0명 완료 — 건강검진 결과통보서·근골격계 증상조사를 자가 문진에서 남겨 주세요`,
+          formula: '연간관리현황 건강검진=실시 + 근골격계 결과(자가 문진 포함)',
+        }
+      }
+
+      /* 7 직원인권보호 ③ — 1-1-3 「직원 인권보호 안내 및 서약서」와 실시간 연동 */
+      case 'staffNotice': {
+        const per: Record<string, boolean> = {}
+        const dates: string[] = []
+        for (const r of admitted) {
+          const c = consentOf(s, r.id, 'pledges:staffNotice')
+          per[r.id] = c.state === '동의 완료'
+          if (c.date) dates.push(c.date)
+        }
+        const miss = missingNames(per)
+        return {
+          done: admitted.length - miss.length,
+          need: admitted.length,
+          note: `수급자·보호자 직원 인권보호 안내 ${admitted.length - miss.length}/${admitted.length}명${miss.length ? ` · 미안내 ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? ` 외 ${miss.length - 4}명` : ''}` : ''}`,
+          per,
+          last: dates.sort().at(-1),
+          formula: '1-1-3 직원 인권보호 안내 및 서약서(보호자 서명·안내방법)',
         }
       }
 
@@ -332,15 +355,20 @@ export function computeEvalStatus(
         const y = today.slice(0, 4)
         const edu = s.educations.filter((t) => t.kind.includes('재난') && t.date.startsWith(y))
         const logs = (s.disasters ?? []).filter((d) => d.date.startsWith(y) && (d.type === '훈련' || d.type === '발생'))
+        /* 929 재난대응 훈련 계획·실시 일지 — 실시 일지가 있으면 훈련 실적으로 센다 */
+        const formDrill = (s.evalFormDocs ?? []).filter(
+          (d) => d.formNo === 929 && val(d, 'kind') === '실시' && !!val(d, 'date') && val(d, 'date').slice(0, 4) === y,
+        )
         const last = [...edu.map((t) => t.date), ...logs.map((d) => d.date)].sort().at(-1)
+        const drillN = edu.length + logs.length + formDrill.length
         return {
-          done: edu.length + logs.length ? 1 : 0,
+          done: drillN ? 1 : 0,
           need: 1,
-          note: edu.length + logs.length
-            ? `재난 대응훈련·발생 기록 ${edu.length + logs.length}건 (재해재난 ${logs.length} · 교육일지 ${edu.length})`
-            : '올해 재난·소방 훈련 기록 없음 · 재해재난·비상연락망에 등록',
-          last,
-          formula: '재해재난·비상연락망 훈련 + 교육일지 재난 교육',
+          note: drillN
+            ? `재난 대응훈련·발생 기록 ${drillN}건 (훈련일지 ${formDrill.length} · 재해재난 ${logs.length} · 교육일지 ${edu.length})`
+            : '올해 재난·소방 훈련 기록 없음 · 11번 [훈련 계획·실시 일지]에 등록',
+          last: [...(last ? [last] : []), ...formDrill.map((d) => val(d, 'date'))].sort().at(-1),
+          formula: '재난대응 훈련 실시 일지(929) + 재해재난·비상연락망 + 교육일지 재난 교육',
         }
       }
 
@@ -351,14 +379,26 @@ export function computeEvalStatus(
         const sheet = checkDays(s, 'm-6-3', today.slice(0, 7)) > 0 ? 1 : 0
         const thisMonth = list.filter((x) => inRange(dateOf(x), r.from, r.to))
         const kinds = new Set(list.filter((x) => inRange(dateOf(x), year.from, year.to)).map((x) => val(x, 'kind')))
+        /* 12-1 월간 소방설비·소화기 점검표(930) · 12-2 월간 전기·가스 자체점검표(932) */
+        const monthDocs = (s.evalFormDocs ?? []).filter(
+          (d) => (d.formNo === 930 || d.formNo === 932) && inRange(val(d, 'month').slice(0, 7), r.from, r.to),
+        )
+        /* 12-1 연간 작동기능점검(931) · 12-3 법정점검 결과(933) */
+        const yearDocs = (s.evalFormDocs ?? []).filter(
+          (d) => (d.formNo === 931 || d.formNo === 933) && inRange(val(d, 'date'), year.from, year.to),
+        )
+        const monthN = thisMonth.length + sheet + monthDocs.length
         return {
-          done: thisMonth.length + sheet,
+          done: monthN,
           need: 1,
-          note: thisMonth.length || sheet
-            ? `이번 달 정기점검 ${thisMonth.length + sheet}건(점검표 포함) · 올해 ${[...kinds].join('·') || '—'}`
-            : `이번 달 정기점검 없음 · 올해 ${[...kinds].join('·') || '기록 없음'}`,
-          last: list.map((x) => dateOf(x)).sort().at(-1),
-          formula: '정기점검(소방·전기·가스·소독)',
+          note: monthN
+            ? `이번 달 소방·전기/가스 점검 ${monthN}건${yearDocs.length ? ` · 올해 연간·법정점검 ${yearDocs.length}건` : ' · 연간·법정점검 기록 없음'}`
+            : `이번 달 소방·전기/가스 점검 없음 · 올해 ${[...kinds].join('·') || '기록 없음'}`,
+          last: [...list.map((x) => dateOf(x)), ...monthDocs.map((d) => val(d, 'date')), ...yearDocs.map((d) => val(d, 'date'))]
+            .filter(Boolean)
+            .sort()
+            .at(-1),
+          formula: '정기점검(소방·전기·가스·소독) + 12-1/12-2 월간 점검표 + 12-3 법정점검',
         }
       }
 
@@ -441,23 +481,31 @@ export function computeEvalStatus(
       }
 
       case 'night': {
-        /* 2-7 야간 순찰 기록 — 하루 한 장(24시·04시 두 차례 순찰) */
+        /* 2-7 야간 순찰 기록 — 1차(24:00)·2차(04:00) 두 장이 각각 점검항목·특이사항·점검자 서명까지 갖춰야 한 날로 센다 */
         const from = addDays(today, -7)
         const nights = Object.entries(s.careNight ?? {}).filter(([d]) => d >= from && d <= today)
-        const days = new Set(nights.map(([d]) => d))
+        const okDay = (d: string, v: (typeof nights)[number][1]) => {
+          const has = (col: '1' | '2') => {
+            const checks = v.checks?.[col] ?? {}
+            const special = (v.specials?.[col] ?? (col === '1' ? v.special : '') ?? '').trim()
+            const signed = Object.keys(s.docSigns ?? {}).some((k) => k.startsWith(`care-night|${d}|${col}|`))
+            return Object.keys(checks).length >= 3 && !!special && signed
+          }
+          return has('1') && has('2')
+        }
+        const doneDays = nights.filter(([d, v]) => okDay(d, v)).map(([d]) => d)
         const missing: string[] = []
         for (let i = 1; i <= 7; i++) {
           const d = addDays(today, -i)
-          if (!days.has(d)) missing.push(d.slice(5))
+          if (!doneDays.includes(d)) missing.push(d.slice(5))
         }
-        const done = days.size
         return {
-          done,
+          done: doneDays.length,
           need: 7,
-          note: `최근 7일 야간 순찰 ${done}일${missing.length ? ` · 빠진 날 ${missing.slice(0, 3).join(', ')} 외 ${Math.max(0, missing.length - 3)}일` : ''}`,
-          last: [...days].sort().at(-1),
-          per: Object.fromEntries(nights.map(([d, v]) => [d, !!(v.checks?.['1'] && Object.keys(v.checks['1']).length)])),
-          formula: '2-7 야간 순찰 기록(최근 7일 · 24시/04시 순찰)',
+          note: `최근 7일 야간점검 두 장(24:00·04:00) 완비 ${doneDays.length}일${missing.length ? ` · 미완비 ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ` 외 ${missing.length - 3}일` : ''}` : ''}`,
+          last: [...doneDays, ...nights.map(([d]) => d)].sort().at(-1),
+          per: Object.fromEntries(nights.map(([d, v]) => [d, okDay(d, v)])),
+          formula: '2-7 1차(24:00)·2차(04:00) 점검표 두 장 — 점검항목·특이사항·점검자 서명',
         }
       }
 

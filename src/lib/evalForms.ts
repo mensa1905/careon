@@ -105,6 +105,8 @@ export function initialValues(
   const out: Record<string, string> = {}
   for (const f of c.form.fields) {
     let auto = f.auto ? autoValue(f.auto, c) : ''
+    /* 오늘 날짜 칸은 글자('12. 5.(토)')가 아니라 ISO 날짜로 채운다 — 판정·집계가 이 값을 읽는다 */
+    if (f.kind === 'date' && f.auto === 'today') auto = todayISO()
     /* 날짜 칸에는 '2026년 12월' 같은 글자가 아니라 날짜(YYYY-MM-DD)가 들어가야 달력에 보인다 */
     if (f.kind === 'date' && auto) {
       const m = auto.match(/^(\d{4})년\s*(\d{1,2})월$/)

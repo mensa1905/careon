@@ -63,6 +63,25 @@ function result(state: KickState, reason = ''): { state: KickState; reason: stri
   return { state, reason: state === '통과' || state === '미확인' ? '' : reason }
 }
 
+/* ───────────── 16번 야간점검 — 1차·2차 두 장 판정 ───────────── */
+
+/** 그 회차의 특이사항 (예전 저장본은 1회차 공통 칸 special을 읽는다) */
+const nightSpecialOf = (v: { special?: string; specials?: Record<string, string> }, col: '1' | '2') =>
+  (v.specials?.[col] ?? (col === '1' ? v.special : '') ?? '').trim()
+
+/** 그 날 그 회차가 '한 장'으로 성립하는가 — 점검 3항목 이상 + 특이사항 + 점검자 서명 */
+function nightRoundComplete(
+  s: AppState,
+  date: string,
+  v: { checks?: Record<string, Record<string, boolean>>; special?: string; specials?: Record<string, string> },
+  col: '1' | '2',
+): boolean {
+  const checks = v.checks?.[col] ?? {}
+  if (Object.keys(checks).length < 3) return false
+  if (!nightSpecialOf(v, col)) return false
+  return Object.keys(s.docSigns ?? {}).some((k) => k.startsWith(`care-night|${date}|${col}|`))
+}
+
 /* ───────────── 개별 판정 ───────────── */
 
 function judge(state: AppState, today: string, kick: EvalKick): { state: KickState; reason: string } {
@@ -168,7 +187,9 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
           .map((r) => String(r.values.staff ?? '')),
       )
       const miss = staff.filter((x) => !done.has(x.id))
-      return miss.length ? result('위험', fill(kick.reason, { names: namesOf(miss) })) : result('통과')
+      return miss.length
+        ? result('위험', fill(kick.reason, { names: namesOf(miss), done: done.size, total: staff.length }))
+        : result('통과')
     }
     case 'health.stress': {
       const list = s.educations.filter((t) => inY(t.date, y) && t.kind.includes('스트레스'))
@@ -181,9 +202,35 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
       return miss.length ? result('위험', fill(kick.reason, { names: miss.slice(0, 2).map((x) => x.name).join('·') })) : result('통과')
     }
 
+    /* ── 7 직원인권보호 — 1-1-3 「직원 인권보호 안내 및 서약서」와 연동 ── */
+    case 'rights.staffNotice': {
+      const miss = admitted.filter((r) => consentOf(s, r.id, 'pledges:staffNotice').state !== '동의 완료')
+      return miss.length ? result('위험', fill(kick.reason, { names: namesOf(miss) })) : result('통과')
+    }
+
+    /* ── 8 질향상노력 — 인권지킴이·친환경(ESG) 기록 ── */
+    case 'qi.rights': {
+      const list = docsOf(s, 926).filter((d) => inY(val(d, 'date'), y))
+      if (!list.length) return result('위험', kick.reason)
+      const ok = list.some((d) => /지자체|신청|방문|모니터링|캠페인|간담회/.test(val(d, 'activity')))
+      return ok ? result('통과') : result('불인정', kick.reason)
+    }
+    case 'qi.esg': {
+      const ok = docsOf(s, 927).some((d) => inY(val(d, 'date'), y))
+      return ok ? result('통과') : result('위험', kick.reason)
+    }
+
     /* ── 11 재난 ── */
     case 'drill.year': {
-      const ok = (s.disasters ?? []).some((d) => inY(d.date, y) && (d.type === '훈련' || d.type === '발생'))
+      const disasterLogs = (s.disasters ?? []).filter((d) => inY(d.date, y) && (d.type === '훈련' || d.type === '발생'))
+      /* 929 재난대응 훈련 계획·실시 일지 + 공단서식 30 소방훈련·교육 결과기록부 */
+      const formDrill = (s.evalFormDocs ?? []).filter((d) => {
+        if (!inY(val(d, 'date'), y)) return false
+        if (d.formNo === 929) return val(d, 'kind') === '실시' && !!val(d, 'attendees') && !!val(d, 'body')
+        if (d.formNo === 30) return !!val(d, 'attendees') && !!val(d, 'body')
+        return false
+      })
+      const ok = disasterLogs.length > 0 || formDrill.length > 0
       return ok ? result('통과') : result('위험', kick.reason)
     }
 
@@ -192,8 +239,23 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
       const list = rows(s, 'm-6-3').filter((r) => inY(String(r.values.date ?? ''), y) && String(r.values.kind ?? '') === '전기')
       const legal = list.find((r) => /전기안전공사|법적 대행|대행업체/.test(String(r.values.agency ?? '')))
       if (legal) return result('통과')
+      /* 933 법정점검 결과 기록(한국전기안전공사)도 같은 근거로 본다 */
+      const form = (s.evalFormDocs ?? []).find(
+        (d) => d.formNo === 933 && inY(val(d, 'date'), y) && /전기/.test(val(d, 'kind')) && /전기안전공사|대행/.test(`${val(d, 'kind')} ${val(d, 'agency')}`),
+      )
+      if (form) return result('통과')
       const agency = list[0]?.values.agency ?? '점검 기록 없음'
       return result('주의', fill(kick.reason, { list: agency }))
+    }
+    case 'facility.defect': {
+      const list = docsOf(s, 933).filter((d) => inY(val(d, 'date'), y))
+      if (!list.length) return result('미확인')
+      const bad = list.filter((d) => {
+        if (val(d, 'result') !== '부적합') return false
+        if (/부적합\s*없음/.test(val(d, 'defectBody'))) return false
+        return !val(d, 'fixDate') || !val(d, 'fixResult')
+      })
+      return bad.length ? result('위험', fill(kick.reason, { n: bad.length })) : result('통과')
     }
 
     /* ── 13 상담 ── */
@@ -211,22 +273,26 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
       return ok ? result('통과') : result('위험', fill(kick.reason, { period: `${h === 1 ? '상' : '하'}반기` }))
     }
 
-    /* ── 16 야간보호 ── */
-    case 'night.count': {
+    /* ── 16 야간보호 — 1차(24:00)·2차(04:00) 두 장을 각각 판정 ── */
+    case 'night.round1':
+    case 'night.round2': {
+      const col = kick.probe === 'night.round1' ? '1' : '2'
       const need = Math.max(1, elapsedDays(today))
       const nights = Object.entries(s.careNight ?? {}).filter(([d]) => d.startsWith(month))
-      const done = nights.filter(([, v]) => Object.keys(v.checks?.['1'] ?? {}).length > 0 && Object.keys(v.checks?.['2'] ?? {}).length > 0).length
+      const done = nights.filter(([d, v]) => nightRoundComplete(s, d, v, col)).length
       return done >= need ? result('통과') : result('위험', fill(kick.reason, { period: `${Number(month.slice(5))}월`, n: done, need }))
     }
     case 'night.note': {
       const nights = Object.entries(s.careNight ?? {})
         .filter(([d]) => d.startsWith(month))
         .sort((a, b) => b[0].localeCompare(a[0]))
-      const blank = nights.find(([, v]) => {
-        const sp = [v.special, v.specials?.['1'], v.specials?.['2']].filter((x) => (x ?? '').trim()).length
-        return sp === 0
-      })
-      return blank ? result('불인정', fill(kick.reason, { period: `${Number(blank[0].slice(5, 7))}/${blank[0].slice(8, 10)}` })) : result('통과')
+      for (const col of ['1', '2'] as const) {
+        const blank = nights.find(([, v]) => !nightSpecialOf(v, col).trim())
+        if (blank) {
+          return result('불인정', fill(kick.reason, { period: `${Number(blank[0].slice(5, 7))}/${Number(blank[0].slice(8, 10))}`, col }))
+        }
+      }
+      return result('통과')
     }
 
     /* ── 17 정보제공 ── */
