@@ -153,6 +153,7 @@ check('모바일 가로 넘침 없음(목록)', (await overflow(mp)) === 0, `${a
 const mRows = await mp.locator('main button[aria-expanded]').count()
 check('모바일 40지표 표시', mRows === 40, `${mRows}행`)
 await mp.screenshot({ path: `${OUT}/v2-mobile-list.png` })
+await mp.screenshot({ path: `${DL}/careon-evalprep-redesign-mobile.png` })
 await mp.locator('main button[aria-expanded]').filter({ hasText: '운영규정' }).first().click()
 await mp.waitForTimeout(700)
 check('모바일 가로 넘침 없음(펼침)', (await overflow(mp)) === 0, `${await overflow(mp)}px`)
@@ -160,8 +161,9 @@ const mActs = await mp.locator('main').getByRole('button').evaluateAll((ns) =>
   ns.filter((n) => /^(작성|수정|출력|저장)$/.test(n.textContent.trim())).map((n) => n.textContent.trim()),
 )
 check('모바일 컬러 버튼 노출', mActs.includes('출력') && mActs.includes('저장'), JSON.stringify(mActs))
+await mp.locator('main').getByText('서류 작성·출력').first().scrollIntoViewIfNeeded()
+await mp.waitForTimeout(400)
 await mp.screenshot({ path: `${OUT}/v2-mobile-rule1.png` })
-await mp.screenshot({ path: `${DL}/careon-evalprep-redesign-mobile.png` })
 check('콘솔 오류 0건(모바일)', errors.length === 0, JSON.stringify(errors.slice(0, 3)))
 
 console.log(result.join('\n'))

@@ -254,8 +254,8 @@ export function EvalItemPanel({
 
       {/* ② 판정 요약 */}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11.5px]">
-        <Icon.alert className="h-3.5 w-3.5 shrink-0 text-ink-400" />
-        <span className="min-w-0 flex-1 break-keep font-semibold text-ink-700">{st.note}</span>
+        <Icon.alert className="mt-[2px] h-3.5 w-3.5 shrink-0 text-ink-400" />
+        <span className="min-w-0 flex-1 basis-[calc(100%-1.5rem)] break-keep font-semibold text-ink-700 sm:basis-0">{st.note}</span>
         {st.due && st.verdict !== '충족' ? (
           <span className="num rounded bg-warn-50 px-1.5 py-[1px] text-[10.5px] font-bold text-warn-700 ring-1 ring-warn-200">
             다음 기한 {fmtKo(st.due)}
