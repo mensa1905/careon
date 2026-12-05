@@ -1041,6 +1041,41 @@ export interface EvalPrint {
   by: string
 }
 
+/** 평가 준비 — 지표 하위 점검(①②③) 하나의 확인 상태 */
+export interface EvalSubCheck {
+  mark: '확인' | '해당 없음'
+  at: string
+  by: string
+}
+
+/** 평가 준비 — 서류함에 쓴 서류 (양식지 작성 결과) */
+export interface EvalFormDoc {
+  id: string
+  formNo: number
+  itemNo: number
+  title: string
+  status: '임시저장' | '승인요청' | '승인'
+  period: string
+  rid?: string
+  values: Record<string, string>
+  author: string
+  at: string
+  /** 같은 서식의 이전 판 — 고칠 때마다 한 줄씩 쌓인다 */
+  rev?: number
+}
+
+/** 평가 준비 — 공단서식 발급 기록 */
+export interface EvalIssue {
+  id: string
+  formNo: number
+  title: string
+  itemNo: number
+  period: string
+  rid?: string
+  by: string
+  at: string
+}
+
 /**
  * 5-2 근무일정표 기호
  *  · ○ 주간(8h) · ● 야간(16h) · ◉ 24시간 근무·당직(24h) · ◐ 전일야간(8h)
@@ -1792,6 +1827,16 @@ export interface AppState {
   evalChecks: Record<string, EvalCheck>
   /** 평가 준비 — 지표번호 → 보관함에 올린 증빙 */
   evalFiles: Record<string, EvalFile>
+  /** 평가 준비 — 지표별 보관함 파일 여러 개 */
+  evalAttach?: Record<string, EvalFile[]>
+  /** 평가 준비 — 하위 점검 `${지표}:${항목}` 확인 상태 */
+  evalSubChecks?: Record<string, EvalSubCheck>
+  /** 평가 준비 — 서류함에 쓴 서류 */
+  evalFormDocs?: EvalFormDoc[]
+  /** 평가 준비 — 공단서식 빈칸 채우기 값 `${서식}|${기간}|${rid}` */
+  evalFormFills?: Record<string, Record<string, string>>
+  /** 평가 준비 — 공단서식 발급 기록 */
+  evalIssues?: EvalIssue[]
   /** 평가 준비 — 출력 기록 */
   evalPrints: EvalPrint[]
   /** 평가 예정일 */

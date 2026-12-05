@@ -1,6 +1,8 @@
 import type { AppState, MenuRecord, Resident } from './types'
 import { EVAL_PREP, type EvalPeriod, type EvalPrepItem } from '../data/evalPrep'
 import { EVAL_SETS, defaultSetOf, type EvalSet } from '../data/evalSets'
+import { manualFallback, manualOf } from '../data/evalManual'
+import { subChecksOf } from './evalForms'
 import { addDays, parseISO, startOfWeek, todayISO, toISO } from './date'
 
 export type Verdict = '충족' | '진행 중' | '주의' | '부족' | '현장 확인'
@@ -1021,9 +1023,13 @@ export function computeEvalStatus(
 
   for (const item of items) {
     const raw = judge(item)
+    /* 하위 점검(①②③) — 항목마다 따로 확인한다. 모든 항목을 확인(또는 해당 없음)하면
+     * 그 지표를 '자체 확인 완료'로 올린다 — 체크하는 즉시 충족률·부족 수에 반영된다. */
+    const manual = manualOf(item.no) ?? manualFallback(item)
+    const sub = subChecksOf(state, manual)
     if (item.basis === 'field') {
       const saved = state.evalChecks[String(item.no)]
-      const checked = !!saved && saved.verdict === '잘 됨' && saved.date >= addDays(today, -365)
+      const checked = (!!saved && saved.verdict === '잘 됨' && saved.date >= addDays(today, -365)) || sub.all
       out[item.no] = {
         no: item.no,
         verdict: '현장 확인',
@@ -1050,6 +1056,11 @@ export function computeEvalStatus(
       else if (due && today > due) verdict = '부족'
       else if (due && daysLeft(due, today) <= 7) verdict = '주의'
       else verdict = '진행 중'
+    }
+    /* 하위 점검을 모두 확인했으면 — 기록 판정이 부족·주의여도 자체 확인 완료로 올린다 */
+    if (sub.all && verdict !== '충족') {
+      verdict = '충족'
+      count = 0
     }
     out[item.no] = {
       no: item.no,
