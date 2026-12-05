@@ -17,6 +17,8 @@ import { EvalItemPanel } from '../components/EvalItemPanel'
 import { EvalFormWriteModal, type WriteTarget } from '../components/EvalFormWrite'
 import { EvalFormIssueModal } from '../components/EvalFormIssue'
 import { subChecksOf } from '../lib/evalForms'
+import { kickBoard, resolveKickList } from '../lib/evalKicks'
+import type { EvalKick } from '../data/evalKicks'
 
 /* ────────────────────────────────────────────────────────────
  * 10-11 평가 매뉴얼 — 실버케어투데이 '평가 준비'와 같은 양식지 구조
@@ -100,6 +102,7 @@ export function EvalPrepPage() {
   const isOrgSet = orgTypes.includes(set.key)
   const status = useMemo(() => computeEvalStatus(state, today, items), [state, today, items])
   const sum = useMemo(() => summarize(status, items), [status, items])
+  const kicks = useMemo(() => kickBoard(state, today, items), [state, today, items])
 
   const dday = Math.round((new Date(state.evalTarget).getTime() - new Date(today).getTime()) / 86400000)
 
@@ -223,11 +226,31 @@ export function EvalPrepPage() {
     setWriteTarget({ form, itemNo: item.no, siblings })
   }
 
+  /** 킥의 '칸으로' — 서식이 있으면 그 쓰기 창, 없으면 연결 화면 */
+  const kickGo = (item: EvalPrepItem, kick: EvalKick) => {
+    if (kick.go.form) {
+      const form = formOf(kick.go.form)
+      if (form) {
+        openWrite(item, form)
+        return
+      }
+    }
+    if (kick.go.menu && kick.go.menu !== 'evalPrep') {
+      go(kick.go.menu)
+      return
+    }
+    setFlash(`이 킥은 ${manualOfItem(item).ledger}에서 직접 확인합니다.`)
+  }
+
   const openIssue = (itemNo: number, form: EvalFormDef, initial?: { period: string; rid?: string; values: Record<string, string> }) => {
     setIssueSeq((n) => n + 1)
     setIssueInitial(initial)
     setIssueTarget({ form, itemNo })
   }
+
+  /** 목록 줄의 사유를 누르면 그 사유의 킥으로 바로 이동 */
+  const resolveFirstKick = (item: EvalPrepItem) =>
+    resolveKickList(state, today, item.no).find((x) => x.state === '위험' || x.state === '불인정')?.kick
 
   const checkItem = checkNo !== null ? items.find((i) => i.no === checkNo) : undefined
 
@@ -299,6 +322,22 @@ export function EvalPrepPage() {
         </div>
         <div className="px-4 py-2 text-[11.5px] leading-relaxed text-ink-500">
           앱 기록으로 볼 수 있는 지표는 자동으로 확인하고, 나머지는 <b className="text-ink-700">현장 · 면담 · 외부 서류</b>로 확인해요.
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 px-4 py-2 text-[11.5px]">
+          <span className="font-extrabold text-ink-800">감점 방지 킥</span>
+          <span className="rounded bg-brand-50 px-1.5 py-[1px] font-bold text-brand-700">충족 {sum.done}</span>
+          <span className="rounded bg-danger-50 px-1.5 py-[1px] font-bold text-danger-700">부족 {sum.short}</span>
+          <span className="rounded bg-warn-50 px-1.5 py-[1px] font-bold text-warn-700">주의 {sum.warn}</span>
+          <span className="text-ink-300">·</span>
+          <span className="rounded bg-danger-50 px-1.5 py-[1px] font-bold text-danger-700">충족 차단 {kicks.blockedKicks}</span>
+          <span className="rounded bg-ink-100 px-1.5 py-[1px] font-bold text-ink-600">미확인 {kicks.openKicks}</span>
+          {kicks.top[0] ? (
+            <button onClick={() => setOpenNo(kicks.top[0].item)} className="min-w-0 max-w-full truncate rounded border border-danger-200 bg-white px-1.5 py-[1px] font-semibold text-danger-700 hover:bg-danger-50">
+              가장 큰 위험: {kicks.top[0].item} {kicks.top[0].title}({kicks.top[0].point}점) — {kicks.top[0].reason}
+            </button>
+          ) : (
+            <span className="font-semibold text-brand-700">충족을 막는 킥 없음</span>
+          )}
         </div>
       </Card>
 
@@ -435,6 +474,34 @@ export function EvalPrepPage() {
                     <span className="mt-[1px] block truncate text-[10.5px] text-ink-500">
                       {sub.done + sub.na}/{sub.total} 확인 · {m.docs}
                     </span>
+                    {st.kick && st.kick.reasons.length ? (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          const first = resolveFirstKick(item)
+                          if (first) kickGo(item, first)
+                          else setOpenNo(item.no)
+                        }}
+                        title="눌러서 보강할 칸으로 이동"
+                        className={cn(
+                          'mt-[2px] flex w-full items-start gap-1 rounded px-1.5 py-[2px] text-left',
+                          st.kick.worst === '주의' ? 'bg-warn-50/70' : 'bg-danger-50/70',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'shrink-0 rounded bg-white px-1 text-[9px] font-extrabold ring-1',
+                            st.kick.worst === '주의' ? 'text-warn-700 ring-warn-200' : 'text-danger-700 ring-danger-200',
+                          )}
+                        >
+                          {st.kick.worst === '불인정' ? '불인정' : st.kick.worst === '위험' ? '감점 위험' : '주의'}
+                        </span>
+                        <span className={cn('min-w-0 flex-1 break-keep text-[10.5px] font-semibold', st.kick.worst === '주의' ? 'text-warn-700' : 'text-danger-700')}>{st.kick.reasons[0]}</span>
+                        {st.kick.blocked > 1 ? <span className="num shrink-0 text-[9.5px] font-bold text-danger-500">+{st.kick.blocked - 1}</span> : null}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="flex w-[92px] shrink-0 justify-end">
                     <StatusPill st={st} />
@@ -450,6 +517,7 @@ export function EvalPrepPage() {
                     onIssue={(form) => openIssue(item.no, form)}
                     onJump={(rid) => jump(item, rid)}
                     onLedger={() => (item.menuKey ? go(item.menuKey) : setFlash('서류는 위 [쓰기]로 남기고, 아래 보관함에 파일을 올릴 수 있습니다.'))}
+                    onKickGo={(k) => kickGo(item, k)}
                   />
                 ) : null}
               </Fragment>

@@ -1,0 +1,330 @@
+/**
+ * '킥(Kick)' — 감점 방지 엔진의 체크 목록
+ *  · 킥 = 평가위원이 실제로 지적하는 '감점 함정'을, 그 함정을 밟기 전에 한 번 눌러 보게 만드는 체크.
+ *  · 각 킥은 ① 판정 근거(앱 기록·서식 칸) ② 불인정 사유 문구(매뉴얼·Q&A 근거) ③ 그 칸으로 가는 동선을 가진다.
+ *  · auto·write 킥은 앱이 직접 계산하고, field 킥만 사람이 눌러 확인한다.
+ *  · 근거: documents/ltc-evaluation/mybox_to_careon_upgrade_plan.md §4·§5
+ *  · 공개 시연본 — 어르신 어1~어9 · 직원 직1~직9 · 기관기호 00000000000 만 쓴다.
+ */
+
+export type KickKind = 'auto' | 'write' | 'doc' | 'field'
+export type KickSeverity = '감점' | '불인정' | '주의'
+
+export interface EvalKick {
+  /** 'k3-2' — 지표3의 두 번째 킥 */
+  id: string
+  item: number
+  /** 화면에 보이는 체크 문구 (짧게) */
+  label: string
+  kind: KickKind
+  severity: KickSeverity
+  /** lib/evalKicks.ts 가 처리하는 판정 키 */
+  probe: string
+  /**
+   * 누락 사유 문구 템플릿 — {name} {names} {n} {need} {list} {period} {ver} {year} 치환
+   *  · 지표 줄에서는 지표명을 반복하지 않는다(줄에 이미 지표명이 있다).
+   */
+  reason: string
+  /** 동선 — 킥을 눌렀을 때 갈 곳 */
+  go: { menu: string; form?: number; field?: string }
+  /** 근거 — 매뉴얼·Q&A 문구 (툴팁) */
+  basis?: string
+}
+
+const k = (
+  item: number,
+  n: number,
+  label: string,
+  kind: KickKind,
+  severity: KickSeverity,
+  probe: string,
+  reason: string,
+  go: { menu: string; form?: number; field?: string },
+  basis?: string,
+): EvalKick => ({ id: `k${item}-${n}`, item, label, kind, severity, probe, reason, go, basis })
+
+export const EVAL_KICKS: EvalKick[] = [
+  /* ── 1 운영규정 ── */
+  k(1, 1, '필수 11개 항목 비치 체크', 'auto', '감점', 'oprule.items',
+    '운영규정 필수 11항목 중 {n}개 미확인 — {list}', { menu: 'evalPrep', form: 901, field: 'chk1' },
+    '별표5 운영규정 11개 항목(10개 조문 + 기관 추가 1). 한 항목이라도 비면 0.75점'),
+  k(1, 2, '항목마다 근거 조문 매핑', 'auto', '감점', 'oprule.procedure',
+    '개정 절차 문서 {n}종만 있음(기준 2종)', { menu: 'evalPrep', form: 901, field: 'proc' },
+    '이사회·운영위원회·직원회의·공람 중 2종 이상 자료가 있어야 개정 절차 인정'),
+  k(1, 3, '현행판 연도 확인', 'auto', '주의', 'oprule.recent',
+    '운영규정 현행판 {ver} — {year}년판으로 갱신 필요', { menu: 'evalPrep', form: 901 },
+    '평가연도 직전 연도 이후 판본이어야 현행성 인정'),
+
+  /* ── 2 사업계획 ── */
+  k(2, 1, '3분야(기관운영·서비스제공·직원관리)', 'field', '감점', 'manual',
+    '사업계획서 3분야 중 {list} 누락', { menu: 'evalPrep', form: 902 },
+    '가장 흔한 감점 — 세 분야가 모두 있어야 함'),
+  k(2, 2, '세부사업 6요소·예산 수지', 'field', '주의', 'manual',
+    '세부사업 6요소(사업명·목표·내용·대상·예산·추진일정) 공란 확인', { menu: 'evalPrep', form: 902 }),
+
+  /* ── 3 운영위원회 ── */
+  k(3, 1, '종사자 대표 발언', 'auto', '감점', 'meeting.staffSpeech',
+    '{period} 운영위 회의록에 \'종사자 대표 발언\' 누락', { menu: 'm-8-5', form: 8, field: 'speechStaff' },
+    'Q&A — 종사자 대표가 참석만 하고 발언 기록이 없으면 ① 감점'),
+  k(3, 2, '보호자 대표 반기 1회 참석', 'auto', '감점', 'meeting.guardHalf',
+    '보호자 대표 참석 {n}회(기준 반기 1회) — {period} 누락', { menu: 'm-8-5', form: 8, field: 'guardRep' }),
+  k(3, 3, '처우개선 의견·반영', 'auto', '감점', 'meeting.improve',
+    '종사자 처우개선 의견 반영 기록 없음', { menu: 'm-8-5', form: 8, field: 'improve' },
+    '처우개선 의견이 연 1회 이상 반영돼야 ② 충족'),
+  k(3, 4, '노인인권보호 교육 보고', 'auto', '주의', 'meeting.rights',
+    '회의록에 노인인권보호 교육 보고 안건 없음', { menu: 'm-8-5', form: 8, field: 'rightsEdu' }),
+
+  /* ── 4 직원교육 ── */
+  k(4, 1, '신규직원 7일 이내 교육', 'auto', '감점', 'edu.newHire7',
+    '{names} 신규입사 교육 {n}일 경과(기준 7일)', { menu: 'edu' },
+    '2025.1월부터 급여개시일로부터 7일 이내 교육 필요'),
+  k(4, 2, '급여제공지침 13항목 교육', 'auto', '감점', 'edu.plan13',
+    '급여제공지침 교육 기록 없음', { menu: 'edu' }),
+  k(4, 3, '고충처리대장 + 고충처리함', 'field', '주의', 'manual',
+    '고충처리대장·고충처리함 비치 확인 필요', { menu: 'm-9-5' }),
+
+  /* ── 5 직원건강관리 ── */
+  k(5, 1, '전 직원 건강검진(5영역)', 'auto', '감점', 'health.musculo',
+    '{names} 건강검진 근골격계 검사 미확인', { menu: 'm-8-8' },
+    'Q14·Q15 — 계측·요·혈액·영상·판정 5영역이 확인돼야 인정'),
+  k(5, 2, '직무스트레스 프로그램(회식 아님)', 'auto', '감점', 'health.stress',
+    '직무스트레스 프로그램이 \'회식\'만 — 불인정', { menu: 'edu' },
+    'Q16 — 단순 회식만 한 스트레스 프로그램은 불인정'),
+  k(5, 3, '전동침대·리프트', 'field', '주의', 'manual',
+    '전동침대 대수·목욕 리프트 확인 필요', { menu: 'evalPrep', form: 906 }),
+
+  /* ── 6 직원권익향상 ── */
+  k(6, 1, '근로계약·4대보험', 'auto', '감점', 'rights.insurance',
+    '{names} 4대보험 미가입·근로계약 미비', { menu: 'staff' }),
+  k(6, 2, '가산금 50% 이상 처우개선', 'field', '주의', 'manual',
+    '직전 평가 가산금 50% 이상 처우개선 사용 확인', { menu: 'evalPrep', form: 903 }),
+
+  /* ── 7 직원인권보호 ── */
+  k(7, 1, '폭언·성희롱·상호존중 포스터', 'field', '주의', 'manual',
+    '인권보호 포스터 2종 게시 사진 확인', { menu: 'evalPrep', form: 903 }),
+  k(7, 2, '급여개시일 전 보호자 안내', 'field', '감점', 'manual',
+    '{names} 보호자 인권침해 예방 안내가 급여개시일 이후', { menu: 'evalPrep', form: 903 }),
+
+  /* ── 8 질향상노력 ── */
+  k(8, 1, 'QI 활동 기록', 'auto', '주의', 'qi.year',
+    '올해 질향상(QI) 활동 기록 없음', { menu: 'm-8-9' }),
+  k(8, 2, '인권지킴이 증빙 종류', 'field', '주의', 'manual',
+    '인권지킴이 증빙이 \'노인보호전문기관 교육\'이면 불인정', { menu: 'evalPrep', form: 904 },
+    'Q24 — 지자체 사업 신청·방문 기록이어야 인정'),
+
+  /* ── 9 환경조성 ── */
+  k(9, 1, '실내환기 1일 3회 이상', 'field', '감점', 'manual',
+    '환기 점검표 빈 날짜 확인 필요', { menu: 'evalPrep', form: 905 }),
+  k(9, 2, '주방·계단·출입구 잠금장치', 'field', '주의', 'manual',
+    '주방 잠금장치·비상시 자동개방 확인', { menu: 'm-6-2' }),
+
+  /* ── 10 낙상예방 환경 ── */
+  k(10, 1, '낙상 고위험 표지 부착', 'field', '감점', 'manual',
+    '{names} 낙상 고위험 표지 미부착 확인', { menu: 'evalPrep', form: 906 },
+    'Huhn 11점↑ / Bobath 15점↑ 대상자 침상에 표지'),
+  k(10, 2, '직원 이동방법 시연', 'field', '주의', 'manual',
+    '직원 이동방법 시연 기록 필요', { menu: 'evalPrep', form: 906 }),
+
+  /* ── 11 재난상황대응 ── */
+  k(11, 1, '훈련 일자·참가자·사진', 'auto', '감점', 'drill.year',
+    '올해 재난훈련 기록 없음(일자·참가자·사진)', { menu: 'm-6-6' }),
+  k(11, 2, '미참여자 보충교육', 'field', '주의', 'manual',
+    '훈련 미참여 직원 보충교육 확인', { menu: 'edu' }),
+
+  /* ── 12 시설안전 ── */
+  k(12, 1, '전기·가스 연 1회 법정점검', 'auto', '주의', 'electric.year',
+    '전기 연1회 점검이 \'{list}\' — 불인정', { menu: 'm-6-3' },
+    'Q41·Q42 — 선임 안전관리자 점검은 ③ 불인정'),
+  k(12, 2, '부적합 사항 조치', 'field', '주의', 'manual',
+    '전기·소방 부적합 사항 조치 기록 확인', { menu: 'm-6-3' }),
+
+  /* ── 13 상담 ── */
+  k(13, 1, '신규 입소 4주간 주 1회 상담', 'auto', '감점', 'counsel.newbie',
+    '{names} 신규 4주 상담 {n}회(기준 4회) 미달', { menu: 'm-1-4' }),
+  k(13, 2, '상담 6요소 기록', 'field', '감점', 'manual',
+    '상담일자·직원명·방법·대상자·관계·내용 6요소 확인', { menu: 'm-1-4' },
+    'Q43 — 6요소가 다 있어야 상담 인정'),
+
+  /* ── 14 가족·지역사회 ── */
+  k(14, 1, '가족참여 반기 1회', 'auto', '감점', 'family.half',
+    '{period} 가족참여 프로그램 기록 없음', { menu: 'm-5-1-2' }),
+  k(14, 2, '생일잔치 분류', 'field', '주의', 'manual',
+    '생일잔치를 프로그램 지표에 넣지 않았는지 확인', { menu: 'm-5-1-2' },
+    'Q117 — 생일잔치는 14① 가족참여, 프로그램으로는 불인정'),
+
+  /* ── 15 수급자의 권리 ── */
+  k(15, 1, '침상 커튼·칸막이', 'field', '감점', 'manual',
+    '침상 수와 커튼 수 불일치 확인', { menu: 'evalPrep', form: 907 },
+    'Q47·Q48 — 1인실도 커튼 필요, 전신이 가려져야 함'),
+  k(15, 2, 'CCTV 직원교육 실시자', 'field', '주의', 'manual',
+    'CCTV 교육 실시자가 시설장·영상정보관리자인지 확인', { menu: 'm-9-5' }),
+
+  /* ── 16 야간보호 ── */
+  k(16, 1, '매일 2회(24:00·04:00) 점검', 'auto', '감점', 'night.count',
+    '{period} 야간점검 {n}일치(기준 {need}일) 부족', { menu: 'care-night' }),
+  k(16, 2, '특이사항 공란 금지', 'auto', '불인정', 'night.note',
+    '{period} 야간점검 특이사항 공란 — 불인정', { menu: 'care-night' },
+    'Q53 — 공란은 불인정, 공동생활가정은 \'특이사항 없음\' 기재'),
+
+  /* ── 17 정보제공 ── */
+  k(17, 1, '게시 7종', 'auto', '감점', 'notice.year',
+    '게시물 {n}종만 있음(기준 7종)', { menu: 'm-10-4' }),
+  k(17, 2, '최종 평가결과 갱신', 'field', '주의', 'manual',
+    '홈페이지 최종 평가결과 갱신일 확인', { menu: 'm-10-5' }),
+
+  /* ── 18 노인인권보호 ── */
+  k(18, 1, '1-1-3 노인학대 예방 안내 서명', 'auto', '불인정', 'abuse.noticeSign',
+    '{names} 보호자 1-1-3 노인학대 예방 안내 서명 누락', { menu: 'binder', field: 'rights' },
+    '입소 시 지침 제공 + 보호자 서명이 있어야 ① 인정(Q56·Q57)'),
+  k(18, 2, '분기 1회 인권교육', 'auto', '감점', 'abuse.quarterEdu',
+    '{period} 인권교육 기록 없음', { menu: 'edu' }),
+  k(18, 3, '신체제한 8요소·통지', 'field', '불인정', 'manual',
+    '신체제한 통지가 제재일시 이후인지 확인', { menu: 'binder', field: 'restraint' },
+    'Q59 — 사유 발생 전 일괄 동의서는 통지로 불인정'),
+
+  /* ── 19 생애말기돌봄 ── */
+  k(19, 1, '임종돌봄 교육 연 1회', 'auto', '주의', 'end.edu',
+    '임종돌봄 교육 기록 없음', { menu: 'edu' }),
+  k(19, 2, '별도공간 위생용품', 'field', '주의', 'manual',
+    '별도공간 위생용품 3종 사진 확인', { menu: 'evalPrep', form: 903 }),
+
+  /* ── 20 응급상황 ── */
+  k(20, 1, '알림장치 수량', 'field', '감점', 'manual',
+    '화장실·목욕실 알림장치 수량 확인', { menu: 'evalPrep', form: 909 },
+    'Q64 — 목걸이형 응급벨은 위치확인 불가로 불인정'),
+  k(20, 2, '산소스프레이 유통기한', 'field', '감점', 'manual',
+    '산소스프레이 유통기한·분사 확인', { menu: 'evalPrep', form: 909 }),
+
+  /* ── 21 감염관리 ── */
+  k(21, 1, '분기 1회 전문소독', 'auto', '감점', 'infection.quarter',
+    '{period} 전문소독 증명서 누락', { menu: 'm-6-3' }),
+  k(21, 2, '간호비품 유통기한', 'field', '주의', 'manual',
+    '일회용 간호비품 유통기한 확인', { menu: 'evalPrep', form: 34 }),
+
+  /* ── 22 수급자 건강관리 ── */
+  k(22, 1, '결핵검사 포함', 'field', '감점', 'manual',
+    '{names} 건강진단서에 결핵검사 항목 없음', { menu: 'nurse-checkup' }),
+  k(22, 2, '신규 입소 30일 이내 검진', 'field', '감점', 'manual',
+    '{names} 입소 후 30일 경과 검진', { menu: 'nurse-checkup' }),
+
+  /* ── 23 통합적사정 ── */
+  k(23, 1, '욕구사정 11영역', 'field', '감점', 'manual',
+    '{names} 욕구사정 11영역 공란', { menu: 'assess' }),
+  k(23, 2, '낙상·욕창·인지 연 1회', 'auto', '감점', 'risk.four',
+    '{names} 낙상·욕창·인지 위험도 평가 누락', { menu: 'assess' }),
+
+  /* ── 24 급여제공계획 ── */
+  k(24, 1, '설명·확인서명', 'auto', '감점', 'plan.agree',
+    '{names} 급여제공계획 보호자 확인서명 누락', { menu: 'm-1-1-5' }),
+  k(24, 2, '공단 통보일(적용 전)', 'field', '주의', 'manual',
+    '{names} 공단 통보가 적용 시작일 이후 — 사유 기재', { menu: 'm-1-1-5' },
+    'Q81 — 지연은 종합의견에 사유를 적으면 인정'),
+  k(24, 3, '변경 사유 기록', 'field', '주의', 'manual',
+    '계획과 다르게 제공한 건의 변경 사유 확인', { menu: 'm-1-1-5' }),
+
+  /* ── 25 구강관리 ── */
+  k(25, 1, '구강건강 교육 반기 1회', 'auto', '감점', 'oral.edu',
+    '{period} 구강건강 교육 기록 없음', { menu: 'edu' }),
+  k(25, 2, '구강관리 제공회수', 'field', '주의', 'manual',
+    '{names} 구강관리 제공회수 공란', { menu: 'care-oral' }),
+
+  /* ── 26 목욕 ── */
+  k(26, 1, '목욕 전·후 상태 서술', 'auto', '불인정', 'bath.prepost',
+    '{names} 목욕 전·후 상태 체크만 — 불인정', { menu: 'care-bath' },
+    'Q87 — \'이상 없음\'처럼 서술해야 인정, 단순 체크는 불인정'),
+  k(26, 2, '월 4회 이상 목욕', 'auto', '감점', 'bath.count',
+    '{name} {period} 목욕 {n}회(기준 4회) 미달', { menu: 'care-bath' }),
+
+  /* ── 27 욕창 ── */
+  k(27, 1, '2시간마다 체위변경(시간)', 'auto', '감점', 'position.gap',
+    '{names} 체위변경 2시간 간격 초과 — 불인정', { menu: 'care-position' },
+    'Q94 — 시간·제공자가 기록돼야 인정, 횟수만은 불인정'),
+  k(27, 2, '욕창 보유자 주 1회 관리', 'auto', '감점', 'wound.weekly',
+    '{names} 욕창 보유 — 주 1회 관리기록 누락', { menu: 'nurse-wound' }),
+
+  /* ── 28 투약 ── */
+  k(28, 1, '투약 기록(실제 시각)', 'auto', '감점', 'meds.check',
+    '{names} 투약 기록 누락', { menu: 'nurse-med' }),
+  k(28, 2, '반기 1회 일반의약품 점검', 'field', '주의', 'manual',
+    '{period} 일반의약품 점검 기록 없음', { menu: 'evalPrep', form: 22 }),
+
+  /* ── 29~31 프로그램 ── */
+  k(29, 1, '신체 프로그램 주 2회', 'auto', '감점', 'prog.physical',
+    '최근 7일 신체 프로그램 {n}회(기준 2회) 미달', { menu: 'prog' }),
+  k(29, 2, '그룹별 계획·분류 근거', 'field', '주의', 'manual',
+    '신체 프로그램 그룹별 계획·분류 근거 확인', { menu: 'prog' }),
+  k(30, 1, '인지 프로그램 주 3회', 'auto', '감점', 'prog.cognitive',
+    '최근 7일 인지 프로그램 {n}회(기준 3회) 미달', { menu: 'prog' }),
+  k(30, 2, '그룹별 계획·분류 근거', 'field', '주의', 'manual',
+    '인지 프로그램 그룹별 계획·MMSE 근거 확인', { menu: 'prog' }),
+  k(31, 1, '여가 프로그램 주 2회', 'auto', '감점', 'prog.leisure',
+    '최근 7일 여가 프로그램 {n}회(기준 2회) 미달', { menu: 'prog' }),
+  k(31, 2, '생일잔치·종교활동 분리', 'field', '불인정', 'manual',
+    '여가일지에 생신잔치가 섞여 있으면 불인정', { menu: 'prog' },
+    'Q116·Q117 — 생일잔치·종교활동은 프로그램으로 불인정'),
+
+  /* ── 32 관절구축 예방 ── */
+  k(32, 1, '재활영역 2회 비교', 'field', '감점', 'manual',
+    '{names} 재활영역 기록 1회뿐 — 비교 불가', { menu: 'assess' }),
+
+  /* ── 33 결과평가 ── */
+  k(33, 1, '반기 1회 결과평가', 'auto', '감점', 'result.half',
+    '{period} 급여제공결과평가 미실시', { menu: 'm-1-1-6' }),
+  k(33, 2, '30일 이내 계획 재작성', 'field', '감점', 'manual',
+    '{names} 결과평가 후 30일 초과 재작성', { menu: 'm-1-1-5' }),
+
+  /* ── 34 간호·의료 ── */
+  k(34, 1, '계약의사 월 2회 진찰', 'auto', '감점', 'doctor.two',
+    '{period} 계약의사 진찰 {n}회(기준 2회) 미달', { menu: 'nurse-clinic' }),
+  k(34, 2, '연계기록지 제공대장', 'field', '주의', 'manual',
+    '퇴소 연계기록지 제공대장 기록 확인', { menu: 'm-1-12' }),
+
+  /* ── 35 체중 ── */
+  k(35, 1, '월 1회 체중 측정', 'auto', '감점', 'weight.month',
+    '{names} 최근 30일 체중 미측정', { menu: 'nurse-weight' }),
+  k(35, 2, '급감 조치(1개월 5%·6개월 10%)', 'auto', '주의', 'weight.drop',
+    '{name} 1개월 {n}% 감소 — 조치 미기록', { menu: 'nurse-weight' }),
+
+  /* ── 36 백신 ── */
+  k(36, 1, '독감·코로나 접종 증빙', 'auto', '주의', 'vaccine.proof',
+    '{names} 접종 기록·증빙 없음', { menu: 'evalPrep', form: 911 }),
+
+  /* ── 37 욕창 회복 ── */
+  k(37, 1, '발생·치유일 기록', 'auto', '주의', 'heal.record',
+    '욕창 발생·치유일 기록 없음', { menu: 'nurse-wound' }),
+
+  /* ── 38 장기근속 ── */
+  k(38, 1, '입사일·근속 산정', 'auto', '주의', 'tenure.year',
+    '2년 이상 근속 {n}명 — 입사일 확인', { menu: 'staff' }),
+
+  /* ── 39 식사 ── */
+  k(39, 1, '1식 4찬 식단표 게시', 'field', '감점', 'manual',
+    '{period} 식단표 4찬 미달·게시 미확인', { menu: 'm-4-1' }),
+  k(39, 2, '기피식품 대체식 제공', 'field', '감점', 'manual',
+    '{names} 기피식품 대체식 제공 기록 없음', { menu: 'm-4-3' }),
+
+  /* ── 40 만족도 ── */
+  k(40, 1, '유선만족도 결과·개선 기록', 'field', '주의', 'manual',
+    '유선만족도 결과·개선 조치 기록 없음', { menu: 'evalPrep', form: 914 }),
+]
+
+export const kicksOf = (item: number): EvalKick[] => EVAL_KICKS.filter((x) => x.item === item)
+export const kickById = (id: string): EvalKick | undefined => EVAL_KICKS.find((x) => x.id === id)
+
+/** 지표 1 — 별표5 운영규정 필수 항목 10개 + 기관 추가 1개(임의로 만들지 않는다) */
+export const OPRULE_ITEMS: { key: string; no: string; label: string; basis: string }[] = [
+  { key: 'chk1', no: '(1)', label: '입소정원·모집방법', basis: '제3장 운영' },
+  { key: 'chk2', no: '(2)', label: '입소계약', basis: '제3장·표준약관' },
+  { key: 'chk3', no: '(3)', label: '비용 변경', basis: '제3장 운영' },
+  { key: 'chk4', no: '(4)', label: '서비스 내용·비용', basis: '제3장·제6장' },
+  { key: 'chk5', no: '(5)', label: '특별보호', basis: '제15장' },
+  { key: 'chk6', no: '(6)', label: '의료 처리절차', basis: '제15장' },
+  { key: 'chk7', no: '(7)', label: '시설물 주의사항', basis: '제15장' },
+  { key: 'chk8', no: '(8)', label: '배상책임·면책', basis: '제15장' },
+  { key: 'chk9', no: '(9)', label: '개정방법·절차', basis: '제18장·부칙' },
+  { key: 'chk10', no: '(10)', label: '운영위원회 설치·운영', basis: '제14장 90~99조' },
+  { key: 'chk11', no: '(11)', label: '기관 추가 항목(직접 확정)', basis: '기관 확인' },
+]
+
+/** 지표 18 — 입소 시 제공하는 노인인권보호지침(1-1-3 서명 원천) */
+export const ABUSE_NOTICE_DOC = 'pledges:rights'

@@ -4,6 +4,8 @@ import { Btn, Icon, Modal } from '../components/ui'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFormDef, FormField } from '../data/evalForms'
+import { kicksOf, type EvalKick } from '../data/evalKicks'
+import { resolveKick } from '../lib/evalKicks'
 import { autoFields, defaultPeriod, initialValues, type FormCtx } from '../lib/evalForms'
 
 /* ────────────────────────────────────────────────────────────
@@ -154,6 +156,7 @@ export function EvalFormWriteModal({
     >
       {form ? (
         <div className="space-y-3">
+          {target ? <KickChecklist itemNo={target.itemNo} /> : null}
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2">
             <span className="text-[11.5px] font-bold text-ink-700">작성일 {fmtKo(todayISO())} · 오늘</span>
             {form.period !== 'none' ? (
@@ -294,6 +297,24 @@ function FieldBox({
     'w-full rounded-md border bg-white px-2 py-1.5 text-[12px] text-ink-800 placeholder:text-ink-300 focus:outline-none focus:ring-2',
     invalid ? 'border-danger-400 focus:ring-danger-100' : 'border-ink-200 focus:border-brand-400 focus:ring-brand-100',
   )
+  if (field.kind === 'check') {
+    const on = !!value
+    return (
+      <button
+        type="button"
+        onClick={() => onChange(on ? '' : '확인')}
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11.5px] font-semibold transition',
+          on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300',
+        )}
+      >
+        <span className={cn('grid h-4 w-4 place-items-center rounded border text-[10px]', on ? 'border-white bg-white text-brand-700' : 'border-ink-300')}>
+          {on ? '✓' : ''}
+        </span>
+        {on ? '확인' : '눌러서 확인'}
+      </button>
+    )
+  }
   if (field.kind === 'radio') {
     return (
       <div className="flex flex-wrap gap-1.5">
@@ -338,5 +359,94 @@ function FieldBox({
       placeholder={field.placeholder}
       className={base}
     />
+  )
+}
+
+/* ────────────────────────────────────────────────────────────
+ * 원장님이 자주 놓치는 감점 포인트(Q&A 킥) — 작성 모달 안의 클릭 체크
+ *  · 누를 때마다 미확인 → 확인 → 위험 → 미확인 순서로 바뀐다.
+ *  · '위험'은 보강이 필요하다는 표시로 남고, 대시보드·평가 매뉴얼에 그대로 뜬다.
+ * ──────────────────────────────────────────────────────────── */
+function KickChecklist({ itemNo }: { itemNo: number }) {
+  const { state, update, setFlash } = useStore()
+  const list = kicksOf(itemNo)
+  if (!list.length) return null
+  const markOf = (id: string) => state.evalKicks?.[id]?.state
+  const done = list.filter((k) => (k.kind === 'auto' ? resolveKick(state, todayISO(), k).state === '통과' : markOf(k.id) === '확인')).length
+
+  const toggle = (k: EvalKick) => {
+    const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
+    const at = fmtKo(todayISO())
+    update((d) => {
+      d.evalKicks = d.evalKicks ?? {}
+      const cur = d.evalKicks[k.id]?.state
+      if (!cur) d.evalKicks[k.id] = { state: '확인', at, by }
+      else if (cur === '확인') d.evalKicks[k.id] = { state: '위험', at, by }
+      else delete d.evalKicks[k.id]
+    })
+    const nxt = !markOf(k.id) ? '확인' : markOf(k.id) === '확인' ? '보강 필요(위험)' : '미확인'
+    setFlash(`Q&A 킥 · ${k.label} — ${nxt}`)
+  }
+
+  return (
+    <div className="rounded-xl border border-warn-200 bg-warn-50/70 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Icon.alert className="h-4 w-4 text-warn-600" />
+        <span className="text-[12px] font-extrabold text-warn-800">원장님이 자주 놓치는 감점 포인트 (Q&amp;A 킥)</span>
+        <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-warn-700 ring-1 ring-warn-200">
+          확인 {done}/{list.length}
+        </span>
+        <span className="ml-auto text-[10.5px] text-warn-700/80">자동 항목은 기록을 고치면 다시 계산 · 직접 확인 항목은 눌러서 확인</span>
+      </div>
+      <div className="mt-1.5 space-y-1">
+        {list.map((k) => {
+          const live = resolveKick(state, todayISO(), k)
+          const auto = k.kind === 'auto'
+          const st = auto ? (live.state === '통과' ? '확인' : live.state === '미확인' ? '' : live.state) : markOf(k.id) ?? ''
+          const line = live.reason || (k.probe === 'manual' ? '눌러서 확인하면 이 지표의 킥 체크로 남습니다.' : k.label)
+          const bad = st === '위험' || st === '불인정'
+          return (
+            <button
+              key={k.id}
+              type="button"
+              onClick={() => {
+                if (auto) {
+                  setFlash('자동 판정 항목입니다 — 기록·서식 칸을 고치면 다시 계산됩니다.')
+                  return
+                }
+                toggle(k)
+              }}
+              title={k.basis ?? k.reason}
+              className={cn(
+                'flex w-full items-start gap-2 rounded-lg border bg-white px-2 py-1 text-left transition',
+                st === '확인' ? 'border-brand-300' : bad ? 'border-danger-300' : 'border-ink-200 hover:border-warn-300',
+                auto && 'cursor-default',
+              )}
+            >
+              <span
+                className={cn(
+                  'mt-[1px] grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] font-bold',
+                  st === '확인' ? 'border-brand-600 bg-brand-600 text-white' : bad ? 'border-danger-500 bg-danger-500 text-white' : 'border-ink-300 text-transparent',
+                )}
+              >
+                {st === '확인' ? '✓' : bad ? '!' : '·'}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11.5px] font-semibold text-ink-800">{k.label}</span>
+                <span className={cn('block truncate text-[10px]', live.reason ? 'font-medium text-danger-600' : 'text-ink-500')}>{line}</span>
+              </span>
+              <span
+                className={cn(
+                  'shrink-0 rounded px-1.5 py-[1px] text-[9.5px] font-bold',
+                  k.severity === '불인정' ? 'bg-danger-50 text-danger-700' : k.severity === '감점' ? 'bg-warn-50 text-warn-700' : 'bg-ink-100 text-ink-500',
+                )}
+              >
+                {k.severity}{auto ? ' · 자동' : ''}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }

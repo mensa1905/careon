@@ -1803,6 +1803,91 @@ function fillEvalDemo(s: AppState, today: string): AppState {
     },
   ]
 
+  /* ── 3 운영위원회 — 서식 8 회의록 4분기분. 3분기만 종사자 대표 발언이 비어 있다(감점 시연) ── */
+  const qDoc = (q: number, date: string, missingSpeech: boolean) => ({
+    id: `dem-f8q${q}`,
+    formNo: 8,
+    itemNo: 3,
+    title: '○○요양시설 운영위원회 정기(수시) 회의록',
+    status: '승인요청' as const,
+    period: `${y}-${String(q * 3).padStart(2, '0')}`,
+    author: '직1',
+    at: `${date} 16:00`,
+    rev: 1,
+    values: {
+      kind: '정기',
+      quarter: `${q}분기`,
+      date,
+      time: '14:00',
+      place: '2층 회의실',
+      attendStats: '재적위원 5인 · 5인 출석',
+      attendees: '직1(위원장), 직2(종사자 대표), 보2(보호자 대표), 보5(외부위원)',
+      absent: '없음',
+      agenda: '1) 분기 운영 결과보고 2) 분기 운영 예정사항 3) 어르신 현황 4) 노인인권 교육 5) 건의사항',
+      result: '원안 가결. (샘플)',
+      staffRep: '예',
+      guardRep: '예',
+      body: '종사자 대표와 보호자 대표가 각각 의견을 제시하고 회의록에 남김. (샘플)',
+      speechStaff: missingSpeech ? '' : '직원대표: 야간 순찰 인력을 1명 더 두었으면 합니다. (샘플)',
+      speechGuard: '보호자대표: 면회 시간을 주말 오후로 늘려 주세요. (샘플)',
+      improve: '야간 순찰 인력 보강 요청 — 다음 분기 근무표에 반영. (샘플)',
+      improveDone: '반영',
+      rightsEdu: q >= 2 ? `${date} 노인인권보호·학대예방 교육 결과 보고(샘플)` : '',
+      request: '없음',
+    },
+  })
+  s.evalFormDocs = [
+    ...(s.evalFormDocs ?? []),
+    qDoc(1, `${y}-03-13`, false),
+    qDoc(2, `${y}-06-12`, false),
+    qDoc(3, `${y}-09-11`, true),
+    qDoc(4, addDays(today, -10), false),
+    /* 1 운영규정 — 필수 11항목 중 (5)특별보호 · (8)배상책임이 비어 있다(감점 시연) */
+    {
+      id: 'dem-f901',
+      formNo: 901,
+      itemNo: 1,
+      title: '운영규정 비치·개정 기록',
+      status: '승인요청' as const,
+      period: 'none',
+      author: '직1',
+      at: `${today} 09:30`,
+      rev: 1,
+      values: {
+        date: today,
+        ver: `${y}년 개정판`,
+        chk1: '확인', chk2: '확인', chk3: '확인', chk4: '확인', chk5: '', chk6: '확인',
+        chk7: '확인', chk8: '', chk9: '확인', chk10: '확인', chk11: '확인',
+        procMeet: '확인', procStaff: '확인', procBoard: '확인',
+        publicDate: `${y}-01-15`,
+        body: '2026년 운영규정 개정·공람 완료. (샘플)',
+      },
+    },
+  ]
+
+  /* 18 노인인권보호 — 입소 시 1-1-3 노인학대 예방 안내(수급자 권리 안내) 보호자 서명. 어7만 비어 있다 */
+  s.guardianConsents = { ...(s.guardianConsents ?? {}) }
+  admitted.forEach((r) => {
+    if (r.id === '어7') return
+    const key = `${r.id}|pledges:rights`
+    if (s.guardianConsents![key]) return
+    s.guardianConsents![key] = {
+      key,
+      rid: r.id,
+      doc: 'pledges:rights',
+      name: r.guardian.name,
+      relation: r.guardian.relation,
+      phone: r.guardian.phone,
+      state: '동의 완료',
+      method: '직접 서명',
+      date: r.admitDate,
+      note: '입소 시 노인인권보호지침(수급자 권리 안내)을 설명하고 보호자 서명을 받음. (샘플)',
+      by: '직1',
+      at: `${r.admitDate} 10:00`,
+      log: [],
+    }
+  })
+
   /* 8 질향상노력 — 자체 평가·개선 활동 */
   push('m-8-9', [
     {

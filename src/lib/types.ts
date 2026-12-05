@@ -1048,6 +1048,15 @@ export interface EvalSubCheck {
   by: string
 }
 
+/** 평가 준비 — 킥(감점 방지) 사람 확인 기록 */
+export interface EvalKickMark {
+  /** 확인 = 이 함정은 밟지 않았다 · 위험 = 아직 보강이 필요하다 */
+  state: '확인' | '위험'
+  at: string
+  by: string
+  memo?: string
+}
+
 /** 평가 준비 — 서류함에 쓴 서류 (양식지 작성 결과) */
 export interface EvalFormDoc {
   id: string
@@ -1831,6 +1840,8 @@ export interface AppState {
   evalAttach?: Record<string, EvalFile[]>
   /** 평가 준비 — 하위 점검 `${지표}:${항목}` 확인 상태 */
   evalSubChecks?: Record<string, EvalSubCheck>
+  /** 평가 준비 — '킥(감점 방지)' 사람 확인 기록 `kickId` → 확인/위험 */
+  evalKicks?: Record<string, EvalKickMark>
   /** 평가 준비 — 서류함에 쓴 서류 */
   evalFormDocs?: EvalFormDoc[]
   /** 평가 준비 — 공단서식 빈칸 채우기 값 `${서식}|${기간}|${rid}` */

@@ -3,6 +3,7 @@ import { EVAL_PREP, type EvalPeriod, type EvalPrepItem } from '../data/evalPrep'
 import { EVAL_SETS, defaultSetOf, type EvalSet } from '../data/evalSets'
 import { manualFallback, manualOf } from '../data/evalManual'
 import { subChecksOf } from './evalForms'
+import { kickSummary, type KickItemSummary } from './evalKicks'
 import { addDays, parseISO, startOfWeek, todayISO, toISO } from './date'
 
 export type Verdict = '충족' | '진행 중' | '주의' | '부족' | '현장 확인'
@@ -27,6 +28,8 @@ export interface EvalStatus {
   checked?: boolean
   /** 판정에 쓴 산식 */
   formula?: string
+  /** '킥(감점 방지)' 판정 요약 — 충족을 막는 누락 요소 */
+  kick?: KickItemSummary
 }
 
 export interface EvalSummary {
@@ -1027,20 +1030,25 @@ export function computeEvalStatus(
      * 그 지표를 '자체 확인 완료'로 올린다 — 체크하는 즉시 충족률·부족 수에 반영된다. */
     const manual = manualOf(item.no) ?? manualFallback(item)
     const sub = subChecksOf(state, manual)
+    /* 킥(감점 방지) — 필수 요소가 하나라도 빠지면 충족으로 올리지 않는다 */
+    const ksum = kickSummary(state, today, item.no)
+    const kickNote = ksum.reasons.slice(0, 2).join(' · ')
+    const withKick = (base: string) => (kickNote ? (base ? `${kickNote} · ${base}` : kickNote) : base)
     if (item.basis === 'field') {
       const saved = state.evalChecks[String(item.no)]
       const checked = (!!saved && saved.verdict === '잘 됨' && saved.date >= addDays(today, -365)) || sub.all
       out[item.no] = {
         no: item.no,
         verdict: '현장 확인',
-        count: 0,
+        count: ksum.blocked,
         done: raw.done,
         need: raw.need,
-        note: saved ? `${raw.note} · 자가 점검 ${saved.date} ${saved.verdict}` : raw.note,
+        note: withKick(saved ? `${raw.note} · 자가 점검 ${saved.date} ${saved.verdict}` : raw.note),
         formula: raw.formula,
         per: raw.per,
         checked,
         last: saved?.date,
+        kick: ksum,
       }
       continue
     }
@@ -1062,17 +1070,25 @@ export function computeEvalStatus(
       verdict = '충족'
       count = 0
     }
+    /* 킥이 하나라도 '위험·불인정'이면 절대 충족으로 두지 않는다 — 구체 사유와 함께 부족으로 유지 */
+    if (ksum.blocked > 0) {
+      verdict = '부족'
+      count = ksum.blocked
+    } else if (ksum.worst === '주의' && verdict === '충족') {
+      verdict = '주의'
+    }
     out[item.no] = {
       no: item.no,
       verdict,
       count,
       done: raw.done,
       need: raw.need,
-      note: raw.note,
+      note: withKick(raw.note),
       per: raw.per,
       due,
       last: raw.last,
       formula: raw.formula,
+      kick: ksum,
     }
   }
   return out

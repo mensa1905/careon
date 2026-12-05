@@ -15,6 +15,8 @@ import { NotifyAdmin } from '../components/NotifyAdmin'
 import { approveQueue, myOpenRequests, rejectedMine, reviewQueue, staffName, unclosedYesterday } from '../lib/office'
 import { access } from '../lib/permissions'
 import { medDoseDue } from '../lib/medPlan'
+import { activeEvalSet, computeEvalStatus, summarize } from '../lib/evalStatus'
+import { kickBoard } from '../lib/evalKicks'
 
 /* ────────────────────────────────────────────────────────────
    첫 화면(홈) — 케어포 일일현황판과 같은 구성
@@ -197,6 +199,13 @@ export function HomePage() {
   const outNow = state.residents.filter((r) => r.status === '외출중')
   const stayedOut = (state.records['m-1-5'] ?? []).filter((r) => r.values.kind === '외박' && r.values.outDate === date).length
   const newAdmits = admitted.filter((r) => r.admitDate >= addDays(date, -30) && r.admitDate <= date).length
+
+  /* ── 평가 감점 방지(킥) — 지표 판정과 같은 계산을 홈에서도 한 번에 본다 ── */
+  const evalSet = useMemo(() => activeEvalSet(state), [state])
+  const evalItems = evalSet.items
+  const evalStatus = useMemo(() => computeEvalStatus(state, today, evalItems), [state, today, evalItems])
+  const evalSum = useMemo(() => summarize(evalStatus, evalItems), [evalStatus, evalItems])
+  const kicks = useMemo(() => kickBoard(state, today, evalItems), [state, today, evalItems])
 
   const staff = state.staff
   const symOf = (id: string) => state.shifts[id]?.[date] ?? ''
@@ -576,6 +585,64 @@ export function HomePage() {
             </button>
           ))}
         </div>
+      </section>
+
+      {/* ── 평가 감점 방지(킥) — 충족을 막는 누락 요소를 홈에서 바로 ── */}
+      <section className="rounded-2xl border border-ink-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="flex items-center gap-1.5 text-[14.5px] font-bold tracking-tight text-ink-900">
+            <Icon.alert className="h-4 w-4 text-warn-600" /> 평가 감점 방지 (킥)
+          </h2>
+          <span className="rounded bg-ink-100 px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600">{evalSet.label} {evalItems.length}지표</span>
+          <span className="text-[11.5px] text-ink-500">필수 요소가 하나라도 빠지면 그 지표는 충족이 아닙니다.</span>
+          <button onClick={() => go('evalPrep')} className="ml-auto rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11.5px] font-bold text-brand-700 hover:bg-brand-100">
+            평가 매뉴얼 열기
+          </button>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            { label: '충족', value: evalSum.done, tone: 'brand' },
+            { label: '부족', value: evalSum.short, tone: 'danger' },
+            { label: '충족 차단 킥', value: kicks.blockedKicks, tone: 'danger' },
+            { label: '미확인 킥', value: kicks.openKicks, tone: 'ink' },
+          ].map((t) => (
+            <div
+              key={t.label}
+              className={cn(
+                'rounded-xl border px-2.5 py-1.5',
+                t.tone === 'danger' ? 'border-danger-200 bg-danger-50/40' : t.tone === 'brand' ? 'border-brand-200 bg-brand-50/40' : 'border-ink-200 bg-white',
+              )}
+            >
+              <div className="text-[10.5px] font-medium text-ink-500">{t.label}</div>
+              <div className={cn('num text-[20px] font-extrabold leading-tight', t.tone === 'danger' ? 'text-danger-600' : t.tone === 'brand' ? 'text-brand-700' : 'text-ink-400')}>{t.value}</div>
+            </div>
+          ))}
+        </div>
+        {kicks.top.length ? (
+          <div className="mt-2 space-y-1">
+            {kicks.top.slice(0, 3).map((r) => (
+              <button
+                key={r.item}
+                onClick={() => go('evalPrep')}
+                className="flex w-full items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/30 px-2 py-1.5 text-left transition hover:border-danger-300"
+              >
+                <span className="num mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded bg-white text-[10.5px] font-extrabold text-danger-700 ring-1 ring-danger-200">{r.item}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11.5px] font-bold text-ink-800">
+                    {r.title} <span className="text-[10px] font-bold text-ink-400">· {r.point}점</span>
+                  </span>
+                  <span className="block break-keep text-[11px] text-danger-700">{r.reason}</span>
+                </span>
+                <Icon.chevron className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-300" />
+              </button>
+            ))}
+            {kicks.top.length > 3 ? <div className="text-[10.5px] text-ink-400">외 {kicks.top.length - 3}지표 — 평가 매뉴얼에서 확인</div> : null}
+          </div>
+        ) : (
+          <div className="mt-2 rounded-lg border border-brand-100 bg-brand-50/40 px-2.5 py-1.5 text-[11.5px] font-semibold text-brand-700">
+            충족을 막는 킥이 없습니다. 미확인 {kicks.openKicks}건만 눌러 확인하면 됩니다.
+          </div>
+        )}
       </section>
 
       {/* ── 누락·미작성 — 내 업무 바로 아래에서 가장 먼저 확인 ── */}

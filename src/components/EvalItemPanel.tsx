@@ -9,6 +9,8 @@ import type { EvalFormDef } from '../data/evalForms'
 import { formOf, primaryFormOf, selfFormOf } from '../data/evalForms'
 import type { EvalStatus } from '../lib/evalStatus'
 import { nextSubState, subChecksOf, subKey } from '../lib/evalForms'
+import { resolveKickList, type KickState } from '../lib/evalKicks'
+import { type EvalKick } from '../data/evalKicks'
 import { menuText } from '../data/catalog'
 
 /* ────────────────────────────────────────────────────────────
@@ -23,6 +25,15 @@ const SUB_STYLE: Record<string, string> = {
   미확인: 'border-ink-200 bg-white text-ink-500',
 }
 
+const KICK_STYLE: Record<KickState, string> = {
+  불인정: 'border-danger-300 bg-danger-50 text-danger-700',
+  위험: 'border-danger-200 bg-danger-50 text-danger-600',
+  주의: 'border-warn-200 bg-warn-50 text-warn-700',
+  미확인: 'border-ink-200 bg-ink-50 text-ink-500',
+  통과: 'border-brand-200 bg-brand-50 text-brand-700',
+}
+const KICK_LABEL: Record<KickState, string> = { 불인정: '불인정', 위험: '감점 위험', 주의: '주의', 미확인: '미확인', 통과: '통과' }
+
 export function EvalItemPanel({
   item,
   st,
@@ -31,6 +42,7 @@ export function EvalItemPanel({
   onIssue,
   onJump,
   onLedger,
+  onKickGo,
 }: {
   item: EvalPrepItem
   st: EvalStatus
@@ -39,6 +51,8 @@ export function EvalItemPanel({
   onIssue: (form: EvalFormDef) => void
   onJump: (rid?: string) => void
   onLedger: () => void
+  /** 킥의 동선 — 서식 쓰기 또는 연결 화면으로 이동 */
+  onKickGo: (kick: EvalKick) => void
 }) {
   const { state, update, setFlash } = useStore()
   const [openManual, setOpenManual] = useState(false)
@@ -47,6 +61,9 @@ export function EvalItemPanel({
   const [fdate, setFdate] = useState(todayISO())
 
   const sub = subChecksOf(state, manual)
+  const kicks = resolveKickList(state, todayISO(), item.no)
+  const kickBlocked = kicks.filter((x) => x.state === '위험' || x.state === '불인정').length
+  const kickOpen = kicks.filter((x) => x.state === '미확인').length
   const files = state.evalAttach?.[String(item.no)] ?? (state.evalFiles[String(item.no)] ? [state.evalFiles[String(item.no)]] : [])
   const per = st.per
   const missing = per ? state.residents.filter((r) => r.status !== '퇴소' && per[r.id] === false) : []
@@ -62,6 +79,18 @@ export function EvalItemPanel({
       else d.evalSubChecks[k] = { mark: next, at: fmtKo(todayISO()), by }
     })
     if (next !== '미확인') setFlash(`${manual.subs[idx].m} ${next === '확인' ? '확인으로 표시했습니다' : '해당 없음으로 표시했습니다'} — 아래 '평가자가 확인하는 것'과 같은 항목입니다.`)
+  }
+
+  const toggleKick = (kick: EvalKick) => {
+    const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
+    const at = fmtKo(todayISO())
+    update((d) => {
+      d.evalKicks = d.evalKicks ?? {}
+      const cur = d.evalKicks[kick.id]?.state
+      if (!cur) d.evalKicks[kick.id] = { state: '확인', at, by }
+      else if (cur === '확인') d.evalKicks[kick.id] = { state: '위험', at, by }
+      else delete d.evalKicks[kick.id]
+    })
   }
 
   const addFile = () => {
@@ -108,6 +137,59 @@ export function EvalItemPanel({
           </span>
         ) : null}
       </div>
+
+      {/* ①-1 감점 방지 킥 — 필수 요소가 빠지면 충족으로 올리지 않는다 */}
+      {kicks.length ? (
+        <div className="mt-2 rounded-lg border border-ink-200 bg-white/80 px-2 py-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Icon.alert className="h-3.5 w-3.5 text-warn-600" />
+            <span className="text-[11.5px] font-extrabold text-ink-800">감점 방지 킥</span>
+            {kickBlocked ? (
+              <span className="rounded bg-danger-50 px-1.5 py-[1px] text-[10px] font-bold text-danger-700 ring-1 ring-danger-200">충족 차단 {kickBlocked}</span>
+            ) : null}
+            {kickOpen ? <span className="rounded bg-ink-100 px-1.5 py-[1px] text-[10px] font-bold text-ink-500">미확인 {kickOpen}</span> : null}
+            <span className="ml-auto text-[10px] text-ink-400">킥 = 평가위원이 실제로 지적하는 감점 함정</span>
+          </div>
+          <div className="mt-1 space-y-1">
+            {kicks.map(({ kick, state: ks, reason }) => (
+              <div
+                key={kick.id}
+                className={cn(
+                  'flex items-start gap-1.5 rounded-md border px-1.5 py-1',
+                  ks === '불인정' || ks === '위험' ? 'border-danger-200 bg-danger-50/40' : ks === '주의' ? 'border-warn-200 bg-warn-50/40' : 'border-ink-100 bg-white',
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => (kick.kind === 'auto' ? onKickGo(kick) : toggleKick(kick))}
+                  title={kick.kind === 'auto' ? '자동 판정 — 기록을 고치면 다시 계산합니다. 눌러서 해당 칸으로 이동' : kick.basis ?? kick.reason}
+                  className={cn('mt-[1px] shrink-0 rounded border px-1.5 py-[1px] text-[9.5px] font-bold', KICK_STYLE[ks])}
+                >
+                  {KICK_LABEL[ks]}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11.5px] font-semibold text-ink-800">
+                    {kick.label}
+                    <span className="ml-1 text-[9.5px] font-bold text-ink-400">{kick.kind === 'auto' ? '자동 판정' : kick.kind === 'field' ? '직접 확인' : '서식 칸'}</span>
+                  </div>
+                  {reason ? <div className="break-keep text-[10.5px] font-medium text-danger-700">{reason}</div> : null}
+                  {!reason && ks === '미확인' ? <div className="text-[10px] text-ink-400">눌러서 확인하면 이 지표의 킥 체크로 남습니다.</div> : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onKickGo(kick)}
+                  className="shrink-0 rounded border border-ink-200 bg-white px-1.5 py-[1px] text-[10px] font-bold text-ink-600 hover:border-brand-300 hover:text-brand-700"
+                >
+                  칸으로 <Icon.chevron className="inline h-2.5 w-2.5" />
+                </button>
+                <span className={cn('shrink-0 rounded px-1 py-[1px] text-[9px] font-bold', kick.severity === '불인정' ? 'bg-danger-100 text-danger-700' : kick.severity === '감점' ? 'bg-warn-100 text-warn-700' : 'bg-ink-100 text-ink-500')}>
+                  {kick.severity}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* ② 미완료 어르신 칩 */}
       {per ? (
@@ -168,7 +250,11 @@ export function EvalItemPanel({
         <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10.5px] text-ink-400">
           <span>항목을 누르면 확인 → 해당 없음 → 미확인으로 바뀝니다.</span>
           {sub.all ? (
-            <span className="font-bold text-brand-700">모두 확인 — 이 지표를 충족으로 올렸습니다.</span>
+            <span className={kickBlocked ? 'font-bold text-danger-600' : 'font-bold text-brand-700'}>
+              {kickBlocked
+                ? `모두 확인했지만 감점 방지 킥 ${kickBlocked}건이 남아 충족이 아닙니다.`
+                : '모두 확인 — 이 지표를 충족으로 올렸습니다.'}
+            </span>
           ) : (
             <span>
               {sub.total - sub.done - sub.na}개 남으면 이 지표는 <b className="text-ink-600">자체 확인 완료</b>로 바뀝니다.
