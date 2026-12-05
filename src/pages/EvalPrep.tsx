@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { Badge, Btn, Card, Icon, Inp, Modal } from '../components/ui'
 import { menuText } from '../data/catalog'
@@ -17,7 +17,7 @@ import { EvalItemPanel } from '../components/EvalItemPanel'
 import { EvalFormWriteModal, type WriteTarget } from '../components/EvalFormWrite'
 import { EvalFormIssueModal } from '../components/EvalFormIssue'
 import { subChecksOf } from '../lib/evalForms'
-import { kickBoard, resolveKickList } from '../lib/evalKicks'
+import { kickBoard, resolveKickList, takeEvalOpen } from '../lib/evalKicks'
 import type { EvalKick } from '../data/evalKicks'
 
 /* ────────────────────────────────────────────────────────────
@@ -75,6 +75,15 @@ export function EvalPrepPage() {
   const [targetOpen, setTargetOpen] = useState(false)
   const [targetDraft, setTargetDraft] = useState(state.evalTarget)
   const [setOpen, setSetOpen] = useState(false)
+
+  /* 홈 대시보드의 '감점 위험'을 누르고 들어오면 그 지표를 바로 펼친다 */
+  useEffect(() => {
+    const no = takeEvalOpen()
+    if (no) {
+      setFilter('all')
+      setOpenNo(no)
+    }
+  }, [])
 
   /* 서류 쓰기 · 공단서식 양식 출력 */
   const [writeTarget, setWriteTarget] = useState<WriteTarget | null>(null)

@@ -524,4 +524,25 @@ export function kickBlocks(sum: KickItemSummary | undefined): boolean {
   return !!sum && sum.blocked > 0
 }
 
+/* ── 홈 대시보드 → 평가 매뉴얼 해당 지표로 바로 열기 (화면 간 인계) ── */
+const EVAL_OPEN_KEY = 'careon-eval-open'
+
+export function requestEvalOpen(item: number) {
+  try {
+    sessionStorage.setItem(EVAL_OPEN_KEY, String(item))
+  } catch {
+    /* 저장소를 못 쓰면 그냥 매뉴얼 첫 화면으로 */
+  }
+}
+
+export function takeEvalOpen(): number | undefined {
+  try {
+    const v = sessionStorage.getItem(EVAL_OPEN_KEY)
+    if (v) sessionStorage.removeItem(EVAL_OPEN_KEY)
+    return v ? Number(v) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export { EVAL_KICKS }

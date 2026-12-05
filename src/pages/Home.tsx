@@ -16,7 +16,7 @@ import { approveQueue, myOpenRequests, rejectedMine, reviewQueue, staffName, unc
 import { access } from '../lib/permissions'
 import { medDoseDue } from '../lib/medPlan'
 import { activeEvalSet, computeEvalStatus, summarize } from '../lib/evalStatus'
-import { kickBoard } from '../lib/evalKicks'
+import { kickBoard, requestEvalOpen } from '../lib/evalKicks'
 
 /* ────────────────────────────────────────────────────────────
    첫 화면(홈) — 케어포 일일현황판과 같은 구성
@@ -623,7 +623,10 @@ export function HomePage() {
             {kicks.top.slice(0, 3).map((r) => (
               <button
                 key={r.item}
-                onClick={() => go('evalPrep')}
+                onClick={() => {
+                  requestEvalOpen(r.item)
+                  go('evalPrep')
+                }}
                 className="flex w-full items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/30 px-2 py-1.5 text-left transition hover:border-danger-300"
               >
                 <span className="num mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded bg-white text-[10.5px] font-extrabold text-danger-700 ring-1 ring-danger-200">{r.item}</span>

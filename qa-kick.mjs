@@ -170,6 +170,12 @@ await page.screenshot({ path: '/workspace/downloads/careon-kick-dashboard.png', 
 const ov1 = await overflowOf(page)
 ok('데스크톱 가로 넘침 0px', ov1.doc <= 0 && ov1.body <= 0, JSON.stringify(ov1))
 
+/* 홈의 감점 위험 타일 → 평가 매뉴얼 해당 지표가 바로 펼쳐진다 */
+await page.getByRole('button', { name: /목욕 서비스/ }).first().click()
+await page.waitForTimeout(1300)
+const opened = await page.getByText(/목욕 전·후 상태 체크만/).first().isVisible().catch(() => false)
+ok('홈 위험 타일 → 지표 26 펼침', opened)
+
 /* ───────────── 모바일 390×844 ───────────── */
 const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR', isMobile: true, hasTouch: true })
 const mpage = await mctx.newPage()
