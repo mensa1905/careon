@@ -149,8 +149,8 @@ export function CounselPage() {
 
       <div className="grid gap-3 xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="space-y-3">
-          <Banner tone={h1 && h2 ? 'brand' : 'warn'}>
-            {resident.name} · 반기별 상담 {h1}/{h2}건. SNS 공지만 하는 일방향 소통은 상담으로 인정되지 않습니다.
+          <Banner tone={h1 > 0 && h2 > 0 ? 'brand' : 'warn'}>
+            {resident.name} · 상반기 {h1}건 · 하반기 {h2}건 — 반기 1회 이상 상담{h1 > 0 && h2 > 0 ? ' 충족' : ' 필요'}. SNS 공지만 하는 일방향 소통은 상담으로 인정되지 않습니다.
           </Banner>
           <Card>
             <CardHead title="상담 이력" sub={`${list.length}건`} icon={<Icon.doc />} />

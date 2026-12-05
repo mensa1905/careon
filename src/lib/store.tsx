@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import type { AppState, MenuRecord, ScreenKey, ShiftSymbol, Staff } from './types'
 import { buildSeed, fillPressureHistory, withCareSheets } from '../data/seed'
+import { DEMO10_ID } from '../data/demo10'
 import { jointRecoveryDemo, mergeDemoRecords } from '../data/recordsDemo'
 import { nowStamp, startOfWeek, todayISO, isoOf } from './date'
 import { DOCS, defaultMatrix, ensureMatrix } from './permissions'
@@ -19,7 +20,8 @@ import { DEMO_SIGNATURES } from '../data/signatures'
 import { isLegacyName, personNameOf, withPeopleNames } from './people'
 import { feeOfGrade, withExtraTerms } from '../data/fees'
 
-const STORAGE_KEY = 'areumdaun-care-v32'
+const STORAGE_KEY = 'areumdaun-care-v33'
+const LEGACY_V32 = 'areumdaun-care-v32'
 const LEGACY_V31 = 'areumdaun-care-v31'
 const LEGACY_V30 = 'areumdaun-care-v30'
 const LEGACY_V29 = 'areumdaun-care-v29'
@@ -895,7 +897,94 @@ export function ensureStaffSignatures(s: AppState): AppState {
 }
 
 /* 저장본을 최신 구조로 올리는 공통 경로 — 첫 화면 불러오기와 [저장본 관리]의 불러오기가 함께 쓴다 */
-function finalizeState(p: AppState): AppState {
+/*
+ * v32 저장본을 v33로 올린다 — 시연 수급자 「어10 김상우」(김상규 어르신 원자료 비식별 이식)를 더한다.
+ *  · 이미 어10이 있는 저장본(새로 시작한 브라우저)은 건드리지 않는다.
+ *  · 기존 어르신·기록은 그대로 두고, 어10의 칸만 seed에서 복사해 넣는다(키가 어10을 가리키는 것만).
+ */
+export function migrateV32(parsed: AppState): AppState {
+  const ID = DEMO10_ID
+  if ((parsed.residents ?? []).some((r) => r.id === ID)) return { ...parsed, v: 33 }
+  const seed = buildSeed()
+  const r10 = seed.residents.find((r) => r.id === ID)
+  if (!r10) return { ...parsed, v: 33 }
+
+  /** 키가 어10을 가리키는가 — '어10' · '어10|x' · 'x|어10' · 'guardian:어10:…' */
+  const refs = (k: string) => k === ID || k.split('|').includes(ID) || k.includes(`:${ID}:`)
+  const mergeMap = <T,>(cur: Record<string, T> | undefined, add: Record<string, T> | undefined) => {
+    const out = { ...(cur ?? {}) }
+    for (const [k, v] of Object.entries(add ?? {})) if (refs(k) && !(k in out)) out[k] = v
+    return out
+  }
+
+  /* 메뉴 기록 — 어10의 줄만 id 중복 없이 덧붙인다 */
+  const records = { ...(parsed.records ?? {}) }
+  for (const [k, rows] of Object.entries(seed.records ?? {})) {
+    const add = (rows ?? []).filter((r) => r.rid === ID || String(r.id).includes(ID) || String(r.values?.rid ?? '') === ID)
+    if (!add.length) continue
+    const cur = records[k] ?? []
+    const ids = new Set(cur.map((x) => x.id))
+    const more = add.filter((x) => !ids.has(x.id))
+    if (more.length) records[k] = [...cur, ...more]
+  }
+
+  /* 상담일지 — 어10 상담만 덧붙인다 */
+  const counsel = [...(parsed.counsel ?? [])]
+  for (const c of seed.counsel ?? []) {
+    if (c.rid === ID && !counsel.some((x) => x.id === c.id)) counsel.push(c)
+  }
+
+  /* 가정통신문 수신 확인 명단 — 새 어르신 줄을 더한다 */
+  const letters = (parsed.letters ?? []).map((l) => {
+    const receipts = l.receipts ?? []
+    if (receipts.some((x) => x.rid === ID)) return l
+    const fromSeed = (seed.letters ?? []).find((x) => x.id === l.id)?.receipts?.find((x) => x.rid === ID)
+    return fromSeed ? { ...l, receipts: [...receipts, fromSeed] } : l
+  })
+
+  /* 입·퇴소·계약갱신 대장 — 어10의 입소·계약갱신 기록만 덧붙인다 */
+  const admissions = [...(parsed.admissions ?? [])]
+  for (const a of seed.admissions ?? []) {
+    if (a.rid === ID && !admissions.some((x) => x.id === a.id)) admissions.push(a)
+  }
+
+  return {
+    ...parsed,
+    v: 33,
+    residents: [...(parsed.residents ?? []), r10],
+    assessments: mergeMap(parsed.assessments, seed.assessments),
+    plans: mergeMap(parsed.plans, seed.plans),
+    results: mergeMap(parsed.results, seed.results),
+    care: mergeMap(parsed.care, seed.care),
+    careStatus: mergeMap(parsed.careStatus, seed.careStatus),
+    careWriters: mergeMap(parsed.careWriters, seed.careWriters),
+    careDiet: mergeMap(parsed.careDiet, seed.careDiet),
+    careOral: mergeMap(parsed.careOral, seed.careOral),
+    careExcretion: mergeMap(parsed.careExcretion, seed.careExcretion),
+    carePosition: mergeMap(parsed.carePosition, seed.carePosition),
+    medPlans: mergeMap(parsed.medPlans, seed.medPlans),
+    medMonths: mergeMap(parsed.medMonths, seed.medMonths),
+    nurse: mergeMap(parsed.nurse, seed.nurse),
+    nurseWeek: mergeMap(parsed.nurseWeek, seed.nurseWeek),
+    annuals: mergeMap(parsed.annuals, seed.annuals),
+    preadm: mergeMap(parsed.preadm, seed.preadm),
+    contracts: mergeMap(parsed.contracts, seed.contracts),
+    billing: mergeMap(parsed.billing, seed.billing),
+    cms: mergeMap(parsed.cms, seed.cms),
+    certDocs: mergeMap(parsed.certDocs, seed.certDocs),
+    guardianConsents: mergeMap(parsed.guardianConsents, seed.guardianConsents),
+    signatures: mergeMap(parsed.signatures, seed.signatures),
+    docSigns: mergeMap(parsed.docSigns, seed.docSigns),
+    closings: mergeMap(parsed.closings, seed.closings),
+    evalFormFills: mergeMap(parsed.evalFormFills, seed.evalFormFills),
+    records,
+    counsel,
+    letters,
+    admissions,
+  }
+}
+
+export function finalizeState(p: AppState): AppState {
   let next = alignStaffRoles(p)
   if ((next.v ?? 0) < 16) next = migrateV15(next)
   if ((next.v ?? 0) < 17) next = migrateV16(next)
@@ -914,6 +1003,7 @@ function finalizeState(p: AppState): AppState {
   if ((next.v ?? 0) < 30) next = migrateV29(next)
   if ((next.v ?? 0) < 31) next = migrateV30(next)
   if ((next.v ?? 0) < 32) next = migrateV31(next)
+  if ((next.v ?? 0) < 33) next = migrateV32(next)
   /* 본인부담률·등급은 수급자 정보(1-1)가 기준 — 계약서(1-1-1)·본인부담금(6번)이 다른 숫자를
    * 보이지 않도록 저장본을 읽을 때마다 한 번 맞춰 둔다. */
   next = syncResidentTerms(next)
@@ -1015,7 +1105,12 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 32 && usable(parsed)) return take(STORAGE_KEY, parsed)
+      if (parsed && parsed.v === 33 && usable(parsed)) return take(STORAGE_KEY, parsed)
+    }
+    const v32 = localStorage.getItem(LEGACY_V32)
+    if (v32) {
+      const parsed = JSON.parse(v32) as AppState
+      if (parsed && parsed.v === 32 && usable(parsed)) return take(LEGACY_V32, migrateV32(parsed))
     }
     const v31 = localStorage.getItem(LEGACY_V31)
     if (v31) {

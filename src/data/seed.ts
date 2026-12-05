@@ -7,12 +7,14 @@ import type {
   AttendanceDay,
   CareContract,
   CareDay,
+  CareItemPlan,
   CareStatus,
   ChangeRequest,
   CheckSheet,
   CareNightDay,
   DisasterDrill,
   EmergencyContact,
+  GuardianConsent,
   MedOrder,
   MeetingMinute,
   MenuCell,
@@ -36,7 +38,7 @@ import { DOC_SPECS } from './consentDocs'
 import { CHECK_SETS } from './checks'
 import { feeOfGrade, roomTypeOf } from './fees'
 import { sampleSeal } from './seals'
-import { DEMO_SIGNATURES, DEMO_SIGN_TEXT } from './signatures'
+import { DEMO_GUARDIAN_SIGNATURES, DEMO_SIGNATURES, DEMO_SIGN_TEXT } from './signatures'
 import { addDays, dowIdx, isoOf, nowStamp, nowTime, startOfWeek, todayISO, weekDates } from '../lib/date'
 import { therapyKindOf } from '../lib/therapy'
 import { BRADEN_ITEMS, COG_ITEMS, FALL_ITEMS, PROGRAMS } from '../data/catalog'
@@ -53,6 +55,22 @@ import { mergeDemoRecords } from './recordsDemo'
 import { DEFAULT_PASSWORD, addDaysISO, hashPw } from '../lib/accounts'
 import { seedCommittee } from '../lib/committee'
 import type { AssessForm } from '../lib/types'
+import {
+  DEMO10_CERT,
+  DEMO10_CLINIC,
+  DEMO10_COUNSEL,
+  DEMO10_DOCS,
+  DEMO10_FOLEY,
+  DEMO10_FORM,
+  DEMO10_GUARDIAN_SIGN_ID,
+  DEMO10_ID,
+  DEMO10_NEEDS,
+  DEMO10_OUTINGS,
+  DEMO10_PLAN,
+  DEMO10_PLAN_ROWS,
+  DEMO10_RESIDENT,
+  DEMO10_RESULT,
+} from './demo10'
 
 const CERT = (i: number) => `L2026000${i}`
 const TIMES_POS = ['08', '10', '12', '14', '16', '18', '20', '22']
@@ -314,6 +332,7 @@ const R: Omit<Resident, 'docs'>[] = [
     guardian: { name: '윤성호', relation: '자', phone: '010-1000-0009' },
     staffId: '직5',
   },
+  DEMO10_RESIDENT,
 ]
 
 /* ────────────────────────────────────────────────────────────
@@ -865,8 +884,8 @@ export function seedCareNight(today: string): Record<string, CareNightDay> {
       dayHandover: i === 0 ? '주간 특이사항 없음. 박종수 저녁 식사 1/2 섭취, 박영희 오후 프로그램 참여.' : '주간 특이사항 없음.',
       nightHandover: i === 0 ? '야간 순찰 2회 실시. 24:30 박영희 배회 1회 — 생활실 안내 후 안정. 02:10 화재경보기 오작동 확인 후 조치.' : '야간 순찰 2회 실시, 특이사항 없음.',
       prepTime: '21:30',
-      present: '9',
-      capacity: '9',
+      present: '10',
+      capacity: '10',
       prep: { ext: true, exit: true, clear: true, contact: true, kit: true },
       checks: { '1': checks1, '2': checks2 },
       checkAt: { '1': '24:00', '2': '04:00' },
@@ -1346,6 +1365,43 @@ function seedAdmissions(today: string): AdmissionEvent[] {
       noticeDate: addDays(today, 5),
       handover: '재계약 의사 확인 후 1-1 입소 계약서 갱신 예정',
       note: '예정 기록입니다. 처리 후 상태를 바꿔 주세요.',
+      author: '직1',
+    },
+    /* 어10 김상우 — 2019년 입소, 2026년 인정기간 갱신에 따른 계약갱신 */
+    {
+      id: 'ad10-1',
+      rid: DEMO10_ID,
+      kind: '입소',
+      date: '2019-05-20',
+      from: '2019-05-20',
+      to: '2021-05-19',
+      grade: '2등급',
+      room: '205호 1인실',
+      reason: '',
+      settle: '0',
+      settleState: '완납',
+      returned: [],
+      noticeDate: '2019-05-15',
+      handover: '입소 계약서·개인정보 동의서·각종 서약·동의서 13종·급여제공 안내문·응급연락 안내문 제공 완료',
+      note: '입소 시 건강검진 결과와 복약(인슐린·치매약) 정보를 확인함.',
+      author: '직1',
+    },
+    {
+      id: 'ad10-2',
+      rid: DEMO10_ID,
+      kind: '계약갱신',
+      date: '2026-01-16',
+      from: '2026-01-16',
+      to: '2027-01-31',
+      grade: '2등급',
+      room: '205호 1인실',
+      reason: '장기요양 인정기간 갱신에 따른 이용계약 갱신',
+      settle: '0',
+      settleState: '완납',
+      returned: [],
+      noticeDate: '2026-01-12',
+      handover: '2026년 급여제공계획과 함께 보호자(김상우 보호자)에게 안내하고 서명을 받음',
+      note: '2026년 전반기 급여제공계획을 설명하고 보호자 동의를 받음.',
       author: '직1',
     },
   ]
@@ -2003,12 +2059,41 @@ export function buildSeed(): AppState {
   const weekStart = startOfWeek(today)
   const days = weekDates(today)
 
-  const RATES = [20, 12, 20, 8, 20, 12, 0, 20, 20]
-  const residents: Resident[] = R.map((r, i) => ({ ...r, copayRate: RATES[i] ?? 20, docs: docsSeed(Number(r.id.slice(1))) }))
-  const sevMap: Record<string, number> = { 어1: 3, 어2: 3, 어3: 3, 어4: 1, 어5: 2, 어6: 3, 어7: 1, 어8: 2, 어9: 2 }
+  const RATES = [20, 12, 20, 8, 20, 12, 0, 20, 20, 20]
+  const residents: Resident[] = R.map((r, i) => ({
+    ...r,
+    copayRate: RATES[i] ?? 20,
+    docs: r.id === DEMO10_ID ? DEMO10_DOCS : docsSeed(Number(r.id.slice(1))),
+  }))
+  const sevMap: Record<string, number> = { 어1: 3, 어2: 3, 어3: 3, 어4: 1, 어5: 2, 어6: 3, 어7: 1, 어8: 2, 어9: 2, 어10: 3 }
 
   const assessments: Record<string, Assessment[]> = {}
   residents.forEach((r, i) => {
+    /* 어10 김상우 — 원자료(욕구사정 시트)를 그대로 옮긴 2026·2025 두 회차 */
+    if (r.id === DEMO10_ID) {
+      const cur: Assessment = {
+        year: 2026,
+        date: '2026-01-05',
+        author: '직2',
+        reason: '재사정',
+        /* 낙상(허헌식 계열) 만점 · Braden 12점(고위험) · 인지 5점(중증 저하) */
+        fall: Object.fromEntries(FALL_ITEMS.map((it) => [it.id, it.options[it.options.length - 1].score])),
+        pressure: { sense: 2, moist: 2, activ: 1, move: 2, nutri: 2, friction: 3 },
+        cognition: { time: 0, place: 0, reg: 1, recall: 0, attention: 1, language: 2, space: 0, body: 1 },
+        needs: { checks: DEMO10_NEEDS, basis: {} },
+        summary: DEMO10_FORM.vals.summaryText ?? '',
+        form: DEMO10_FORM,
+      }
+      const prev: Assessment = {
+        ...cur,
+        year: 2025,
+        date: '2025-01-03',
+        reason: '재사정',
+        needs: { checks: { ...DEMO10_NEEDS, cognition: ['기억력 저하', '지남력 저하'] }, basis: {} },
+      }
+      assessments[r.id] = [cur, prev]
+      return
+    }
     const sev = sevMap[r.id] ?? 2
     /* 입소일을 기본 작성일로 — 입소 전(당일 포함) 사정은 정상 범위이므로
      * 시드 기본값에서도 입소일 역전 경고가 생기지 않는다. */
@@ -2373,6 +2458,59 @@ export function buildSeed(): AppState {
   const plans: AppState['plans'] = {}
   const results: AppState['results'] = {}
   residents.forEach((r, i) => {
+    /* 어10 김상우 — 원자료 「급여계획(전)」의 57개 제공내역과 「급여평가(전)」를 그대로 쓴다 */
+    if (r.id === DEMO10_ID) {
+      const items: CareItemPlan[] = DEMO10_PLAN_ROWS.map((it, idx) => ({
+        ...it,
+        key: `${r.id}-p${idx}`,
+        author: DEMO10_PLAN.author,
+        content: it.detail,
+        freq: it.cycle,
+        owner: '직5',
+      }))
+      plans[r.id] = {
+        rid: r.id,
+        from: DEMO10_PLAN.from,
+        to: DEMO10_PLAN.to,
+        date: DEMO10_PLAN.date,
+        author: DEMO10_PLAN.author,
+        changeReason: DEMO10_PLAN.changeReason,
+        posture: r.posture,
+        goal: DEMO10_PLAN.goal,
+        opinion: DEMO10_PLAN.opinion,
+        supervisor: DEMO10_PLAN.supervisor,
+        noticeDate: DEMO10_PLAN.noticeDate,
+        agreeDate: DEMO10_PLAN.agreeDate,
+        agreeBy: r.guardian.name,
+        agreeRel: r.guardian.relation,
+        agreePhone: r.guardian.phone,
+        director: '직1',
+        summary: DEMO10_PLAN.summary,
+        items,
+        note: DEMO10_PLAN.note,
+        changes: [],
+      }
+      results[r.id] = {
+        rid: r.id,
+        date: DEMO10_RESULT.date,
+        author: '직2',
+        from: DEMO10_RESULT.from,
+        to: DEMO10_RESULT.to,
+        planDate: DEMO10_RESULT.planDate,
+        checks: {
+          services: DEMO10_RESULT.checks.services,
+          needReflected: DEMO10_RESULT.checks.needReflected,
+          stateChange: DEMO10_RESULT.checks.stateChange,
+          rewrite: DEMO10_RESULT.checks.rewrite,
+        },
+        rows: DEMO10_RESULT.rows,
+        opinion: DEMO10_RESULT.opinion,
+        reflected: DEMO10_RESULT.reflected,
+        reflectedDate: DEMO10_RESULT.reflectedDate,
+        confirmed: DEMO10_RESULT.confirmed,
+      }
+      return
+    }
     const a = assessments[r.id]?.[0]
     const items = suggestItems(a, r).map((it, idx) => ({ ...it, key: `${r.id}-p${idx}`, author: it.author || r.staffId }))
     plans[r.id] = {
@@ -2438,6 +2576,7 @@ export function buildSeed(): AppState {
 
   /* 상담일지 */
   const counsel: AppState['counsel'] = [
+    ...DEMO10_COUNSEL,
     {
       id: 'c1',
       rid: '어1',
@@ -2586,6 +2725,18 @@ export function buildSeed(): AppState {
   ]
 
   const contracts = seedContracts(residents)
+  /* 어10 김상우 — 2026년 인정기간 갱신에 맞춘 이용계약서(보호자 서명 완료) */
+  if (contracts[DEMO10_ID]) {
+    Object.assign(contracts[DEMO10_ID], {
+      date: DEMO10_PLAN.date,
+      from: DEMO10_PLAN.from,
+      to: DEMO10_PLAN.to,
+      serviceType: '시설급여(노인요양공동생활가정)',
+      residentSigned: true,
+      guardianSigned: true,
+      note: '2026년 인정기간 갱신에 따른 이용계약서. 수급자·보호자 서명을 받아 보관 중입니다.',
+    })
+  }
   const { meds, medChecks } = seedMeds(residents)
 
   /* ── 11 직원 급여관리 기본값 — 5-1 직원명부·5-2 근무형태에 맞춘 가상 계약 ── */
@@ -2718,7 +2869,11 @@ export function buildSeed(): AppState {
             author: '직4',
           },
         },
+        ...DEMO10_OUTINGS,
       ],
+      /* 3-3 의료서비스 제공기록 · 3-5 유치도뇨관 관리기록 — 어10 김상우의 입·퇴원·가정간호 */
+      'nurse-clinic': [...DEMO10_CLINIC],
+      'nurse-foley': [DEMO10_FOLEY],
       'm-12-2': [
         { id: 'b1', values: { year: '2026', fund: '세입', account: '장기요양급여수입', sub: '공단급여비용', budget: '140000000', note: '월평균 1,167만원 × 12개월' } },
         { id: 'b2', values: { year: '2026', fund: '세입', account: '본인부담금수입', sub: '시설급여 본인부담', budget: '46000000', note: '월 383만원 × 12개월' } },
@@ -2726,7 +2881,7 @@ export function buildSeed(): AppState {
         { id: 'b4', values: { year: '2026', fund: '세입', account: '이자수입', sub: '보통예금 이자', budget: '300000', note: '전년 실적 기준' } },
         { id: 'b10', values: { year: '2026', fund: '세입', account: '잡수입', sub: '기타 수입', budget: '700000', note: '전년 실적 기준' } },
         { id: 'b5', values: { year: '2026', fund: '세출', account: '인건비', sub: '직접인건비', budget: '132000000', note: '종사자 7명 · 고시 인건비 비율' } },
-        { id: 'b6', values: { year: '2026', fund: '세출', account: '급식비', sub: '식재료비', budget: '18000000', note: '1일 3식 × 현원 9명' } },
+        { id: 'b6', values: { year: '2026', fund: '세출', account: '급식비', sub: '식재료비', budget: '18000000', note: '1일 3식 × 현원 10명' } },
         { id: 'b7', values: { year: '2026', fund: '세출', account: '관리운영비', sub: '공공요금·수리비', budget: '32000000', note: '전년 결산 + 물가 상승 반영' } },
         { id: 'b8', values: { year: '2026', fund: '세출', account: '사업비', sub: '프로그램·재활', budget: '8000000', note: '프로그램 운영 8종' } },
         { id: 'b9', values: { year: '2026', fund: '세출', account: '예비비', sub: '예비비', budget: '3000000', note: '예산 총액의 1% 범위' } },
@@ -2992,7 +3147,7 @@ export function buildSeed(): AppState {
       fax: '031-000-0001',
       homepage: 'https://example.kr/areumdaun',
       openDate: '2018-03-02',
-      capacity: '정원 9명(1인실 3·2인실 3) · 종사자 7명',
+      capacity: '정원 10명(1인실 4·2인실 3) · 종사자 7명',
       memo: "2027년 정기평가 대비 기록·서식 관리 기관. 모든 자료는 가상 데이터입니다.",
     },
     seals: { org: sampleSeal('org'), rep: sampleSeal('rep') },
@@ -3074,5 +3229,113 @@ export function buildSeed(): AppState {
   const filled = fillEvalDemo(state, today)
   /* 빈 메뉴(리포트·설정·급여 등)가 "기록 없음"으로만 보이지 않도록 기본 샘플을 채운다 */
   filled.records = mergeDemoRecords(filled.records, filled)
-  return filled
+  return seedDemo10(filled)
+}
+
+/* ────────────────────────────────────────────────────────────
+ * 어10 김상우 — 보호자 동의·서명과 인정서 핵심 내용을 채운다.
+ *  · 개인편철 1-1-1·1-1-3·1-1-5의 보호자 동의란과 서류 서명란이 모두 채워진 상태로 시작한다.
+ *  · 서명은 tools/gen-signatures.py가 만든 가상 필기체(김상우)다.
+ * ──────────────────────────────────────────────────────────── */
+export function seedDemo10(s: AppState): AppState {
+  const r = s.residents.find((x) => x.id === DEMO10_ID)
+  if (!r) return s
+  const consentDate = DEMO10_PLAN.agreeDate
+  const at = `${consentDate} 10:00`
+  const consents: Record<string, GuardianConsent> = { ...(s.guardianConsents ?? {}) }
+  const put = (doc: string, note: string, date = consentDate) => {
+    const key = `${DEMO10_ID}|${doc}`
+    if (consents[key]) return
+    consents[key] = {
+      key,
+      rid: DEMO10_ID,
+      doc,
+      name: r.guardian.name,
+      relation: r.guardian.relation,
+      phone: r.guardian.phone,
+      state: '동의 완료',
+      method: '직접 서명',
+      date,
+      note,
+      by: '직1',
+      at,
+      log: [{ at, action: `보호자 동의 처리(직접 서명) — ${note}`, by: '직1' }],
+    }
+  }
+  put('contract', '입소 계약서를 설명하고 보호자 서명을 받음', DEMO10_PLAN.date)
+  put('plan', '2026년 급여제공계획을 설명하고 보호자 동의를 받음')
+  for (const d of DOC_SPECS.filter((x) => x.consent && x.key !== 'contract')) {
+    put(`pledges:${d.key}`, `${d.label} — 입소 시 설명 후 보호자 서명 완료`, r.admitDate)
+  }
+
+  /* 보호자 서명 증빙 — 서류별 슬롯(contract·plan·result·etc:pledges:키) */
+  const svg = DEMO_GUARDIAN_SIGNATURES[DEMO10_GUARDIAN_SIGN_ID]
+  const signatures: Record<string, SignatureEvidence> = { ...(s.signatures ?? {}) }
+  const sign = (slot: string, signedAt: string, docTitle: string) => {
+    const key = `guardian:${DEMO10_ID}:${slot}`
+    if (signatures[key] || !svg) return
+    signatures[key] = {
+      key,
+      kind: 'guardian',
+      signerId: DEMO10_GUARDIAN_SIGN_ID,
+      signerName: r.guardian.name,
+      relation: r.guardian.relation,
+      phone: r.guardian.phone,
+      dataUrl: svg,
+      signedAt: `${signedAt}T10:00:00.000Z`,
+      device: '모바일 터치 · 시제품 기본 서명',
+      snapshot: docTitle,
+    }
+  }
+  sign('contract', DEMO10_PLAN.date, '입소 계약서(장기요양급여 이용계약서)')
+  sign('plan', consentDate, '2026년 장기요양급여 제공계획서')
+  sign('result', DEMO10_RESULT.reflectedDate, '2026년 전반기 급여제공 결과평가서')
+  for (const d of DOC_SPECS.filter((x) => x.consent && x.key !== 'contract')) {
+    sign(`etc:pledges:${d.key}`, r.admitDate, d.label)
+  }
+
+  const certDocs = {
+    ...(s.certDocs ?? {}),
+    [DEMO10_ID]: { serviceType: DEMO10_CERT.serviceType, summary: DEMO10_CERT.summary, at: DEMO10_PLAN.date },
+  }
+
+  /* 1-7 건강검진·입소 전 건강진단 병원을 원자료와 맞춘다(김포우리병원) */
+  const annuals = { ...(s.annuals ?? {}) }
+  const ak = `2026|${DEMO10_ID}`
+  if (annuals[ak]) {
+    annuals[ak] = {
+      ...annuals[ak],
+      checkupPlace: '김포우리병원',
+      memo: '중증 치매·당뇨(인슐린)·유치도뇨관 관리 중. 혈당·요검사 정기 확인(김포우리병원).',
+    }
+  }
+  const preadm = { ...(s.preadm ?? {}) }
+  if (preadm[DEMO10_ID]) {
+    preadm[DEMO10_ID] = {
+      ...preadm[DEMO10_ID],
+      examOrg: '김포우리병원',
+      memo: '입소 전 결핵검진·건강진단 정상, 인권보호지침 교부 후 보호자 확인.',
+    }
+  }
+
+  /* 3-2 투약 — 원자료의 투약 맥락(치매약·고혈압·당뇨·인슐린·피부 연고)으로 처방과를 맞춘다 */
+  const ym = DEMO10_PLAN.date.slice(0, 7)
+  const medPlans = { ...(s.medPlans ?? {}) }
+  medPlans[DEMO10_ID] = {
+    rows: [
+      { id: `rx-${DEMO10_ID}-am1`, group: 'am', timing: '후', dept: '신경과', startDate: `${ym}-01`, startCount: 30 },
+      { id: `rx-${DEMO10_ID}-am2`, group: 'am', timing: '후', dept: '내과', startDate: `${ym}-01`, startCount: 30 },
+      { id: `rx-${DEMO10_ID}-am3`, group: 'am', timing: '전', dept: '내과', startDate: `${ym}-01`, startCount: 30 },
+      { id: `rx-${DEMO10_ID}-ev1`, group: 'ev', timing: '후', dept: '신경과', startDate: `${ym}-01`, startCount: 30 },
+      { id: `rx-${DEMO10_ID}-prn1`, group: 'prn', timing: '', dept: '피부과', startDate: `${ym}-01`, startCount: 1 },
+    ],
+    stops: [],
+    prnLabel: '필요 시 / 피부 연고',
+    memo:
+      '아침·저녁 신경과 치매약, 아침 내과 고혈압·당뇨약, 아침 식전 인슐린(피하주사), 피부 가려움증 시 피부과 연고 도포. ' +
+      '원자료의 투약 관리 맥락만 반영한 가상 처방입니다.',
+    updatedAt: new Date().toISOString(),
+  }
+
+  return { ...s, guardianConsents: consents, signatures, certDocs, annuals, preadm, medPlans }
 }

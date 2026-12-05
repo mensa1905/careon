@@ -36,6 +36,11 @@ SIGNS = {
     '직7': '한정희',
 }
 
+# 보호자 id → 사인 글자 — 공개 시연용 가상 보호자(어10 김상우의 보호자)
+GUARDIAN_SIGNS = {
+    '보10': '김상우',
+}
+
 font = TTFont(FONT_PATH)
 cmap = font.getBestCmap()
 glyphset = font.getGlyphSet()
@@ -134,8 +139,12 @@ lines += ['}', '', '/** 직원 id → data:image/svg+xml 사인 */', 'export con
 for i, (sid, text) in enumerate(SIGNS.items()):
     lines.append(f'  {sid}:')
     lines.append(f'    {json.dumps(data_url(signature_svg(text, i * 3 + 1)), ensure_ascii=False)},')
+lines += ['}', '', '/** 보호자 id → data:image/svg+xml 사인 — 1-1 편철의 보호자 서명란에 들어간다 */', 'export const DEMO_GUARDIAN_SIGNATURES: Record<string, string> = {']
+for i, (gid, text) in enumerate(GUARDIAN_SIGNS.items()):
+    lines.append(f'  {gid}:')
+    lines.append(f'    {json.dumps(data_url(signature_svg(text, 40 + i * 3)), ensure_ascii=False)},')
 lines += ['}', '']
 
 with open(OUT_TS, 'w', encoding='utf-8') as f:
     f.write('\n'.join(lines))
-print(f'wrote {OUT_TS}: {len(SIGNS)} signatures')
+print(f'wrote {OUT_TS}: {len(SIGNS)} staff, {len(GUARDIAN_SIGNS)} guardian signatures')

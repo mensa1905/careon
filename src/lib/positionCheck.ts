@@ -131,8 +131,11 @@ export function positionSheetGaps(
           if ((week.cells?.[d]?.position ?? '').trim() !== '변경 확인') return
           const n = recordedCount(state, rid, d)
           if (d === today) {
+            const due = dueHours(nowHM).length
+            /* 아직 첫 회차(08:00) 전이면 '빈 기록'이 아니라 '아직 차례가 오지 않음'이다 —
+             * 이때 알람을 띄우면 새벽·이른 아침에 모든 와상 어르신에게 거짓 모순이 생긴다. */
+            if (due === 0) return
             if (n === 0) {
-              const due = dueHours(nowHM).length
               out.push({ date: d, level: 'high', missing: due, detail: `3-1 간호기록지가 체위변경 '변경 확인'인데 2-6 체위변경기록이 오늘 아직 비어 있습니다(지금까지 ${due}회 중 0회).` })
             }
             return
