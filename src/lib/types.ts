@@ -1037,8 +1037,12 @@ export interface EvalFile {
   type?: string
   /** IndexedDB(`careon_files`) 참조 `idb:<key>` — 예전 저장본에는 없다 */
   ref?: string
-  /** 첨부 칸 — 계획 공문 / 결과 공문 / 본 문서(보고서). 예전 첨부는 비어 있다(보고서로 본다) */
-  slot?: 'plan' | 'result' | 'report'
+  /** 첨부 칸 — 계획 공문 / 결과 공문 / 본 문서(보고서) / 증빙 사진. 예전 첨부는 비어 있다(보고서로 본다) */
+  slot?: 'plan' | 'result' | 'report' | 'photo'
+  /** 사진 첨부가 붙은 칸(서식 필드 key) — 없으면 그 서식의 증빙 사진 묶음 */
+  field?: string
+  /** 어느 서식(공단서식 번호)의 사진인지 — 같은 지표에 서식이 여럿일 때 구분한다 */
+  formNo?: number
 }
 
 /** 평가 준비 — 출력 기록 */

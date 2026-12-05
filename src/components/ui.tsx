@@ -103,6 +103,12 @@ export const Icon = {
       <path d="M4 21c0-4 3.5-6 7-6s8 2 8 6" />
     </S>
   ),
+  camera: (p: IconProps) => (
+    <S {...p}>
+      <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2l1.2-1.7A1 1 0 0 1 8.5 5h7a1 1 0 0 1 .8.4L17.5 7h2A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5Z" />
+      <circle cx="12" cy="13" r="3.2" />
+    </S>
+  ),
   plus: (p: IconProps) => (
     <S {...p}>
       <path d="M12 5v14M5 12h14" />

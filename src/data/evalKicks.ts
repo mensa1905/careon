@@ -47,7 +47,7 @@ export const EVAL_KICKS: EvalKick[] = [
   /* ── 1 운영규정 ── */
   k(1, 1, '필수 11개 항목 비치 체크', 'auto', '감점', 'oprule.items',
     '운영규정 필수 11항목 중 {n}개 미확인 — {list}', { menu: 'evalPrep', form: 901, field: 'chk1' },
-    '매뉴얼은 11개 항목이라고 적고 있으나 별표5 원문에서 확인되는 것은 10개 — 11번째는 매뉴얼 p.15 표 확인 필요'),
+    '매뉴얼 p.15·31 — ① 조직·인사·급여·회계·물품 규정(별표5 3.가목)부터 ⑪ 운영위원회(별표5 (10))까지 11개'),
   k(1, 2, '항목마다 근거 조문 매핑', 'auto', '감점', 'oprule.procedure',
     '개정 절차 문서 {n}종만 있음(기준 2종)', { menu: 'evalPrep', form: 901, field: 'proc' },
     '이사회·운영위원회·직원회의·공람 중 2종 이상 자료가 있어야 개정 절차 인정'),
@@ -147,9 +147,9 @@ export const EVAL_KICKS: EvalKick[] = [
 
   /* ── 13 상담 ── */
   k(13, 1, '신규 입소 4주간 주 1회 상담', 'auto', '감점', 'counsel.newbie',
-    '{names} 신규 4주 상담 {n}회(기준 4회) 미달', { menu: 'm-1-4' }),
+    '{names} 신규 4주 상담 {n}회(기준 4회) 미달', { menu: 'counsel' }),
   k(13, 2, '상담 6요소 기록', 'field', '감점', 'manual',
-    '상담일자·직원명·방법·대상자·관계·내용 6요소 확인', { menu: 'm-1-4' },
+    '상담일자·직원명·방법·대상자·관계·내용 6요소 확인', { menu: 'counsel' },
     'Q43 — 6요소가 다 있어야 상담 인정'),
 
   /* ── 14 가족·지역사회 ── */
@@ -214,9 +214,9 @@ export const EVAL_KICKS: EvalKick[] = [
 
   /* ── 22 수급자 건강관리 ── */
   k(22, 1, '결핵검사 포함', 'field', '감점', 'manual',
-    '{names} 건강진단서에 결핵검사 항목 없음', { menu: 'nurse-checkup' }),
+    '{names} 건강진단서에 결핵검사 항목 없음', { menu: 'nurse-contagion' }),
   k(22, 2, '신규 입소 30일 이내 검진', 'field', '감점', 'manual',
-    '{names} 입소 후 30일 경과 검진', { menu: 'nurse-checkup' }),
+    '{names} 입소 후 30일 경과 검진', { menu: 'nurse-contagion' }),
 
   /* ── 23 통합적사정 ── */
   k(23, 1, '욕구사정 11영역', 'field', '감점', 'manual',
@@ -226,12 +226,12 @@ export const EVAL_KICKS: EvalKick[] = [
 
   /* ── 24 급여제공계획 ── */
   k(24, 1, '설명·확인서명', 'auto', '감점', 'plan.agree',
-    '{names} 급여제공계획 보호자 확인서명 누락', { menu: 'm-1-1-5' }),
+    '{names} 급여제공계획 보호자 확인서명 누락', { menu: 'plan' }),
   k(24, 2, '공단 통보일(적용 전)', 'field', '주의', 'manual',
-    '{names} 공단 통보가 적용 시작일 이후 — 사유 기재', { menu: 'm-1-1-5' },
+    '{names} 공단 통보가 적용 시작일 이후 — 사유 기재', { menu: 'plan' },
     'Q81 — 지연은 종합의견에 사유를 적으면 인정'),
   k(24, 3, '변경 사유 기록', 'field', '주의', 'manual',
-    '계획과 다르게 제공한 건의 변경 사유 확인', { menu: 'm-1-1-5' }),
+    '계획과 다르게 제공한 건의 변경 사유 확인', { menu: 'plan' }),
 
   /* ── 25 구강관리 ── */
   k(25, 1, '구강건강 교육 반기 1회', 'auto', '주의', 'oral.edu',
@@ -261,17 +261,17 @@ export const EVAL_KICKS: EvalKick[] = [
 
   /* ── 29~31 프로그램 ── */
   k(29, 1, '신체 프로그램 주 2회', 'auto', '감점', 'prog.physical',
-    '최근 7일 신체 프로그램 {n}회(기준 2회) 미달', { menu: 'prog' }),
+    '최근 7일 신체 프로그램 {n}회(기준 2회) 미달', { menu: 'progRec' }),
   k(29, 2, '그룹별 계획·분류 근거', 'field', '주의', 'manual',
-    '신체 프로그램 그룹별 계획·분류 근거 확인', { menu: 'prog' }),
+    '신체 프로그램 그룹별 계획·분류 근거 확인', { menu: 'progPlan' }),
   k(30, 1, '인지 프로그램 주 3회', 'auto', '감점', 'prog.cognitive',
-    '최근 7일 인지 프로그램 {n}회(기준 3회) 미달', { menu: 'prog' }),
+    '최근 7일 인지 프로그램 {n}회(기준 3회) 미달', { menu: 'progRec' }),
   k(30, 2, '그룹별 계획·분류 근거', 'field', '주의', 'manual',
-    '인지 프로그램 그룹별 계획·MMSE 근거 확인', { menu: 'prog' }),
+    '인지 프로그램 그룹별 계획·MMSE 근거 확인', { menu: 'progPlan' }),
   k(31, 1, '여가 프로그램 주 2회', 'auto', '감점', 'prog.leisure',
-    '최근 7일 여가 프로그램 {n}회(기준 2회) 미달', { menu: 'prog' }),
+    '최근 7일 여가 프로그램 {n}회(기준 2회) 미달', { menu: 'progRec' }),
   k(31, 2, '생일잔치·종교활동 분리', 'field', '불인정', 'manual',
-    '여가일지에 생신잔치가 섞여 있으면 불인정', { menu: 'prog' },
+    '여가일지에 생신잔치가 섞여 있으면 불인정', { menu: 'progRec' },
     'Q116·Q117 — 생일잔치·종교활동은 프로그램으로 불인정'),
 
   /* ── 32 관절구축 예방 ── */
@@ -280,9 +280,9 @@ export const EVAL_KICKS: EvalKick[] = [
 
   /* ── 33 결과평가 ── */
   k(33, 1, '반기 1회 결과평가', 'auto', '감점', 'result.half',
-    '{period} 급여제공결과평가 미실시', { menu: 'm-1-1-6' }),
+    '{period} 급여제공결과평가 미실시', { menu: 'result' }),
   k(33, 2, '30일 이내 계획 재작성', 'field', '감점', 'manual',
-    '{names} 결과평가 후 30일 초과 재작성', { menu: 'm-1-1-5' }),
+    '{names} 결과평가 후 30일 초과 재작성', { menu: 'plan' }),
 
   /* ── 34 간호·의료 ── */
   k(34, 1, '계약의사 월 2회 진찰', 'auto', '감점', 'doctor.two',
@@ -310,7 +310,7 @@ export const EVAL_KICKS: EvalKick[] = [
 
   /* ── 39 식사 ── */
   k(39, 1, '1식 4찬 식단표 게시', 'field', '감점', 'manual',
-    '{period} 식단표 4찬 미달·게시 미확인', { menu: 'm-4-1' }),
+    '{period} 식단표 4찬 미달·게시 미확인', { menu: 'menu' }),
   k(39, 2, '기피식품 대체식 제공', 'field', '감점', 'manual',
     '{names} 기피식품 대체식 제공 기록 없음', { menu: 'm-4-3' }),
 
@@ -323,19 +323,21 @@ export const EVAL_KICKS: EvalKick[] = [
 export const kicksOf = (item: number): EvalKick[] => EVAL_KICKS.filter((x) => x.item === item)
 export const kickById = (id: string): EvalKick | undefined => EVAL_KICKS.find((x) => x.id === id)
 
-/** 지표 1 — 별표5 운영규정 필수 항목 10개 + 기관 추가 1개(임의로 만들지 않는다) */
+/** 지표 1 — 매뉴얼 p.15~16·31 「운영규정 11개 항목」 ①~⑪ (근거: 노인복지법 시행규칙 제22조 제2항 [별표5] 3. 운영규정)
+ *  · 별표5는 가목의 '조직·인사·급여·회계·물품 규정'을 나목 (1)~(10)과 함께 요구한다.
+ *    매뉴얼은 이를 11개로 세어 ① 조직·인사·급여·회계·물품 규정 … ⑪ 운영위원회의 설치·운영으로 적는다. */
 export const OPRULE_ITEMS: { key: string; no: string; label: string; basis: string }[] = [
-  { key: 'chk1', no: '(1)', label: '입소정원·모집방법', basis: '제3장 운영' },
-  { key: 'chk2', no: '(2)', label: '입소계약', basis: '제3장·표준약관' },
-  { key: 'chk3', no: '(3)', label: '비용 변경', basis: '제3장 운영' },
-  { key: 'chk4', no: '(4)', label: '서비스 내용·비용', basis: '제3장·제6장' },
-  { key: 'chk5', no: '(5)', label: '특별보호', basis: '제15장' },
-  { key: 'chk6', no: '(6)', label: '의료 처리절차', basis: '제15장' },
-  { key: 'chk7', no: '(7)', label: '시설물 주의사항', basis: '제15장' },
-  { key: 'chk8', no: '(8)', label: '배상책임·면책', basis: '제15장' },
-  { key: 'chk9', no: '(9)', label: '개정방법·절차', basis: '제18장·부칙' },
-  { key: 'chk10', no: '(10)', label: '운영위원회 설치·운영', basis: '제14장 90~99조' },
-  { key: 'chk11', no: '(11)', label: '기관 추가 항목(직접 확정)', basis: '기관 확인' },
+  { key: 'chk1', no: '①', label: '조직·인사·급여·회계·물품 규정', basis: '별표5 3.가목 · 제2장(제4조)·제5장·제7장·제9장·제12장' },
+  { key: 'chk2', no: '②', label: '입소정원 및 모집방법', basis: '별표5 (1) · 제5조' },
+  { key: 'chk3', no: '③', label: '입소계약', basis: '별표5 (2) · 제6~8조' },
+  { key: 'chk4', no: '④', label: '이용료 등 비용 변경방법·절차', basis: '별표5 (3) · 제9조' },
+  { key: 'chk5', no: '⑤', label: '서비스 내용과 비용 부담', basis: '별표5 (4) · 제10조' },
+  { key: 'chk6', no: '⑥', label: '특별한 보호의 기준·비용', basis: '별표5 (5) · 제11조' },
+  { key: 'chk7', no: '⑦', label: '의료가 필요한 경우의 처리절차', basis: '별표5 (6) · 제12조' },
+  { key: 'chk8', no: '⑧', label: '시설물 사용상의 주의사항', basis: '별표5 (7) · 제14조' },
+  { key: 'chk9', no: '⑨', label: '배상책임·면책범위', basis: '별표5 (8) · 제13조' },
+  { key: 'chk10', no: '⑩', label: '운영규정의 개정방법·절차', basis: '별표5 (9) · 제98조' },
+  { key: 'chk11', no: '⑪', label: '운영위원회의 설치·운영', basis: '별표5 (10) · 제14장 90~99조' },
 ]
 
 /** 지표 18 — 입소 시 제공하는 노인인권보호지침(1-1-3 서명 원천) */

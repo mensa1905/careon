@@ -6,6 +6,8 @@ import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFormDef } from '../data/evalForms'
 import { autoFields, defaultPeriod, fillKey, handFields, initialValues, orgFormTitle, periodLabel, type FormCtx } from '../lib/evalForms'
 import { EvalFormPaper } from './EvalFormPaper'
+import { loadPhotoSrcs } from './EvalPhotos'
+import { CheckTableGrid, CheckTableHead } from './EvalCheckGrid'
 import { CommitteeAttendPicker } from './CommitteeSign'
 
 /* ────────────────────────────────────────────────────────────
@@ -44,6 +46,24 @@ export function EvalFormIssueModal({
 
   const residents = state.residents.filter((r) => r.status !== '퇴소')
 
+  /* 증빙 사진 — 이 서식에 붙인 사진을 미리 풀어 둔다(인쇄 창이 뜨기 전에 끝나야 한다) */
+  const photoFiles = (state.evalAttach?.[String(itemNo)] ?? []).filter(
+    (f) => f.slot === 'photo' && (f.formNo ?? form?.no) === form?.no,
+  )
+  const photoSig = photoFiles.map((f) => f.ref ?? f.name).join('|')
+  const [photoSrcs, setPhotoSrcs] = useState<{ name: string; src: string; field?: string }[]>([])
+  useEffect(() => {
+    if (!open) return
+    let alive = true
+    void loadPhotoSrcs(photoFiles).then((list) => {
+      if (alive) setPhotoSrcs(list)
+    })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, form?.no, photoSig])
+
   useEffect(() => {
     if (!open || !form) return
     const p = initial?.period ?? defaultPeriod(form)
@@ -71,7 +91,18 @@ export function EvalFormIssueModal({
   const auto = useMemo(() => (form ? autoFields(form) : []), [form])
   const autoValues = useMemo(() => (ctx ? initialValues(ctx, state.evalFormFills?.[fillKey(form!.no, period, rid)]) : {}), [ctx, state.evalFormFills, form, period, rid])
 
-  const merged = useMemo(() => ({ ...autoValues, ...values }), [autoValues, values])
+  /* 서류함에 쓴 서류값 — 점검표 선택·칸 내용이 종이에 그대로 나오게 바탕에 깔고,
+   * 그 위에 데이터 자동값과 이 화면에서 고친 값을 덮어쓴다. */
+  const docValues = useMemo(() => {
+    if (!form) return {} as Record<string, string>
+    const doc = [...(state.evalFormDocs ?? [])]
+      .filter((d) => d.formNo === form.no && (form.target !== '어르신별' || d.rid === rid))
+      .filter((d) => form.period === 'none' || !d.period || d.period === period)
+      .sort((a, b) => b.at.localeCompare(a.at))[0]
+    return (doc?.values ?? {}) as Record<string, string>
+  }, [form, rid, period, state.evalFormDocs])
+
+  const merged = useMemo(() => ({ ...docValues, ...autoValues, ...values }), [docValues, autoValues, values])
 
   const setValue = (k: string, v: string) => {
     setValues((p) => ({ ...p, [k]: v }))
@@ -114,20 +145,23 @@ export function EvalFormIssueModal({
   const issue = () => {
     if (!form) return
     const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
-    update((d) => {
-      d.evalIssues = d.evalIssues ?? []
-      d.evalIssues = [
-        { id: `ei${Date.now()}`, formNo: form.no, title: orgFormTitle(form, state), itemNo, period, rid, by, at: fmtKo(todayISO()) },
-        ...d.evalIssues,
-      ].slice(0, 60)
+    /* 사진은 인쇄 직전에 한 번 더 풀어 둔다 — 방금 붙인 사진도 종이에 나오게 */
+    void loadPhotoSrcs(photoFiles).then((photos) => {
+      update((d) => {
+        d.evalIssues = d.evalIssues ?? []
+        d.evalIssues = [
+          { id: `ei${Date.now()}`, formNo: form.no, title: orgFormTitle(form, state), itemNo, period, rid, by, at: fmtKo(todayISO()) },
+          ...d.evalIssues,
+        ].slice(0, 60)
+      })
+      printDoc(<EvalFormPaper form={form} values={merged} ctx={ctx!} photos={photos} issued />)
+      setStep('preview')
     })
-    printDoc(<EvalFormPaper form={form} values={merged} ctx={ctx!} issued />)
     setFlash(
       form.self
         ? '양식지를 인쇄 창으로 보냈습니다. [PDF로 저장]을 고르면 파일로 받을 수 있어요.'
         : `공단서식 ${form.no} 양식지를 인쇄 창으로 보냈습니다. [PDF로 저장]을 고르면 파일로 받을 수 있어요.`,
     )
-    setStep('preview')
   }
 
   if (!form) return null
@@ -230,6 +264,12 @@ export function EvalFormIssueModal({
             데이터로 채운 칸 <b className="num">{auto.length}</b>개 · 손으로 적을 칸 <b className="num">{hand.length}</b>개. 못 채운 칸을 여기서
             적어 출력해요. 비워 두면 종이에 빈칸으로 나옵니다.
           </p>
+          {form.hasPhotos || photoFiles.length ? (
+            <p className="rounded-lg border border-ink-200 bg-ink-50/70 px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
+              <b className="text-brand-700">증빙 사진 {photoFiles.length}장</b>이 이 서식에 붙어 있습니다 — [발급하고 출력]을 누르면 종이에 사진
+              격자로 함께 인쇄됩니다. 사진은 서류함 › 쓰기 창의 「증빙 사진」 칸에서 붙입니다.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
@@ -303,6 +343,27 @@ export function EvalFormIssueModal({
             </div>
           </section>
 
+          {form.checkTables?.length ? (
+            <section>
+              <h4 className="mb-1 text-[12px] font-bold text-ink-800">점검표</h4>
+              <CheckTableHead tables={form.checkTables} values={merged} />
+              <div className="mt-1.5">
+                <CheckTableGrid
+                  tables={form.checkTables}
+                  values={merged}
+                  onChange={(k, v) => setValue(k, v)}
+                  onMemo={(k, v) => setValue(k, v)}
+                />
+              </div>
+            </section>
+          ) : null}
+
+          {form.attachmentBoard ? (
+            <p className="rounded-lg border border-ink-200 bg-ink-50/70 px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
+              <b className="text-ink-900">첨부가 본체인 서식입니다.</b> {form.boardHint ?? '원본 서류는 서류함 › 쓰기 창에서 올립니다.'}
+            </p>
+          ) : null}
+
           {form.tables?.length ? (
             <section>
               <h4 className="mb-1 text-[12px] font-bold text-ink-800">표</h4>
@@ -324,7 +385,7 @@ export function EvalFormIssueModal({
           <div ref={wrapRef} className="max-h-[62vh] overflow-y-auto rounded-xl border border-ink-200 bg-ink-100/60 p-2">
             <div style={{ width: 794 * zoom, height: 'auto', margin: '0 auto', overflow: 'hidden' }}>
               <div style={{ transform: `scale(${zoom})`, transformOrigin: 'top left', width: 794 }}>
-                <EvalFormPaper form={form} values={merged} ctx={ctx!} />
+                <EvalFormPaper form={form} values={merged} ctx={ctx!} photos={photoSrcs} />
               </div>
             </div>
           </div>

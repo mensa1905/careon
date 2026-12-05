@@ -9,7 +9,7 @@
 
 export type FormTarget = '기관' | '직원별' | '어르신별'
 export type FormPeriod = 'month' | 'range' | 'year' | 'quarter' | 'none'
-export type FieldKind = 'text' | 'multi' | 'date' | 'radio' | 'check' | 'time'
+export type FieldKind = 'text' | 'multi' | 'date' | 'radio' | 'check' | 'time' | 'photo'
 
 /** 앱 기록에서 자동으로 채우는 값 */
 export type AutoKey =
@@ -46,6 +46,8 @@ export interface FormField {
   placeholder?: string
   /** 한 번에 넣는 빠른 입력 — 긴 글 대신 '첨부파일 참조' 같은 문구를 누른다 */
   quick?: string[]
+  /** 라벨 아래 작게 붙는 근거 — 조문·매뉴얼 쪽수 (칸은 그대로, 근거만 밝힌다) */
+  hint?: string
 }
 
 export interface FormTable {
@@ -62,6 +64,31 @@ export interface FormTable {
   cellHint?: string
 }
 
+export interface FormCheckRow {
+  /** 첫 열(구분·주요설비) — 같은 값이 이어지면 한 번만 인쇄한다 */
+  group?: string
+  /** 점검 항목·세부 점검 항목 */
+  item: string
+  /** 이 행만의 선택지 (없으면 표의 options) */
+  options?: string[]
+}
+
+/** 원본 양식지의 점검표 — 줄마다 네모 칸(양호·불량 등)을 눌러 고른다 */
+export interface FormCheckTable {
+  title?: string
+  /** 첫 열 머리 — '주요설비' / '구분' */
+  groupHead?: string
+  /** 둘째 열 머리 — '점검내용' / '세부 점검 항목' */
+  itemHead: string
+  /** 결과 열 머리 — '결과' / '점검결과' / '상태' */
+  resultHead?: string
+  /** 표 전체 기본 선택지 */
+  options?: string[]
+  rows: FormCheckRow[]
+  /** 비고 칸을 쓴다 */
+  memo?: boolean
+}
+
 export interface EvalFormDef {
   no: number
   title: string
@@ -74,6 +101,16 @@ export interface EvalFormDef {
   self?: boolean
   /** 인쇄하지 않는 서식 — 첨부파일로 갈음하는 사업계획서 등 */
   noPrint?: boolean
+  /** 현장 사진 증빙이 필요한 서식 — 작성 창과 출력물에「증빙 사진」칸을 함께 둔다 */
+  hasPhotos?: boolean
+  /** 증빙 사진 칸에 붙는 한 줄 안내(무엇을 찍어야 인정되는지) */
+  photoHint?: string
+  /** 원본 양식지의 점검표 — 줄마다 선택지(양호·불량)를 눌러 고른다 */
+  checkTables?: FormCheckTable[]
+  /** 첨부 중심의 가벼운 게시판형 서식 — 입력 칸 없이 파일을 붙이는 것이 본체 */
+  attachmentBoard?: boolean
+  /** 게시판형 서식에 붙는 안내 */
+  boardHint?: string
 }
 
 const f = (
@@ -163,6 +200,8 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     title: '소방훈련·교육 결과기록부',
     target: '기관',
     period: 'year',
+    hasPhotos: true,
+    photoHint: '훈련 장면(대피·소화기 사용)·참가자 단체 사진 — 2~4장이면 인정된다',
     fields: [
       f('date', '훈련 일시', { kind: 'date', auto: 'month', required: true }),
       f('time', '시간', { placeholder: '예: 15:00~15:40' }),
@@ -170,7 +209,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('attendees', '참가자명', { kind: 'multi', required: true }),
       f('body', '훈련 내용', { kind: 'multi', span: 3, required: true, placeholder: '화재 상황 가정, 대피 경로, 역할 분담' }),
       f('result', '결과·개선사항', { kind: 'multi' }),
-      f('photo', '훈련 사진', { placeholder: '사진 파일은 보관함에 올려 주세요' }),
+      f('photo', '훈련 사진', { kind: 'photo' }),
     ],
     note: '붙임 1. 훈련 사진 1부. 끝.',
   },
@@ -337,9 +376,11 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     title: '교육관리일지',
     target: '기관',
     period: 'month',
+    hasPhotos: true,
+    photoHint: '교육 진행 장면·참석자 서명 사진 — 지표 4·18·19·25의 교육 증빙',
     fields: [
       f('date', '교육 일시', { kind: 'date', auto: 'month', required: true }),
-      f('kind', '교육 구분', { kind: 'radio', options: ['신규', '정기', '인권', '재난', '구강', '직무', '임종'] }),
+      f('kind', '교육 구분', { kind: 'radio', options: ['신규교육', '정기교육', '보수교육'], hint: '운영규정·급여제공지침 13개 항목 교육 — 인권·재난·구강 교육은 각 지표의 교육일지(935 등)에 따로 남긴다' }),
       f('place', '교육 장소', {}),
       f('lecturer', '강사명', {}),
       f('subject', '교육 내용', { kind: 'multi', span: 3, required: true }),
@@ -638,6 +679,8 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     title: '프로그램 운영 기록지',
     target: '기관',
     period: 'month',
+    hasPhotos: true,
+    photoHint: '프로그램 진행 사진 — 지표 14 가족·지역사회 교류, 29~31 신체·인지·여가 프로그램 증빙',
     fields: [
       f('name', '프로그램명', { required: true }),
       f('area', '영역', { kind: 'radio', options: ['신체', '인지', '여가'] }),
@@ -756,27 +799,34 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'none',
     self: true,
+    /* 2026-12-05 매뉴얼 원문 대조 확정 —
+     *  ① 매뉴얼 p.15~16 「운영규정 11개 항목」 표(①~⑪) — ① 조직·인사·급여·회계·물품 규정부터 시작해
+     *     ⑪ 운영위원회의 설치·운영까지 11개.
+     *  ② 근거 법령: 「노인복지법 시행규칙」 제22조 제2항 [별표5] 3.운영규정.
+     *     별표5는 가목에서 '조직·인사·급여·회계·물품 기타 시설의 운영에 관한 규정'을 요구하고
+     *     나목에서 (1)~(10)을 세므로, 매뉴얼 ①이 별표5 가목, 매뉴얼 ②~⑪이 별표5 (1)~(10)에 해당한다.
+     *  → 이전 화면은 매뉴얼 ①을 빠뜨리고 ②~⑪만 10개로 세어 11번째를 '기관 추가 항목'으로 잘못 두었다. */
     fields: [
       f('date', '작성일', { kind: 'date', auto: 'today' }),
-      f('ver', '운영규정 현행판', { placeholder: '예: 2026년 개정판' }),
-      f('chk1', '(1) 입소정원·모집방법', { kind: 'check' }),
-      f('chk2', '(2) 입소계약', { kind: 'check' }),
-      f('chk3', '(3) 비용 변경', { kind: 'check' }),
-      f('chk4', '(4) 서비스 내용·비용', { kind: 'check' }),
-      f('chk5', '(5) 특별보호', { kind: 'check' }),
-      f('chk6', '(6) 의료 처리절차', { kind: 'check' }),
-      f('chk7', '(7) 시설물 주의사항', { kind: 'check' }),
-      f('chk8', '(8) 배상책임·면책', { kind: 'check' }),
-      f('chk9', '(9) 개정방법·절차', { kind: 'check' }),
-      f('chk10', '(10) 운영위원회 설치·운영(제14장 90~99조)', { kind: 'check' }),
-      f('chk11', '(11) [확인 필요] 11번째 항목 — 매뉴얼 p.15 표에서 확인 후 확정', { kind: 'check' }),
-      f('procMeet', '개정 절차) 운영위원회 심의', { kind: 'check' }),
+      f('ver', '운영규정 현행판', { placeholder: '예: 2026년 개정판', hint: '평가연도 직전 연도 이후 판본이어야 현행성 인정' }),
+      f('chk1', '① 조직·인사·급여·회계·물품 규정', { kind: 'check', hint: '별표5 3.가목 · 우리 규정 제2장(제4조)·제5장·제7장·제9장(제60~74조)·제12장' }),
+      f('chk2', '② 입소정원 및 모집방법', { kind: 'check', hint: '별표5 (1) · 우리 규정 제5조' }),
+      f('chk3', '③ 입소계약(계약기간·목적·이용료·신원인수인 권리·의무·해제)', { kind: 'check', hint: '별표5 (2) · 우리 규정 제6~8조' }),
+      f('chk4', '④ 이용료 등 비용에 대한 변경방법 및 절차', { kind: 'check', hint: '별표5 (3) · 우리 규정 제9조' }),
+      f('chk5', '⑤ 서비스의 내용과 그 비용의 부담', { kind: 'check', hint: '별표5 (4) · 우리 규정 제10조' }),
+      f('chk6', '⑥ 특별한 보호의 서비스 기준·비용', { kind: 'check', hint: '별표5 (5) · 우리 규정 제11조' }),
+      f('chk7', '⑦ 의료를 필요로 하는 경우의 처리절차', { kind: 'check', hint: '별표5 (6) · 우리 규정 제12조' }),
+      f('chk8', '⑧ 시설물 사용상의 주의사항', { kind: 'check', hint: '별표5 (7) · 우리 규정 제14조' }),
+      f('chk9', '⑨ 서비스 제공자의 배상책임·면책범위', { kind: 'check', hint: '별표5 (8) · 우리 규정 제13조' }),
+      f('chk10', '⑩ 운영규정의 개정방법 및 절차', { kind: 'check', hint: '별표5 (9) · 우리 규정 제98조' }),
+      f('chk11', '⑪ 운영위원회의 설치·운영', { kind: 'check', hint: '별표5 (10) · 우리 규정 제14장(제90~99조)' }),
+      f('procMeet', '개정 절차) 운영위원회 심의', { kind: 'check', hint: '개정 자료 2종 이상이면 절차 인정' }),
       f('procStaff', '개정 절차) 직원회의 공람', { kind: 'check' }),
       f('procBoard', '개정 절차) 공람 게시', { kind: 'check' }),
       f('publicDate', '공람 게시일', { kind: 'date' }),
       f('body', '개정 이력·비고', { kind: 'multi', span: 3 }),
     ],
-    note: '별표5 운영규정 11개 항목 — 10개 조문 + 기관이 확정한 1개. 항목마다 근거 조문을 매핑해 둔다.',
+    note: '근거 — 「노인복지법 시행규칙」 제22조 제2항 [별표5] 3. 운영규정(가목: 조직·인사·급여·회계·물품 규정 / 나목 (1)~(10))을 매뉴얼이 11개 항목(①~⑪)으로 세어 제시한다(2025년 노인요양공동생활가정 평가매뉴얼 p.15·16·31). 별표5 나목만 세면 10개로 보이지만, 가목의 조직·인사·급여·회계·물품 규정이 매뉴얼의 ①이며 이것이 빠지면 11개 항목이 되지 않는다.',
   },
   {
     no: 902,
@@ -984,13 +1034,13 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('chk7', '(7) 낙상예방 및 관리지침', { kind: 'check' }),
       f('chk8', '(8) 노인인권보호지침', { kind: 'check' }),
       f('chk9', '(9) 근골격계질환 예방지침', { kind: 'check' }),
-      f('chk10', '(10) 개인정보보호지침 [확인 필요]', { kind: 'check' }),
-      f('chk11', '(11) 「직원」 인권침해 대응지침', { kind: 'check' }),
-      f('chk12', '(12) 고충처리지침', { kind: 'check' }),
-      f('chk13', '(13) 야간근무지침', { kind: 'check' }),
+      f('chk10', '⑩ 개인정보보호지침(수집·이용목적, 수집항목, 보유·이용기간)', { kind: 'check' }),
+      f('chk11', '⑪ 「직원」 인권침해 대응지침', { kind: 'check' }),
+      f('chk12', '⑫ 고충처리지침(접수·처리·기한)', { kind: 'check' }),
+      f('chk13', '⑬ 야간근무지침(야간점검 시간·수급자 확인·시설안전 점검)', { kind: 'check' }),
       f('note', '비고(교육·공람)', { kind: 'multi', span: 3 }),
     ],
-    note: '지표 4 ① — 13개 항목을 모두 갖추어 비치해야 1점(11~12개는 0.75점, 노인인권보호지침·「직원」 인권침해 대응지침은 필수). 고충처리대장·고충처리함은 지표 6에서 따로 본다. [확인 필요] 13개 항목의 번호·표기가 자료마다 달라 매뉴얼 원문과 대조해 확정해야 한다(임의 추가 금지).',
+    note: '근거 — 2025년 노인요양공동생활가정 평가매뉴얼 p.30 「급여제공지침 10개 항목」(①~⑩) + 「기타지침 3개 항목」(⑪~⑬) = 13개. 지표 4 ① — 13개를 모두 비치해야 1점, 11~12개는 0.75점이며 노인인권보호지침(⑧)·「직원」 인권침해 대응지침(⑪)은 충족 필수다. 고충처리대장·고충처리함은 현장 비치까지 확인해야 하며 지표 6에서 따로 본다.',
   },
   {
     no: 925,
@@ -1162,6 +1212,8 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'year',
     self: true,
+    hasPhotos: true,
+    photoHint: '사업 신청서·방문·캠페인 현장 사진 — 지자체 사업 신청·방문 기록이어야 인정(Q24)',
     fields: [
       f('year', '해당 연도', { auto: 'year' }),
       f('kind', '구분', { kind: 'radio', options: ['계획', '결과'], required: true }),
@@ -1176,7 +1228,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('body', '세부내용', { kind: 'multi', span: 3, required: true, placeholder: '활동 목적·대상·장소·실시 내용' }),
       f('result', '성과·개선사항', { kind: 'multi', span: 3 }),
       f('cost', '비용', { placeholder: '예: 120,000원(지자체 지원)' }),
-      f('receipt', '영수증·증빙', { placeholder: '증빙 파일은 [작성] 창 맨 위 파일 첨부로 올립니다' }),
+      f('receipt', '영수증·증빙 사진', { kind: 'photo' }),
     ],
     note: 'MYBOX `08 질향상노력_esg_요보보수/01 인권 지킴이` 실서식(추진계획·결과) 준용. 증빙은 노인보호전문기관 교육 수강이 아니라 지자체 사업 신청·방문 기록이어야 인정(Q24).',
   },
@@ -1186,6 +1238,8 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'year',
     self: true,
+    hasPhotos: true,
+    photoHint: '실천 현장 사진(분리배출·전등 교체·적정온도)·영수증 — ⑤ 친환경 경영 증빙',
     fields: [
       f('year', '해당 연도', { auto: 'year' }),
       f('kind', '구분', { kind: 'radio', options: ['계획', '결과'], required: true }),
@@ -1199,7 +1253,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('body', '세부내용', { kind: 'multi', span: 3, required: true, placeholder: '실천 항목(전등 교체·냉난방 적정온도·재활용품 분리 등)과 실시 결과' }),
       f('result', '성과·개선사항', { kind: 'multi', span: 3 }),
       f('cost', '비용', { placeholder: '예: 0원(자체 실천)' }),
-      f('receipt', '영수증·증빙', { placeholder: '증빙 사진·영수증은 [작성] 창 맨 위 파일 첨부로' }),
+      f('receipt', '영수증·증빙 사진', { kind: 'photo' }),
     ],
     note: 'MYBOX `08 질향상노력_esg_요보보수/02 친환경` `[공문] esg 결과` 실서식 준용 — ⑤ 친환경(ESG) 경영 노력은 기록과 현장 확인을 함께 본다.',
   },
@@ -1228,6 +1282,8 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'year',
     self: true,
+    hasPhotos: true,
+    photoHint: '훈련 실시 장면(대피 유도·소화기·비상벨)과 참가자 — 지표 11 ②의 훈련사진 요건',
     fields: [
       f('year', '해당 연도', { auto: 'year' }),
       f('kind', '구분', { kind: 'radio', options: ['계획', '실시'], required: true }),
@@ -1241,59 +1297,91 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('residentCount', '참여 수급자', { auto: 'residentCount' }),
       f('body', '훈련 내용', { kind: 'multi', span: 3, required: true }),
       f('result', '결과·개선사항', { kind: 'multi', span: 3 }),
-      f('photo', '훈련 사진', { placeholder: '사진은 [작성] 창 맨 위 파일 첨부로 여러 장 올립니다' }),
+      f('photo', '훈련 사진', { kind: 'photo' }),
     ],
     note: '실버케어투데이 재난대응 훈련 양식(공단서식 30)을 참고해 이식 — ① 계획(연간·중간)과 ② 실시 일지를 각각 남기고, 실시 일지에는 일자·시간·장소·참가자명·훈련내용·훈련사진이 모두 있어야 한다.',
   },
   {
     no: 930,
-    title: '월간 소방설비·소화기 점검표',
+    title: '월간 소방설비·소화기 점검표(소방설비 자체 점검표)',
     target: '기관',
     period: 'month',
     self: true,
+    /* 2026-12-05 사용자 지시 — MYBOX `12 시설안전_소방시설/12-1 소방 자체점검/…/소방설비(자체, 월간).hwp`
+     *  원본 표를 그대로 옮겼다. 작성 창에서는 줄마다 [양호]·[불량]을 눌러 고르고, 인쇄는 □ 네모 칸으로 나간다. */
     fields: [
       f('month', '점검 월', { auto: 'month' }),
-      f('date', '점검일', { kind: 'date', auto: 'today', required: true }),
-      f('checker', '점검자', { auto: 'author', required: true }),
-      f('result', '종합 결과', { kind: 'radio', options: ['적합', '부적합'] }),
-      f('defect', '부적합 내용·조치', { kind: 'multi', span: 3 }),
+      f('date', '점검일자', { kind: 'date', auto: 'today', required: true }),
+      f('checker', '담당(시설장/원장)', { auto: 'author', required: true }),
+      f('approver', '선 결', { auto: 'representative', hint: '원본은 시설장 점검 뒤 대표가 선 결한다' }),
+      f('chief', '안전관리 책임자', { auto: 'author' }),
+      f('usage', '용도', { placeholder: '예: 간이스프링클러 설비' }),
     ],
-    tables: [
+    checkTables: [
       {
-        title: '소방설비 점검 (소화기·경보설비)',
-        cols: ['설비명', '설치 위치·수량', '점검 결과', '조치·비고'],
-        rowLabels: ['소화기', '간이스프링클러', '자동화재탐지설비', '자동화재속보설비', '유도등·비상조명', '비상구'],
-        cellHint: '○ / ×',
+        title: '□ 점검내용',
+        groupHead: '주요설비',
+        itemHead: '점검내용',
+        resultHead: '결과',
+        options: ['이상없음', '해당없음', '불량'],
+        memo: true,
+        rows: [
+          { group: '소화설비', item: '○ 소화기 충압상태 / ○ 스프링클러·옥내소화전설비 배관 등 설비 동파 여부' },
+          { group: '경보설비', item: '○ 수신기(제어반) 동작·도통·예비전원 시험 / ○ 각종 소방기기(속보기·감지기·발신기 등) 작동상태' },
+          { group: '피난설비', item: '○ 유도등 및 유도표시 점등상태·부착상태 / ○ 피난기구(구조대·완강기) 설치상태' },
+          { group: '소화용수설비', item: '○ 소화용수 소화전 설비 동파 여부' },
+          { group: '소화활동설비', item: '○ 연결송수관설비 동파 여부' },
+        ],
       },
       {
-        title: '소화기 개별 점검',
-        cols: ['관리번호', '설치 위치', '압력계', '안전핀·봉인', '호스·노즐', '표시(사용기한)', '조치'],
-        rows: 4,
-        cellHint: '○ / ×',
+        title: '□ 세부 점검 내역 (○ = 양호 · X = 불량)',
+        itemHead: '세부 점검 항목',
+        resultHead: '상태',
+        options: ['양호', '불량'],
+        memo: true,
+        rows: [
+          { item: '대상물의 관계자(대표·관리자·방화관리자)의 변동은 없는가?' },
+          { item: '시설물의 변동(내부구조·기타)은 없는가?' },
+          { item: '수신기 설치장소의 주변 정돈은 청결한가?' },
+          { item: '수신기의 상태는 정상인가(도통 및 동작시험·스위치 상태)?' },
+          { item: '제어밸브의 개폐상태는 정상인가?' },
+          { item: '소화기 비치상태 및 파손부위는 없는가?' },
+          { item: '옥내 소화전함의 외관 및 호스·노즐 비치여부는 정상인가?' },
+          { item: '각 설비별 수동 조작함의 상태 및 상시등은 정상인가?' },
+          { item: '발신기함의 위치표시등 점등 및 발신기의 외관은 정상인가?' },
+          { item: '감지기의 설치 상태는 정상인가?' },
+          { item: '유도등 및 유도표지의 상태는 정상인가?' },
+          { item: '방화문 및 피난계단에 장애물은 없는가?' },
+          { item: '실내 화기사용은 안전하게 관리되고 있는가?' },
+          { item: '화재위험성이 있는 부분의 관리 상태는 양호한가?' },
+        ],
       },
     ],
-    note: '지표 12 ① — 소화·경보설비 매월 점검 기록(공단서식 33·38 준용). 설치 현황은 [소방시설현황] 서식과 함께 둔다.',
+    hasPhotos: true,
+    photoHint: '점검 장면·소화기 압력계·수신기 화면 등 — X(불량) 항목은 조치 후 사진까지',
+    note: '지표 12 ① — MYBOX `12-1 소방 자체점검`의 「소방설비(자체, 월간)」 원본 표 그대로. 매월 1일(1월은 2일) 시설장이 점검하고 X(불량) 항목은 당월 안에 조치해 비고에 남긴다. 연 1회 작동기능점검(931)은 별도.',
   },
   {
     no: 931,
-    title: '소방시설 작동기능점검 결과 보고서',
+    title: '소방시설 작동기능점검 결과 보고서(첨부 보관)',
     target: '기관',
     period: 'year',
     self: true,
+    /* 2026-12-05 사용자 지시 — 보고서는 점검업체가 발급한 원본을 붙이는 것이 본체라
+     *  입력 칸을 최소로 줄이고 파일 첨부(계획·결과·보고서 + 증빙 사진) 중심의 게시판으로 둔다. */
+    attachmentBoard: true,
+    boardHint: '점검업체(소방시설관리업)가 발급한 작동기능점검 결과보고서·계획서를 그대로 올립니다',
+    hasPhotos: true,
+    photoHint: '점검표 사진·현장 점검 장면 — 원본 PDF가 있으면 사진은 없어도 됩니다',
     fields: [
+      f('kind', '구분', { kind: 'radio', options: ['점검 계획', '점검 결과보고서'] }),
       f('year', '해당 연도', { auto: 'year' }),
-      f('planDate', '점검 계획일', { kind: 'date' }),
-      f('date', '점검일', { kind: 'date', auto: 'today', required: true }),
-      f('agency', '점검기관(소방시설관리업)', { required: true, placeholder: '예: ○○소방시설관리' }),
-      f('inspector', '점검자·자격', { placeholder: '예: 소방설비기사 ○○○' }),
-      f('target', '점검 대상', { kind: 'multi', span: 2, placeholder: '자동화재탐지설비·비상방송설비·소화설비 등' }),
-      f('body', '점검 내용', { kind: 'multi', span: 3 }),
+      f('date', '점검일', { kind: 'date', auto: 'today' }),
+      f('agency', '점검업체', { placeholder: '예: (주)○○소방시설관리' }),
       f('result', '점검 결과', { kind: 'radio', options: ['적합', '부적합'] }),
-      f('defect', '부적합 사항', { kind: 'multi', span: 3 }),
-      f('action', '조치 내용', { kind: 'multi', span: 3 }),
-      f('doneDate', '조치 완료일', { kind: 'date' }),
+      f('memo', '간단 비고', { kind: 'multi', span: 3, placeholder: '부적합 사항·조치 정도만 — 자세한 내용은 첨부한 보고서 원본' }),
     ],
-    note: '지표 12 ② — 연 1회 작동기능점검 보고서. 점검 결과서 원본은 [작성] 창 맨 위 파일 첨부로 보관한다.',
+    note: '지표 12 ② — 연 1회 작동기능점검. 결과보고서 원본(PDF·한글·스캔)을 붙이면 되고, 앱에는 일자·업체·적합 여부만 남긴다.',
   },
   {
     no: 932,
@@ -1301,29 +1389,67 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'month',
     self: true,
+    /* 2026-12-05 사용자 지시 — MYBOX `12-3 전기가스설비/…/가스+전기점검(자체, 월간).hwp`
+     *  원본 두 장(가스 안전 자체 점검표 · 전기 안전 자체 점검표)을 그대로 옮겼다. */
     fields: [
       f('month', '점검 월', { auto: 'month' }),
-      f('elecDate', '전기 점검일', { kind: 'date' }),
-      f('elecChecker', '전기 점검자', { placeholder: '성명' }),
+      f('chief', '안전관리 책임자', { auto: 'author' }),
       f('gasDate', '가스 점검일', { kind: 'date' }),
-      f('gasChecker', '가스 점검자', { placeholder: '성명' }),
-      f('defect', '부적합 내용·조치', { kind: 'multi', span: 3 }),
+      f('gasChecker', '가스 점검자(담당)', { auto: 'author' }),
+      f('gasKind', '사용가스', { placeholder: '예: LNG(취사·난방)' }),
+      f('elecDate', '전기 점검일', { kind: 'date' }),
+      f('elecChecker', '전기 점검자(담당)', { auto: 'author' }),
+      f('elecUse', '용도', { placeholder: '예: 가정용' }),
     ],
-    tables: [
+    checkTables: [
       {
-        title: '전기 설비 자체점검 (일자·점검내용·점검자명)',
-        cols: ['점검 항목', '결과', '조치·비고'],
-        rowLabels: ['누전차단기 작동', '콘센트·플러그 상태', '전선 피복 손상', '분전반 표시·잠금', '접지 상태', '비상조명'],
-        cellHint: '적 / 부적',
+        title: '□ 가스 안전 자체 점검표',
+        itemHead: '점검 항목 · 확인 내용',
+        resultHead: '점검 결과',
+        options: ['양호', '불량', '해당 없음'],
+        memo: true,
+        rows: [
+          { item: '용기보관상태 ①용기보관실 설치(저장량 100㎏ 초과) ②전도·전락방지·차광막 ③용기 실내보관 ④기화장치 미설치 시설의 사이폰용기 ⑤화기와 8m 이상 거리' },
+          { item: '배관의 설치방법 ①도색·부식방지·고정 ②전기설비와 이격거리 ③보호관·부식방지코팅 ④배관 마감' },
+          { item: '가스누출경보·차단장치 ①가스누출자동차단장치 정상 작동' },
+          { item: '누출점검 ①가스누출 여부 ②누출 부위' },
+          { item: '중간밸브 ①휴즈콕크 설치 ②각실 분기 주배관 설치 ③중간밸브 전단 배관 미설치' },
+          { item: '가스용품 ①미검사품 사용 여부' },
+          { item: '가스계량기 ①화기 이격·환기가능 장소 설치 ②전기설비와 이격거리' },
+          { item: '호스 ①3m 이내 및 “T”형 사용 ②호스 연결상태' },
+          { item: '연소기 설치방법 ①환기 양호한 장소 ②환기·급배기구 ③전용보일러실' },
+          { item: '기타안전관리 ①보험가입 ②체적거래시설(집합시설·계량기·절체기)' },
+        ],
       },
       {
-        title: '가스 설비 자체점검 (일자·점검내용·점검자명)',
-        cols: ['점검 항목', '결과', '조치·비고'],
-        rowLabels: ['가스 누출 여부', '연결 호스 상태', '중간밸브 잠금', '가스 경보기 작동', '환기 상태'],
-        cellHint: '적 / 부적',
+        title: '□ 전기 안전 자체 점검표',
+        groupHead: '구분',
+        itemHead: '세부 점검 사항',
+        resultHead: '점검결과',
+        options: ['양호', '불량'],
+        rows: [
+          { group: '코드', item: '닳아 해어지지 않고 갈라지지 않도록 좋은 상태를 유지해야 한다' },
+          { group: '코드', item: '못이나 스테이플 등으로 다른 물체에 고정시키거나 코드 위에 가구를 놓아서는 안 된다' },
+          { group: '플러그', item: '각 콘센트에 적합한 타입의 플러그를 사용한다' },
+          { group: '플러그', item: '2구 콘센트에 3핀 플러그를 쓸 때 접지핀을 분리하면 안 된다' },
+          { group: '플러그', item: '플러그는 콘센트에 안전하게 삽입되고 콘센트에 과부하가 없어야 한다' },
+          { group: '콘센트', item: '플러그가 헐겁게 끼워져 과열로 화재가 발생할 우려는 없는가' },
+          { group: '콘센트', item: '외부 파손이 없고 쓰지 않는 콘센트에는 플러그 마개를 해야 한다' },
+          { group: '누전/차단기', item: '물과 전기가 접촉될 수 있는 모든 장소에 부착되었는지' },
+          { group: '누전/차단기', item: '작동시험을 실시' },
+          { group: '전구', item: '전등설비에 적정한 와트량이 사용되었는지 모든 전구를 확인' },
+          { group: '전구', item: '헐겁게 끼워진 전구로 과열되어 화재 위험이 있는지 확인' },
+          { group: '차단기/휴즈', item: '차단기와 휴즈는 회로에 맞게 적정규격인지 확인' },
+          { group: '기타', item: '전기기구가 싱크대·욕조와 같이 물이 있는 근처에 없는지 확인' },
+          { group: '기타', item: '물 근처에서 사용하는 전기기구는 사용하지 않을 때 플러그를 빼두는가' },
+          { group: '기타', item: '안정기는 정격 휴즈를 사용하고 있는지 확인' },
+          { group: '기타', item: '전기기구를 문어발식으로 사용하고 있는지 확인' },
+        ],
       },
     ],
-    note: '지표 12 ④ — 기관이 직접 하는 월간 자체점검(공단서식 36·37). 연 1회 법정점검(③ 한국전기안전공사·도시가스)은 12-3에 따로 붙인다 — 선임 안전관리자 점검은 ③ ④ 어느 쪽으로도 인정되지 않는다.',
+    hasPhotos: true,
+    photoHint: '분전반·누전차단기·가스계량기·경보기 사진 — 법정점검 접수증도 함께',
+    note: '지표 12 ④ — MYBOX `12-3 전기가스설비`의 「가스+전기점검(자체, 월간)」 원본 표 그대로. 연 1회 법정점검(한국전기안전공사·도시가스)은 933에 붙인다 — 선임 안전관리자 점검은 ③④ 어느 쪽으로도 인정되지 않는다.',
   },
   {
     no: 934,
@@ -1360,36 +1486,59 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
   },
   {
     no: 933,
-    title: '법정점검 결과 및 부적합 사항 조치 기록',
+    title: '법정점검 결과 및 부적합 사항 조치(첨부 보관)',
     target: '기관',
     period: 'year',
     self: true,
+    /* 2026-12-05 사용자 지시 — 결과서·접수증·조치 사진을 붙이는 것이 본체라
+     *  따로 작성할 내용이 없다. 일자·점검종류·적합 여부·간단 비고만 받는 첨부 게시판으로 둔다. */
+    attachmentBoard: true,
+    boardHint: '한국전기안전공사·서울도시가스·소방서(점검업체)의 점검 결과서·접수증·진단보고서 원본을 그대로 올립니다',
+    hasPhotos: true,
+    photoHint: '부적합 사항의 조치 전·후 사진 — 결과서 원본(PDF)과 함께 붙이면 지표 12 ③ 충족',
     fields: [
+      f('kind', '점검 종류', { kind: 'radio', options: ['전기(한국전기안전공사)', '가스(도시가스)', '소방(소방서·점검업체)', '기타 법정점검'] }),
       f('year', '해당 연도', { auto: 'year' }),
-      f('kind', '점검 종류', {
-        kind: 'radio',
-        options: ['전기(한국전기안전공사)', '가스(도시가스)', '소방(소방서·점검업체)', '기타 법정점검'],
-        required: true,
-      }),
-      f('date', '점검일', { kind: 'date', auto: 'today', required: true }),
+      f('date', '점검일', { kind: 'date', auto: 'today' }),
       f('agency', '점검기관', { placeholder: '예: 한국전기안전공사' }),
       f('result', '점검 결과', { kind: 'radio', options: ['적합', '부적합'] }),
-      f('grade', '등급·점수', { placeholder: '예: C등급 76.4점' }),
-      f('body', '점검 내용·지적사항', { kind: 'multi', span: 3 }),
-      f('defectBody', '부적합 내용', { kind: 'multi', span: 3, placeholder: '부적합이 없으면 ‘부적합 없음’ — 여러 건이면 [작성]을 건별로 나눠 남깁니다' }),
-      f('fixDate', '조치일', { kind: 'date' }),
-      f('fixResult', '조치 결과', { kind: 'multi', span: 2 }),
-      f('photo', '증빙 사진', { placeholder: '조치 전·후 사진은 [작성] 창 맨 위 파일 첨부로' }),
+      f('memo', '간단 비고', { kind: 'multi', span: 3, placeholder: '부적합 건수·조치일 정도만 — 자세한 내용은 첨부한 결과서 원본' }),
     ],
-    tables: [
-      {
-        title: '부적합 사항 조치 기록',
-        cols: ['연번', '부적합 내용', '조치일', '조치 결과', '증빙 사진'],
-        rows: 4,
-        cellHint: '없으면 ‘부적합 없음’',
-      },
+    note: '지표 12 ③ — 법정점검 결과서(접수증·진단보고서)와 부적합 조치 증빙을 붙이는 칸. 앱에는 일자·기관·적합 여부만 남기고 원본은 파일로 보관한다.',
+  },
+  {
+    no: 935,
+    title: '노인인권·노인학대 예방 교육일지',
+    target: '기관',
+    period: 'quarter',
+    self: true,
+    /* 2026-12-05 사용자 지시 — 18번 노인인권보호는 「분기 1회 학대예방교육」이 기준이라
+     *  직원교육(4번·공단서식 50)과 섞지 않고 인권교육 전용 일지로 따로 둔다.
+     *  (2024·2025 노인인권교육 자료와 MYBOX `18 노인인권보호` 교육일지 구성을 따름) */
+    hasPhotos: true,
+    photoHint: '교육 진행 장면·참석자 서명 사진 — ③ 학대예방교육 증빙',
+    fields: [
+      f('quarter', '분기', { kind: 'radio', options: ['1분기', '2분기', '3분기', '4분기'], required: true }),
+      f('date', '교육일시', { kind: 'date', auto: 'today', required: true }),
+      f('place', '교육 장소', { placeholder: '예: 1층 프로그램실' }),
+      f('lecturer', '강사명', { placeholder: '예: 김○○ 사회복지사' }),
+      f('org', '강사 소속', { placeholder: '예: 노인보호전문기관 / 아름다운요양원' }),
+      f('method', '교육방법', { kind: 'radio', options: ['집합', '온라인', '자체'] }),
+      f('target', '교육 대상', { kind: 'radio', options: ['직원', '수급자', '보호자', '직원·수급자'] }),
+      f('headcount', '참석인원', { placeholder: '예: 8명' }),
+      f('topic', '교육주제', { required: true, placeholder: '예: 노인학대 유형과 신고 절차' }),
+      f('body', '주요 교육내용', {
+        kind: 'multi',
+        span: 3,
+        required: true,
+        placeholder:
+          '1. 노인인권의 개념과 노인학대 유형(신체·정서·성적·경제·방임·유기)\n2. 학대 의심 시 신고 절차(노인보호전문기관 1577-1389)\n3. 신체적 제한 금지와 최소 제한 원칙\n4. 사례 토의',
+      }),
+      f('material', '교육자료', { placeholder: '예: 노인학대 예방 리플릿, 영상(중앙노인보호전문기관)' }),
+      f('attendees', '참석자 명단', { kind: 'multi', span: 2, auto: 'staffNames' }),
+      f('evaluation', '평가·특이사항', { kind: 'multi', span: 3, placeholder: '이해도 확인 방법, 보완할 점, 미참석자 보충교육 계획' }),
     ],
-    note: '지표 12 ③ — 법정점검 결과서(접수증·진단보고서)와 부적합 조치 증빙을 함께 붙인다. 원본 PDF·사진은 [작성] 창 맨 위 파일 첨부로.',
+    note: '지표 18 ③ — 학대예방교육(교육일시·강사명·소속·교육내용·교육방법·참석자명(서명)). 분기 1회 이상 실시하고, 미참석자는 보충교육 일자를 남긴다. 직원교육(4번 운영규정·급여제공지침)과는 별도로 관리한다.',
   },
 ]
 
@@ -1408,7 +1557,7 @@ export const SELF_FORM_OF_ITEM: Record<number, number> = {
   10: 906,
   15: 907,
   17: 908,
-  18: 903,
+  18: 935,
   20: 909,
   25: 918,
   32: 910,

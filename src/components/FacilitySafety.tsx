@@ -33,8 +33,10 @@ export function FacilitySafety({
   const legalDocs = docs.filter((d) => d.formNo === 933).sort((a, b) => b.at.localeCompare(a.at))
   const legalLatest = legalDocs[0]
   const defects = legalDocs.filter((d) => (d.values.result ?? '') === '부적합')
-  const unfixed = defects.filter((d) => !/부적합\s*없음/.test(d.values.defectBody ?? '') && (!d.values.fixDate || !d.values.fixResult))
   const files = state.evalAttach?.[String(itemNo)] ?? []
+  /* 933은 2026-12-05부터 첨부 게시판형 — 입력 칸 대신 결과서·조치 사진을 붙였는지로 본다 */
+  const legalFiles = files.filter((f) => f.formNo === 933).length
+  const unfixed = defects.length && !legalFiles ? defects : []
 
   const BtnPair = ({ form, doc }: { form: EvalFormDef; doc?: { at: string } }) => (
     <>
@@ -108,7 +110,7 @@ export function FacilitySafety({
         <ActRow
           tag="법정"
           title="법정점검 결과서 · 부적합 사항 조치"
-          ok={!!legalLatest && !unfixed.length}
+          ok={!!legalLatest && (!defects.length || legalFiles > 0)}
           stateText={
             legalLatest
               ? `${legalLatest.values.kind || '법정점검'} · ${legalLatest.values.date || '—'} · ${legalLatest.values.agency || '—'} · ${legalLatest.values.result || '결과 미기재'}${legalLatest.values.grade ? ` (${legalLatest.values.grade})` : ''}`
@@ -121,11 +123,11 @@ export function FacilitySafety({
               <span className="text-ink-500">
                 기록 {legalDocs.length}건 · 부적합 {defects.length}건 ·{' '}
                 <span className={cn('font-bold', unfixed.length ? 'text-danger-600' : 'text-brand-700')}>
-                  {unfixed.length ? `조치 미완 ${unfixed.length}건` : '조치 완료'}
+                  {unfixed.length ? '조치 결과서·사진을 붙여 주세요' : '첨부 확인'}
                 </span>
               </span>
             ) : (
-              <span className="text-ink-400">부적합이 없으면 결과서에 ‘부적합 없음’이라고 적습니다.</span>
+              <span className="text-ink-400">결과서(접수증·진단보고서) 원본을 [작성] 창에서 올리면 됩니다.</span>
             )}
             <span className="ml-auto inline-flex items-center gap-1 font-bold text-amber-700">증빙 사진·PDF 첨부 {files.length}건</span>
           </div>
@@ -133,7 +135,7 @@ export function FacilitySafety({
             <div className="mt-1 space-y-1">
               {unfixed.slice(0, 3).map((d) => (
                 <div key={d.id} className="rounded-lg border border-danger-200 bg-danger-50/60 px-2 py-1 text-[10.5px] text-danger-700">
-                  <b>{d.values.kind || '법정점검'}</b> — {d.values.defectBody || '부적합 내용 미기재'} · 조치일/조치 결과를 채워 주세요
+                  <b>{d.values.kind || '법정점검'}</b> — 결과가 <b>부적합</b>인데 조치 결과서·사진이 붙어 있지 않습니다. [수정]에서 첨부해 주세요
                 </div>
               ))}
             </div>

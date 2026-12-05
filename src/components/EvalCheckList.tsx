@@ -3,7 +3,7 @@ import { Icon } from './ui'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import { formOf } from '../data/evalForms'
-import { defaultPeriod, initialValues } from '../lib/evalForms'
+import { defaultPeriod, initialValues, orgFormTitle } from '../lib/evalForms'
 
 /* ────────────────────────────────────────────────────────────
  * 서식의 체크 칸을 지표 패널 안에서 하나씩 눌러 확인한다.
@@ -52,7 +52,7 @@ export function EvalCheckList({
             id: `efd${Date.now()}`,
             formNo,
             itemNo,
-            title: form.title,
+            title: orgFormTitle(form, state),
             status: '임시저장' as const,
             period,
             values: next,

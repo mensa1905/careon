@@ -3,6 +3,7 @@ import type { FormCtx } from '../lib/evalForms'
 import { orgFormTitle } from '../lib/evalForms'
 import { fmtKo, todayISO } from '../lib/date'
 import { attendeesOf, memberSigOf } from '../lib/committee'
+import { CheckTablePaper } from './EvalCheckGrid'
 
 /* ────────────────────────────────────────────────────────────
  * 공단서식 양식지 — 화면 미리보기와 인쇄가 같은 종이를 쓴다.
@@ -15,15 +16,21 @@ export function EvalFormPaper({
   values,
   ctx,
   issued = false,
+  photos = [],
 }: {
   form: EvalFormDef
   values: Record<string, string>
   ctx: FormCtx
   issued?: boolean
+  /** 증빙 사진 — 이미 data URL로 풀어 둔 것만 받는다(인쇄 순간에 읽으면 빈칸이 된다) */
+  photos?: { name: string; src: string; field?: string }[]
 }) {
   const resident = ctx.rid ? ctx.state.residents.find((r) => r.id === ctx.rid) : undefined
   const rows = form.tables ?? []
   const head = form.note
+  /* 사진은 칸별(사진 칸)과 서식 전체(붙임)로 나뉜다 */
+  const photosOfField = (key: string) => photos.filter((p) => p.field === key)
+  const loosePhotos = photos.filter((p) => !p.field)
 
   return (
     <div className="print-page bg-white px-6 py-5 text-[11px] leading-[1.55] text-black" style={{ width: 794 }}>
@@ -81,6 +88,8 @@ export function EvalFormPaper({
                   </span>
                 ) : f.kind === 'check' ? (
                   <span>{values[f.key] ? `☑ ${values[f.key]}` : '□'}</span>
+                ) : f.kind === 'photo' ? (
+                  <PhotoGrid items={photosOfField(f.key)} emptyLabel="(사진 붙이는 칸)" />
                 ) : (
                   values[f.key] || <span className="text-neutral-400"> </span>
                 )}
@@ -141,7 +150,27 @@ export function EvalFormPaper({
         )
       })}
 
+      {/* 원본 양식지의 점검표 — 고른 네모 칸만 채워진다 */}
+      {form.checkTables?.length ? <CheckTablePaper tables={form.checkTables} values={values} /> : null}
+
       {head ? <div className="mt-3 border-t border-neutral-400 pt-1 text-[9.5px] text-neutral-700">{head}</div> : null}
+
+      {/* 붙임 — 증빙 사진 (훈련·조치·교육·프로그램 현장 사진) */}
+      {loosePhotos.length ? (
+        <div className="mt-3 border-t border-neutral-400 pt-1.5" data-print-photos={loosePhotos.length}>
+          <div className="mb-1 text-[9.5px] font-bold">
+            붙임 — 증빙 사진 <span className="font-normal text-neutral-600">{loosePhotos.length}장</span>
+          </div>
+          <PhotoGrid items={loosePhotos} />
+        </div>
+      ) : form.hasPhotos ? (
+        <div className="mt-3 border-t border-neutral-400 pt-1.5" data-print-photos="0">
+          <div className="mb-1 text-[9.5px] font-bold">붙임 — 증빙 사진</div>
+          <div className="border border-dashed border-neutral-400 py-4 text-center text-[8.5px] text-neutral-500">
+            사진 붙이는 곳 — 서류함 › 쓰기 창의 「증빙 사진」 칸에서 올리면 이 자리에 인쇄됩니다
+          </div>
+        </div>
+      ) : null}
 
       {/* 공단서식 8 — 참석 위원 서명란: 운영위원 명부에 등록해 둔 서명이 자동으로 찍힌다 */}
       {form.no === 8 ? <AttendeeSignBlock ctx={ctx} /> : null}
@@ -153,6 +182,29 @@ export function EvalFormPaper({
         </span>
         <span>1/1</span>
       </div>
+    </div>
+  )
+}
+
+/* 사진 격자 — 인쇄 종이에 그대로 들어가게 크기를 고정한다 */
+function PhotoGrid({ items, emptyLabel }: { items: { name: string; src: string }[]; emptyLabel?: string }) {
+  if (!items.length) {
+    return (
+      <div className="border border-dashed border-neutral-400 py-3 text-center text-[8.5px] text-neutral-500">
+        {emptyLabel ?? '사진 붙이는 곳'}
+      </div>
+    )
+  }
+  return (
+    <div className="grid grid-cols-3 gap-1" style={{ breakInside: 'avoid' }}>
+      {items.map((p, i) => (
+        <figure key={`${p.name}-${i}`} className="m-0 border border-neutral-400 p-[2px]" style={{ breakInside: 'avoid' }}>
+          <img src={p.src} alt={p.name} style={{ width: '100%', height: 92, objectFit: 'cover', display: 'block' }} />
+          <figcaption className="truncate text-[7.5px] text-neutral-600" title={p.name}>
+            {p.name}
+          </figcaption>
+        </figure>
+      ))}
     </div>
   )
 }

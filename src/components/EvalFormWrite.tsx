@@ -9,11 +9,15 @@ import { downloadAttach, putAttach } from '../lib/fileStore'
 import { defaultPeriod, initialValues, orgFormTitle, type FormCtx } from '../lib/evalForms'
 import { CommitteeAttendPicker } from './CommitteeSign'
 import { attendeesOf, attendeeLabel } from '../lib/committee'
+import { EvalPhotoField, toPhotoFiles } from './EvalPhotos'
+import { CheckTableGrid, CheckTableHead } from './EvalCheckGrid'
 
 /* ────────────────────────────────────────────────────────────
  * 서류 쓰기 — 매뉴얼이 요구하는 칸을 「라벨–칸」 표로 세워 둔 양식지
  *  · 필수 칸 *, 앱 기록에서 자동으로 채운 칸은 '자동' 표시(고칠 수 있음)
  *  · 맨 위 파일 첨부는 계획 · 결과 · 보고서 3칸 고정(2026-12-05 사용자 지시)
+ *  · 현장 사진이 요건인 서식(hasPhotos)은「증빙 사진」 칸을 따로 두고, 사진 칸(kind 'photo')은
+ *    서식 표 안에서 바로 여러 장을 받는다 — 사진은 글자로 갈음하지 않는다(2026-12-05 지시).
  *  · 저장하면 서류함에 남고 평가 판정에 바로 반영된다.
  *  · 버튼은 [저장] 하나 — 임시저장·지난 기록은 위쪽 한 줄에 작게 둔다.
  * ──────────────────────────────────────────────────────────── */
@@ -32,7 +36,7 @@ const SLOTS = [
   { key: 'report', label: '보고서', hint: '본 문서' },
 ] as const
 type Slot = (typeof SLOTS)[number]['key']
-const slotOf = (f: EvalFile): Slot => f.slot ?? 'report'
+const slotOf = (f: EvalFile): Slot | 'photo' => f.slot ?? 'report'
 
 export function EvalFormWriteModal({
   open,
@@ -109,6 +113,33 @@ export function EvalFormWriteModal({
   const attach = state.evalAttach?.[String(itemNo)] ?? []
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const [busy, setBusy] = useState<Slot | null>(null)
+
+  /* 증빙 사진 — 이 서식(formNo)의 사진만. field가 있으면 그 칸의 사진, 없으면 서식 전체 사진 */
+  const photosOf = (field?: string) =>
+    attach.filter((f) => f.slot === 'photo' && (f.formNo ?? form?.no) === form?.no && (f.field ?? '') === (field ?? ''))
+
+  const addPhotos = async (list: FileList | null, field?: string) => {
+    if (!form || !list?.length) return
+    const { rows, skipped } = await toPhotoFiles(list, form.no, field)
+    if (rows.length) {
+      update((d) => {
+        d.evalAttach = d.evalAttach ?? {}
+        d.evalAttach[String(itemNo)] = [...(d.evalAttach[String(itemNo)] ?? []), ...rows]
+      })
+    }
+    setFlash(
+      rows.length
+        ? `증빙 사진 ${rows.length}장을 붙였습니다 — 저장하면 출력물에 사진 격자로 함께 인쇄됩니다.${skipped ? ` (${skipped}장은 사진 파일이 아니어서 제외)` : ''}`
+        : '사진 파일(JPG·PNG·WEBP)만 붙일 수 있습니다.',
+    )
+  }
+
+  const removePhoto = (file: EvalFile) => {
+    update((d) => {
+      d.evalAttach = { ...(d.evalAttach ?? {}), [String(itemNo)]: (d.evalAttach?.[String(itemNo)] ?? []).filter((f) => f !== file) }
+    })
+    setFlash('사진을 뺐습니다.')
+  }
 
   const addPicked = async (list: FileList | null, slot: Slot) => {
     if (!target || !list?.length) return
@@ -370,6 +401,16 @@ export function EvalFormWriteModal({
 
           {form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
 
+          {/* 증빙 사진 — 훈련·조치·교육·프로그램처럼 사진이 요건인 서식(2026-12-05 지시) */}
+          {form.hasPhotos ? (
+            <EvalPhotoField
+              files={photosOf()}
+              hint={form.photoHint ?? '현장에서 찍은 사진을 여러 장 — 출력물에 격자로 함께 인쇄됩니다'}
+              onAdd={(l) => void addPhotos(l)}
+              onRemove={removePhoto}
+            />
+          ) : null}
+
           {/* 운영위원회 — 전 분기 건의사항을 그대로 읽어 와 참조로 보여 준다 */}
           {form.no === 8 && prevQuarter ? (
             <div className="rounded-xl border border-brand-200 bg-brand-50/50 px-3 py-2" data-prev-quarter={prevQuarter.label}>
@@ -429,6 +470,7 @@ export function EvalFormWriteModal({
                           자동
                         </span>
                       ) : null}
+                      {f.hint ? <span className="mt-0.5 block break-keep text-[9.5px] font-medium leading-snug text-ink-400">{f.hint}</span> : null}
                     </th>
                     <td className="px-2 py-1.5 align-top">
                       <FieldBox
@@ -437,6 +479,9 @@ export function EvalFormWriteModal({
                         onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))}
                         invalid={tried && !!f.required && !(values[f.key] ?? '').trim()}
                         placeholder={f.key === 'prevAction' && prevQuarter?.request ? prevQuarter.request : f.placeholder}
+                        photos={f.kind === 'photo' ? photosOf(f.key) : undefined}
+                        onAddPhotos={f.kind === 'photo' ? (l) => void addPhotos(l, f.key) : undefined}
+                        onRemovePhoto={f.kind === 'photo' ? removePhoto : undefined}
                       />
                     </td>
                   </tr>
@@ -444,6 +489,25 @@ export function EvalFormWriteModal({
               </tbody>
             </table>
           </div>
+
+          {/* 원본 양식지의 점검표 — 줄마다 [양호]·[불량]을 눌러 고른다(2026-12-05) */}
+          {form.checkTables?.length ? (
+            <div className="space-y-1.5">
+              <CheckTableHead tables={form.checkTables} values={values} />
+              <CheckTableGrid
+                tables={form.checkTables}
+                values={values}
+                onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
+                onMemo={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
+              />
+            </div>
+          ) : null}
+
+          {form.attachmentBoard ? (
+            <div className="rounded-lg border border-ink-200 bg-ink-50/70 px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
+              <b className="text-ink-900">첨부가 본체인 서식입니다.</b> {form.boardHint ?? '원본 서류를 위 세 칸(계획·결과·보고서)에 올리면 됩니다.'}
+            </div>
+          ) : null}
 
           {missing.length && tried ? (
             <div className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-[11.5px] font-semibold text-danger-700">
@@ -489,12 +553,19 @@ function FieldBox({
   onChange,
   invalid,
   placeholder,
+  photos,
+  onAddPhotos,
+  onRemovePhoto,
 }: {
   field: FormField
   value: string
   onChange: (v: string) => void
   invalid?: boolean
   placeholder?: string
+  /** 사진 칸(kind 'photo')의 지금 사진과 추가·배기 */
+  photos?: EvalFile[]
+  onAddPhotos?: (list: FileList | null) => void
+  onRemovePhoto?: (f: EvalFile) => void
 }) {
   const base = cn(
     'w-full rounded-md border bg-white px-2 py-1.5 text-[12px] text-ink-800 placeholder:text-ink-300 focus:outline-none focus:ring-2',
@@ -502,7 +573,16 @@ function FieldBox({
   )
   const ph = placeholder ?? field.placeholder
   const control =
-    field.kind === 'check' ? (
+    field.kind === 'photo' ? (
+      <EvalPhotoField
+        compact
+        label="사진"
+        hint={field.hint}
+        files={photos ?? []}
+        onAdd={(l) => onAddPhotos?.(l)}
+        onRemove={onRemovePhoto}
+      />
+    ) : field.kind === 'check' ? (
       <button
         type="button"
         onClick={() => onChange(value ? '' : '확인')}
