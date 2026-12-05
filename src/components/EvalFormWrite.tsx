@@ -462,7 +462,7 @@ export function EvalFormWriteModal({
                   >
                     <th className="border-r border-ink-100 bg-ink-50/70 px-2.5 py-2 text-left align-top">
                       <span className="text-[11.5px] font-bold text-ink-700">
-                        {f.label}
+                        {f.kind === 'check' && /^[①-⑳]/.test(f.label) ? f.label.slice(0, 1) : f.label}
                         {f.required ? <span className="ml-0.5 text-danger-600">*</span> : null}
                       </span>
                       {f.auto ? (
@@ -470,7 +470,9 @@ export function EvalFormWriteModal({
                           자동
                         </span>
                       ) : null}
-                      {f.hint ? <span className="mt-0.5 block break-keep text-[9.5px] font-medium leading-snug text-ink-400">{f.hint}</span> : null}
+                      {f.hint && !(f.kind === 'check' && /^[①-⑳]/.test(f.label)) ? (
+                        <span className="mt-0.5 block break-keep text-[9.5px] font-medium leading-snug text-ink-400">{f.hint}</span>
+                      ) : null}
                     </th>
                     <td className="px-2 py-1.5 align-top">
                       <FieldBox
@@ -583,19 +585,27 @@ function FieldBox({
         onRemove={onRemovePhoto}
       />
     ) : field.kind === 'check' ? (
-      <button
-        type="button"
-        onClick={() => onChange(value ? '' : '확인')}
-        className={cn(
-          'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11.5px] font-semibold transition',
-          value ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300',
-        )}
-      >
-        <span className={cn('grid h-4 w-4 place-items-center rounded border text-[10px]', value ? 'border-white bg-white text-brand-700' : 'border-ink-300')}>
-          {value ? '✓' : ''}
-        </span>
-        {value ? '확인' : '눌러서 확인'}
-      </button>
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
+        <button
+          type="button"
+          onClick={() => onChange(value ? '' : '확인')}
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11.5px] font-semibold transition',
+            value ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300',
+          )}
+        >
+          <span className={cn('grid h-4 w-4 place-items-center rounded border text-[10px]', value ? 'border-white bg-white text-brand-700' : 'border-ink-300')}>
+            {value ? '✓' : ''}
+          </span>
+          {value ? '확인' : '눌러서 확인'}
+        </button>
+        {/^[①-⑳]/.test(field.label) ? (
+          <span className="min-w-0 flex-1 basis-full break-keep pt-0.5 text-[11.5px] font-semibold leading-snug text-ink-800 sm:basis-0">
+            {field.label.slice(1).trim()}
+            {field.hint ? <span className="mt-0.5 block text-[10px] font-medium text-ink-400">{field.hint}</span> : null}
+          </span>
+        ) : null}
+      </div>
     ) : field.kind === 'radio' ? (
       <div className="flex flex-wrap gap-1.5">
         {(field.options ?? []).map((o) => {

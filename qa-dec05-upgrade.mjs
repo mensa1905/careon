@@ -45,7 +45,7 @@ await row1.locator('button').filter({ hasText: /작성|수정/ }).first().click(
 await p.waitForTimeout(800)
 const t901 = await body()
 check('901 11개 항목 ① 조직·인사·급여·회계·물품', t901.includes('조직·인사·급여·회계·물품'))
-check('901 ⑪ 운영위원회(마지막)', /⑪\s*운영위원회/.test(t901))
+check('901 ⑪ 운영위원회(마지막)', t901.includes('⑪') && t901.includes('운영위원회의 설치·운영'))
 check('901 [확인 필요] 사라짐', !t901.includes('확인 필요'))
 check('901 항목마다 근거 조문', t901.includes('별표5'))
 check('901 사진 칸 없음(사진 불필요 서식)', (await p.locator('[data-photo-field]').count()) === 0)
