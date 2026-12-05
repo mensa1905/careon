@@ -3,7 +3,7 @@
  *   QA_PORT=8137 node qa-eval-committee-checklist.mjs   (http://127.0.0.1:<port>/careon/)
  * 스크린샷은 downloads/careon-*.png 로 저장된다. */
 import { chromium } from '/workspace/tools/qa/node_modules/playwright-core/index.mjs'
-const BASE = `http://127.0.0.1:${process.env.QA_PORT || '8137'}/careon/`
+const BASE = process.env.QA_BASE || `http://127.0.0.1:${process.env.QA_PORT || '8137'}/careon/`
 const OUT = '/workspace/downloads/'
 const SHOT = '/workspace/work/areumdaun-care/screenshots/'
 const browser = await chromium.launch({ executablePath: '/workspace/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox'] })
