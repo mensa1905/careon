@@ -253,6 +253,9 @@ export function EvalItemPanel({
                 <span className="min-w-0 flex-1 break-keep text-[12.5px] font-semibold leading-snug text-ink-800" title={orgFormTitle(form, state)}>
                   {orgFormTitle(form, state)}
                 </span>
+                {!form.self ? (
+                  <span className="hidden shrink-0 text-[10px] font-semibold text-ink-400 sm:inline">공단서식 {form.no}</span>
+                ) : null}
                 <div className="flex shrink-0 items-center gap-1.5">
                   {writtenNo.has(form.no) ? (
                     <ActBtn tone="edit" small onClick={() => onWrite(form)} title="이미 쓴 서류를 고칩니다">
