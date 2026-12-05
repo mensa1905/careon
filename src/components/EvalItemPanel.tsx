@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { Icon } from '../components/ui'
 import { cn } from '../lib/cn'
@@ -8,21 +8,70 @@ import type { ManualItem } from '../data/evalManual'
 import type { EvalFormDef } from '../data/evalForms'
 import { formOf, primaryFormOf, selfFormOf } from '../data/evalForms'
 import type { EvalStatus } from '../lib/evalStatus'
-import { nextSubState, subChecksOf, subKey } from '../lib/evalForms'
+import { nextSubState, subChecksOf, subKey, orgFormTitle, type SubState } from '../lib/evalForms'
 import { resolveKickList, type KickState } from '../lib/evalKicks'
 import { type EvalKick } from '../data/evalKicks'
 import { menuText } from '../data/catalog'
 
 /* ────────────────────────────────────────────────────────────
- * 지표 행을 눌렀을 때 그 줄 아래에서 열리는 패널 — 실버케어투데이와 같은 7부품
- *  ① 상태 요약  ② 미완료 어르신 칩  ③ 하위 점검(클릭·클릭·클릭)
- *  ④ 평가자가 확인하는 것(매뉴얼 원문)  ⑤ 서류 줄  ⑥ 실행 버튼  ⑦ 보관함 슬롯
+ * 지표 행을 눌렀을 때 그 줄 아래에서 열리는 패널
+ *   ① 서류 버튼 바  — [작성]·[수정]·[출력] (맨 위, 큰 솔리드 컬러)
+ *   ② 판정 요약 한 줄
+ *   ③ 하위 점검(+[저장])  ④ 감점 방지 킥  ⑤ 평가자가 확인하는 것
+ *  · 파일(사진·PDF) 첨부는 [작성]·[수정] 창 안에서 올린다.
+ *  · 버튼을 먼저 보여 주고 설명은 그 아래에 둔다 — 설명을 건너뛰어도 일이 시작된다.
  * ──────────────────────────────────────────────────────────── */
 
-const SUB_STYLE: Record<string, string> = {
-  확인: 'border-brand-300 bg-brand-50 text-brand-700',
-  '해당 없음': 'border-ink-200 bg-ink-100 text-ink-500',
-  미확인: 'border-ink-200 bg-white text-ink-500',
+/* 액션 버튼 색 — 역할마다 하나씩 (케어온 1~3번 화면의 솔리드 버튼 톤) */
+type ActTone = 'write' | 'edit' | 'save' | 'print' | 'upload'
+const ACT_STYLE: Record<ActTone, string> = {
+  write: 'bg-brand-600 hover:bg-brand-700 focus-visible:ring-brand-300',
+  edit: 'bg-blue-600 hover:bg-blue-700 focus-visible:ring-blue-300',
+  save: 'bg-emerald-700 hover:bg-emerald-800 focus-visible:ring-emerald-300',
+  print: 'bg-hq-800 hover:bg-hq-900 focus-visible:ring-hq-300',
+  upload: 'bg-amber-600 hover:bg-amber-700 focus-visible:ring-amber-300',
+}
+
+function ActBtn({
+  tone,
+  icon,
+  children,
+  onClick,
+  title,
+  small,
+  dim,
+}: {
+  tone: ActTone
+  icon?: ReactNode
+  children: ReactNode
+  onClick: () => void
+  title?: string
+  small?: boolean
+  /** 아직 저장할 것이 없을 때 — 자리는 지키고 눈만 낮춘다 */
+  dim?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-bold text-white shadow-sm transition focus:outline-none focus-visible:ring-2',
+        small ? 'h-8 px-3 text-[12px]' : 'h-9 min-w-[72px] px-4 text-[13px]',
+        ACT_STYLE[tone],
+        dim && 'opacity-45 saturate-50',
+      )}
+    >
+      {icon}
+      {children}
+    </button>
+  )
+}
+
+const SUB_STYLE: Record<SubState, { chip: string; box: string }> = {
+  확인: { chip: 'border-brand-200 bg-brand-50 text-brand-700', box: 'border-brand-600 bg-brand-600 text-white' },
+  '해당 없음': { chip: 'border-ink-200 bg-ink-100 text-ink-500', box: 'border-ink-400 bg-ink-300 text-white' },
+  미확인: { chip: 'border-ink-200 bg-white text-ink-400', box: 'border-ink-300 bg-white text-transparent' },
 }
 
 const KICK_STYLE: Record<KickState, string> = {
@@ -55,12 +104,22 @@ export function EvalItemPanel({
   onKickGo: (kick: EvalKick) => void
 }) {
   const { state, update, setFlash } = useStore()
-  const [openManual, setOpenManual] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [fname, setFname] = useState('')
-  const [fdate, setFdate] = useState(todayISO())
 
   const sub = subChecksOf(state, manual)
+  /* 하위 점검은 고친 뒤 [저장]으로 남긴다 — 조회 중에는 저장본 그대로 보인다 */
+  const savedSig = sub.list.map((s) => s.state).join('|')
+  const [draft, setDraft] = useState<Record<number, SubState>>(() => Object.fromEntries(sub.list.map((s) => [s.idx, s.state])))
+  useEffect(() => {
+    setDraft(Object.fromEntries(subChecksOf(state, manual).list.map((s) => [s.idx, s.state])))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.no, savedSig])
+
+  const stateOf = (idx: number) => draft[idx] ?? sub.list[idx]?.state ?? '미확인'
+  const dirty = sub.list.some((s) => stateOf(s.idx) !== s.state)
+  const doneDraft = sub.list.filter((s) => stateOf(s.idx) === '확인').length
+  const naDraft = sub.list.filter((s) => stateOf(s.idx) === '해당 없음').length
+  const allDraft = sub.total > 0 && doneDraft + naDraft === sub.total
+
   const kicks = resolveKickList(state, todayISO(), item.no)
   const kickBlocked = kicks.filter((x) => x.state === '위험' || x.state === '불인정').length
   const kickOpen = kicks.filter((x) => x.state === '미확인').length
@@ -68,18 +127,26 @@ export function EvalItemPanel({
   const per = st.per
   const missing = per ? state.residents.filter((r) => r.status !== '퇴소' && per[r.id] === false) : []
 
-  const toggle = (idx: number) => {
-    const cur = sub.list[idx]?.state ?? '미확인'
-    const next = nextSubState(cur)
+  const toggle = (idx: number) => setDraft((p) => ({ ...p, [idx]: nextSubState(stateOf(idx)) }))
+
+  const saveSubs = () => {
     const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
+    const at = fmtKo(todayISO())
     update((d) => {
-      d.evalSubChecks = d.evalSubChecks ?? {}
-      const k = subKey(item.no, idx)
-      if (next === '미확인') delete d.evalSubChecks[k]
-      else d.evalSubChecks[k] = { mark: next, at: fmtKo(todayISO()), by }
+      const map = d.evalSubChecks ?? {}
+      sub.list.forEach((s) => {
+        const next = stateOf(s.idx)
+        if (next === s.state) return
+        const k = subKey(item.no, s.idx)
+        if (next === '미확인') delete map[k]
+        else map[k] = { mark: next, at, by }
+      })
+      d.evalSubChecks = map
     })
-    if (next !== '미확인') setFlash(`${manual.subs[idx].m} ${next === '확인' ? '확인으로 표시했습니다' : '해당 없음으로 표시했습니다'} — 아래 '평가자가 확인하는 것'과 같은 항목입니다.`)
+    setFlash(`${manual.subs.length}개 하위 점검을 저장했습니다 — 판정에 바로 반영됩니다.`)
   }
+
+  const resetSubs = () => setDraft(Object.fromEntries(sub.list.map((s) => [s.idx, s.state])))
 
   const toggleKick = (kick: EvalKick) => {
     const by = state.staff.find((s) => s.id === state.settings.author)?.name ?? state.settings.author
@@ -93,71 +160,219 @@ export function EvalItemPanel({
     })
   }
 
-  const addFile = () => {
-    const name = fname.trim()
-    if (!name) return
-    update((d) => {
-      d.evalAttach = d.evalAttach ?? {}
-      const list = d.evalAttach[String(item.no)] ?? []
-      d.evalAttach[String(item.no)] = [{ name, date: fdate }, ...list]
-      d.evalFiles[String(item.no)] = { name, date: fdate }
-    })
-    setFname('')
-    setAdding(false)
-    setFlash('보관함에 올렸습니다. 이 지표의 증빙으로 함께 묶입니다.')
-  }
-
-  const removeFile = (name: string) => {
-    update((d) => {
-      const list = (d.evalAttach?.[String(item.no)] ?? []).filter((f) => f.name !== name)
-      d.evalAttach = { ...(d.evalAttach ?? {}), [String(item.no)]: list }
-      const first = list[0]
-      if (first) d.evalFiles[String(item.no)] = first
-      else delete d.evalFiles[String(item.no)]
-    })
-  }
-
   const primary = primaryFormOf(item.no, manual.forms)
   const otherForms = manual.forms.map((n) => n).filter((n) => n !== primary?.form.no)
   const own = selfFormOf(item.no)
   const ledgerLabel = manual.ledger.replace(/\(.*?\)/g, '').trim()
 
+  /* 이 지표에서 주로 쓰는 서류 — 주 서식 + 그 밖의 공단서식 + 자체 서식(중복 제거) */
+  const mainForms = useMemo(() => {
+    const list: { form: EvalFormDef; main: boolean }[] = []
+    if (primary) list.push({ form: primary.form, main: true })
+    otherForms.forEach((n) => {
+      const fo = formOf(n)
+      if (fo && !list.some((x) => x.form.no === fo.no)) list.push({ form: fo, main: false })
+    })
+    if (own && !list.some((x) => x.form.no === own.no)) list.push({ form: own, main: false })
+    return list
+  }, [primary?.form.no, own?.no, manual.forms.join(',')])
+
+  /* 이미 쓴 서류가 있으면 [작성] 대신 [수정] */
+  const writtenNo = new Set(
+    (state.evalFormDocs ?? []).filter((d) => d.itemNo === item.no).map((d) => d.formNo),
+  )
+
   return (
-    <div className="border-t border-ink-200 bg-ink-50/70 px-3 py-3 sm:px-4">
-      {/* ① 상태 요약 */}
-      <div className="flex flex-wrap items-start gap-x-2 gap-y-1 text-[12px]">
-        <Icon.alert className="mt-[3px] h-3.5 w-3.5 shrink-0 text-ink-400" />
+    <div className="border-t-2 border-brand-200 bg-ink-50/70 px-2 py-2.5 sm:px-4 sm:py-3">
+      {/* ① 서류 버튼 바 — 패널 맨 위. 설명보다 먼저 눈에 들어오게 */}
+      <div className="overflow-hidden rounded-xl border border-ink-300 bg-white shadow-card">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ink-200 bg-ink-50/80 px-3 py-2">
+          <span className="grid h-5 w-5 place-items-center rounded-md bg-brand-600 text-white">
+            <Icon.doc className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-[12.5px] font-extrabold text-ink-800">서류 작성·출력</span>
+          <span className="text-[11px] text-ink-500">
+            {mainForms.length}종 · {manual.docs}
+          </span>
+          <span className="ml-auto rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200">
+            하위 점검 {sub.done + sub.na}/{sub.total}
+          </span>
+        </div>
+
+        <div className="divide-y divide-ink-100">
+          {mainForms.map(({ form }) => (
+            <div key={form.no} className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2">
+              <span
+                className={cn(
+                  'grid h-7 shrink-0 place-items-center rounded-md px-1.5 text-[10.5px] font-extrabold',
+                  form.self ? 'bg-ink-100 text-ink-600' : 'bg-hq-50 text-hq-700 ring-1 ring-hq-200',
+                )}
+              >
+                {form.self ? '자체' : form.no}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-bold text-ink-900">{orgFormTitle(form, state)}</span>
+                <span className="block truncate text-[10.5px] text-ink-400">
+                  {form.self ? '자체 서식' : `공단서식 ${form.no}`} · {form.target}
+                  {writtenNo.has(form.no) ? ' · 서류함에 있음' : ''}
+                </span>
+              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {writtenNo.has(form.no) ? (
+                  <ActBtn tone="edit" onClick={() => onWrite(form)} title="이미 쓴 서류를 고칩니다">
+                    <Icon.pen className="h-4 w-4" /> 수정
+                  </ActBtn>
+                ) : (
+                  <ActBtn tone="write" onClick={() => onWrite(form)} title="이 서류를 새로 씁니다">
+                    <Icon.plus className="h-4 w-4" /> 작성
+                  </ActBtn>
+                )}
+                <ActBtn tone="print" onClick={() => onIssue(form)} title="공단서식 양식으로 미리 보고 인쇄합니다">
+                  <Icon.print className="h-4 w-4" /> 출력
+                </ActBtn>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 bg-ink-50/60 px-3 py-2">
+          <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-[3px] text-[11px] font-bold text-ink-600 ring-1 ring-ink-200">
+            <Icon.doc className="h-3.5 w-3.5 text-amber-600" /> 붙임 {files.length}건
+          </span>
+          <span className="text-[11px] text-ink-500">파일은 [작성]·[수정] 창에서 올립니다</span>
+          <button
+            type="button"
+            onClick={onLedger}
+            title={item.menuKey ? `${menuText(item.menuKey, item.menu)} 화면으로 이동` : '서류함으로 이동'}
+            className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-ink-500 hover:text-brand-700"
+          >
+            <Icon.history className="h-3.5 w-3.5" />
+            {ledgerLabel || '서류함'} <Icon.chevron className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+
+      {/* ② 판정 요약 */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11.5px]">
+        <Icon.alert className="h-3.5 w-3.5 shrink-0 text-ink-400" />
         <span className="min-w-0 flex-1 break-keep font-semibold text-ink-700">{st.note}</span>
-        <span className="rounded-md bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-500 ring-1 ring-ink-200">
-          하위 점검 {sub.done + sub.na}/{sub.total}
-        </span>
         {st.due && st.verdict !== '충족' ? (
-          <span className="num rounded-md bg-warn-50 px-1.5 py-[1px] text-[10.5px] font-bold text-warn-700 ring-1 ring-warn-200">
+          <span className="num rounded bg-warn-50 px-1.5 py-[1px] text-[10.5px] font-bold text-warn-700 ring-1 ring-warn-200">
             다음 기한 {fmtKo(st.due)}
           </span>
         ) : null}
+        <span className="rounded bg-ink-100 px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600">{manual.period}</span>
       </div>
 
-      {/* ①-1 감점 방지 킥 — 필수 요소가 빠지면 충족으로 올리지 않는다 */}
+      {/* ②-1 미완료 어르신 */}
+      {per ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 px-0.5">
+          {missing.length ? (
+            <>
+              <span className="text-[11px] font-bold text-danger-600">미완료 {missing.length}명</span>
+              {missing.slice(0, 8).map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => onJump(r.id)}
+                  title={`${r.name} · ${item.title} 기록 화면으로 이동`}
+                  className="rounded-lg border border-danger-200 bg-danger-50 px-2 py-[2px] text-[11px] font-bold text-danger-700 transition hover:bg-danger-100"
+                >
+                  {r.name} · {item.title} <Icon.chevron className="inline h-3 w-3 align-[-1px]" />
+                </button>
+              ))}
+              {missing.length > 8 ? (
+                <button onClick={() => onJump()} className="rounded-lg border border-ink-200 bg-white px-2 py-[2px] text-[11px] font-bold text-ink-500">
+                  외 {missing.length - 8}명 →
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <span className="text-[11px] font-semibold text-brand-700">대상 어르신 모두 완료</span>
+          )}
+        </div>
+      ) : null}
+
+      {/* ③ 하위 점검 — 고치고 [저장] */}
+      <div className="mt-2 overflow-hidden rounded-xl border border-ink-300 bg-white shadow-card">
+        <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 bg-ink-50/80 px-3 py-2">
+          <span className="grid h-5 w-5 place-items-center rounded-md bg-brand-50 text-brand-700">
+            <Icon.check className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-[12.5px] font-extrabold text-ink-800">하위 점검</span>
+          <span className="text-[11px] text-ink-500">항목을 누르면 확인 → 해당 없음 → 미확인</span>
+          <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200">
+            {doneDraft + naDraft}/{sub.total}
+          </span>
+          {dirty ? (
+            <span className="rounded bg-warn-50 px-1.5 py-[1px] text-[10.5px] font-bold text-warn-700 ring-1 ring-warn-200">저장 안 됨</span>
+          ) : null}
+          <div className="ml-auto flex items-center gap-1.5">
+            {dirty ? (
+              <button type="button" onClick={resetSubs} className="h-8 rounded-lg border border-ink-300 bg-white px-2.5 text-[11.5px] font-bold text-ink-600 hover:bg-ink-50">
+                되돌리기
+              </button>
+            ) : null}
+            <ActBtn tone="save" small onClick={saveSubs} title="점검 결과를 저장합니다" dim={!dirty}>
+              <Icon.save className="h-3.5 w-3.5" /> 저장
+            </ActBtn>
+          </div>
+        </div>
+        <div className="divide-y divide-ink-100">
+          {sub.list.map((s, i) => {
+            const now = stateOf(i)
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => toggle(i)}
+                title="누르면 미확인 → 확인 → 해당 없음 순서로 바뀝니다"
+                className="flex w-full items-start gap-2.5 px-3 py-2 text-left transition hover:bg-brand-50/40"
+              >
+                <span className={cn('mt-[1px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border text-[11px] font-bold', SUB_STYLE[now].box)}>
+                  {now === '확인' ? '✓' : now === '해당 없음' ? '–' : ''}
+                </span>
+                <span className="num mt-[1px] w-4 shrink-0 text-[11.5px] font-bold text-ink-400">{s.m}</span>
+                <span className={cn('min-w-0 flex-1 break-keep text-[12px] leading-relaxed', now === '확인' ? 'text-ink-800' : 'text-ink-600')}>
+                  {s.t}
+                </span>
+                <span className={cn('shrink-0 rounded-md border px-1.5 py-[1px] text-[10px] font-bold', SUB_STYLE[now].chip)}>{now}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 bg-ink-50/50 px-3 py-1.5 text-[10.5px] text-ink-500">
+          {allDraft ? (
+            <span className={kickBlocked ? 'font-bold text-danger-600' : 'font-bold text-brand-700'}>
+              {kickBlocked ? `모두 확인했지만 감점 방지 킥 ${kickBlocked}건이 남아 충족이 아닙니다.` : '모두 확인 — [저장]을 누르면 이 지표가 충족으로 올라갑니다.'}
+            </span>
+          ) : (
+            <span>
+              {sub.total - doneDraft - naDraft}개 남으면 이 지표는 <b className="text-ink-600">자체 확인 완료</b>로 바뀝니다.
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* ④ 감점 방지 킥 */}
       {kicks.length ? (
-        <div className="mt-2 rounded-lg border border-ink-200 bg-white/80 px-2 py-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Icon.alert className="h-3.5 w-3.5 text-warn-600" />
-            <span className="text-[11.5px] font-extrabold text-ink-800">감점 방지 킥</span>
+        <div className="mt-2 overflow-hidden rounded-xl border border-warn-200 bg-white shadow-card">
+          <div className="flex flex-wrap items-center gap-2 border-b border-warn-100 bg-warn-50/70 px-3 py-2">
+            <span className="grid h-5 w-5 place-items-center rounded-md bg-warn-500 text-white">
+              <Icon.alert className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-[12.5px] font-extrabold text-ink-800">감점 방지 킥</span>
             {kickBlocked ? (
               <span className="rounded bg-danger-50 px-1.5 py-[1px] text-[10px] font-bold text-danger-700 ring-1 ring-danger-200">충족 차단 {kickBlocked}</span>
             ) : null}
-            {kickOpen ? <span className="rounded bg-ink-100 px-1.5 py-[1px] text-[10px] font-bold text-ink-500">미확인 {kickOpen}</span> : null}
-            <span className="ml-auto text-[10px] text-ink-400">킥 = 평가위원이 실제로 지적하는 감점 함정</span>
+            {kickOpen ? <span className="rounded bg-white px-1.5 py-[1px] text-[10px] font-bold text-ink-500 ring-1 ring-ink-200">미확인 {kickOpen}</span> : null}
+            <span className="ml-auto hidden text-[10px] text-ink-500 sm:inline">평가위원이 실제로 지적하는 감점 함정</span>
           </div>
-          <div className="mt-1 space-y-1">
+          <div className="divide-y divide-ink-100">
             {kicks.map(({ kick, state: ks, reason }) => (
               <div
                 key={kick.id}
-                className={cn(
-                  'flex items-start gap-1.5 rounded-md border px-1.5 py-1',
-                  ks === '불인정' || ks === '위험' ? 'border-danger-200 bg-danger-50/40' : ks === '주의' ? 'border-warn-200 bg-warn-50/40' : 'border-ink-100 bg-white',
-                )}
+                className={cn('flex flex-wrap items-start gap-x-2 gap-y-1 px-3 py-1.5', ks === '위험' || ks === '불인정' ? 'bg-danger-50/30' : ks === '주의' ? 'bg-warn-50/30' : 'bg-white')}
               >
                 <button
                   type="button"
@@ -191,218 +406,35 @@ export function EvalItemPanel({
         </div>
       ) : null}
 
-      {/* ② 미완료 어르신 칩 */}
-      {per ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {missing.length ? (
-            <>
-              <span className="text-[11px] font-bold text-danger-600">미완료 {missing.length}명</span>
-              {missing.slice(0, 8).map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => onJump(r.id)}
-                  title={`${r.name} · ${item.title} 기록 화면으로 이동`}
-                  className="rounded-lg border border-danger-200 bg-danger-50 px-2 py-[2px] text-[11px] font-bold text-danger-700 transition hover:bg-danger-100"
-                >
-                  {r.name} · {item.title} <Icon.chevron className="inline h-3 w-3 align-[-1px]" />
-                </button>
-              ))}
-              {missing.length > 8 ? (
-                <button onClick={() => onJump()} className="rounded-lg border border-ink-200 bg-white px-2 py-[2px] text-[11px] font-bold text-ink-500">
-                  외 {missing.length - 8}명 →
-                </button>
-              ) : null}
-            </>
-          ) : (
-            <span className="text-[11px] font-semibold text-brand-700">대상 어르신 모두 완료</span>
-          )}
-        </div>
-      ) : null}
-
-      {/* ③ 하위 점검 — 하나씩 눌러 확인 */}
-      <div className="mt-2.5 space-y-1">
-        {sub.list.map((s, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => toggle(i)}
-            title="누르면 미확인 → 확인 → 해당 없음 순서로 바뀝니다"
-            className={cn(
-              'flex w-full items-start gap-2 rounded-lg border px-2 py-1 text-left transition hover:border-brand-300 hover:bg-white',
-              s.state === '확인' ? 'border-brand-200 bg-white' : 'border-ink-100 bg-white/70',
-            )}
-          >
-            <span className="num mt-[1px] shrink-0 text-[11px] font-bold text-ink-400">{s.m}</span>
-            <span
-              className={cn(
-                'min-w-0 flex-1 break-keep text-[11.5px] leading-relaxed',
-                s.state === '확인' ? 'text-ink-800' : 'text-ink-600',
-              )}
-            >
-              {s.t}
-            </span>
-            <span className={cn('shrink-0 rounded-md border px-1.5 py-[1px] text-[10px] font-bold', SUB_STYLE[s.state])}>
-              {s.state === '확인' ? '✓ 확인' : s.state}
-            </span>
-          </button>
-        ))}
-        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10.5px] text-ink-400">
-          <span>항목을 누르면 확인 → 해당 없음 → 미확인으로 바뀝니다.</span>
-          {sub.all ? (
-            <span className={kickBlocked ? 'font-bold text-danger-600' : 'font-bold text-brand-700'}>
-              {kickBlocked
-                ? `모두 확인했지만 감점 방지 킥 ${kickBlocked}건이 남아 충족이 아닙니다.`
-                : '모두 확인 — 이 지표를 충족으로 올렸습니다.'}
-            </span>
-          ) : (
-            <span>
-              {sub.total - sub.done - sub.na}개 남으면 이 지표는 <b className="text-ink-600">자체 확인 완료</b>로 바뀝니다.
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* ④ 평가자가 확인하는 것 — 매뉴얼 원문 */}
-      <div className="mt-2.5">
-        <button
-          type="button"
-          onClick={() => setOpenManual((v) => !v)}
-          className="inline-flex items-center gap-1 text-[11.5px] font-bold text-ink-700 hover:text-brand-700"
-        >
-          <Icon.chevronDown className={cn('h-3.5 w-3.5 text-ink-400 transition', openManual && 'rotate-180')} />
-          평가자가 확인하는 것
-        </button>
-        {openManual ? (
-          <div className="mt-1 rounded-lg border border-ink-200 bg-white px-2.5 py-2 text-[11.5px] leading-relaxed text-ink-700">
-            {manual.lead ? <b className="text-ink-900">{manual.lead} </b> : null}
-            {manual.subs.map((s) => (
-              <span key={s.m}>
-                <b className="text-brand-700">{s.m}</b> {s.t}{' '}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <div className="mt-0.5 line-clamp-1 break-keep text-[11.5px] text-ink-500">
-            {manual.lead ? `${manual.lead} ` : ''}
-            {manual.subs[0]?.m} {manual.subs[0]?.t}
-          </div>
-        )}
-      </div>
-
-      {/* ⑤ 서류 줄 */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px]">
-        <span className="font-bold text-ink-500">서류:</span>
-        <span className="text-ink-700">{manual.docs}</span>
-        {manual.ambiguous ? (
-          <span className="rounded bg-manual-100 px-1.5 py-[1px] text-[10px] font-bold text-manual-700" title={manual.ambiguous}>
-            해석 주의
-          </span>
-        ) : null}
-        <span className="text-ink-300">·</span>
-        <span className="text-ink-500">{manual.ledger}</span>
-      </div>
-
-      {/* ⑥ 실행 버튼 */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {primary ? (
-          <button
-            type="button"
-            onClick={() => onWrite(primary.form)}
-            className="inline-flex items-center gap-1 rounded-lg border border-ink-300 bg-white px-2.5 py-1 text-[11.5px] font-bold text-ink-800 shadow-sm transition hover:border-brand-400 hover:text-brand-700"
-          >
-            <Icon.doc className="h-3.5 w-3.5 text-ink-400" />
-            {primary.form.title} 쓰기 <Icon.chevron className="h-3 w-3" />
-          </button>
-        ) : null}
-        {primary ? (
-          <button
-            type="button"
-            onClick={() => onIssue(primary.form)}
-            className="rounded-lg border border-ink-200 bg-white px-2.5 py-1 text-[11.5px] font-semibold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
-          >
-            {primary.form.self ? `${primary.form.title} 양식 출력` : `공단서식 ${primary.form.no} 양식 출력`}
-          </button>
-        ) : null}
-        {otherForms.map((n) => {
-          const fo = formOf(n)
-          return fo ? (
-            <button
-              key={n}
-              type="button"
-              onClick={() => onIssue(fo)}
-              className="rounded-lg border border-ink-200 bg-white px-2.5 py-1 text-[11.5px] font-semibold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
-            >
-              {fo.self ? `${fo.title} 양식 출력` : `공단서식 ${n} ${shortTitle(fo.title)} 양식 출력`}
-            </button>
-          ) : null
-        })}
-        {own && own.no !== primary?.form.no ? (
-          <button
-            type="button"
-            onClick={() => onWrite(own)}
-            className="rounded-lg border border-ink-200 bg-white px-2.5 py-1 text-[11.5px] font-semibold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
-          >
-            {own.title} 쓰기 →
-          </button>
-        ) : null}
-        <button
-          type="button"
-          onClick={onLedger}
-          className="inline-flex items-center gap-1 rounded-lg border border-ink-200 bg-white px-2.5 py-1 text-[11.5px] font-semibold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
-          title={item.menuKey ? `${menuText(item.menuKey, item.menu)} 화면으로 이동` : '서류함으로 이동'}
-        >
-          <Icon.history className="h-3.5 w-3.5 text-ink-400" />
-          {ledgerLabel || '서류함'} <span className="text-ink-400">(서류함 › 서류철)</span>
-        </button>
-      </div>
-
-      {/* ⑦ 보관함 슬롯 */}
-      <div className="mt-2 rounded-lg border border-dashed border-ink-200 bg-white/70 px-2.5 py-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10.5px] font-bold text-ink-400">보관함</span>
-          {files.slice(0, 3).map((f) => (
-            <span key={f.name} className="inline-flex items-center gap-1 rounded border border-ink-200 bg-white px-1.5 py-[1px] text-[10.5px] text-ink-600">
-              <Icon.doc className="h-3 w-3 text-ink-400" />
-              <span className="max-w-[180px] truncate">{f.name}</span>
-              <span className="num text-ink-400">{fmtKo(f.date)}</span>
-              <button onClick={() => removeFile(f.name)} title="보관함에서 빼기" className="text-ink-300 hover:text-danger-500">
-                ×
-              </button>
+      {/* ⑤ 평가자가 확인하는 것 — 매뉴얼 원문 */}
+      <div className="mt-2 overflow-hidden rounded-xl border border-ink-200 bg-white">
+        <div className="border-b border-ink-100 bg-ink-50/60 px-3 py-1.5 text-[11.5px] font-extrabold text-ink-700">평가자가 확인하는 것</div>
+        <div className="px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
+          {manual.lead ? <b className="text-ink-900">{manual.lead} </b> : null}
+          {manual.subs.map((s) => (
+            <span key={s.m}>
+              <b className="text-brand-700">{s.m}</b> {s.t}{' '}
             </span>
           ))}
-          {files.length > 3 ? <span className="text-[10.5px] text-ink-400">외 {files.length - 3}곳은 보관함에서</span> : null}
-          {adding ? (
-            <span className="flex flex-wrap items-center gap-1.5">
-              <input
-                value={fname}
-                onChange={(e) => setFname(e.target.value)}
-                placeholder="파일명 (예: 2026 운영규정.hwp)"
-                className="h-7 w-[210px] rounded border border-ink-200 px-1.5 text-[11px]"
-                autoFocus
-              />
-              <input value={fdate} onChange={(e) => setFdate(e.target.value)} type="date" className="h-7 rounded border border-ink-200 px-1 text-[11px]" />
-              <button onClick={addFile} className="rounded bg-brand-600 px-2 py-[3px] text-[11px] font-bold text-white">
-                올리기
-              </button>
-              <button onClick={() => setAdding(false)} className="text-[11px] text-ink-400">
-                취소
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="inline-flex items-center gap-1 rounded border border-ink-300 bg-white px-2 py-[2px] text-[10.5px] font-bold text-ink-600 hover:border-brand-400 hover:text-brand-700"
-            >
-              <Icon.plus className="h-3 w-3" /> {item.docs.includes('자체') || item.basis === 'doc' ? '증빙 파일' : '관련 서류'} 올리기 →
-            </button>
-          )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 pt-1.5 text-[10.5px] text-ink-500">
+            <span className="font-bold text-ink-600">서류</span>
+            <span>{manual.docs}</span>
+            {manual.ambiguous ? (
+              <span className="rounded bg-manual-100 px-1.5 py-[1px] text-[10px] font-bold text-manual-700" title={manual.ambiguous}>
+                해석 주의
+              </span>
+            ) : null}
+            <span className="text-ink-300">·</span>
+            <span>{manual.ledger}</span>
+          </div>
+          {manual.tip ? (
+            <div className="mt-1.5 rounded-lg border border-manual-200 bg-manual-50 px-2 py-1 text-[10.5px] leading-relaxed text-manual-800">
+              {manual.tip}
+            </div>
+          ) : null}
         </div>
       </div>
+
     </div>
   )
 }
-
-/* 서식 이름이 길면 버튼에서 줄인다 */
-const shortTitle = (t: string) => (t.length > 14 ? `${t.slice(0, 13)}…` : t)

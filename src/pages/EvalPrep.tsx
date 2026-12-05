@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
-import { Badge, Btn, Card, Icon, Inp, Modal } from '../components/ui'
+import { Badge, Btn, Card, CardHead, Icon, Inp, Modal } from '../components/ui'
 import { menuText } from '../data/catalog'
 import { type EvalPrepItem } from '../data/evalPrep'
 import { EVAL_SETS, SET_ORDER, EVAL_SOURCE_NOTE, setSummary } from '../data/evalSets'
@@ -17,7 +17,7 @@ import { EvalItemPanel } from '../components/EvalItemPanel'
 import { EvalFormWriteModal, type WriteTarget } from '../components/EvalFormWrite'
 import { EvalFormIssueModal } from '../components/EvalFormIssue'
 import { subChecksOf } from '../lib/evalForms'
-import { kickBoard, resolveKickList, takeEvalOpen } from '../lib/evalKicks'
+import { kickBoard, takeEvalOpen } from '../lib/evalKicks'
 import type { EvalKick } from '../data/evalKicks'
 
 /* ────────────────────────────────────────────────────────────
@@ -27,36 +27,44 @@ import type { EvalKick } from '../data/evalKicks'
  *   · 서식(42종 + 자체 서식)은 data/evalForms.ts
  * ──────────────────────────────────────────────────────────── */
 
-type Filter = 'short' | 'field' | 'all' | 'going' | 'auto'
+type Filter = 'short' | 'field' | 'all' | 'going'
 
 const STATUS_STYLE: Record<Verdict, string> = {
-  충족: 'border-brand-200 bg-brand-50 text-brand-700',
-  부족: 'border-danger-200 bg-danger-50 text-danger-600',
-  주의: 'border-warn-200 bg-warn-50 text-warn-600',
-  '진행 중': 'border-ink-200 bg-ink-100 text-ink-600',
-  '현장 확인': 'border-manual-200 bg-manual-50 text-manual-700',
+  충족: 'bg-brand-50 text-brand-700 ring-brand-200',
+  부족: 'bg-danger-50 text-danger-700 ring-danger-200',
+  주의: 'bg-warn-50 text-warn-700 ring-warn-200',
+  '진행 중': 'bg-ink-100 text-ink-600 ring-ink-200',
+  '현장 확인': 'bg-manual-50 text-manual-700 ring-manual-200',
 }
 
 function StatusPill({ st }: { st: EvalStatus }) {
   if (st.verdict === '충족')
     return (
-      <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-brand-700">
-        <Icon.check className="h-3.5 w-3.5" /> 충족
+      <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-[2px] text-[10.5px] font-bold text-brand-700 ring-1 ring-brand-200">
+        <Icon.check className="h-3 w-3" /> 충족
       </span>
     )
   if (st.verdict === '부족')
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-danger-50 px-2 py-[2px] text-[11px] font-bold text-danger-600">
+      <span className="inline-flex items-center gap-1 rounded-md bg-danger-50 px-2 py-[2px] text-[10.5px] font-bold text-danger-700 ring-1 ring-danger-200">
         <span className="h-1.5 w-1.5 rounded-full bg-danger-500" /> 부족 {st.count || 1}
       </span>
     )
   if (st.verdict === '주의')
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-warn-50 px-2 py-[2px] text-[11px] font-bold text-warn-600">
+      <span className="inline-flex items-center gap-1 rounded-md bg-warn-50 px-2 py-[2px] text-[10.5px] font-bold text-warn-700 ring-1 ring-warn-200">
         <span className="h-1.5 w-1.5 rounded-full bg-warn-500" /> 주의 {st.count || 1}
       </span>
     )
-  return <span className="text-[11px] font-semibold text-ink-400">{st.verdict}</span>
+  if (st.verdict === '현장 확인')
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-manual-50 px-2 py-[2px] text-[10.5px] font-bold text-manual-700 ring-1 ring-manual-200">
+        {st.checked ? '점검 완료' : '현장 확인'}
+      </span>
+    )
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-2 py-[2px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200">진행 중</span>
+  )
 }
 
 const manualOfItem = (item: EvalPrepItem): ManualItem =>
@@ -64,12 +72,13 @@ const manualOfItem = (item: EvalPrepItem): ManualItem =>
 
 export function EvalPrepPage() {
   const { state, update, go, setRid, printDoc, setFlash } = useStore()
-  const [filter, setFilter] = useState<Filter>('auto')
+  /* 처음 열면 전체 40지표가 빠짐없이 보인다 — 좁혀 볼 때만 부족·진행 중·현장 확인 */
+  const [filter, setFilter] = useState<Filter>('all')
   const [openNo, setOpenNo] = useState<number | null>(null)
   const [q, setQ] = useState('')
   const [detailOpen, setDetailOpen] = useState(false)
   const [pastOpen, setPastOpen] = useState(false)
-  const [fieldOpen, setFieldOpen] = useState(true)
+  const [fieldOpen, setFieldOpen] = useState(false)
   const [printMenu, setPrintMenu] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [targetOpen, setTargetOpen] = useState(false)
@@ -123,8 +132,7 @@ export function EvalPrepPage() {
     return { short, warn, going, field, all: items }
   }, [status, items])
 
-  /* 처음 열면 부족이 기본 — 부족이 없으면 전체를 보여 준다 */
-  const activeFilter: Exclude<Filter, 'auto'> = filter === 'auto' ? (lists.short.length ? 'short' : 'all') : filter
+  const activeFilter: Filter = filter
 
   /* 목록 — 부족은 기한 지난 순, 전체는 번호 순 */
   const shown = useMemo(() => {
@@ -257,10 +265,6 @@ export function EvalPrepPage() {
     setIssueTarget({ form, itemNo })
   }
 
-  /** 목록 줄의 사유를 누르면 그 사유의 킥으로 바로 이동 */
-  const resolveFirstKick = (item: EvalPrepItem) =>
-    resolveKickList(state, today, item.no).find((x) => x.state === '위험' || x.state === '불인정')?.kick
-
   const checkItem = checkNo !== null ? items.find((i) => i.no === checkNo) : undefined
 
   const fieldDone = lists.field.filter((i) => status[i.no].checked).length
@@ -272,10 +276,9 @@ export function EvalPrepPage() {
         title="평가 매뉴얼"
         desc={
           <>
-            {set.source} <b className="num text-ink-700">{items.length}지표·{sum.pointTotal}점</b> · 실버케어투데이와 같은{' '}
-            <b>평가 준비 양식지</b> 구조
+            {set.source} <b className="num text-ink-700">{items.length}지표·{sum.pointTotal}점</b>
             <br />
-            지표를 누르면 그 자리에서 <b>확인 → 작성 → 공단서식 출력</b>까지 이어집니다.
+            지표를 펼치면 서류 <b>[작성]·[수정]·[출력]</b> 버튼이 맨 위에 있어요 — 파일 첨부는 [작성]·[수정] 창에서 합니다.
           </>
         }
         actions={
@@ -317,46 +320,85 @@ export function EvalPrepPage() {
         }
       />
 
-      {/* 상단 — 지표 수·평가 예정일·기준 */}
+      {/* 요약 — 케어온 카드형 현황 */}
       <Card className="mb-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-ink-100 px-4 py-2.5">
-          <span className="text-[13.5px] font-bold text-ink-900">
-            {set.label} 정기평가 지표 <b className="num">{items.length}</b>개
-          </span>
-          <span className="text-[11.5px] text-ink-500">평가 예정일을 넣으면 남은 날을 알려 드려요</span>
-          <button onClick={() => setTargetOpen(true)} className="rounded-md border border-ink-200 bg-white px-2 py-[2px] text-[11px] font-bold text-ink-600 hover:bg-ink-50">
-            설정 →
-          </button>
-          <span className="ml-auto rounded-md bg-ink-100 px-2 py-[2px] text-[10.5px] font-bold text-ink-600">2025년 평가 매뉴얼 기준</span>
+        <CardHead
+          icon={<Icon.grid className="h-4 w-4" />}
+          title={<>{set.label} 정기평가 <b className="num">{items.length}</b>지표</>}
+          sub={`${sum.pointTotal}점 만점 · 앱 기록은 자동, 나머지는 현장·면담·외부 서류로 확인`}
+        />
+        <div className="grid grid-cols-2 gap-2 px-3 py-3 sm:grid-cols-3 lg:grid-cols-5">
+          <StatTile tone="brand" label="준비율" value={`${sum.pct}%`} unit={`${sum.pointDone}/${sum.pointTotal}점`} bar={sum.pct} />
+          <StatTile tone="ok" label="충족" value={sum.done} unit={`/${sum.total}지표`} />
+          <StatTile tone="danger" label="부족" value={sum.short} unit="지표" hint="눌러서 모아 보기" onClick={() => setFilter('short')} />
+          <StatTile tone="warn" label="주의" value={sum.warn} unit="지표" hint="기한이 가까운 지표" />
+          <StatTile tone="block" label="충족 차단 킥" value={kicks.blockedKicks} unit="건" hint={`미확인 ${kicks.openKicks}건`} />
         </div>
-        <div className="px-4 py-2 text-[11.5px] leading-relaxed text-ink-500">
-          앱 기록으로 볼 수 있는 지표는 자동으로 확인하고, 나머지는 <b className="text-ink-700">현장 · 면담 · 외부 서류</b>로 확인해요.
-        </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 px-4 py-2 text-[11.5px]">
-          <span className="font-extrabold text-ink-800">감점 방지 킥</span>
-          <span className="rounded bg-brand-50 px-1.5 py-[1px] font-bold text-brand-700">충족 {sum.done}</span>
-          <span className="rounded bg-danger-50 px-1.5 py-[1px] font-bold text-danger-700">부족 {sum.short}</span>
-          <span className="rounded bg-warn-50 px-1.5 py-[1px] font-bold text-warn-700">주의 {sum.warn}</span>
-          <span className="text-ink-300">·</span>
-          <span className="rounded bg-danger-50 px-1.5 py-[1px] font-bold text-danger-700">충족 차단 {kicks.blockedKicks}</span>
-          <span className="rounded bg-ink-100 px-1.5 py-[1px] font-bold text-ink-600">미확인 {kicks.openKicks}</span>
-          {kicks.top[0] ? (
-            <button onClick={() => setOpenNo(kicks.top[0].item)} className="min-w-0 max-w-full truncate rounded border border-danger-200 bg-white px-1.5 py-[1px] font-semibold text-danger-700 hover:bg-danger-50">
-              가장 큰 위험: {kicks.top[0].item} {kicks.top[0].title}({kicks.top[0].point}점) — {kicks.top[0].reason}
-            </button>
+        <div className="space-y-1 border-t border-ink-100 px-3 py-2">
+          {kicks.top.length ? (
+            kicks.top.slice(0, 2).map((k) => (
+              <button
+                key={k.item}
+                onClick={() => {
+                  setFilter('all')
+                  setOpenNo(k.item)
+                }}
+                className="flex w-full items-center gap-2 rounded-lg border border-danger-200 bg-danger-50/70 px-2.5 py-1.5 text-left transition hover:bg-danger-50"
+              >
+                <span className="num grid h-5 w-5 shrink-0 place-items-center rounded bg-danger-600 text-[10.5px] font-extrabold text-white">{k.item}</span>
+                <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-danger-800">
+                  {k.title} <span className="font-semibold text-danger-600">({k.point}점)</span> — {k.reason}
+                </span>
+                <Icon.chevron className="h-3.5 w-3.5 shrink-0 text-danger-400" />
+              </button>
+            ))
           ) : (
-            <span className="font-semibold text-brand-700">충족을 막는 킥 없음</span>
+            <div className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-[11.5px] font-semibold text-brand-800">
+              충족을 막는 킥이 없습니다. 남은 미확인 {kicks.openKicks}건만 확인하면 됩니다.
+            </div>
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink-100 bg-ink-50/60 px-3 py-1.5 text-[10.5px] text-ink-500">
+          <span>
+            진행 중 <b className="num text-ink-700">{sum.going}</b>
+          </span>
+          <span className="text-ink-300">·</span>
+          <span>
+            현장 확인 <b className="num text-ink-700">{sum.field}</b> (자가 점검 {fieldDone}건 완료)
+          </span>
+          <span className="text-ink-300">·</span>
+          <span>
+            ‘진행 중’은 이번 기간이 남은 지표, 끝나기 7일 전부터 <b className="text-warn-600">주의</b>
+          </span>
+          <span className="ml-auto rounded bg-white px-1.5 py-[1px] font-bold text-ink-500 ring-1 ring-ink-200">2025년 평가 매뉴얼</span>
         </div>
       </Card>
 
-      {/* 필터 칩 + 도구 */}
+      {/* 필터 · 검색 */}
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <FilterChip on={activeFilter === 'short'} tone="danger" onClick={() => setFilter('short')} label={`부족 ${lists.short.length}`} />
-          <FilterChip on={activeFilter === 'going'} tone="gray" onClick={() => setFilter('going')} label={`진행 중 ${lists.going.length}`} />
-          <FilterChip on={activeFilter === 'field'} tone="manual" onClick={() => setFilter('field')} label={`현장 확인 ${lists.field.length}`} />
-          <FilterChip on={activeFilter === 'all'} tone="brand" onClick={() => setFilter('all')} label={`전체 ${items.length}`} />
+        <div className="inline-flex flex-wrap items-center gap-0.5 rounded-xl border border-ink-200 bg-ink-100/70 p-1">
+          {(
+            [
+              ['all', '전체', items.length],
+              ['short', '부족', lists.short.length],
+              ['going', '진행 중', lists.going.length],
+              ['field', '현장 확인', lists.field.length],
+            ] as const
+          ).map(([key, label, n]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              aria-pressed={activeFilter === key}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-bold transition',
+                activeFilter === key ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-600 hover:bg-white hover:text-ink-900',
+              )}
+            >
+              {label}
+              <span className={cn('num text-[10.5px]', activeFilter === key ? 'text-white/80' : 'text-ink-400')}>{n}</span>
+            </button>
+          ))}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <div className="relative">
@@ -365,7 +407,7 @@ export function EvalPrepPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="지표·서류 검색"
-              className="h-8 w-[168px] rounded-lg border border-ink-200 bg-white pl-8 pr-2 text-[12px] focus:border-brand-400 focus:outline-none"
+              className="h-8 w-[180px] rounded-lg border border-ink-200 bg-white pl-8 pr-2 text-[12px] focus:border-brand-400 focus:outline-none"
             />
           </div>
           <button
@@ -378,23 +420,9 @@ export function EvalPrepPage() {
             onClick={() => setPastOpen(true)}
             className="flex h-8 items-center gap-1 rounded-lg border border-ink-200 bg-white px-2.5 text-[11.5px] font-semibold text-ink-600 hover:bg-ink-50"
           >
-            <Icon.history className="h-3.5 w-3.5 text-ink-400" /> 지난 기간 빠진 것 (최근 3년)
+            <Icon.history className="h-3.5 w-3.5 text-ink-400" /> 지난 기간 빠진 것
           </button>
         </div>
-      </div>
-
-      <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-[10.5px] text-ink-400">
-        <span>
-          ‘진행 중’ = 이번 기간이 아직 남음 · 끝나기 7일 전부터 <b className="text-warn-600">주의</b>
-        </span>
-        <span>·</span>
-        <span>
-          하위 점검을 모두 확인하면 그 지표는 <b className="text-brand-700">충족</b>으로 올라갑니다
-        </span>
-        <span>·</span>
-        <span>
-          현장 확인 {lists.field.length}개는 아래 <b className="text-ink-600">현장 확인 자가 점검</b>에서 남겨요
-        </span>
       </div>
 
       {/* 현장 확인 자가 점검 */}
@@ -439,10 +467,12 @@ export function EvalPrepPage() {
 
       {/* 지표 목록 — 행을 누르면 그 줄 아래에서 펼쳐진다 */}
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 bg-ink-50/60 px-3 py-2 text-[11px] font-bold text-ink-500 sm:px-4">
-          <span className="w-[34px] shrink-0">번호</span>
-          <span className="min-w-0 flex-1">지표 · 주기</span>
-          <span className="w-[92px] shrink-0 text-right">상태</span>
+        <div className="flex items-center gap-3 border-b border-ink-200 bg-ink-50 px-3 py-2 text-[11px] font-bold text-ink-500 sm:px-4">
+          <span className="w-7 shrink-0 text-center">번호</span>
+          <span className="min-w-0 flex-1">지표 · 주기 · 서류</span>
+          <span className="hidden w-[46px] shrink-0 text-right sm:block">배점</span>
+          <span className="w-[76px] shrink-0 text-right">상태</span>
+          <span className="w-4 shrink-0" />
         </div>
 
         {shown.length === 0 ? (
@@ -469,50 +499,40 @@ export function EvalPrepPage() {
                   type="button"
                   onClick={() => setOpenNo(open ? null : item.no)}
                   aria-expanded={open}
-                  className={cn('flex w-full items-center gap-2 px-3 py-2 text-left transition sm:px-4', open ? 'bg-brand-50/40' : 'hover:bg-ink-50/70')}
+                  className={cn('flex w-full items-center gap-3 px-3 py-2.5 text-left transition sm:px-4', open ? 'bg-brand-50/50' : 'hover:bg-ink-50/70')}
                 >
-                  <span className={cn('num grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[11px] font-extrabold', STATUS_STYLE[st.verdict])}>
+                  <span className={cn('num grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11.5px] font-extrabold ring-1', STATUS_STYLE[st.verdict])}>
                     {item.no}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline gap-x-2">
-                      <b className="text-[12.5px] text-ink-900">{item.title}</b>
-                      <span className="text-[10.5px] text-ink-400">{m.period}</span>
-                      {st.last ? <span className="hidden text-[10.5px] text-ink-400 sm:inline">· 최근 {fmtKo(st.last)}</span> : null}
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <b className="text-[13px] font-bold text-ink-900">{item.title}</b>
+                      <span className="hidden rounded bg-white px-1.5 py-[1px] text-[10px] font-semibold text-ink-500 ring-1 ring-ink-200 sm:inline">{item.area}</span>
+                      <span className="rounded bg-ink-100 px-1.5 py-[1px] text-[10px] font-semibold text-ink-500">{m.period}</span>
+                      {st.last ? <span className="hidden text-[10px] text-ink-400 sm:inline">최근 {fmtKo(st.last)}</span> : null}
                     </span>
-                    <span className="mt-[1px] block truncate text-[10.5px] text-ink-500">
-                      {sub.done + sub.na}/{sub.total} 확인 · {m.docs}
+                    <span className="mt-0.5 block truncate text-[10.5px] text-ink-500">
+                      하위 점검 {sub.done + sub.na}/{sub.total} · {m.docs}
                     </span>
                     {st.kick && st.kick.reasons.length ? (
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          const first = resolveFirstKick(item)
-                          if (first) kickGo(item, first)
-                          else setOpenNo(item.no)
-                        }}
-                        title="눌러서 보강할 칸으로 이동"
-                        className={cn(
-                          'mt-[2px] flex w-full items-start gap-1 rounded px-1.5 py-[2px] text-left',
-                          st.kick.worst === '주의' ? 'bg-warn-50/70' : 'bg-danger-50/70',
-                        )}
-                      >
+                      <span className="mt-[3px] flex w-full items-start gap-1">
                         <span
                           className={cn(
-                            'shrink-0 rounded bg-white px-1 text-[9px] font-extrabold ring-1',
-                            st.kick.worst === '주의' ? 'text-warn-700 ring-warn-200' : 'text-danger-700 ring-danger-200',
+                            'shrink-0 rounded px-1 text-[9px] font-extrabold ring-1',
+                            st.kick.worst === '주의' ? 'bg-warn-50 text-warn-700 ring-warn-200' : 'bg-danger-50 text-danger-700 ring-danger-200',
                           )}
                         >
                           {st.kick.worst === '불인정' ? '불인정' : st.kick.worst === '위험' ? '감점 위험' : '주의'}
                         </span>
-                        <span className={cn('min-w-0 flex-1 break-keep text-[10.5px] font-semibold', st.kick.worst === '주의' ? 'text-warn-700' : 'text-danger-700')}>{st.kick.reasons[0]}</span>
+                        <span className={cn('min-w-0 flex-1 break-keep text-[10.5px] font-semibold', st.kick.worst === '주의' ? 'text-warn-700' : 'text-danger-700')}>
+                          {st.kick.reasons[0]}
+                        </span>
                         {st.kick.blocked > 1 ? <span className="num shrink-0 text-[9.5px] font-bold text-danger-500">+{st.kick.blocked - 1}</span> : null}
                       </span>
                     ) : null}
                   </span>
-                  <span className="flex w-[92px] shrink-0 justify-end">
+                  <span className="hidden w-[46px] shrink-0 text-right text-[11px] font-bold text-ink-500 sm:block">{item.point}점</span>
+                  <span className="flex w-[76px] shrink-0 justify-end">
                     <StatusPill st={st} />
                   </span>
                   <Icon.chevronDown className={cn('h-4 w-4 shrink-0 text-ink-300 transition', open && 'rotate-180')} />
@@ -525,7 +545,7 @@ export function EvalPrepPage() {
                     onWrite={(form) => openWrite(item, form)}
                     onIssue={(form) => openIssue(item.no, form)}
                     onJump={(rid) => jump(item, rid)}
-                    onLedger={() => (item.menuKey ? go(item.menuKey) : setFlash('서류는 위 [쓰기]로 남기고, 아래 보관함에 파일을 올릴 수 있습니다.'))}
+                    onLedger={() => (item.menuKey ? go(item.menuKey) : setFlash('서류는 위 [작성]으로 남기고, 보관함에 파일을 올릴 수 있습니다.'))}
                     onKickGo={(k) => kickGo(item, k)}
                   />
                 ) : null}
@@ -917,32 +937,54 @@ export function EvalPrepPage() {
   )
 }
 
-function FilterChip({
-  on,
-  tone,
-  label,
-  onClick,
-}: {
-  on: boolean
-  tone: 'danger' | 'brand' | 'gray' | 'manual'
-  label: string
-  onClick: () => void
-}) {
-  const dot = { danger: 'bg-danger-500', brand: 'bg-brand-500', gray: 'bg-ink-300', manual: 'bg-manual-400' }[tone]
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={on}
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11.5px] font-bold transition',
-        on ? 'border-ink-800 bg-white text-ink-900 shadow-sm ring-1 ring-ink-800' : 'border-ink-200 bg-white text-ink-500 hover:border-ink-300',
-      )}
-    >
-      {tone === 'brand' ? <Icon.check className="h-3.5 w-3.5 text-brand-600" /> : <span className={cn('h-1.5 w-1.5 rounded-full', dot)} />}
-      {label}
-    </button>
-  )
-}
 
 /* 안내: 지표 패널 안에서도 같은 서식 선택 함수(primaryFormOf)를 쓴다 */
+
+/* 요약 카드의 숫자 타일 — 케어온 홈의 현황 타일과 같은 결 */
+function StatTile({
+  tone,
+  label,
+  value,
+  unit,
+  hint,
+  bar,
+  onClick,
+}: {
+  tone: 'brand' | 'ok' | 'danger' | 'warn' | 'block'
+  label: string
+  value: string | number
+  unit?: string
+  hint?: string
+  bar?: number
+  onClick?: () => void
+}) {
+  const skin = {
+    brand: { box: 'border-brand-300 bg-brand-50/70', num: 'text-brand-700', sub: 'text-brand-700/70' },
+    ok: { box: 'border-brand-200 bg-white', num: 'text-brand-700', sub: 'text-ink-500' },
+    danger: { box: 'border-danger-200 bg-white', num: 'text-danger-600', sub: 'text-ink-500' },
+    warn: { box: 'border-warn-200 bg-white', num: 'text-warn-600', sub: 'text-ink-500' },
+    block: { box: 'border-danger-300 bg-danger-50/60', num: 'text-danger-700', sub: 'text-danger-600' },
+  }[tone]
+  const Tag = onClick ? 'button' : 'div'
+  return (
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      title={onClick ? hint : undefined}
+      className={cn('rounded-xl border px-3 py-2 text-left', skin.box, onClick && 'transition hover:shadow-sm')}
+    >
+      <div className="text-[11px] font-bold text-ink-500">{label}</div>
+      <div className="mt-0.5 flex items-baseline gap-1">
+        <span className={cn('num text-[24px] font-extrabold leading-none tracking-tight', skin.num)}>{value}</span>
+        {unit ? <span className={cn('text-[10.5px] font-semibold', skin.sub)}>{unit}</span> : null}
+      </div>
+      {typeof bar === 'number' ? (
+        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-brand-200">
+          <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.max(0, Math.min(100, Math.round(bar)))}%` }} />
+        </div>
+      ) : hint ? (
+        <div className={cn('mt-0.5 text-[10px]', skin.sub)}>{hint}</div>
+      ) : null}
+    </Tag>
+  )
+}

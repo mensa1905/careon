@@ -132,10 +132,22 @@ export function fillKey(formNo: number, period: string, rid?: string) {
   return `${formNo}|${period}|${rid ?? 'org'}`
 }
 
-/** 서식 한 줄 이름 — 버튼에 쓰는 '공단서식 8 ○○요양시설 운영위원회 …' */
-export function formButtonLabel(form: EvalFormDef): string {
-  if (form.self) return form.title
-  return `공단서식 ${form.no} ${form.title}`
+/** 지금 기관명 — 서식 제목의 '○○요양시설' 자리에 넣는다 */
+export function orgNameOf(state: AppState): string {
+  const active = state.orgs?.find((o) => o.id === state.activeOrg)?.name
+  return active?.trim() || state.orgInfo?.name?.trim() || '아름다운요양원'
+}
+
+/** 서식 제목의 자리표시자(○○요양시설)를 지금 기관명으로 바꾼다 */
+export function orgFormTitle(form: EvalFormDef, state: AppState): string {
+  return form.title.replace(/○{2}\s*요양시설/g, orgNameOf(state))
+}
+
+/** 서식 한 줄 이름 — 버튼에 쓰는 '공단서식 8 아름다운요양원 운영위원회 …' */
+export function formButtonLabel(form: EvalFormDef, state?: AppState): string {
+  const title = state ? orgFormTitle(form, state) : form.title
+  if (form.self) return title
+  return `공단서식 ${form.no} ${title}`
 }
 
 /** 서식의 기간 표기 — 서식마다 필요한 기간이 다르다 */

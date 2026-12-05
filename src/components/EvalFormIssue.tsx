@@ -4,7 +4,7 @@ import { Btn, Icon, Modal } from '../components/ui'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFormDef } from '../data/evalForms'
-import { autoFields, defaultPeriod, fillKey, handFields, initialValues, periodLabel, type FormCtx } from '../lib/evalForms'
+import { autoFields, defaultPeriod, fillKey, handFields, initialValues, orgFormTitle, periodLabel, type FormCtx } from '../lib/evalForms'
 import { EvalFormPaper } from './EvalFormPaper'
 
 /* ────────────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ export function EvalFormIssueModal({
     update((d) => {
       d.evalIssues = d.evalIssues ?? []
       d.evalIssues = [
-        { id: `ei${Date.now()}`, formNo: form.no, title: form.title, itemNo, period, rid, by, at: fmtKo(todayISO()) },
+        { id: `ei${Date.now()}`, formNo: form.no, title: orgFormTitle(form, state), itemNo, period, rid, by, at: fmtKo(todayISO()) },
         ...d.evalIssues,
       ].slice(0, 60)
     })
@@ -137,7 +137,7 @@ export function EvalFormIssueModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`${form.self ? '자체 서식' : `공단서식 ${form.no}`} · ${form.title}`}
+      title={`${form.self ? '자체 서식' : `공단서식 ${form.no}`} · ${orgFormTitle(form, state)}`}
       sub={
         <span className="inline-flex items-center gap-1.5">
           {[1, 2, 3].map((n) => (

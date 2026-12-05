@@ -1,5 +1,6 @@
 import type { EvalFormDef } from '../data/evalForms'
 import type { FormCtx } from '../lib/evalForms'
+import { orgFormTitle } from '../lib/evalForms'
 import { fmtKo, todayISO } from '../lib/date'
 
 /* ────────────────────────────────────────────────────────────
@@ -30,7 +31,7 @@ export function EvalFormPaper({
         <span>{ctx.state.orgInfo?.name ?? '아름다운요양원'}</span>
       </div>
 
-      <h1 className="mt-2 border-y-2 border-black py-2 text-center text-[16px] font-bold leading-snug">{form.title}</h1>
+      <h1 className="mt-2 border-y-2 border-black py-2 text-center text-[16px] font-bold leading-snug">{orgFormTitle(form, ctx.state)}</h1>
 
       {resident ? (
         <table className="mt-2 w-full border-collapse text-[10px]">
@@ -143,7 +144,7 @@ export function EvalFormPaper({
 
       <div className="mt-4 flex items-end justify-between text-[9px] text-neutral-500">
         <span>
-          {form.no}. {form.title} · {ctx.state.orgInfo?.name ?? '아름다운요양원'} · 출력 {fmtKo(todayISO())} ·{' '}
+          {form.no}. {orgFormTitle(form, ctx.state)} · {ctx.state.orgInfo?.name ?? '아름다운요양원'} · 출력 {fmtKo(todayISO())} ·{' '}
           {issued ? '발급본' : '미리보기 · 발급본 아님'}
         </span>
         <span>1/1</span>

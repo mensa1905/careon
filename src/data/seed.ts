@@ -1808,7 +1808,7 @@ function fillEvalDemo(s: AppState, today: string): AppState {
     id: `dem-f8q${q}`,
     formNo: 8,
     itemNo: 3,
-    title: '○○요양시설 운영위원회 정기(수시) 회의록',
+    title: '아름다운요양원 운영위원회 정기(수시) 회의록',
     status: '승인요청' as const,
     period: `${y}-${String(q * 3).padStart(2, '0')}`,
     author: '직1',

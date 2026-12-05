@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { Btn, Icon, Modal } from '../components/ui'
 import { cn } from '../lib/cn'
@@ -6,7 +6,7 @@ import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFormDef, FormField } from '../data/evalForms'
 import { kicksOf, type EvalKick } from '../data/evalKicks'
 import { resolveKick } from '../lib/evalKicks'
-import { autoFields, defaultPeriod, initialValues, type FormCtx } from '../lib/evalForms'
+import { autoFields, defaultPeriod, initialValues, orgFormTitle, type FormCtx } from '../lib/evalForms'
 
 /* ────────────────────────────────────────────────────────────
  * 서류 쓰기 — 매뉴얼이 요구하는 칸을 「라벨–칸」 표로 세워 둔 양식지
@@ -67,6 +67,35 @@ export function EvalFormWriteModal({
   const ctx: FormCtx | null = form ? { state, form, period, rid } : null
   const auto = useMemo(() => (form ? autoFields(form) : []), [form])
 
+  /* 붙임 파일 — 사진·PDF를 여러 장 한 번에. 지표 보관함(evalAttach)에 그대로 쌓인다 */
+  const itemNo = target?.itemNo ?? 0
+  const attach = state.evalAttach?.[String(itemNo)] ?? []
+  const fileRef = useRef<HTMLInputElement | null>(null)
+
+  const addPicked = (list: FileList | null) => {
+    if (!target || !list || !list.length) return
+    const rows = Array.from(list)
+      .slice(0, 20)
+      .map((f) => ({ name: f.name, date: todayISO(), size: f.size }))
+    update((d) => {
+      d.evalAttach = d.evalAttach ?? {}
+      const next = [...rows, ...(d.evalAttach[String(itemNo)] ?? [])]
+      d.evalAttach[String(itemNo)] = next
+      if (next[0]) d.evalFiles[String(itemNo)] = { name: next[0].name, date: next[0].date }
+    })
+    setFlash(`사진·PDF ${rows.length}건을 이 지표 붙임에 올렸습니다.`)
+  }
+
+  const removeAttach = (name: string) => {
+    update((d) => {
+      const next = (d.evalAttach?.[String(itemNo)] ?? []).filter((f) => f.name !== name)
+      d.evalAttach = { ...(d.evalAttach ?? {}), [String(itemNo)]: next }
+      if (next[0]) d.evalFiles[String(itemNo)] = { name: next[0].name, date: next[0].date }
+      else delete d.evalFiles[String(itemNo)]
+    })
+    setFlash('붙임에서 뺐습니다.')
+  }
+
   const switchResident = (id: string) => {
     if (!form) return
     const c: FormCtx = { state, form, period, rid: id }
@@ -97,7 +126,7 @@ export function EvalFormWriteModal({
         id,
         formNo: form.no,
         itemNo: target.itemNo,
-        title: form.title,
+        title: orgFormTitle(form, state),
         status,
         period,
         rid,
@@ -113,7 +142,7 @@ export function EvalFormWriteModal({
       if (!d.evalSubChecks[k]) d.evalSubChecks[k] = { mark: '확인', at, by: author }
     })
     setDocId(id)
-    setFlash(status === '임시저장' ? '서류를 임시저장했습니다. 서류함에서 이어서 쓸 수 있어요.' : '승인 요청했습니다. 서류함에 보관되고 평가 판정에 반영됩니다.')
+    setFlash(status === '임시저장' ? '임시저장했습니다. 서류함에서 이어 쓸 수 있어요.' : '저장했습니다. 서류함에 보관되고 평가 판정에 바로 반영됩니다.')
     if (status === '승인요청') onClose()
   }
 
@@ -136,21 +165,29 @@ export function EvalFormWriteModal({
     <Modal
       open={open && !!form}
       onClose={onClose}
-      title={form ? `${form.title} 쓰기` : '서류 쓰기'}
-      sub={form ? `${form.self ? '자체 서식' : `공단서식 ${form.no}`} · ${target?.itemNo}번 지표 · ${fmtKo(todayISO())} 작성` : undefined}
+      title={form ? `${orgFormTitle(form, state)} ${docId ? '수정' : '작성'}` : '서류 작성'}
+      sub={form ? `${form.self ? '자체 서식' : `공단서식 ${form.no}`} · ${target?.itemNo}번 지표 · ${fmtKo(todayISO())} ${docId ? '수정' : '작성'}` : undefined}
       size="xl"
       footer={
         <>
           <span className="mr-auto hidden text-[11.5px] text-ink-400 sm:block">
-            <b className="text-danger-600">*</b> 는 필수 칸입니다. 임시저장한 서류는 서류함에서 이어 쓸 수 있어요.
+            <b className="text-danger-600">*</b> 는 필수 칸입니다. [저장]을 누르면 서류함에 보관되고 판정에 반영됩니다.
           </span>
-          <Btn onClick={onClose}>닫기</Btn>
-          <Btn onClick={() => save('임시저장')}>
-            <Icon.save className="h-4 w-4" /> 임시저장
-          </Btn>
-          <Btn variant="primary" onClick={() => save('승인요청')}>
-            <Icon.check className="h-4 w-4" /> 승인 요청
-          </Btn>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 rounded-lg border border-ink-300 bg-white px-4 text-[13px] font-bold text-ink-700 hover:bg-ink-50"
+          >
+            닫기
+          </button>
+          <button
+            type="button"
+            onClick={() => save('승인요청')}
+            title="이 서류를 저장하고 평가 판정에 반영합니다"
+            className="inline-flex h-9 min-w-[92px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-[13px] font-bold text-white shadow-sm transition hover:bg-emerald-800"
+          >
+            <Icon.save className="h-4 w-4" /> 저장
+          </button>
         </>
       }
     >
@@ -176,6 +213,13 @@ export function EvalFormWriteModal({
               className="flex items-center gap-1 rounded-md border border-ink-200 bg-white px-2 py-[3px] text-[11.5px] font-semibold text-ink-600 hover:bg-ink-50"
             >
               <Icon.history className="h-3.5 w-3.5" /> 지난 기록 불러오기
+            </button>
+            <button
+              type="button"
+              onClick={() => save('임시저장')}
+              className="rounded-md px-1.5 py-[3px] text-[11px] font-semibold text-ink-400 underline-offset-2 hover:text-ink-700 hover:underline"
+            >
+              임시저장
             </button>
             {docId ? <span className="rounded bg-brand-50 px-1.5 py-[2px] text-[10.5px] font-bold text-brand-700">서류함에 있음</span> : null}
             <span className="ml-auto text-[10.5px] text-ink-400">
@@ -243,10 +287,59 @@ export function EvalFormWriteModal({
             </div>
           ) : null}
 
+          {/* 붙임 파일 — 사진·PDF 여러 장 */}
+          <div className="overflow-hidden rounded-xl border border-ink-200">
+            <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 bg-ink-50/60 px-3 py-1.5">
+              <span className="text-[11.5px] font-bold text-ink-700">붙임 파일 (사진·PDF)</span>
+              <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200">{attach.length}건</span>
+              <span className="text-[10.5px] text-ink-400">여러 장을 한 번에 고를 수 있습니다</span>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-[12px] font-bold text-white shadow-sm transition hover:bg-amber-700"
+              >
+                <Icon.plus className="h-3.5 w-3.5" /> 사진·PDF 고르기
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                accept="image/*,.pdf"
+                className="hidden"
+                onChange={(e) => {
+                  addPicked(e.target.files)
+                  e.target.value = ''
+                }}
+              />
+            </div>
+            {attach.length ? (
+              <ul className="divide-y divide-ink-100">
+                {attach.map((f) => (
+                  <li key={`${f.name}-${f.date}`} className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-[11.5px]">
+                    <Icon.doc className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span className="min-w-0 flex-1 truncate font-semibold text-ink-800">{f.name}</span>
+                    {'size' in f && f.size ? <span className="num text-[10.5px] text-ink-400">{Math.max(1, Math.round(Number(f.size) / 1024))}KB</span> : null}
+                    <span className="num text-[10.5px] text-ink-400">{fmtKo(f.date)}</span>
+                    <button type="button" onClick={() => removeAttach(f.name)} className="text-[11px] font-bold text-ink-400 hover:text-danger-600">
+                      빼기
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-3 py-2 text-[11px] text-ink-400">올린 파일이 없습니다. 스캔본·사진·PDF를 여기서 붙입니다.</div>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
-            <Btn size="sm" onClick={() => ctx && onIssue(form, values, period, rid)} title="이 내용으로 공단서식 양식을 미리 보고 인쇄합니다">
-              <Icon.print className="h-3.5 w-3.5" /> 공단 양식으로 미리보기
-            </Btn>
+            <button
+              type="button"
+              onClick={() => ctx && onIssue(form, values, period, rid)}
+              title="이 내용으로 공단서식 양식을 미리 보고 인쇄합니다"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-hq-800 px-3.5 text-[12.5px] font-bold text-white shadow-sm transition hover:bg-hq-900"
+            >
+              <Icon.print className="h-4 w-4" /> 출력
+            </button>
             <span className="text-[10.5px] text-ink-400">쓴 내용은 그대로 양식지에 채워집니다.</span>
           </div>
 

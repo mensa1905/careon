@@ -1031,6 +1031,8 @@ export interface EvalCheck {
 export interface EvalFile {
   name: string
   date: string
+  /** 파일 크기(바이트) — 사진·PDF를 고를 때 함께 남긴다 */
+  size?: number
 }
 
 /** 평가 준비 — 출력 기록 */
