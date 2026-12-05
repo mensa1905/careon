@@ -4,6 +4,8 @@ import { Btn, Icon, Modal } from '../components/ui'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFormDef, FormField } from '../data/evalForms'
+import type { EvalFile } from '../lib/types'
+import { downloadAttach, putAttach } from '../lib/fileStore'
 import { kicksOf, type EvalKick } from '../data/evalKicks'
 import { resolveKick } from '../lib/evalKicks'
 import { autoFields, defaultPeriod, initialValues, orgFormTitle, type FormCtx } from '../lib/evalForms'
@@ -67,33 +69,68 @@ export function EvalFormWriteModal({
   const ctx: FormCtx | null = form ? { state, form, period, rid } : null
   const auto = useMemo(() => (form ? autoFields(form) : []), [form])
 
-  /* 붙임 파일 — 사진·PDF를 여러 장 한 번에. 지표 보관함(evalAttach)에 그대로 쌓인다 */
+  /* 파일 첨부 — 모달 맨 위에서 바로. 한글·엑셀·PDF·사진 등 어떤 형식이든 여러 건을
+     한 번에 올린다. 내용(바이너리)은 IndexedDB(careon_files)에 두고, 지표 보관함
+     (evalAttach)에는 파일명·형식·크기·등록일과 `idb:` 참조만 남긴다. */
   const itemNo = target?.itemNo ?? 0
   const attach = state.evalAttach?.[String(itemNo)] ?? []
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const addPicked = (list: FileList | null) => {
-    if (!target || !list || !list.length) return
-    const rows = Array.from(list)
-      .slice(0, 20)
-      .map((f) => ({ name: f.name, date: todayISO(), size: f.size }))
+  const addPicked = async (list: FileList | null) => {
+    if (!target || !list?.length) return
+    /* 입력값을 비우기 전에 목록을 먼저 복사한다 */
+    const picked = Array.from(list).slice(0, 20)
+    setBusy(true)
+    const rows: EvalFile[] = []
+    let tooBig = 0
+    for (const f of picked) {
+      if (f.size > 20 * 1024 * 1024) {
+        tooBig++
+        continue
+      }
+      let ref: string | undefined
+      try {
+        const dataUrl = await new Promise<string>((res, rej) => {
+          const fr = new FileReader()
+          fr.onload = () => res(String(fr.result))
+          fr.onerror = () => rej(fr.error)
+          fr.readAsDataURL(f)
+        })
+        const saved = await putAttach({ name: f.name, type: f.type || 'application/octet-stream', size: f.size, dataUrl, at: todayISO() })
+        ref = saved.dataUrl?.startsWith('idb:') ? saved.dataUrl : undefined
+      } catch {
+        /* 읽지 못한 파일도 이름·형식·크기는 목록에 남긴다 */
+      }
+      rows.push({ name: f.name, date: todayISO(), size: f.size, type: f.type, ref })
+    }
+    setBusy(false)
+    if (!rows.length) {
+      setFlash('20MB가 넘는 파일은 첨부할 수 없습니다 — 파일을 나눠 올려 주세요.')
+      return
+    }
     update((d) => {
       d.evalAttach = d.evalAttach ?? {}
       const next = [...rows, ...(d.evalAttach[String(itemNo)] ?? [])]
       d.evalAttach[String(itemNo)] = next
       if (next[0]) d.evalFiles[String(itemNo)] = { name: next[0].name, date: next[0].date }
     })
-    setFlash(`사진·PDF ${rows.length}건을 이 지표 붙임에 올렸습니다.`)
+    setFlash(`파일 ${rows.length}건을 첨부했습니다.${tooBig ? ` (${tooBig}건은 20MB를 넘어 제외)` : ''}`)
   }
 
-  const removeAttach = (name: string) => {
+  const removeAttach = (idx: number) => {
     update((d) => {
-      const next = (d.evalAttach?.[String(itemNo)] ?? []).filter((f) => f.name !== name)
+      const next = (d.evalAttach?.[String(itemNo)] ?? []).filter((_, i) => i !== idx)
       d.evalAttach = { ...(d.evalAttach ?? {}), [String(itemNo)]: next }
       if (next[0]) d.evalFiles[String(itemNo)] = { name: next[0].name, date: next[0].date }
       else delete d.evalFiles[String(itemNo)]
     })
-    setFlash('붙임에서 뺐습니다.')
+    setFlash('첨부에서 뺐습니다.')
+  }
+
+  const downloadOne = async (f: EvalFile) => {
+    const done = await downloadAttach({ name: f.name, type: f.type ?? '', size: f.size ?? 0, dataUrl: f.ref ?? '', at: f.date })
+    if (!done) setFlash('이 첨부는 예전에 이름만 남긴 기록이라 내려받을 파일 내용이 없습니다.')
   }
 
   const switchResident = (id: string) => {
@@ -227,6 +264,77 @@ export function EvalFormWriteModal({
             </span>
           </div>
 
+          {/* 파일 첨부 — 작성일 줄 바로 아래. 입력 칸을 다 내려가지 않아도 바로 보이고 바로 올린다 */}
+          <div className="overflow-hidden rounded-xl border border-amber-200 bg-amber-50/50" data-attach-box="eval">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2">
+              <Icon.doc className="h-4 w-4 shrink-0 text-amber-600" />
+              <span className="text-[12.5px] font-extrabold text-ink-800">파일 첨부</span>
+              <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200" data-attach-count>
+                {attach.length}건
+              </span>
+              <span className="hidden text-[10.5px] text-ink-500 sm:inline">사진·PDF·한글·엑셀 등 어떤 파일이든 여러 건을 한 번에</span>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={busy}
+                title="한글·엑셀·PDF·사진 등 어떤 파일이든 여러 건을 한 번에 첨부합니다"
+                className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-[12px] font-bold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-60"
+              >
+                <Icon.plus className="h-3.5 w-3.5" /> {busy ? '올리는 중…' : '파일 첨부'}
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                className="hidden"
+                data-attach-input="eval"
+                onChange={(e) => {
+                  void addPicked(e.target.files)
+                  e.target.value = ''
+                }}
+              />
+            </div>
+            {attach.length ? (
+              <ul className="max-h-44 divide-y divide-amber-100 overflow-y-auto border-t border-amber-100 bg-white">
+                {attach.map((f, i) => (
+                  <li key={`${f.name}-${f.date}-${i}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 text-[11.5px]">
+                    <span className="num shrink-0 rounded bg-amber-50 px-1.5 py-[1px] text-[9.5px] font-extrabold text-amber-700 ring-1 ring-amber-200">
+                      {fileKindOf(f)}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-semibold text-ink-800" title={f.name}>
+                      {f.name}
+                    </span>
+                    {f.size ? <span className="num text-[10.5px] text-ink-400">{fileSizeOf(f.size)}</span> : null}
+                    <span className="num text-[10.5px] text-ink-400">{fmtKo(f.date)}</span>
+                    {f.ref ? (
+                      <button
+                        type="button"
+                        onClick={() => void downloadOne(f)}
+                        title="이 첨부 내려받기"
+                        aria-label={`${f.name} 내려받기`}
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded text-ink-400 hover:bg-ink-100 hover:text-ink-700"
+                      >
+                        <Icon.download className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => removeAttach(i)}
+                      title="이 첨부 빼기"
+                      className="shrink-0 rounded px-1 py-[1px] text-[11px] font-bold text-ink-400 hover:bg-danger-50 hover:text-danger-600"
+                    >
+                      빼기
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="border-t border-amber-100 bg-white px-3 py-2 text-[11px] text-ink-500">
+                아직 첨부한 파일이 없습니다 — 사진·PDF·한글·엑셀 등 어떤 파일이든 여러 건을 한 번에 올릴 수 있습니다.
+              </div>
+            )}
+          </div>
+
           {form.target === '어르신별' ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11.5px] font-bold text-ink-600">어르신</span>
@@ -287,50 +395,6 @@ export function EvalFormWriteModal({
             </div>
           ) : null}
 
-          {/* 붙임 파일 — 사진·PDF 여러 장 */}
-          <div className="overflow-hidden rounded-xl border border-ink-200">
-            <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 bg-ink-50/60 px-3 py-1.5">
-              <span className="text-[11.5px] font-bold text-ink-700">붙임 파일 (사진·PDF)</span>
-              <span className="rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200">{attach.length}건</span>
-              <span className="text-[10.5px] text-ink-400">여러 장을 한 번에 고를 수 있습니다</span>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-[12px] font-bold text-white shadow-sm transition hover:bg-amber-700"
-              >
-                <Icon.plus className="h-3.5 w-3.5" /> 사진·PDF 고르기
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                multiple
-                accept="image/*,.pdf"
-                className="hidden"
-                onChange={(e) => {
-                  addPicked(e.target.files)
-                  e.target.value = ''
-                }}
-              />
-            </div>
-            {attach.length ? (
-              <ul className="divide-y divide-ink-100">
-                {attach.map((f) => (
-                  <li key={`${f.name}-${f.date}`} className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-[11.5px]">
-                    <Icon.doc className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                    <span className="min-w-0 flex-1 truncate font-semibold text-ink-800">{f.name}</span>
-                    {'size' in f && f.size ? <span className="num text-[10.5px] text-ink-400">{Math.max(1, Math.round(Number(f.size) / 1024))}KB</span> : null}
-                    <span className="num text-[10.5px] text-ink-400">{fmtKo(f.date)}</span>
-                    <button type="button" onClick={() => removeAttach(f.name)} className="text-[11px] font-bold text-ink-400 hover:text-danger-600">
-                      빼기
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="px-3 py-2 text-[11px] text-ink-400">올린 파일이 없습니다. 스캔본·사진·PDF를 여기서 붙입니다.</div>
-            )}
-          </div>
-
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -373,6 +437,19 @@ export function EvalFormWriteModal({
       ) : null}
     </Modal>
   )
+}
+
+/* 첨부 줄의 형식 배지 — 확장자 기준(HWP·HWPX·XLSX·PDF·JPG…) */
+function fileKindOf(f: EvalFile): string {
+  const ext = f.name.includes('.') ? (f.name.split('.').pop() ?? '') : ''
+  if (ext && ext.length <= 5) return ext.toUpperCase()
+  if (f.type?.startsWith('image/')) return (f.type.split('/')[1] ?? 'IMG').toUpperCase().slice(0, 5)
+  return '파일'
+}
+
+function fileSizeOf(n: number): string {
+  if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)}MB`
+  return `${Math.max(1, Math.round(n / 1024))}KB`
 }
 
 function FieldBox({

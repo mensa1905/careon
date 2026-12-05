@@ -18,7 +18,7 @@ import { menuText } from '../data/catalog'
  *   ① 서류 버튼 바  — [작성]·[수정]·[출력] (맨 위, 큰 솔리드 컬러)
  *   ② 판정 요약 한 줄
  *   ③ 하위 점검(+[저장])  ④ 감점 방지 킥  ⑤ 평가자가 확인하는 것
- *  · 파일(사진·PDF) 첨부는 [작성]·[수정] 창 안에서 올린다.
+ *  · 파일 첨부는 [작성]·[수정] 창 맨 위에서 한다(어떤 형식이든).
  *  · 버튼을 먼저 보여 주고 설명은 그 아래에 둔다 — 설명을 건너뛰어도 일이 시작된다.
  * ──────────────────────────────────────────────────────────── */
 
@@ -237,9 +237,9 @@ export function EvalItemPanel({
 
         <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 bg-ink-50/60 px-3 py-2">
           <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-[3px] text-[11px] font-bold text-ink-600 ring-1 ring-ink-200">
-            <Icon.doc className="h-3.5 w-3.5 text-amber-600" /> 붙임 {files.length}건
+            <Icon.doc className="h-3.5 w-3.5 text-amber-600" /> 파일 첨부 {files.length}건
           </span>
-          <span className="text-[11px] text-ink-500">파일은 [작성]·[수정] 창에서 올립니다</span>
+          <span className="text-[11px] text-ink-500">[작성]·[수정] 창 맨 위에서 첨부합니다</span>
           <button
             type="button"
             onClick={onLedger}

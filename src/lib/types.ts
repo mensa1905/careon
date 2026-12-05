@@ -1031,8 +1031,12 @@ export interface EvalCheck {
 export interface EvalFile {
   name: string
   date: string
-  /** 파일 크기(바이트) — 사진·PDF를 고를 때 함께 남긴다 */
+  /** 파일 크기(바이트) — 파일을 고를 때 함께 남긴다 */
   size?: number
+  /** 파일 형식(MIME) — 한글·엑셀·PDF·사진 무엇이든 */
+  type?: string
+  /** IndexedDB(`careon_files`) 참조 `idb:<key>` — 예전 저장본에는 없다 */
+  ref?: string
 }
 
 /** 평가 준비 — 출력 기록 */
