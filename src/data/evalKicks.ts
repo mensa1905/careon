@@ -223,7 +223,7 @@ export const EVAL_KICKS: EvalKick[] = [
     '계획과 다르게 제공한 건의 변경 사유 확인', { menu: 'm-1-1-5' }),
 
   /* ── 25 구강관리 ── */
-  k(25, 1, '구강건강 교육 반기 1회', 'auto', '감점', 'oral.edu',
+  k(25, 1, '구강건강 교육 반기 1회', 'auto', '주의', 'oral.edu',
     '{period} 구강건강 교육 기록 없음', { menu: 'edu' }),
   k(25, 2, '구강관리 제공회수', 'field', '주의', 'manual',
     '{names} 구강관리 제공회수 공란', { menu: 'care-oral' }),
