@@ -315,8 +315,9 @@ export const EVAL_KICKS: EvalKick[] = [
     '{names} 기피식품 대체식 제공 기록 없음', { menu: 'm-4-3' }),
 
   /* ── 40 만족도 ── */
-  k(40, 1, '유선만족도 결과·개선 기록', 'field', '주의', 'manual',
-    '유선만족도 결과·개선 조치 기록 없음', { menu: 'evalPrep', form: 914 }),
+  k(40, 1, '보호자 응대·안내(유선 조사 대비)', 'field', '주의', 'manual',
+    '보호자 상담·안내 기록이 없습니다 — 유선 응답에 그대로 나타납니다', { menu: 'counsel' },
+    '공단이 보호자에게 직접 전화로 묻는 지표 — 기관 서류는 없고 평소 응대가 점수로 나타남'),
 ]
 
 export const kicksOf = (item: number): EvalKick[] => EVAL_KICKS.filter((x) => x.item === item)

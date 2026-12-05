@@ -6,6 +6,7 @@ import { subChecksOf } from './evalForms'
 import { kickSummary, type KickItemSummary } from './evalKicks'
 import { addDays, parseISO, startOfWeek, todayISO, toISO } from './date'
 import { consentOf } from './guardian'
+import { healSummary, residentVac, vaccineTally, weightLoss, woundCases } from './careStats'
 
 export type Verdict = '충족' | '진행 중' | '주의' | '부족' | '현장 확인'
 
@@ -194,6 +195,16 @@ export function computeEvalStatus(
 
   const judge = (item: EvalPrepItem): Raw => {
     const s = state
+    /* 40번 서비스 만족도(유선) — 공단이 보호자에게 직접 조사하는 지표라 기관 서류·기록이 없다.
+     *  예전 924 자체 서식을 걷어낸 뒤에는 '만들 서류 없음'으로 두고, 점수는 공단 조사로 결정된다. */
+    if (item.no === 40) {
+      return {
+        done: 1,
+        need: 1,
+        note: '공단이 보호자에게 직접 전화해 조사 — 기관이 만들 서류 없음(평소 상담·안내가 응답에 나타남)',
+        formula: '공단 유선 조사',
+      }
+    }
     switch (item.basis) {
       case 'doc': {
         const f = s.evalFiles[String(item.no)]
@@ -792,15 +803,25 @@ export function computeEvalStatus(
           const n = Object.entries(s.nurse).filter(
             ([key, day]) => key.startsWith(`${r.id}|`) && day.date >= from && day.vitals.some((v) => !!v.weight),
           ).length
-          per[r.id] = n > 0
+          /* 3-1 간호일지의 주간 체중칸도 같은 기록이다 */
+          const weekHit = Object.entries(s.nurseWeek ?? {}).some(
+            ([key, w]) =>
+              key.startsWith(`${r.id}|`) &&
+              Object.entries(w.cells ?? {}).some(([d, row]) => d >= from && !!(row?.weight ?? '').trim()),
+          )
+          per[r.id] = n > 0 || weekHit
         }
         const miss = missingNames(per)
+        const losers = admitted.filter((r) => {
+          const w = weightLoss(s, r.id)
+          return w.warn30 || w.warn180
+        })
         return {
           done: admitted.length - miss.length,
           need: admitted.length,
-          note: `최근 30일 체중 측정 ${admitted.length - miss.length}/${admitted.length}명${miss.length ? ` · 미측정 ${miss.join(', ')}` : ''}`,
+          note: `최근 30일 체중 측정 ${admitted.length - miss.length}/${admitted.length}명${miss.length ? ` · 미측정 ${miss.join(', ')}` : ''}${losers.length ? ` · 급감 ${losers.length}명(1개월 5%↑·6개월 10%↑ 조치 확인)` : ' · 급감 없음'}`,
           per,
-          formula: '3-1 간호일지 체중 기록(월 1회)',
+          formula: '3-1 간호일지 체중 기록(월 1회) + 급감 자동 계산',
         }
       }
 
@@ -886,45 +907,37 @@ export function computeEvalStatus(
         const y = today.slice(0, 4)
         const per: Record<string, boolean> = {}
         for (const r of admitted) {
-          const a = s.annuals[`${y}|${r.id}`]
-          per[r.id] = !!a && !!(a.fluDate || a.pneumoDate || a.covidDate)
+          /* 2026-12-05 — 어르신 접종은 3-7-1 예방접종 관리가 1-7 연간 현황에 쓰는 값(접종 여부+접종일)을 그대로 읽는다 */
+          per[r.id] = (['flu', 'covid', 'etc'] as const).some((k) => residentVac(s, r.id, y, k).state === '접종')
         }
         const miss = missingNames(per)
+        const t = vaccineTally(s, y)
         return {
           done: admitted.length - miss.length,
           need: admitted.length,
-          note: `${y}년 접종 기록 ${admitted.length - miss.length}/${admitted.length}명${miss.length ? ` · 미접종 ${miss.join(', ')}` : ''}`,
+          note: `${y}년 접종률 — 어르신 독감 ${t.residents.flu.pct}%(${t.residents.flu.done}/${t.residents.flu.total}) · 코로나19 ${t.residents.covid.pct}%(${t.residents.covid.done}/${t.residents.covid.total}) · 직원 독감 ${t.staff.flu.pct}%(${t.staff.flu.done}/${t.staff.flu.total})${miss.length ? ` · 미접종 ${miss.join(', ')}` : ''}`,
           per,
-          formula: '1-7 연간 현황(인플루엔자·폐렴구균·코로나19)',
+          formula: '3-7-1 예방접종 관리(어르신) + 5-5 내 건강 문진(직원)',
         }
       }
 
       case 'heal': {
-        const latest: Record<string, { key: string; stage: string }> = {}
-        Object.entries(s.nurseWeek ?? {}).forEach(([key, w]) => {
-          const rid = key.split('|')[0]
-          const stage = w.pressure?.stage ?? ''
-          if (!stage || stage === '없음') return
-          if (!latest[rid] || key > latest[rid].key) latest[rid] = { key, stage }
-        })
-        /* 3-6 욕창발생 관리 및 처치 기록(T181)도 함께 본다 */
-        const woundRows = rows(s, 'nurse-wound')
-        const woundIds = new Set(woundRows.map((r) => r.rid))
-        const cases = Object.values(latest)
-        const total = new Set([...cases.map((c) => c.key.split('|')[0]), ...woundIds]).size
-        if (!total) {
+        /* 2026-12-05 — 3-6 욕창발생 관리·처치 기록에서 치유율을 직접 산출한다 */
+        const cases = woundCases(s)
+        const hs = healSummary(cases)
+        if (!hs.total) {
           return {
             done: 1,
             need: 1,
-            note: '입소 중 발생한 욕창 기록 0건 — 치유율 산정 대상 없음(발생 시 3-6 욕창발생 관리·처치 기록에 단계 기록)',
+            note: '입소 중 발생한 욕창 기록 0건 — 치유율 산정 대상 없음(발생 시 3-6 욕창발생 관리·처치 기록에 발생일·부위·단계·치유일 기록)',
             formula: '3-6 욕창발생 관리 및 처치 기록',
           }
         }
         return {
-          done: total,
-          need: total,
-          note: `욕창 발생·관리 ${total}명${cases.length ? `(주간 단계 ${cases.map((c) => `${c.key.split('|')[0]} ${c.stage}`).join(', ')})` : ''} · 처치 기록 ${woundRows.length}건 — 최근 단계까지 기록됨. 치유율은 공단 전산에서 산정합니다.`,
-          formula: '3-6 욕창발생 관리·처치 + 3-1 주간 욕창 단계 기록',
+          done: hs.total,
+          need: hs.total,
+          note: `욕창 발생 ${hs.total}건 중 치유 ${hs.healed}건 — 치유율 ${hs.pct}%${hs.avgDays !== null ? ` · 평균 소요 ${hs.avgDays}일` : ''}${hs.ongoing.length ? ` · 치료 중 ${hs.ongoing.map((c) => `${c.name} ${c.site}`).join(', ')}` : ''}`,
+          formula: '3-6 욕창발생 관리·처치 → 치유(마감)일 유무로 산출',
         }
       }
 

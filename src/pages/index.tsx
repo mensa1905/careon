@@ -17,6 +17,7 @@ import { CareNightPage } from './CareNight'
 import { KitchenDailyPage } from './KitchenDaily'
 import { NurseMedPage } from './NurseMed'
 import { WoundCarePage } from './WoundCare'
+import { VaccineManagePage } from './VaccineManage'
 import { NurseClinicPage } from './NurseClinic'
 import { NursePage } from './Nurse'
 import { VitalPage } from './Vital'
@@ -205,4 +206,5 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   'nurse-pressure': PressureWatchPage,
   'nurse-foley': FoleyPage,
   'nurse-wound': WoundCarePage,
+  'nurse-vaccine': VaccineManagePage,
 }

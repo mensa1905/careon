@@ -106,6 +106,7 @@ export const NAV: NavGroup[] = [
       { key: 'nurse-foley', no: '3-5', label: '유치도뇨관 관리기록', desc: '최초삽입일·삽입사유·주 1회 점검(청결·꼬임·막힘·교체·위치)', resident: true, section: 'run' },
       { key: 'nurse-wound', no: '3-6', label: '욕창발생 관리 및 처치 기록', desc: '[평가지표-27] 월별 누적 — 날짜·부위·사진(다중)·크기·색깔·깊이·배액·냄새·처치(복수)·비고·작성/확인 서명', resident: true, section: 'run' },
       { key: 'nurse-contagion', no: '3-7', label: '감염병 건강진단', desc: '결핵·잠복결핵·예방접종·건강진단서 스캔/PDF 첨부 + 직접 입력', resident: true, section: 'run' },
+      { key: 'nurse-vaccine', no: '3-7-1', label: '예방접종 관리', desc: '어르신별 독감·코로나19·기타 접종 여부·접종일·증빙 — 36번 백신 접종률로 자동 집계', resident: false, section: 'run' },
       { key: 'nurse-meddocs', no: '3-8', label: '진단서, 혈액검사 결과서 등 각종 의료서류', desc: '서류별 스캔/PDF 첨부·미리보기 + 발급일·발급기관 입력', resident: true, section: 'run' },
       { key: 'nurse-assess', no: '3-9', label: '간호통합사정', desc: '낙상·욕창·인지·수급자간호사정 4종을 한 화면 탭으로', resident: true, section: 'plan' },
       { key: 'nurse-fall', no: '3-9-1', label: '낙상위험도 평가 (Huhn)', desc: 'Huhn의 낙상위험측정도구 — 원본 항목·배점·총점 자동계산', resident: true, section: 'plan' },

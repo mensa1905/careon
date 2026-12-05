@@ -1162,6 +1162,15 @@ export interface AnnualHealth {
   pneumoDate: string
   /** 코로나19 접종일 */
   covidDate: string
+  /** 접종 여부 — '접종' / '미접종'. 비어 있으면 접종일 유무로 판단한다(3-7-1 예방접종 관리) */
+  fluState?: string
+  covidState?: string
+  /** 기타 예방접종 — 이름(예: 폐렴구균·대상포진)·상태·접종일 */
+  etcName?: string
+  etcState?: string
+  etcDate?: string
+  /** 접종 증빙 메모(영수증·접종확인서 등) */
+  vaccineNote?: string
   /** 노인인권 교육일 */
   rightsDate: string
   /** 교육 방법 — 집합/사이버/개별 */

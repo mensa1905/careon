@@ -669,16 +669,27 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     title: '전원/퇴소 연계기록지',
     target: '어르신별',
     period: 'none',
+    /* 2026-12-05 사용자 확정 — 우리 요양원 양식 그대로
+     *  연계기록지(작성일자·수급자명·장기요양등급·심신기능 상태·제공한 급여·퇴소 후 서비스 이용계획)
+     *  + 연계기록지 제공대장(제공일자·수급자명·제공방법·제공자명·수령자명) */
     fields: [
       f('date', '작성일자', { kind: 'date', auto: 'today', required: true }),
-      f('grade', '등급', { auto: 'residentGrade' }),
-      f('state', '심신기능 상태', { kind: 'multi', span: 3 }),
-      f('given', '제공한 급여', { kind: 'multi', span: 3 }),
-      f('after', '퇴소 후 서비스 이용계획', { kind: 'multi', span: 3 }),
-      f('provider', '제공자명', { auto: 'author' }),
-      f('receiver', '수령자명', {}),
+      f('grade', '장기요양등급', { auto: 'residentGrade' }),
+      f('state', '심신기능 상태', { kind: 'multi', span: 3, required: true, placeholder: '예: 와상·인지저하, 스스로 이동 어려움, 욕창 2단계 관리 중' }),
+      f('given', '제공한 급여', { kind: 'multi', span: 3, required: true, placeholder: '예: 신체활동 지원(식사·배설·목욕), 간호처치, 기능회복훈련 주 3회' }),
+      f('after', '퇴소 후 서비스 이용계획', { kind: 'multi', span: 3, required: true, placeholder: '예: 가정으로 퇴소 후 방문요양 주 3회, 방문간호 주 1회 신청 예정' }),
+      f('provider', '제공자명', { auto: 'author', required: true }),
+      f('method', '제공방법', { kind: 'radio', options: ['직접 전달', '우편', '팩스', '전자문서'] }),
+      f('receiver', '수령자명(관계)', { required: true, placeholder: '예: 보호자 홍○○(자녀)' }),
     ],
-    note: '연계기록지 사본(부본)과 제공대장을 함께 보관한다.',
+    tables: [
+      {
+        title: '연계기록지 제공대장',
+        cols: ['제공일자', '수급자명', '제공방법', '제공자명', '수령자명'],
+        rows: 3,
+      },
+    ],
+    note: '연계기록지 사본(부본)을 함께 보관한다. 제공대장은 위 기록지와 같은 장에 이어서 적는다 — 제공일자·수급자명·제공방법·제공자명·수령자명이 모두 있어야 인정된다.',
   },
   {
     no: 96,
@@ -898,7 +909,16 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     period: 'year',
     self: true,
     fields: [f('year', '해당 연도', { auto: 'year' }), f('author', '작성자', { auto: 'author' })],
-    tables: [{ cols: ['수급자명', '발생일', '부위', '치유일', '치유 여부'], rows: 'residents', rowHead: '수급자명' }],
+    tables: [
+      {
+        cols: ['수급자명', '발생일', '부위/단계', '치유(마감)일', '소요일수', '치유 여부'],
+        rows: 'residents',
+        rowHead: '수급자명',
+        cellHint: '3-6 욕창발생 관리·처치 기록에서 자동으로 채워집니다',
+      },
+    ],
+    note:
+      '치유율(%) = (치유 건수 ÷ 전체 발생 건수) × 100 — 37번 화면의 [욕창 치유율 산출표]가 3-6 기록에서 자동으로 계산해 이 양식으로 출력합니다.',
   },
   {
     no: 913,
@@ -1279,6 +1299,39 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     note: '지표 12 ④ — 기관이 직접 하는 월간 자체점검(공단서식 36·37). 연 1회 법정점검(③ 한국전기안전공사·도시가스)은 12-3에 따로 붙인다 — 선임 안전관리자 점검은 ③ ④ 어느 쪽으로도 인정되지 않는다.',
   },
   {
+    no: 934,
+    title: '식사(간식) 기호도·선호도 조사지',
+    target: '어르신별',
+    period: 'year',
+    self: true,
+    /* 2026-12-05 사용자 지시 — 39번은 「욕구조사 기록지」가 아니라 MYBOX `39 식단(간식)제공결과`의
+     *  「식사 선호도 조사」·「선호비선호 반영 결과」 양식으로 다시 세운다. */
+    fields: [
+      f('date', '조사일', { kind: 'date', auto: 'today', required: true }),
+      f('writer', '조사자', { auto: 'author', required: true }),
+      f('method', '조사방법', { kind: 'radio', options: ['면담', '관찰', '보호자 확인'], required: true }),
+      f('dietForm', '현재 식이형태', { placeholder: '예: 일반식 / 다진식 / 미음식 / 경관유동식' }),
+      f('likeMeal', '선호하는 식사·반찬', { kind: 'multi', span: 3, required: true, placeholder: '예: 잡채, 김치수제비, 카레, 된장찌개(간은 약하게)' }),
+      f('dislikeMeal', '기피(비선호) 식사·반찬', { kind: 'multi', span: 3, required: true, placeholder: '예: 생선구이(비린내), 나물 무침(질김) — 기피 시 대체식' }),
+      f('likeSnack', '선호하는 간식', { kind: 'multi', span: 3, placeholder: '예: 우유, 두유, 바나나, 부드러운 빵, 요거트' }),
+      f('dislikeSnack', '기피하는 간식', { kind: 'multi', span: 2, placeholder: '예: 견과류(저작 곤란)' }),
+      f('chew', '저작 상태', { kind: 'radio', options: ['정상', '씹기 어려움', '치아 없음(틀니)', '연하 곤란'] }),
+      f('swallow', '연하(삼킴) 상태', { kind: 'radio', options: ['정상', '사래 자주 참', '연하곤란식 필요', '경관급식'] }),
+      f('reflect', '식단 반영사항', { kind: 'multi', span: 3, required: true, placeholder: '예: 기피 식단은 두부·계란으로 대체, 간식에 두유 추가 — 다음 주 식단표부터 반영' }),
+      f('reflectDate', '반영 시작일', { kind: 'date' }),
+      f('note', '비고(보호자 의견 등)', { kind: 'multi', span: 3 }),
+    ],
+    tables: [
+      {
+        title: '선호 · 비선호 반영 결과(월간)',
+        cols: ['구분(밥·국·반찬·간식)', '선호', '비선호', '대체식', '반영일'],
+        rows: 4,
+      },
+    ],
+    note:
+      'MYBOX `39 식단(간식)제공결과` — 「식사 선호도 조사」·「(공문)선호비선호 반영 결과」 서식 준용. 조사 결과는 다음 주 식단표에 반영하고, 반영 결과를 급여제공기록지·간호일지 특이사항에도 남긴다(지표 39 ①②).',
+  },
+  {
     no: 933,
     title: '법정점검 결과 및 부적합 사항 조치 기록',
     target: '기관',
@@ -1338,7 +1391,9 @@ export const SELF_FORM_OF_ITEM: Record<number, number> = {
   23: 921,
   22: 920,
   35: 919,
-  40: 924,
+  39: 934,
+  /* 40번 서비스 만족도 유선조사는 공단이 직접 하는 조사라 기관 서식이 없다 —
+   * 예전 924(유선 만족도 대응 기록) 연결을 끊고 안내만 남긴다(2026-12-05 요청). */
 }
 
 /** 지표에 붙는 자체 서식(없으면 null) */

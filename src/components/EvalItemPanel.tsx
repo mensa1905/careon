@@ -18,6 +18,10 @@ import { GrievanceTriple } from './GrievanceTriple'
 import { StaffRightsNotice } from './StaffRightsNotice'
 import { DisasterTriple } from './DisasterTriple'
 import { FacilitySafety } from './FacilitySafety'
+import { MedicalService } from './MedicalService'
+import { WeightManage } from './WeightManage'
+import { VaccineSummary } from './VaccineSummary'
+import { WoundHeal } from './WoundHeal'
 
 /* ────────────────────────────────────────────────────────────
  * 지표 행을 눌렀을 때 그 줄 아래에서 열리는 패널
@@ -221,7 +225,14 @@ export function EvalItemPanel({
   /* 8·11·12번은 지표마다 서류 카드 대신 전용 3요소/2줄 카드를 쓴다(2026-12-05 사용자 지시)
    *  — 8번은 ①~③·⑥ 전산 확인이라 상단 '서류 작성·출력' 카드를 두지 않는다. */
   const ownCardItem = item.no === 7 || item.no === 8 || item.no === 11 || item.no === 12
-  const hideDocsCard = isField || docsInCard || ownCardItem
+  /* 34·35·36·37·40번도 전용 카드가 서류 목록을 대신한다(2026-12-05 지시).
+   *  · 34 — 협약서·진료기록부는 보관 확인만, 94만 작성·출력
+   *  · 35 — 나열식 서류 버튼을 걷어내고 3-1 확인·급감 조치·특수 체중계만
+   *  · 36 — 서류 창 대신 접종률 자동 집계 카드
+   *  · 37 — 욕창 치유율 산출표(자동 채움) 카드
+   *  · 40 — 공단 유선 조사라 기관 서류가 없다(안내만) */
+  const customCardItem = item.no === 34 || item.no === 35 || item.no === 36 || item.no === 37 || item.no === 40
+  const hideDocsCard = isField || docsInCard || ownCardItem || customCardItem
   const checkGroup = CHECK_GROUP[item.no]
 
   return (
@@ -327,6 +338,38 @@ export function EvalItemPanel({
 
       {/* 12번 시설안전 — 12-1 소방 / 12-2 전기·가스 / 12-3 법정점검·부적합 조치 */}
       {item.no === 12 ? <FacilitySafety itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
+
+      {/* 34번 간호 및 의료서비스 — 보관 확인(10·65) · 의료적 조치 · 연계기록지(94) */}
+      {item.no === 34 ? <MedicalService itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
+
+      {/* 35번 체중관리 — 3-1 확인 · 급감 조치 · 특수 체중계 */}
+      {item.no === 35 ? <WeightManage /> : null}
+
+      {/* 36번 백신 접종률 — 어르신·직원 접종률 자동 집계 */}
+      {item.no === 36 ? <VaccineSummary onWrite={onWrite} /> : null}
+
+      {/* 37번 욕창 회복관리 — 욕창 치유율 산출표(자동 채움) */}
+      {item.no === 37 ? <WoundHeal itemNo={item.no} onWrite={onWrite} /> : null}
+
+      {/* 40번 서비스 만족도 유선조사 — 공단이 직접 조사하는 지표라 기관 서류가 없다 */}
+      {item.no === 40 ? (
+        <div className="overflow-hidden rounded-xl border border-ink-300 bg-white shadow-card" data-nodoc-item="40">
+          <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 bg-ink-50/80 px-3 py-2">
+            <span className="grid h-5 w-5 place-items-center rounded-md bg-ink-500 text-white">
+              <Icon.alert className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-[12.5px] font-extrabold text-ink-800">기관 서류 없음 — 공단 유선 조사</span>
+            <span className="ml-auto rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600 ring-1 ring-ink-200">{manual.period}</span>
+          </div>
+          <div className="px-3 py-2.5 text-[11.5px] leading-relaxed text-ink-700">
+            공단이 <b>보호자에게 직접 전화</b>해 친절도·청결도·전반 만족도를 묻는 지표입니다. 기관이 작성·출력하거나 보관할 서류는 없습니다.
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-ink-500">
+              <span className="rounded bg-ink-100 px-1.5 py-[1px] font-bold text-ink-600">평가위원이 보는 것</span>
+              <span>평소 보호자 상담·안내(1-4 상담일지)와 정보 게시(7-8)가 유선 응답에 그대로 나타납니다.</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* ② 판정 요약 */}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[11.5px]">

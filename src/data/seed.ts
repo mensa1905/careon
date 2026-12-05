@@ -1112,6 +1112,12 @@ function seedAnnuals(residents: Resident[], year: number): Record<string, Annual
       checkupPlace: checked ? '한빛요양병원' : '',
       checkupResult: checked ? (i === 2 ? '유소견' : '정상') : '미실시',
       fluDate: i === 6 ? '' : `${year}-10-${String(14 + (i % 10)).padStart(2, '0')}`,
+      /* 36 백신 접종률 — 3-7-1 예방접종 관리가 읽는 접종 여부(가상: 어7 독감 미접종) */
+      fluState: i === 6 ? '미접종' : '접종',
+      covidState: i % 2 === 0 ? '접종' : i === 3 ? '미접종' : '',
+      etcName: i % 4 === 0 ? '폐렴구균' : '',
+      etcState: i % 4 === 0 ? '접종' : '',
+      etcDate: i % 4 === 0 ? `${year}-10-20` : '',
       pneumoDate: i % 3 === 0 ? `${year}-10-20` : '',
       covidDate: i % 2 === 0 ? `${year}-11-05` : '',
       rightsDate: `${year}-0${i % 2 ? 5 : 6}-${String(12 + i).padStart(2, '0')}`,
@@ -1671,6 +1677,43 @@ function fillEvalDemo(s: AppState, today: string): AppState {
     id: `dem-hc${i + 1}`,
     values: { year: y, staff: st.id, checkup: '실시', musculo: '이상 없음', memo: '일반건강검진 실시(샘플)' },
   }))
+
+  /* 36 백신 접종률(직원) — 5-5 내 건강 문진에서 남기는 직원 접종 기록(가상).
+   *  · 독감은 전원, 코로나19는 짝수 직원, 기타는 1명만 — 미접종자가 보이도록 일부러 비운다. */  /* 35 체중관리 — 1개월·6개월 비교가 보이도록 과거 체중을 몇 주 남긴다(가상).
+   *  · 어7은 한 달 만에 6% 넘게 줄어 급감(1개월 5%↑) 사례로 보인다. */
+  const baseWeight = [58, 54, 49, 66, 52, 47, 61, 60, 45]
+  ;[30, 8, 4, 2, 1, 0].forEach((wk) => {
+    const ws = startOfWeek(addDays(today, -wk * 7))
+    admitted.forEach((r, i) => {
+      const bw = baseWeight[i % baseWeight.length]
+      const kg = wk <= 1 && r.id === '어7' ? bw - 4 : bw
+      const key = `${r.id}|${ws}`
+      const sheet = s.nurseWeek[key] ?? { cells: {}, special: '', author: '직2' }
+      sheet.cells = { ...sheet.cells, [ws]: { ...(sheet.cells[ws] ?? {}), weight: String(kg) } }
+      s.nurseWeek[key] = sheet
+    })
+  })
+
+  push(
+    'staff-vaccine',
+    s.staff.map((st, i) => ({
+      id: `dem-svac${i + 1}`,
+      values: {
+        year: y,
+        staff: st.id,
+        flu: '접종',
+        fluDate: `${y}-10-${String(14 + (i % 10)).padStart(2, '0')}`,
+        covid: i % 2 === 0 ? '접종' : i === 3 ? '미접종' : '',
+        covidDate: i % 2 === 0 ? `${y}-11-0${(i % 5) + 1}` : '',
+        etc: i === 2 ? '접종' : '',
+        etcName: i === 2 ? '폐렴구균' : '',
+        etcDate: i === 2 ? `${y}-10-22` : '',
+        memo: i === 3 ? '코로나19 — 개인 사정으로 다음 주 접종 예정' : '',
+        at: addDays(today, -20),
+        author: '직2',
+      },
+    })),
+  )
 
   /* 12·21 시설안전·감염관리 — 이번 달 소방·전기·가스·소독, 최근 감염병 관리 */
   push('m-6-3', [
@@ -2750,6 +2793,7 @@ export function buildSeed(): AppState {
             care: '③ S/D - Soaking dressing (젖은 드레싱),④ G/D - Gauze dressing (거즈 드레싱)',
             careEtc: '',
             memo: '2일 간격 드레싱. 주변 발적 감소, 삼출물 줄어듦. 체위변경 2시간마다 유지.',
+            healed: '',
             author: '직2',
             at: `${today.slice(0, 7)}-01`,
           },
@@ -2758,7 +2802,7 @@ export function buildSeed(): AppState {
           id: 'wound-어2-2',
           rid: '어2',
           values: {
-            date: `${today.slice(0, 7)}-01`,
+            date: addDays(today, -24),
             site: '오른쪽 발꿈치',
             size: '1.2×0.8cm',
             color: '담홍색',
@@ -2767,7 +2811,8 @@ export function buildSeed(): AppState {
             odor: '① 없음',
             care: '⑤ M - Massage (맛사지),⑥ I - Irrigation (상처부위세척)',
             careEtc: '',
-            memo: '압력 분산 쿠션 적용. 2주 후 재사진 촬영 예정.',
+            memo: '압력 분산 쿠션 적용. 압력이 없어진 뒤 색이 회복되어 치유 마감.',
+            healed: addDays(today, -3),
             author: '직2',
             at: `${today.slice(0, 7)}-01`,
           },
@@ -2786,8 +2831,48 @@ export function buildSeed(): AppState {
             care: '① D - Debridement (괴사조직제거/잘라냄),⑦ P - Packing (괴사조직제거후 부위를 매움)',
             careEtc: '항생제 연고 도포',
             memo: '촉탁의 진료 후 괴사조직 제거. 발열 없음. 감염 여부 관찰 중.',
+            healed: '',
             author: '직2',
             at: addDays(today, -6),
+          },
+        },
+        /* 치유 마감 사례 — 37번 치유율 산출표가 자동으로 세는 값(가상) */
+        {
+          id: 'wound-어5-1',
+          rid: '어5',
+          values: {
+            date: addDays(today, -44),
+            site: '천골부',
+            size: '1.8×1.2cm',
+            color: '담홍색',
+            depth: '① 피부색변화',
+            exudate: '① 장액혈액상',
+            odor: '① 없음',
+            care: '④ G/D - Gauze dressing (거즈 드레싱)',
+            careEtc: '',
+            memo: '체위변경 2시간 유지·압력 분산 쿠션 적용 후 피부색 회복.',
+            healed: addDays(today, -16),
+            author: '직2',
+            at: addDays(today, -16),
+          },
+        },
+        {
+          id: 'wound-어6-1',
+          rid: '어6',
+          values: {
+            date: addDays(today, -62),
+            site: '오른 발꿈치',
+            size: '0.9×0.7cm',
+            color: '적색',
+            depth: '② 물집/표피파괴',
+            exudate: '① 장액혈액상',
+            odor: '① 없음',
+            care: '③ S/D - Soaking dressing (젖은 드레싱),⑥ I - Irrigation (상처부위세척)',
+            careEtc: '',
+            memo: '드레싱 후 표피 재생, 마감.',
+            healed: addDays(today, -24),
+            author: '직2',
+            at: addDays(today, -24),
           },
         },
       ],
@@ -2795,8 +2880,7 @@ export function buildSeed(): AppState {
         { id: 'ev-a1', values: { date: addDays(today, -120), kind: '운영규정', title: '2026년 운영규정 개정·공람(샘플)', content: '필수 11개 항목을 정비하고 전 직원 공람·서명을 받았습니다. (샘플)', author: '직1' } },
         { id: 'ev-a2', values: { date: addDays(today, -60), kind: '사업계획', title: '2026년 사업계획 수립(샘플)', content: '전년도 사업평가 결과를 반영해 연간 사업계획을 수립하고 운영위원회에 보고했습니다. (샘플)', author: '직1' } },
         { id: 'ev-a3', values: { date: addDays(today, -45), kind: '생애말기돌봄', title: '연명의료 의향 확인 상담(샘플)', content: '대상 어르신·보호자와 임종 돌봄 계획을 상담하고 사전연명의료의향서 보관 여부를 확인했습니다. (샘플)', author: '직3' } },
-        { id: 'ev-a4', values: { date: addDays(today, -30), kind: '만족도조사', title: '2026년 상반기 보호자 만족도 조사(샘플)', content: '보호자 9명 중 8명 응답, 친절도·청결도·식사 만족도 평균 4.6/5점. 개선 의견 1건 반영. (샘플)', author: '직7' } },
-        { id: 'ev-a5', values: { date: addDays(today, -25), kind: '사례관리', title: '3분기 사례관리 회의(샘플)', content: '욕구가 복합한 어르신 2명을 선정해 개입 계획과 재평가 일정을 정했습니다. (샘플)', author: '직7' } },
+            { id: 'ev-a5', values: { date: addDays(today, -25), kind: '사례관리', title: '3분기 사례관리 회의(샘플)', content: '욕구가 복합한 어르신 2명을 선정해 개입 계획과 재평가 일정을 정했습니다. (샘플)', author: '직7' } },
         { id: 'ev-a6', values: { date: addDays(today, -50), kind: '직원상담', title: '하반기 직원 상담(샘플)', content: '전 직원 1:1 상담으로 근무 부담·건강 상태를 확인하고 조정 사항을 반영했습니다. (샘플)', author: '직2' } },
         { id: 'ev-a7', values: { date: addDays(today, -40), kind: '인력배치', title: '인력배치 기준 점검(샘플)', content: '법정 기준과 실제 배치 인원을 대조하고 주간 추가 배치 1명을 유지했습니다. (샘플)', author: '직2' } },
         { id: 'ev-a8', values: { date: addDays(today, -35), kind: '이동서비스수칙', title: '이동서비스 수칙 개정·안내(샘플)', content: '차량 승하차·이동 보조 수칙을 개정해 보호자에게 안내문을 교부했습니다. (샘플)', author: '직2' } },

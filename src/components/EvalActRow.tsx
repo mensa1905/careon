@@ -84,7 +84,7 @@ export function ActRow({
           <span className="block text-[12.5px] font-bold text-ink-900">{title}</span>
           <span className={cn('block text-[10.5px] leading-snug', ok ? 'text-brand-700' : 'text-ink-400')}>{stateText}</span>
         </span>
-        <span className="flex shrink-0 flex-wrap items-center gap-1.5">{buttons}</span>
+        <span className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:order-last max-sm:w-full max-sm:justify-end">{buttons}</span>
       </div>
       {children}
     </div>

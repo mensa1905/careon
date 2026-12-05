@@ -5,10 +5,11 @@ import { Badge, Banner, Btn, Card, CardHead, Icon, Inp, Pick } from '../componen
 import { SigImage, SignModal, signDocLink } from '../components/Signature'
 import { PrintPage } from '../components/PrintDocs'
 import { downloadAttach, putAttach } from '../lib/fileStore'
-import { rolesTextOf } from '../lib/permissions'
+import { rolesTextOf, hasRole } from '../lib/permissions'
 import { fmtKo, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import type { EvalFile, MenuRecord } from '../lib/types'
+import { staffVac } from '../lib/careStats'
 
 /* ────────────────────────────────────────────────────────────
  * 5-5 내 건강·근골격계 자가 문진 (직원 본인용)
@@ -31,6 +32,13 @@ const PARTS = [
 
 const PERIODS = ['3개월 미만', '3~6개월', '6개월 이상']
 const LEVELS = ['경미', '중간', '심함']
+
+/** 5-5 ② 백신 접종 — 36번 지표와 같은 세 가지 */
+const VAC_ROWS = [
+  { k: 'flu', label: '독감(인플루엔자)' },
+  { k: 'covid', label: '코로나19' },
+  { k: 'etc', label: '기타' },
+] as const
 
 interface PartState {
   pain: boolean
@@ -74,6 +82,19 @@ export function StaffHealthSelfPage() {
     etc: rec?.values.musculoEtc ?? '',
     action: rec?.values.action ?? '',
   }))
+
+  /* 5-5 ② 백신 접종 — 직원 1명·1년 1건(`staff-vaccine`). 36번 백신 접종률(직원)이 이 값을 읽는다 */
+  const vacRec = (state.records['staff-vaccine'] ?? []).find((r) => r.values.staff === me?.id && r.values.year === year)
+  const [vac, setVac] = useState(() => ({
+    flu: vacRec?.values.flu ?? '',
+    fluDate: vacRec?.values.fluDate ?? '',
+    covid: vacRec?.values.covid ?? '',
+    covidDate: vacRec?.values.covidDate ?? '',
+    etc: vacRec?.values.etc ?? '',
+    etcName: vacRec?.values.etcName ?? '',
+    etcDate: vacRec?.values.etcDate ?? '',
+    memo: vacRec?.values.memo ?? '',
+  }))
   const [sigOpen, setSigOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -82,6 +103,46 @@ export function StaffHealthSelfPage() {
   const hasPain = painParts.length > 0
   const musculo = hasPain ? '유소견' : '이상 없음'
   const sigAt = rec?.values.sigAt ?? ''
+
+  /** 백신 한 칸 바꾸기 — 접종으로 찍으면 접종일 기본값을 오늘로 */
+  const setVacField = (k: string, v: string) =>
+    setVac((p) => {
+      const next: Record<string, string> = { ...p, [k]: v }
+      if (k === 'flu' || k === 'covid' || k === 'etc') {
+        if (v === '접종' && !next[`${k}Date`]) next[`${k}Date`] = todayISO()
+        if (v === '미접종') next[`${k}Date`] = ''
+      }
+      return next as typeof p
+    })
+  const vacState = (k: string) => (vac as Record<string, string>)[k] ?? ''
+  const vacDate = (k: string) => (vac as Record<string, string>)[`${k}Date`] ?? ''
+  const vacDone = VAC_ROWS.filter((v) => vacState(v.k) === '접종' || (!vacState(v.k) && !!vacDate(v.k))).length
+
+  /* 관리자(대표·시설장) — 직원 접종 일괄 체크. 누르는 즉시 저장되어 36번에 반영된다 */
+  const isManager = hasRole(me, '대표') || hasRole(me, '시설장')
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const bulkSet = (staffId: string, k: string, v: '접종' | '미접종') => {
+    update((d) => {
+      d.records = d.records ?? {}
+      const list = d.records['staff-vaccine'] ?? []
+      const i = list.findIndex((r) => r.values.staff === staffId && r.values.year === year)
+      const base: MenuRecord = i >= 0 ? list[i] : { id: `vac${staffId}${year}`, values: { year, staff: staffId, flu: '', fluDate: '', covid: '', covidDate: '', etc: '', etcName: '', etcDate: '', memo: '', at: '', author: '' } }
+      const next: MenuRecord = {
+        ...base,
+        values: {
+          ...base.values,
+          [k]: v,
+          [`${k}Date`]: v === '접종' ? base.values[`${k}Date`] || todayISO() : '',
+          at: todayISO(),
+          author: me?.id ?? '',
+        },
+      }
+      if (i >= 0) list[i] = next
+      else list.unshift(next)
+      d.records['staff-vaccine'] = list
+    })
+    setFlash(`${state.staff.find((s) => s.id === staffId)?.name ?? staffId} — ${VAC_ROWS.find((v) => v.k === k)?.label ?? k} ${v}로 저장했습니다.`)
+  }
 
   const setPart = (key: string, patch: Partial<PartState>) =>
     setForm((f) => ({ ...f, parts: { ...f.parts, [key]: { ...f.parts[key], ...patch } } }))
@@ -148,6 +209,20 @@ export function StaffHealthSelfPage() {
       memo: `자가 문진 ${at} · ${by}`,
     }
     const next: MenuRecord = rec ? { ...rec, values: { ...rec.values, ...values } } : { id: `hc${Date.now()}`, values }
+    const vacValues: Record<string, string> = {
+      year,
+      staff: me?.id ?? '',
+      flu: vac.flu,
+      fluDate: vac.fluDate,
+      covid: vac.covid,
+      covidDate: vac.covidDate,
+      etc: vac.etc,
+      etcName: vac.etcName,
+      etcDate: vac.etcDate,
+      memo: vac.memo,
+      at: todayISO(),
+      author: me?.id ?? '',
+    }
     update((d) => {
       d.records = d.records ?? {}
       const list = d.records['m-8-8'] ?? []
@@ -155,9 +230,16 @@ export function StaffHealthSelfPage() {
       if (i >= 0) list[i] = next
       else list.unshift(next)
       d.records['m-8-8'] = list
+      /* 백신 접종 — 같은 해 기록을 고치고, 없으면 새로 넣는다 */
+      const vlist = d.records['staff-vaccine'] ?? []
+      const vi = vlist.findIndex((r) => r.values.staff === vacValues.staff && r.values.year === vacValues.year)
+      const vnext: MenuRecord = { id: vi >= 0 ? vlist[vi].id : `vac${Date.now()}`, values: vacValues }
+      if (vi >= 0) vlist[vi] = vnext
+      else vlist.unshift(vnext)
+      d.records['staff-vaccine'] = vlist
     })
     setFlash(
-      `자가 문진을 저장했습니다 — 5번 직원건강관리 판정에 바로 반영됩니다.${hasPain ? ` (근골격계 유소견: ${partsText})` : ' (근골격계 이상 없음)'}`,
+      `자가 문진을 저장했습니다 — 5번 직원건강관리와 36번 백신 접종률에 바로 반영됩니다.${hasPain ? ` (근골격계 유소견: ${partsText})` : ' (근골격계 이상 없음)'}`,
     )
   }
 
@@ -352,6 +434,154 @@ export function StaffHealthSelfPage() {
           </div>
         </Card>
       </div>
+
+      {/* ② 백신 접종 — 36번 백신 접종률(직원)로 자동 집계 */}
+      <Card className="mt-3">
+        <div data-staff-vaccine>
+        <CardHead
+          title="② 백신 접종 (독감 · 코로나19 · 기타)"
+          sub="본인 또는 관리자가 접종 여부를 가로 버튼으로 찍고 접종일을 적습니다 — 저장하면 36번 백신 접종률(직원)에 바로 반영됩니다."
+          icon={<Icon.check />}
+          right={
+            <Badge tone={vacDone ? 'brand' : 'warn'}>
+              {vacDone}/{VAC_ROWS.length} 접종
+            </Badge>
+          }
+        />
+        <div className="divide-y divide-ink-100">
+          {VAC_ROWS.map((v) => {
+            const st = vacState(v.k)
+            const date = vacDate(v.k)
+            const on = st === '접종' || (!st && !!date)
+            const no = st === '미접종'
+            return (
+              <div key={v.k} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2" data-vac={v.k}>
+                <span className="w-[112px] shrink-0 text-[12.5px] font-bold text-ink-900">{v.label}</span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setVacField(v.k, '접종')}
+                    aria-pressed={on}
+                    className={cn('h-7 rounded-lg border px-2 text-[11px] font-bold transition', on ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500')}
+                  >
+                    {on ? '✓ 접종' : '접종'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVacField(v.k, '미접종')}
+                    aria-pressed={no}
+                    className={cn('h-7 rounded-lg border px-2 text-[11px] font-bold transition', no ? 'border-danger-400 bg-danger-50 text-danger-700' : 'border-ink-200 bg-white text-ink-500')}
+                  >
+                    미접종
+                  </button>
+                </div>
+                {on ? (
+                  <label className="flex items-center gap-1 text-[10.5px] font-bold text-ink-400">
+                    접종일
+                    <Inp type="date" value={date} onChange={(x) => setVacField(`${v.k}Date`, x)} className="w-[132px]" />
+                  </label>
+                ) : null}
+                {v.k === 'etc' && on ? (
+                  <Inp
+                    value={vac.etcName}
+                    onChange={(x) => setVac((p) => ({ ...p, etcName: x }))}
+                    placeholder="백신 이름(예: 폐렴구균·대상포진)"
+                    className="w-[190px]"
+                  />
+                ) : null}
+                {no ? <span className="text-[10.5px] text-ink-500">미접종 — 사유는 아래 비고에 적습니다</span> : null}
+              </div>
+            )
+          })}
+          <div className="px-3 py-2">
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-bold text-ink-500">접종 메모(미접종 사유·증빙)</span>
+              <textarea
+                value={vac.memo}
+                onChange={(e) => setVac({ ...vac, memo: e.target.value })}
+                rows={2}
+                placeholder="예: 10.16 보건소 접종 완료 / 미접종 — 개인 사정으로 다음 주 접종 예정"
+                className="w-full rounded-lg border border-ink-200 px-2 py-1.5 text-[11.5px] leading-relaxed focus:border-brand-400 focus:outline-none"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 bg-ink-50/60 px-3 py-2 text-[10.5px] text-ink-500">
+            <span>36번 백신 접종률 — 직원 {state.staff.length}명 중 접종 인원을 이 기록으로 셉니다</span>
+            <span className="ml-auto font-bold text-amber-700">아래 [저장]을 눌러야 반영됩니다</span>
+          </div>
+        </div>
+        </div>
+      </Card>
+
+      {/* 관리자 — 직원 접종 일괄 체크 (대표·시설장) */}
+      {isManager ? (
+        <Card className="mt-3">
+          <CardHead
+            title="관리자 — 직원 접종 일괄 체크"
+            sub="직원 전원의 독감·코로나19·기타 접종을 한 표에서 찍으면 바로 저장되어 36번 백신 접종률에 반영됩니다."
+            icon={<Icon.user />}
+            right={
+              <Btn size="sm" onClick={() => setBulkOpen((v) => !v)} aria-expanded={bulkOpen}>
+                {bulkOpen ? '접기' : '열기'}
+              </Btn>
+            }
+          />
+          {bulkOpen ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] border-collapse text-[11.5px]">
+                <thead>
+                  <tr className="bg-ink-50 text-[10.5px] text-ink-500">
+                    <th className="w-[136px] border border-ink-200 px-2 py-1.5 text-left font-bold">직원</th>
+                    {VAC_ROWS.map((v) => (
+                      <th key={v.k} className="border border-ink-200 px-2 py-1.5 text-left font-bold">
+                        {v.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.staff.map((st) => (
+                    <tr key={st.id}>
+                      <td className="border border-ink-200 px-2 py-1.5">
+                        <div className="font-bold text-ink-900">{st.name}</div>
+                        <div className="text-[10px] text-ink-400">{rolesTextOf(st)}</div>
+                      </td>
+                      {VAC_ROWS.map((v) => {
+                        const cur = staffVac(state, st.id, year, v.k as 'flu')
+                        const on = cur.state === '접종'
+                        const no = cur.state === '미접종'
+                        return (
+                          <td key={v.k} className="border border-ink-200 px-2 py-1.5">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => bulkSet(st.id, v.k, '접종')}
+                                aria-pressed={on}
+                                className={cn('h-7 rounded-md border px-2 text-[10.5px] font-bold', on ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500')}
+                              >
+                                {on ? '✓ 접종' : '접종'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => bulkSet(st.id, v.k, '미접종')}
+                                aria-pressed={no}
+                                className={cn('h-7 rounded-md border px-2 text-[10.5px] font-bold', no ? 'border-danger-400 bg-danger-50 text-danger-700' : 'border-ink-200 bg-white text-ink-500')}
+                              >
+                                미접종
+                              </button>
+                              {cur.date ? <span className="num text-[10px] text-ink-400">{cur.date.slice(5).replace('-', '.')}</span> : null}
+                            </div>
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
 
       {/* ② 근골격계 증상조사표 — 공단서식 49 */}
       <Card className="mt-3">

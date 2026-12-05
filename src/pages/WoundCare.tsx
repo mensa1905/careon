@@ -60,6 +60,8 @@ export function WoundCarePage() {
       odor: '',
       care: '',
       careEtc: '',
+      /* 치유(마감)일 — 값이 있으면 37번 욕창 치유율의 「치유」로 센다 */
+      healed: '',
       memo: '',
       author: state.session?.userId ?? '',
     },
@@ -274,7 +276,7 @@ export function WoundCarePage() {
               <table className="w-full min-w-[980px] border-collapse text-[11px]">
                 <thead>
                   <tr className="bg-ink-50 text-[10.5px] text-ink-500">
-                    {['날짜', '부위', '사진', '크기', '색깔', '깊이(정도)', '배액', '냄새', '처치', '비고', '서명', '관리'].map((h) => (
+                    {['날짜', '부위', '사진', '크기', '색깔', '깊이(정도)', '배액', '냄새', '처치', '비고', '치유(마감)일', '서명', '관리'].map((h) => (
                       <th key={h} className="border border-ink-200 px-1.5 py-1.5 text-left font-bold">
                         {h}
                       </th>
@@ -299,6 +301,13 @@ export function WoundCarePage() {
                           {r.values.careEtc ? <div className="text-ink-500">기타: {r.values.careEtc}</div> : null}
                         </td>
                         <td className="border border-ink-200 px-1.5 py-1.5 text-[10px] leading-snug text-ink-600">{r.values.memo || '—'}</td>
+                        <td className="border border-ink-200 px-1.5 py-1.5 text-center">
+                          {r.values.healed ? (
+                            <span className="rounded bg-brand-50 px-1.5 py-[1px] text-[10px] font-bold text-brand-700">{r.values.healed}</span>
+                          ) : (
+                            <span className="text-[10px] text-ink-400">치료 중</span>
+                          )}
+                        </td>
                         <td className="border border-ink-200 px-1 py-1 text-center">
                           <div className="flex flex-col items-center gap-0.5">
                             <span className="text-[9px] font-bold text-ink-400">작성</span>
@@ -348,6 +357,7 @@ export function WoundCarePage() {
                       <span>냄새 {r.values.odor || '—'}</span>
                       <span className="col-span-2">처치 {careListOf(r.values.care).join(' · ') || '—'}{r.values.careEtc ? ` · 기타 ${r.values.careEtc}` : ''}</span>
                       <span className="col-span-2">사진 {photos.length ? `${photos.length}장` : '없음'}</span>
+                      <span className="col-span-2">치유(마감)일 {r.values.healed || '치료 중'}</span>
                       {r.values.memo ? <span className="col-span-2 text-ink-600">비고 {r.values.memo}</span> : null}
                     </div>
                     <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-ink-50/60 px-2 py-1">
@@ -365,6 +375,7 @@ export function WoundCarePage() {
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
           · 원본 T181의 깊이(①~④)·배액(①~③)·냄새(①~③)·처치(①~⑦+기타) 항목을 그대로 따릅니다. 처치는 여러 개를 함께 고를 수 있습니다.
           <br />· 사진은 IndexedDB에 보관되고, 출력물에는 사진 장수를 적습니다. 이 기록이 평가 매뉴얼 「욕창 예방 및 관리」 지표의 증빙입니다.
+          <br />· <b className="text-ink-600">치유(마감)일</b>은 화면 기록에만 두고, 평가 37번 「욕창 치유율 산출표」가 이 값으로 치유율을 계산해 출력합니다.
         </div>
       </Card>
 
@@ -449,6 +460,29 @@ export function WoundCarePage() {
             </Field>
             <Field label="비고" className="sm:col-span-2">
               <Area value={form.values.memo ?? ''} onChange={(v) => setForm({ ...form, values: { ...form.values, memo: v } })} rows={2} placeholder="예) 2일 간격 드레싱, 주변 발적 감소. 다음 주 처치과 방문 예정." />
+            </Field>
+            <Field label="치유(마감)일" className="sm:col-span-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="date"
+                  value={form.values.healed ?? ''}
+                  onChange={(e) => setForm({ ...form, values: { ...form.values, healed: e.target.value } })}
+                  className="rounded-lg border border-ink-200 px-2 py-1 text-[12px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, values: { ...form.values, healed: form.values.healed ? '' : todayISO() } })}
+                  className={cn(
+                    'h-8 rounded-lg border px-2.5 text-[11.5px] font-bold',
+                    form.values.healed ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-600',
+                  )}
+                >
+                  {form.values.healed ? '✓ 치유 완료' : '치유 완료로 표시'}
+                </button>
+                <span className="text-[10.5px] leading-relaxed text-ink-500">
+                  비우면 <b>치료 중</b>으로 남고, 날짜가 있으면 37번 욕창 치유율 산출표에서 <b>치유</b>로 셈니다.
+                </span>
+              </div>
             </Field>
             <Field label="작성자">
               <select
