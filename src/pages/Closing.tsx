@@ -13,6 +13,7 @@ import {
   monthGrid,
   openRequestsOf,
   requiredItems,
+  residentName,
   staffName,
   unclosedBefore,
   type ClosingItem,
@@ -74,7 +75,7 @@ export function ClosingPage() {
       update((d) =>
         logEdit(d, {
           by: state.session?.userId ?? '직1',
-          target: `2-8 하루 마감 · ${rid} · ${date}`,
+          target: `2-8 하루 마감 · ${residentName(state, rid)} · ${date}`,
           rid,
           date,
           action: '수정',
@@ -83,14 +84,14 @@ export function ClosingPage() {
         }),
       )
     }
-    setFlash(reason ? `${rid} — 사유를 남기고 마감했습니다.` : `${rid} — 오늘 기록을 확인하고 마감했습니다.`)
+    setFlash(reason ? `${residentName(state, rid)} — 사유를 남기고 마감했습니다.` : `${residentName(state, rid)} — 오늘 기록을 확인하고 마감했습니다.`)
   }
 
   const closeWithCheck = () => {
     if (!resident) return
     if (!missing.length) return doClose(resident.id)
     askReason({
-      title: `${resident.id} — 빈칸 ${missing.length}개를 남기고 마감`,
+      title: `${resident.name} — 빈칸 ${missing.length}개를 남기고 마감`,
       sub: `비어 있는 기록: ${missing.map((m) => m.label).join(' · ')}`,
       label: '마감 사유',
       placeholder: '예) 외박으로 저녁 식사·구강관리 기록 없음',
@@ -102,7 +103,7 @@ export function ClosingPage() {
   const unclose = () => {
     if (!resident) return
     askReason({
-      title: `${resident.id} — ${date} 마감 해제`,
+      title: `${resident.name} — ${date} 마감 해제`,
       sub: '마감을 풀면 그날 기록을 다시 고칠 수 있습니다. 푼 사유도 변경 이력에 남습니다.',
       label: '마감 해제 사유',
       placeholder: '예) 저녁 기록이 잘못 입력되어 다시 확인',
@@ -112,14 +113,14 @@ export function ClosingPage() {
           if (d.closings) delete d.closings[closingKey(resident.id, date)]
           logEdit(d, {
             by: state.session?.userId ?? '직1',
-            target: `2-8 하루 마감 · ${resident.id} · ${date}`,
+            target: `2-8 하루 마감 · ${resident.name} · ${date}`,
             rid: resident.id,
             date,
             action: '마감해제',
             reason,
           })
         })
-        setFlash(`${resident.id} — 마감을 풀었습니다. 사유가 변경 이력에 남았습니다.`)
+        setFlash(`${resident.name} — 마감을 풀었습니다. 사유가 변경 이력에 남았습니다.`)
       },
     })
   }
@@ -205,7 +206,7 @@ export function ClosingPage() {
       if (c) c.substitute = true
       logEdit(d, {
         by: me,
-        target: `2-8 하루 마감 · ${resident.id} · ${date} · ${item.label}`,
+        target: `2-8 하루 마감 · ${resident.name} · ${date} · ${item.label}`,
         rid: resident.id,
         date,
         action: '대리입력',
@@ -367,7 +368,7 @@ export function ClosingPage() {
                       >
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
-                            <b className="text-[13px] text-ink-900">{r.id}</b>
+                            <b className="text-[13px] text-ink-900">{r.name}</b>
                             <span className="text-[11px] text-ink-500">{r.grade}</span>
                             {row.out ? <span className="rounded bg-ink-100 px-1 text-[9.5px] font-bold text-ink-500">외출</span> : null}
                           </span>
@@ -398,7 +399,7 @@ export function ClosingPage() {
                 <>
                   <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5">
                     <b className="text-[15px] font-extrabold text-ink-900">
-                      {resident.id} {resident.name}
+                      {resident.name}
                     </b>
                     <Badge tone="blue">{resident.grade}</Badge>
                     <span className="text-[11.5px] text-ink-500">
@@ -485,7 +486,7 @@ export function ClosingPage() {
                           size="sm"
                           onClick={() => {
                             askReason({
-                              title: `${resident.id} — 사유를 남기고 마감`,
+                              title: `${resident.name} — 사유를 남기고 마감`,
                               label: '마감 사유',
                               placeholder: '예) 외박으로 저녁 식사·구강관리 기록 없음',
                               okText: '사유 남기고 마감',
@@ -543,7 +544,7 @@ export function ClosingPage() {
               <tbody>
                 {grid.map((row) => (
                   <tr key={row.rid} className="border-b border-ink-100">
-                    <th className="sticky left-0 z-10 bg-white px-2 py-1 text-left text-[12px] font-bold text-ink-800">{row.rid}</th>
+                    <th className="sticky left-0 z-10 bg-white px-2 py-1 text-left text-[12px] font-bold text-ink-800">{residentName(state, row.rid)}</th>
                     {row.cells.map((c) => (
                       <td key={c.date} className="p-0 text-center">
                         <button
@@ -560,7 +561,7 @@ export function ClosingPage() {
                             c.closed ? 'bg-brand-50/70 text-brand-700' : c.missing ? 'bg-danger-50/60 text-danger-700' : 'text-ink-400',
                             c.out && !c.closed && 'opacity-40',
                           )}
-                          title={`${row.rid} ${c.date} — ${c.closed ? '마감' : c.missing ? `빈칸 ${c.missing}` : '미마감'}${c.requested ? ' · 요청함' : ''}`}
+                          title={`${residentName(state, row.rid)} ${c.date} — ${c.closed ? '마감' : c.missing ? `빈칸 ${c.missing}` : '미마감'}${c.requested ? ' · 요청함' : ''}`}
                         >
                           {c.closed ? '✓' : c.requested ? '✉' : c.missing ? c.missing : '·'}
                         </button>
@@ -624,7 +625,7 @@ export function ClosingPage() {
       <Modal
         open={!!reqOpen}
         onClose={() => setReqOpen(null)}
-        title={resident ? `${resident.id} — 빠진 기록 요청` : '빠진 기록 요청'}
+        title={resident ? `${resident.name} — 빠진 기록 요청` : '빠진 기록 요청'}
         sub="받은 직원의 화면 위에 「빠진 기록 요청」 띠가 뜨고, 누르면 그 어르신 기록으로 바로 갑니다."
         footer={
           <>
@@ -656,7 +657,7 @@ export function ClosingPage() {
       <Modal
         open={!!subOpen}
         onClose={() => setSubOpen(null)}
-        title={resident ? `${resident.id} — 대리 입력` : '대리 입력'}
+        title={resident ? `${resident.name} — 대리 입력` : '대리 입력'}
         sub="기록한 사람 대신 입력합니다. 내용·작성자·시각과 사유가 함께 남고, 기록에는 「대리」로 표시됩니다."
         footer={
           <>

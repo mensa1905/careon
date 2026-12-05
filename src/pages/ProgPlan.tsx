@@ -8,6 +8,7 @@ import type { ProgramSched } from '../lib/types'
 import { PrintPage, PrintTable } from '../components/PrintDocs'
 import { ProgTabs } from '../components/ProgTabs'
 import { cn } from '../lib/cn'
+import { staffName } from '../lib/office'
 
 const TYPE_TONE: Record<string, 'brand' | 'blue' | 'violet' | 'warn' | 'gray'> = {
   인지: 'blue',
@@ -61,7 +62,7 @@ export function ProgPlanPage() {
           head={['요일', '시간', '프로그램', '유형', '그룹', '장소', '진행자']}
           rows={days.flatMap((date) => {
             const s = byDay(dowIdx(date))
-            return s.map((x) => [DOW[dowIdx(date)], x.time, programOf(x.programId)?.name ?? '', programOf(x.programId)?.type ?? '', x.group, x.place, x.lead])
+            return s.map((x) => [DOW[dowIdx(date)], x.time, programOf(x.programId)?.name ?? '', programOf(x.programId)?.type ?? '', x.group, x.place, staffName(state, x.lead)])
           })}
         />
       </PrintPage>,

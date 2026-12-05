@@ -5,6 +5,7 @@ import { recordedCount, positionSince, POS_HOURS, dueHours } from './positionChe
 import { docKeyOfScreen, permForRoles, rolesText } from './permissions'
 import { hasValue } from './vitals'
 import { medDoseOf } from './medPlan'
+import { personNameOf } from './people'
 
 /* ────────────────────────────────────────────────────────────
  * 2-8 하루 마감 — 그날의 필수 기록을 한눈에 보고 닫는다.
@@ -186,7 +187,12 @@ function todayOf(_state: AppState) {
 }
 
 export function staffName(state: AppState, id?: string) {
-  return state.staff.find((s) => s.id === id)?.name ?? (id ?? '—')
+  return state.staff.find((s) => s.id === id)?.name ?? (id ? personNameOf(id) : '—')
+}
+
+/** 수급자 id → 화면에 보이는 이름(퇴소·삭제된 id도 가상 이름으로 읽힌다) */
+export function residentName(state: AppState, id?: string) {
+  return state.residents.find((r) => r.id === id)?.name ?? (id ? personNameOf(id) : '—')
 }
 
 /** 그 직원(직책)이 그 화면을 열 수 있는가 — 빠진 기록 요청이 열 수 없는 화면으로 가지 않게 */

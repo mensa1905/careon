@@ -439,7 +439,7 @@ export function CareNightPage() {
                   onChange={(e) => setText('dayHandover', e.target.value)}
                   rows={3}
                   aria-label="일일 업무인계 주간"
-                  placeholder="예) 오후 3시 어2 어지럼 호소 — 혈압 100/60, 30분 안정 후 회복. 저녁 식사량 1/2."
+                  placeholder="예) 오후 3시 박종수 어지럼 호소 — 혈압 100/60, 30분 안정 후 회복. 저녁 식사량 1/2."
                   className="w-full rounded-lg border border-ink-200 bg-white px-2 py-1.5 text-[11.5px] leading-relaxed text-ink-800 placeholder:text-ink-300 read-only:border-transparent read-only:bg-ink-50/40 focus:border-brand-400 focus:outline-none"
                 />
               </label>
@@ -451,7 +451,7 @@ export function CareNightPage() {
                   onChange={(e) => setText('nightHandover', e.target.value)}
                   rows={3}
                   aria-label="일일 업무인계 야간"
-                  placeholder="예) 야간 순찰 2회 실시. 어5 배회 1회 있어 생활실 안내 후 안정. 특이사항 없음."
+                  placeholder="예) 야간 순찰 2회 실시. 박영희 배회 1회 있어 생활실 안내 후 안정. 특이사항 없음."
                   className="w-full rounded-lg border border-ink-200 bg-white px-2 py-1.5 text-[11.5px] leading-relaxed text-ink-800 placeholder:text-ink-300 read-only:border-transparent read-only:bg-ink-50/40 focus:border-brand-400 focus:outline-none"
                 />
               </label>
@@ -663,7 +663,7 @@ export function CareNightPage() {
                     onChange={(e) => setRoundNote(col, 'special', e.target.value)}
                     rows={rowsFor(specialOf(log, col))}
                     aria-label={`${col}회차 특이사항`}
-                    placeholder={col === '1' ? '예) 24:30 어5 생활실 밖 배회 — 없으면 ‘특이사항 없음’' : '예) 02:10 화재경보기 오작동 점검 — 없으면 ‘특이사항 없음’'}
+                    placeholder={col === '1' ? '예) 24:30 박영희 생활실 밖 배회 — 없으면 ‘특이사항 없음’' : '예) 02:10 화재경보기 오작동 점검 — 없으면 ‘특이사항 없음’'}
                     className={cn(
                       'w-full rounded-md border bg-white px-2 py-1 text-[11px] leading-relaxed read-only:border-transparent read-only:bg-transparent',
                       editing && !specialOf(log, col).trim() ? 'border-warn-300' : 'border-ink-200',

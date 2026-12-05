@@ -73,7 +73,7 @@ function docsSeed(_i: number): Resident['docs'] {
 const R: Omit<Resident, 'docs'>[] = [
   {
     id: '어1',
-    name: '어1',
+    name: '김영수',
     birth: '1943-03-12',
     gender: '남',
     grade: '2등급',
@@ -95,12 +95,12 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 168,
     weight: 54,
     bathDay: '화',
-    guardian: { name: '보1', relation: '자', phone: '010-1000-0001' },
+    guardian: { name: '김상현', relation: '자', phone: '010-1000-0001' },
     staffId: '직3',
   },
   {
     id: '어2',
-    name: '어2',
+    name: '박종수',
     birth: '1948-07-07',
     gender: '남',
     grade: '3등급',
@@ -122,12 +122,12 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 165,
     weight: 61,
     bathDay: '수',
-    guardian: { name: '보2', relation: '자', phone: '010-1000-0002' },
+    guardian: { name: '박지훈', relation: '자', phone: '010-1000-0002' },
     staffId: '직5',
   },
   {
     id: '어3',
-    name: '어3',
+    name: '이만복',
     birth: '1950-11-02',
     gender: '남',
     grade: '4등급',
@@ -149,12 +149,12 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 170,
     weight: 52,
     bathDay: '목',
-    guardian: { name: '보3', relation: '부', phone: '010-1000-0003' },
+    guardian: { name: '이덕수', relation: '부', phone: '010-1000-0003' },
     staffId: '직6',
   },
   {
     id: '어4',
-    name: '어4',
+    name: '최순자',
     birth: '1945-05-21',
     gender: '여',
     grade: '2등급',
@@ -176,12 +176,12 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 152,
     weight: 55,
     bathDay: '월',
-    guardian: { name: '보4', relation: '녀', phone: '010-1000-0004' },
+    guardian: { name: '최미경', relation: '녀', phone: '010-1000-0004' },
     staffId: '직3',
   },
   {
     id: '어5',
-    name: '어5',
+    name: '박영희',
     birth: '1952-02-14',
     gender: '여',
     grade: '3등급',
@@ -203,12 +203,12 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 158,
     weight: 49,
     bathDay: '금',
-    guardian: { name: '보5', relation: '남편', phone: '010-1000-0005' },
+    guardian: { name: '김태호', relation: '남편', phone: '010-1000-0005' },
     staffId: '직5',
   },
   {
     id: '어6',
-    name: '어6',
+    name: '정재식',
     birth: '1938-09-30',
     gender: '남',
     grade: '5등급',
@@ -230,12 +230,12 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 166,
     weight: 63,
     bathDay: '토',
-    guardian: { name: '보6', relation: '자', phone: '010-1000-0006' },
+    guardian: { name: '정민수', relation: '자', phone: '010-1000-0006' },
     staffId: '직6',
   },
   {
     id: '어7',
-    name: '어7',
+    name: '이정숙',
     birth: '1946-12-08',
     gender: '여',
     grade: '인지지원등급',
@@ -257,12 +257,12 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 155,
     weight: 52,
     bathDay: '일',
-    guardian: { name: '보7', relation: '녀', phone: '010-1000-0007' },
+    guardian: { name: '이선영', relation: '녀', phone: '010-1000-0007' },
     staffId: '직4',
   },
   {
     id: '어8',
-    name: '어8',
+    name: '강두식',
     birth: '1949-04-17',
     gender: '남',
     grade: '4등급',
@@ -284,12 +284,12 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 171,
     weight: 58,
     bathDay: '화',
-    guardian: { name: '보8', relation: '자', phone: '010-1000-0008' },
+    guardian: { name: '강현우', relation: '자', phone: '010-1000-0008' },
     staffId: '직3',
   },
   {
     id: '어9',
-    name: '어9',
+    name: '윤옥순',
     birth: '1941-06-25',
     gender: '여',
     grade: '3등급',
@@ -311,7 +311,7 @@ const R: Omit<Resident, 'docs'>[] = [
     height: 149,
     weight: 47,
     bathDay: '수',
-    guardian: { name: '보9', relation: '자', phone: '010-1000-0009' },
+    guardian: { name: '윤성호', relation: '자', phone: '010-1000-0009' },
     staffId: '직5',
   },
 ]
@@ -358,7 +358,7 @@ const STAFF: Staff[] = [
   },
   {
     id: '직3',
-    name: '요양보호사1',
+    name: '김미숙',
     roles: ['요양보호사'],
     workType: '주간',
     birth: '1968-09-14',
@@ -374,7 +374,7 @@ const STAFF: Staff[] = [
   },
   {
     id: '직4',
-    name: '요양보호사2',
+    name: '이영자',
     roles: ['요양보호사'],
     workType: '퐁당당',
     birth: '1972-04-03',
@@ -390,7 +390,7 @@ const STAFF: Staff[] = [
   },
   {
     id: '직5',
-    name: '요양보호사3',
+    name: '박선미',
     roles: ['요양보호사'],
     workType: '퐁당당',
     birth: '1979-12-22',
@@ -406,7 +406,7 @@ const STAFF: Staff[] = [
   },
   {
     id: '직6',
-    name: '요양보호사4',
+    name: '최은정',
     roles: ['요양보호사'],
     workType: '퐁당당',
     birth: '1981-06-30',
@@ -422,7 +422,7 @@ const STAFF: Staff[] = [
   },
   {
     id: '직7',
-    name: '조리원1',
+    name: '한정희',
     roles: ['조리원'],
     workType: '주간',
     birth: '1965-01-19',
@@ -862,8 +862,8 @@ export function seedCareNight(today: string): Record<string, CareNightDay> {
       checks2[k] = true
     })
     out[d] = {
-      dayHandover: i === 0 ? '주간 특이사항 없음. 어2 저녁 식사 1/2 섭취, 어5 오후 프로그램 참여.' : '주간 특이사항 없음.',
-      nightHandover: i === 0 ? '야간 순찰 2회 실시. 24:30 어5 배회 1회 — 생활실 안내 후 안정. 02:10 화재경보기 오작동 확인 후 조치.' : '야간 순찰 2회 실시, 특이사항 없음.',
+      dayHandover: i === 0 ? '주간 특이사항 없음. 박종수 저녁 식사 1/2 섭취, 박영희 오후 프로그램 참여.' : '주간 특이사항 없음.',
+      nightHandover: i === 0 ? '야간 순찰 2회 실시. 24:30 박영희 배회 1회 — 생활실 안내 후 안정. 02:10 화재경보기 오작동 확인 후 조치.' : '야간 순찰 2회 실시, 특이사항 없음.',
       prepTime: '21:30',
       present: '9',
       capacity: '9',
@@ -871,9 +871,9 @@ export function seedCareNight(today: string): Record<string, CareNightDay> {
       checks: { '1': checks1, '2': checks2 },
       checkAt: { '1': '24:00', '2': '04:00' },
       checkDay: { '1': '당일', '2': '익일' },
-      special: i === 0 ? '24:30 어5 생활실 밖 배회 / 02:10 화재경보기 오작동' : '',
+      special: i === 0 ? '24:30 박영희 생활실 밖 배회 / 02:10 화재경보기 오작동' : '',
       action: i === 0 ? '배회 원인 확인 후 낮 프로그램 참여 독려, 시설장 06:30 보고. 경보기 점검 요청.' : '',
-      specials: i === 0 ? { '1': '24:30 어5 생활실 밖 배회', '2': '02:10 화재경보기 오작동' } : {},
+      specials: i === 0 ? { '1': '24:30 박영희 생활실 밖 배회', '2': '02:10 화재경보기 오작동' } : {},
       actions:
         i === 0
           ? { '1': '생활실 안내 후 24:45 입실 확인, 안정됨', '2': '경보기 점검 요청, 시설장에게 06:30 보고' }
@@ -1219,8 +1219,8 @@ function seedChangeReqs(today: string): ChangeRequest[] {
       rid: '어8',
       date: addDays(today, -2),
       kind: '담당자 변경',
-      before: '담당 요양보호사 직5',
-      after: '담당 요양보호사 직6',
+      before: '담당 요양보호사 박선미',
+      after: '담당 요양보호사 최은정',
       reason: '근무표 개편으로 담당자를 변경하고 보호자에게 안내함. 동의 회수 전.',
       noticeDate: addDays(today, -3),
       agreed: false,
@@ -1240,8 +1240,8 @@ function seedMinutes(today: string): MeetingMinute[] {
       date: addDays(today, -9),
       time: '14:00',
       place: '아름다운요양원 2층 회의실',
-      attendees: ['직1', '직2', '직7', '외부 위원 보5', '외부 위원 보9'],
-      absent: '위원 1명(보3) 사전 불참 통보',
+      attendees: ['김병조', '이상훈', '한정희', '외부 위원 김태호', '외부 위원 윤성호'],
+      absent: '위원 1명(이덕수) 사전 불참 통보',
       agenda: '1) 2026년 4분기 운영 현황 보고 2) 2027년 사업계획(안) 심의 3) 급식 위생 개선 건의',
       intro: '운영위원회를 분기 1회 개최하였으며, 위원 5명 중 4명이 참석하여 성원을 갖추었다. (샘플 안건)',
       report: '1. 분기 운영 현황을 보고하였다. 2. 시설 점검 결과 보완 사항 1건을 조치하였다. 3. 종사자 교육 이수 현황을 보고하였다.',
@@ -1258,8 +1258,8 @@ function seedMinutes(today: string): MeetingMinute[] {
       date: addDays(today, -4),
       time: '11:00',
       place: '프로그램실',
-      attendees: ['직2', '직7', '보1', '보2', '보4', '보5', '보7'],
-      absent: '보3·보6·보8 사전 연락 후 불참',
+      attendees: ['이상훈', '한정희', '김상현', '박지훈', '최미경', '김태호', '이선영'],
+      absent: '이덕수·정민수·강현우 사전 연락 후 불참',
       agenda: '1) 하반기 급여제공 결과 안내 2) 겨울철 건강관리 3) 건의사항 청취',
       intro: '보호자와의 정기 소통을 위해 반기 1회 간담회를 개최하였다. (샘플 안건)',
       report: '1. 급여제공 결과를 개별 안내하였다. 2. 계절 건강관리와 면회 예약 방법을 설명하였다.',
@@ -1360,7 +1360,7 @@ function seedRights(today: string): RightsCase[] {
       rid: '어3',
       kind: '고충',
       date: addDays(today, -12),
-      reporter: '보3',
+      reporter: '이덕수',
       channel: '보호자앱',
       content: '저녁 식사 온도가 식어서 제공된다는 의견이 접수되었다. (샘플)',
       investigation: '배식 시간과 보온 용기를 확인한 결과, 배식 후 이동 시간이 길어지는 구간이 있었다.',
@@ -1376,7 +1376,7 @@ function seedRights(today: string): RightsCase[] {
       rid: '어6',
       kind: '고충',
       date: addDays(today, -2),
-      reporter: '보6',
+      reporter: '정민수',
       channel: '전화',
       content: '면회 가능 시간대를 조금 넓혀 달라는 요청이 있었다. (샘플)',
       investigation: '주말 면회 예약 현황과 근무 인력을 확인 중이다.',
@@ -1392,7 +1392,7 @@ function seedRights(today: string): RightsCase[] {
       rid: undefined,
       kind: '예방점검',
       date: addDays(today, -40),
-      reporter: '직1',
+      reporter: '김병조',
       channel: '자체 점검',
       content: '노인인권·학대예방 자체 점검표(10항목)를 실시하였다. (샘플)',
       investigation: '신체적·정서적 학대, 방임, 재산 관리 4개 영역을 점검하였다.',
@@ -1451,12 +1451,12 @@ function seedDisasters(today: string): DisasterDrill[] {
 
 function seedContacts(): EmergencyContact[] {
   return [
-    { id: 'ec1', kind: '내부', role: '총괄 책임', name: '직1', phone: '010-2000-0001', alt: '031-000-0000', note: '상황 판단·외부 보고' },
-    { id: 'ec2', kind: '내부', role: '현장 지휘', name: '직2', phone: '010-0000-0002', alt: '', note: '대피 유도·인원 확인' },
-    { id: 'ec3', kind: '내부', role: '간호·응급', name: '직3', phone: '010-0000-0003', alt: '', note: '부상자 처치·의료기관 연계' },
-    { id: 'ec4', kind: '내부', role: '대피 유도', name: '직4', phone: '010-0000-0004', alt: '', note: '1층 생활실 담당' },
-    { id: 'ec5', kind: '내부', role: '대피 유도', name: '직5', phone: '010-0000-0005', alt: '', note: '2층 생활실 담당' },
-    { id: 'ec6', kind: '내부', role: '기록·연락', name: '직7', phone: '010-0000-0007', alt: '', note: '보호자 연락·기록' },
+    { id: 'ec1', kind: '내부', role: '총괄 책임', name: '김병조', phone: '010-2000-0001', alt: '031-000-0000', note: '상황 판단·외부 보고' },
+    { id: 'ec2', kind: '내부', role: '현장 지휘', name: '이상훈', phone: '010-0000-0002', alt: '', note: '대피 유도·인원 확인' },
+    { id: 'ec3', kind: '내부', role: '간호·응급', name: '김미숙', phone: '010-0000-0003', alt: '', note: '부상자 처치·의료기관 연계' },
+    { id: 'ec4', kind: '내부', role: '대피 유도', name: '이영자', phone: '010-0000-0004', alt: '', note: '1층 생활실 담당' },
+    { id: 'ec5', kind: '내부', role: '대피 유도', name: '박선미', phone: '010-0000-0005', alt: '', note: '2층 생활실 담당' },
+    { id: 'ec6', kind: '내부', role: '기록·연락', name: '한정희', phone: '010-0000-0007', alt: '', note: '보호자 연락·기록' },
     { id: 'ec7', kind: '외부', role: '소방·구급', name: '119', phone: '119', alt: '', note: '화재·응급 환자 이송' },
     { id: 'ec8', kind: '외부', role: '지방자치단체', name: '관할 시·군·구', phone: '000-000-0000', alt: '', note: '재난 상황 보고' },
     { id: 'ec9', kind: '외부', role: '한국전력', name: '전기 공급사', phone: '123', alt: '', note: '정전 신고' },
@@ -1663,7 +1663,7 @@ function fillEvalDemo(s: AppState, today: string): AppState {
         date: addDays(today, -(5 + i * 90)),
         kind: '운영위원회',
         place: '2층 회의실',
-        attendee: '직1, 직2, 직7, 보5, 보9 (위원 5인)',
+        attendee: '김병조, 이상훈, 한정희, 김태호, 윤성호 (위원 5인)',
         subject: `${y}년 ${q} 정기 운영위원회(샘플 안건)`,
         content:
           '1) 분기 운영 현황 보고 2) 급여제공 운영 점검 결과 공유 3) 종사자 교육 이수 현황 보고 4) 건의사항 청취 — 모두 가상의 샘플 안건입니다.',
@@ -1756,8 +1756,8 @@ function fillEvalDemo(s: AppState, today: string): AppState {
 
   /* 14 가족·지역사회 교류 — 이번 분기 */
   push('m-5-1-2', [
-    { id: 'dem-fm1', values: { date: addDays(today, -8), kind: '가족 교류', content: '보호자 면회 및 가족 사진 함께 보기(샘플)', participant: '보1, 보2', author: '직1' } },
-    { id: 'dem-fm2', values: { date: addDays(today, -20), kind: '지역사회 교류', content: '지역 자원봉사자와 원예 활동(샘플)', participant: '어4, 어5, 어6', author: '직1' } },
+    { id: 'dem-fm1', values: { date: addDays(today, -8), kind: '가족 교류', content: '보호자 면회 및 가족 사진 함께 보기(샘플)', participant: '김상현, 박지훈', author: '직1' } },
+    { id: 'dem-fm2', values: { date: addDays(today, -20), kind: '지역사회 교류', content: '지역 자원봉사자와 원예 활동(샘플)', participant: '최순자, 박영희, 정재식', author: '직1' } },
   ])
 
   /* 17 정보제공 — 게시판 4종(비급여비용·식단표·직원배치·프로그램 일정) */
@@ -1866,7 +1866,7 @@ function fillEvalDemo(s: AppState, today: string): AppState {
       time: '14:00',
       place: '2층 회의실',
       attendStats: '재적위원 5인 · 4인 출석',
-      attendees: '김병조(위원장), 요양보호사1(종사자 대표), 박정숙(보호자 대표), 최영수(외부위원)',
+      attendees: '김병조(위원장), 김미숙(종사자 대표), 박정숙(보호자 대표), 최영수(외부위원)',
       absent: '이상훈(위원) 사전 불참',
       agenda: '1) 분기 운영 결과보고 2) 분기 운영 예정사항 3) 어르신 현황 4) 노인인권에 관한 사항 5) 건의사항',
       result: '원안 가결. (샘플)',
@@ -2057,7 +2057,7 @@ export function buildSeed(): AppState {
     }
   }
 
-  /* 근무표 — 요양보호사1은 주간, 요양보호사2·3·4는 퐁당당(24시간 근무 → 휴무 → 휴무) 3일 순환 */
+  /* 근무표 — 김미숙은 주간, 이영자·박선미·최은정은 퐁당당(24시간 근무 → 휴무 → 휴무) 3일 순환 */
   const shifts: Record<string, Record<string, ShiftSymbol>> = {}
   /* 지난달(11월)과 이번 달을 함께 깐다 — 오늘 화면에서 바로 근무표가 보이도록 */
   const thisY = Number(today.slice(0, 4))
@@ -2081,7 +2081,7 @@ export function buildSeed(): AppState {
           const idx = ['직4', '직5', '직6'].indexOf(s.id)
           map[date] = patternCell('pong3', date, { offset: idx })
         } else {
-          /* 시설장·대표·요양보호사1·조리원 — 주중 주간(○), 주말·법정공휴일은 휴무(―) */
+          /* 시설장·대표·김미숙·조리원 — 주중 주간(○), 주말·법정공휴일은 휴무(―) */
           if (wd >= 5 || isHoliday(date)) map[date] = '―'
           else map[date] = di % 19 === 5 ? 'Ⅹ' : '○'
         }
@@ -2160,7 +2160,7 @@ export function buildSeed(): AppState {
       programLogs[key] = {
         content: `${PROGRAMS.find((p) => p.id === ps.programId)?.name} 프로그램을 ${ps.place}에서 실시함. 참여 수급자 모두 끝까지 참여하였으며 활동 후 정서가 안정됨.`,
         participants: groups[ps.group] ?? [],
-        special: date === addDays(today, -2) ? '어2 참여 중 졸음 호소하여 10분 휴식 후 재참여함.' : '',
+        special: date === addDays(today, -2) ? '박종수 참여 중 졸음 호소하여 10분 휴식 후 재참여함.' : '',
         author: ps.lead,
         done: true,
       }
@@ -2447,7 +2447,7 @@ export function buildSeed(): AppState {
       unavailable: false,
       kind: '생활(요양)',
       staffId: '직4',
-      target: '보1',
+      target: '김상현',
       relation: '자',
       method: '대면',
       content: '욕창 부위 상태와 체위변경 이행 여부를 안내함. 보호자는 주말 면회 시 직접 확인을 원함.',
@@ -2463,7 +2463,7 @@ export function buildSeed(): AppState {
       unavailable: false,
       kind: '간호',
       staffId: '직2',
-      target: '보2',
+      target: '박지훈',
       relation: '자',
       method: '전화',
       content: '혈당 조절 상태와 야간 배회로 인한 낙상 위험을 안내함. 보호자는 야간 안전 관리 강화를 요청함.',
@@ -2479,7 +2479,7 @@ export function buildSeed(): AppState {
       unavailable: false,
       kind: '생활(요양)',
       staffId: '직1',
-      target: '보3',
+      target: '이덕수',
       relation: '부',
       method: '대면',
       content: '경관영양 주입량과 체중 변화를 안내하고, 보호자가 요청한 주말 면회 일정을 함께 조정함.',
@@ -2495,7 +2495,7 @@ export function buildSeed(): AppState {
       unavailable: false,
       kind: '프로그램',
       staffId: '직1',
-      target: '보5',
+      target: '김태호',
       relation: '남편',
       method: '대면',
       content: '프로그램 참여 후 표정이 밝아졌으며 식사량도 늘었음을 안내함.',
@@ -2509,18 +2509,18 @@ export function buildSeed(): AppState {
     [today]: {
       date: today,
       work: '주간 인수인계 후 오전 활력징후 측정, 오후 프로그램(실버체조·인지자극 회상요법) 진행 지원, 저녁 식사 후 야간 인계.',
-      note: '어8 보호자 면회(14:00~15:00). 어2 혈당 148mg/dL로 간식 보충, 이상 없음.',
+      note: '강두식 보호자 면회(14:00~15:00). 박종수 혈당 148mg/dL로 간식 보충, 이상 없음.',
       author: '직1',
     },
     [addDays(today, -1)]: {
       date: addDays(today, -1),
       work: '주말 당직 근무. 오전 체온·혈압 측정, 오후 프로그램실 정리 및 비품 점검 실시.',
-      note: '어8 병원 외래 진료 동행(09:30~12:00), 복귀 후 컨디션 양호.',
+      note: '강두식 병원 외래 진료 동행(09:30~12:00), 복귀 후 컨디션 양호.',
       author: '직1',
     },
     [addDays(today, -2)]: {
       date: addDays(today, -2),
-      work: '주간 근무 인수인계, 식단표 게시, 욕창 드레싱 교체(어1).',
+      work: '주간 근무 인수인계, 식단표 게시, 욕창 드레싱 교체(김영수).',
       note: '특이사항 없음.',
       author: '직2',
     },
@@ -2665,7 +2665,7 @@ export function buildSeed(): AppState {
             backTime: '',
             purpose: '보호자 동반 외출(가족 방문)',
             place: '보호자 자택',
-            guardian: '보8(자) 010-1000-0008',
+            guardian: '강현우(자) 010-1000-0008',
             hospital: '',
             author: '직4',
           },
@@ -2681,7 +2681,7 @@ export function buildSeed(): AppState {
             backTime: '18:30',
             purpose: '가족 행사 참석, 1박 후 복귀',
             place: '친척 자택',
-            guardian: '보4(자) 010-1000-0004',
+            guardian: '최미경(자) 010-1000-0004',
             hospital: '',
             author: '직5',
           },
@@ -2697,7 +2697,7 @@ export function buildSeed(): AppState {
             backTime: '15:00',
             purpose: '입원 치료',
             place: '',
-            guardian: '보6(자) 010-1000-0006',
+            guardian: '정민수(자) 010-1000-0006',
             hospital: '한빛요양병원',
             author: '직2',
           },
@@ -2941,8 +2941,8 @@ export function buildSeed(): AppState {
         },
       ],
       'm-10-7': [
-        { id: 'v1', values: { date: today, time: '14:00', name: '어1', visitor: '보1(자)', state: '예약' } },
-        { id: 'v2', values: { date: addDays(today, 1), time: '11:00', name: '어5', visitor: '보5(남편)', state: '예약' } },
+        { id: 'v1', values: { date: today, time: '14:00', name: '김영수', visitor: '김상현(자)', state: '예약' } },
+        { id: 'v2', values: { date: addDays(today, 1), time: '11:00', name: '박영희', visitor: '김태호(남편)', state: '예약' } },
       ],
     },
     tubes,
@@ -3002,7 +3002,7 @@ export function buildSeed(): AppState {
     evalTarget: '2026-12-31',
     signatures: Object.fromEntries(
       /* 전 직원이 한 번 등록한 서명을 갖고 시작한다 — [서명하기]·서명란을 누르면 바로 날인된다.
-       * 요양보호사1~4는 '요양1~4', 조리원1은 '조리1'처럼 호칭으로 쓴 필기체 사인(시제품). */
+       * 요양보호사·조리원은 이름을 그대로 쓴 필기체 사인(시제품)이다. */
       STAFF.map((s) => [`staff:${s.id}`, demoSignature(s.id, s.name, nowIso)]),
     ),
     /* 운영위원 명부 — 내부 위원은 직원 전자서명을 그대로 쓰고, 보호자 대표·외부위원은 패드로 등록한다 */

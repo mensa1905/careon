@@ -16,6 +16,7 @@ import {
 import { fmtKo, nowStamp, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import type { Invite, JoinRequest, Staff } from '../lib/types'
+import { staffName } from '../lib/office'
 
 /* ────────────────────────────────────────────────────────────
  * 회원사(요양원) 안의 계정 관리 — 5-1 직원 정보 안으로 들어간 패널
@@ -424,7 +425,7 @@ export function InvitePanel({ pending, decided }: { pending: JoinRequest[]; deci
                   <span className="text-ink-500">
                     {rolesTextOf({ roles: r.roles } as Staff)} · {r.loginId}
                   </span>
-                  {r.staffId ? <span className="num text-ink-400">→ 5-1 {r.staffId}</span> : null}
+                  {r.staffId ? <span className="text-ink-400">→ 5-1 {staffName(state, r.staffId)}</span> : null}
                   <span className="ml-auto num text-ink-400">{r.decidedAt ? r.decidedAt.slice(5, 16) : ''}</span>
                   {r.reason ? <span className="w-full text-ink-400">반려 사유: {r.reason}</span> : null}
                 </div>

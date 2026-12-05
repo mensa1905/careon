@@ -40,20 +40,20 @@ export function rolesTextOf(s?: Staff | null): string {
 }
 
 /**
- * 이름 뒤에 붙일 직책 — 이름이 직책으로 시작하면(요양보호사1 등) 빈 값.
- * 예: 이상훈 → '대표(원장)·간호조무사', 요양보호사1 → ''
+ * 이름 뒤에 붙일 직책 — 이름이 직책으로 시작하면 빈 값.
+ * 예: 이상훈 → '대표(원장)·간호조무사', 김미숙 → '요양보호사'
  */
 export function rolesSuffixOf(s?: Staff | null): string {
   if (!s) return ''
   const list = rolesOfStaff(s)
   const flat = (v: string) => v.replace(/\s/g, '')
-  /* 이름이 첫 직책으로 시작하면(요양보호사1 등) 그 직책은 이름에서 이미 읽히므로 뺀다 */
+  /* 이름이 첫 직책으로 시작하면 그 직책은 이름에서 이미 읽히므로 뺀다(예: '조리원1') */
   const rest = list.filter((r, i) => !(i === 0 && flat(s.name).startsWith(flat(roleLabel(r)))))
   return rest.length ? rolesText(rest) : ''
 }
 
 /**
- * 이름과 직책을 한 줄로 — 예: '이상훈 · 대표(원장)·간호조무사', '요양보호사1'
+ * 이름과 직책을 한 줄로 — 예: '이상훈 · 대표(원장)·간호조무사', '한정희 · 조리원'
  */
 export function staffLabel(s?: Staff | null): string {
   if (!s) return ''

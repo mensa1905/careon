@@ -12,6 +12,7 @@ import {
   logEdit,
   managersOf,
   rejectedMine,
+  residentName,
   reviewQueue,
   staffName,
   approvalStateTone,
@@ -193,7 +194,7 @@ export function ApprovalPage() {
               </button>
               <div className="mt-0.5 text-[11px] text-ink-500">
                 {d.kind}
-                {d.rid ? ` · ${d.rid}` : ''}
+                {d.rid ? ` · ${residentName(state, d.rid)}` : ''}
               </div>
               {d.state === '반려' && d.rejectReason ? <div className="mt-0.5 text-[11px] text-danger-700">반려 사유 — {d.rejectReason}</div> : null}
               <div className="mt-1.5 flex flex-wrap items-center gap-1">{rowActions(d)}</div>
@@ -225,7 +226,7 @@ export function ApprovalPage() {
                   {d.state === '반려' && d.rejectReason ? <div className="mt-0.5 text-[11px] text-danger-700">반려 사유 — {d.rejectReason}</div> : null}
                 </td>
                 <td className="px-2 py-2 text-[11.5px] text-ink-600">{d.kind}</td>
-                <td className="px-2 py-2 text-[11.5px] text-ink-700">{d.rid ?? '—'}</td>
+                <td className="px-2 py-2 text-[11.5px] text-ink-700">{d.rid ? residentName(state, d.rid) : '—'}</td>
                 <td className="px-2 py-2 text-[11.5px] text-ink-700">{staffName(state, d.author)}</td>
                 <td className="num px-2 py-2 text-[11px] text-ink-500">{d.at.slice(5, 10)}</td>
                 <td className="px-2 py-2">
@@ -524,7 +525,7 @@ export function ApprovalPage() {
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="제목" className="sm:col-span-2">
-            <Inp value={form.title} onChange={(v) => setForm({ ...form, title: v })} placeholder="예) 어2 1월 급여제공계획 변경(안)" />
+            <Inp value={form.title} onChange={(v) => setForm({ ...form, title: v })} placeholder="예) 박종수 1월 급여제공계획 변경(안)" />
           </Field>
           <Field label="서류 종류">
             <Sel

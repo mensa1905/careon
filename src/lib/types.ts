@@ -876,7 +876,7 @@ export interface RightsCase {
   /** 고충 / 인권침해 / 학대의심 / 인권교육 / 예방점검 */
   kind: string
   date: string
-  /** 접수·신고자 — 보1~보9, 직1~직7, 본인 */
+  /** 접수·신고자 — 보호자·직원 표시 이름 또는 본인 */
   reporter: string
   /** 접수 경로 — 방문/전화/보호자앱/의견함/직원 보고/자체 점검 */
   channel: string
@@ -1743,7 +1743,7 @@ export interface EditLogEntry {
   id: string
   at: string
   by: string
-  /** 무엇을 — 예: '2-1 요양급여제공기록 · 어2 · 2026-12-03 저녁 식사' */
+  /** 무엇을 — 예: '2-1 요양급여제공기록 · 박종수 · 2026-12-03 저녁 식사' */
   target: string
   rid?: string
   date?: string

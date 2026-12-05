@@ -600,7 +600,7 @@ export function NewsletterPage() {
 
           <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
             발송 기록과 수신 확인은 이 브라우저에 저장되는 시제품 기준입니다. 실제 문자·카카오톡 발송 연동 전까지는 [발송 완료로 기록]과 A4 출력으로
-            이력을 남깁니다. 보호자 이름·연락처는 모두 가상(보1~보9)입니다.
+            이력을 남깁니다. 보호자 이름·연락처는 모두 가상(김상현 등 9명)입니다.
           </Banner>
         </div>
       </div>

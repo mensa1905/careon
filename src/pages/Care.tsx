@@ -1200,7 +1200,7 @@ export function CarePage() {
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
           기록 항목·구분·서명란은 아름다운요양원이 쓰는 [별지 제16호서식] 장기급여제공기록지(시설급여) 순서를 그대로 따랐습니다. 화면의
-          대상자는 모두 가상(어1~어9)입니다.
+          대상자는 모두 가상 이름(김영수 등 9명)입니다.
         </Banner>
       </div>
         </>

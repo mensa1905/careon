@@ -10,6 +10,7 @@ import { useBackClose } from '../lib/historyNav'
 import { PHYSICAL_METHODS, OCCUPATIONAL_METHODS } from '../lib/therapy'
 import { PrintPage } from '../components/PrintDocs'
 import type { TherapyEval, TherapySched } from '../lib/types'
+import { staffName } from '../lib/office'
 
 const PHYSICAL = PHYSICAL_METHODS
 const OCCUPATIONAL = OCCUPATIONAL_METHODS
@@ -165,7 +166,7 @@ export function TherapyEvalPage() {
         onCancel={cancelEval}
         editLabel={savedEval ? '수정' : '작성'}
         editable={savedEval ? access(state, 'therEval', draft.author).canEdit : access(state, 'therEval').canWrite}
-        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${draft.author} (현재 ${access(state, 'therEval').me?.name}).`}
+        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${staffName(state, draft.author)} (현재 ${access(state, 'therEval').me?.name}).`}
         meta={<span>{resident.name} · {resident.grade}</span>}
         extra={
           editing ? (

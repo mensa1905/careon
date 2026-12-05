@@ -395,7 +395,7 @@ export function PressureTrendPage() {
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
           이 화면은 3-2에서 기록한 주간 자료를 모아 보여 주는 조회 전용 화면입니다. 값이 비어 있으면 3-2에서 해당 주의 욕창 단계·체위변경을 먼저
-          기록해 주세요. 모든 대상자는 가상(어1~어9)입니다.
+          기록해 주세요. 모든 대상자는 가상 이름(김영수 등 9명)입니다.
         </Banner>
       </div>
     </>

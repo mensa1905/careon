@@ -7,7 +7,7 @@ import { addDays, startOfWeek, todayISO } from '../lib/date'
  * 빈 메뉴 기본 샘플 채우기
  *  · 왼쪽 메뉴 1~9 가운데 공통 기록 엔진(표)만 있던 화면이 비어 보이지 않도록
  *    표 열에 맞춘 가상 샘플을 채운다.
- *  · 인물·기관은 전부 비식별(어1~어9, 직1~직7, 보1~보9, 000 기관)이다.
+ *  · 인물·기관은 전부 가상 이름(김영수·김상현·김미숙 등, 000 기관)이다.
  *  · 이미 값이 있는 메뉴는 건드리지 않는다(mergeDemoRecords).
  * ──────────────────────────────────────────────────────────────── */
 
@@ -63,9 +63,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
 
   /* 1-1-1 대기 수급자 */
   out['m-1-1-1'] = [
-    R('dm-111-1', { name: '어10', grade: '3등급', apply: d(-12), note: '2인실 입소 희망 · 보호자 사전 면담 완료', state: '입소 확정' }),
-    R('dm-111-2', { name: '어11', grade: '4등급', apply: d(-5), note: '가족 간병 어려움 · 서류 확인 중', state: '대기' }),
-    R('dm-111-3', { name: '어12', grade: '2등급', apply: d(-25), note: '일정 조율 중 자체 취소', state: '취소' }),
+    R('dm-111-1', { name: '한상우', grade: '3등급', apply: d(-12), note: '2인실 입소 희망 · 보호자 사전 면담 완료', state: '입소 확정' }),
+    R('dm-111-2', { name: '오경자', grade: '4등급', apply: d(-5), note: '가족 간병 어려움 · 서류 확인 중', state: '대기' }),
+    R('dm-111-3', { name: '서동식', grade: '2등급', apply: d(-25), note: '일정 조율 중 자체 취소', state: '취소' }),
   ]
 
   /* 1-2 전체 기초평가 현황 — 실제 화면(AssessSummary)이 저장본을 그대로 집계하므로 표 기록은 두지 않는다 */
@@ -129,9 +129,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
 
   /* 1-12 연계기록지 제공(발송) 리포트 */
   out['m-1-12'] = [
-    R('dm-112-1', { date: d(-9), name: '어1', kind: '요양병원', method: '팩스', result: '발송 완료' }),
-    R('dm-112-2', { date: d(-6), name: '어4', kind: '보건소', method: '우편', result: '발송 완료' }),
-    R('dm-112-3', { date: d(-2), name: '어6', kind: '요양병원', method: '방문 전달', result: '발송 완료' }),
+    R('dm-112-1', { date: d(-9), name: '김영수', kind: '요양병원', method: '팩스', result: '발송 완료' }),
+    R('dm-112-2', { date: d(-6), name: '최순자', kind: '보건소', method: '우편', result: '발송 완료' }),
+    R('dm-112-3', { date: d(-2), name: '정재식', kind: '요양병원', method: '방문 전달', result: '발송 완료' }),
   ]
 
   /* ── 2 요양 급여제공 ──────────────────────────────────────── */
@@ -186,8 +186,8 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
 
   /* 2-4 신체제재 기록 — 1-1-3 각종 서약서 및 동의서 안의 '수급자 제재 기록' 표 */
   out['m-2-4'] = [
-    RR('dm-24-1', '어1', { at: `${d(-6)} 22:10`, reason: '②, ③, ⑥', method: '⑥, ⑦', by: '직4', notifyTo: '보1(자)', notifyAt: `${d(-6)} 22:30`, notifyWay: '전화' }),
-    RR('dm-24-2', '어2', { at: `${d(-3)} 09:20`, reason: '②', method: '②, ④', by: '직5', notifyTo: '보2(녀)', notifyAt: `${d(-3)} 10:05`, notifyWay: '문자' }),
+    RR('dm-24-1', '어1', { at: `${d(-6)} 22:10`, reason: '②, ③, ⑥', method: '⑥, ⑦', by: '이영자', notifyTo: '김상현(자)', notifyAt: `${d(-6)} 22:30`, notifyWay: '전화' }),
+    RR('dm-24-2', '어2', { at: `${d(-3)} 09:20`, reason: '②', method: '②, ④', by: '박선미', notifyTo: '박지훈(자)', notifyAt: `${d(-3)} 10:05`, notifyWay: '문자' }),
   ]
 
   /* 2-5 요양/식사(조치사항)/화장실 리포트 */
@@ -199,9 +199,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
 
   /* 2-6 목욕도움 리포트 */
   out['m-2-6'] = [
-    R('dm-26-1', { date: d(-2), name: '어1', provide: '제공 완료', author: '직4' }),
-    R('dm-26-2', { date: d(-2), name: '어3', provide: '제공 완료', author: '직5' }),
-    R('dm-26-3', { date: d(-3), name: '어5', provide: '제공 완료', author: '직6' }),
+    R('dm-26-1', { date: d(-2), name: '김영수', provide: '제공 완료', author: '직4' }),
+    R('dm-26-2', { date: d(-2), name: '이만복', provide: '제공 완료', author: '직5' }),
+    R('dm-26-3', { date: d(-3), name: '박영희', provide: '제공 완료', author: '직6' }),
   ]
 
   /* 2-7 체위변경 대상자 관리 리포트 — 욕창위험도 18점 이하 */
@@ -226,9 +226,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
 
   /* 2-8 집중배설관찰 리포트 */
   out['m-2-8'] = [
-    R('dm-28-1', { date: d(-1), name: '어2', urine: '정상(4회)', stool: '1회' }),
-    R('dm-28-2', { date: d(-1), name: '어7', urine: '감소(2회)', stool: '없음' }),
-    R('dm-28-3', { date: d(-2), name: '어9', urine: '정상(5회)', stool: '2회' }),
+    R('dm-28-1', { date: d(-1), name: '박종수', urine: '정상(4회)', stool: '1회' }),
+    R('dm-28-2', { date: d(-1), name: '이정숙', urine: '감소(2회)', stool: '없음' }),
+    R('dm-28-3', { date: d(-2), name: '윤옥순', urine: '정상(5회)', stool: '2회' }),
   ]
 
   /* 2-9 급여제공 리포트 */
@@ -291,9 +291,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
 
   /* 3-5 배설관리/비위관/도뇨관 관리 리포트 */
   out['m-3-5'] = [
-    R('dm-35-1', { name: '어5', kind: '유치도뇨관', date: d(-9), content: '카테터 교환 · 소변 양상 맑음, 1,200mL' }),
-    R('dm-35-2', { name: '어8', kind: '비위관(L-tube)', date: d(-6), content: '고정 상태 양호 · 경관식 500mL 제공' }),
-    R('dm-35-3', { name: '어2', kind: '배설 관찰', date: d(-3), content: '변비 경향 → 복부 마사지·수분 섭취 권장' }),
+    R('dm-35-1', { name: '박영희', kind: '유치도뇨관', date: d(-9), content: '카테터 교환 · 소변 양상 맑음, 1,200mL' }),
+    R('dm-35-2', { name: '강두식', kind: '비위관(L-tube)', date: d(-6), content: '고정 상태 양호 · 경관식 500mL 제공' }),
+    R('dm-35-3', { name: '박종수', kind: '배설 관찰', date: d(-3), content: '변비 경향 → 복부 마사지·수분 섭취 권장' }),
   ]
 
   /* 3-6 통합 간호제공 리포트 */
@@ -305,9 +305,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
 
   /* 3-7 욕창간호 제공 리포트 */
   out['m-3-7'] = [
-    R('dm-37-1', { date: d(-1), name: '어1', care: '천골부 1단계 드레싱 · 체위변경', author: '직3' }),
-    R('dm-37-2', { date: d(-3), name: '어4', care: '발뒤꿈치 보호 쿠션 적용', author: '직3' }),
-    R('dm-37-3', { date: d(-5), name: '어7', care: '피부 건조 관리 · 보습제 도포', author: '직4' }),
+    R('dm-37-1', { date: d(-1), name: '김영수', care: '천골부 1단계 드레싱 · 체위변경', author: '직3' }),
+    R('dm-37-2', { date: d(-3), name: '최순자', care: '발뒤꿈치 보호 쿠션 적용', author: '직3' }),
+    R('dm-37-3', { date: d(-5), name: '이정숙', care: '피부 건조 관리 · 보습제 도포', author: '직4' }),
   ]
 
   /* ── 5 프로그램 급여제공 ──────────────────────────────────── */
@@ -359,9 +359,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
   ]
 
   out['m-5-10'] = [
-    R('dm-510-1', { date: d(0), name: '어1', program: '인지미술', time: '10:00' }),
-    R('dm-510-2', { date: d(0), name: '어3', program: '인지미술', time: '10:00' }),
-    R('dm-510-3', { date: d(1), name: '어5', program: '신체활동', time: '14:00' }),
+    R('dm-510-1', { date: d(0), name: '김영수', program: '인지미술', time: '10:00' }),
+    R('dm-510-2', { date: d(0), name: '이만복', program: '인지미술', time: '10:00' }),
+    R('dm-510-3', { date: d(1), name: '박영희', program: '신체활동', time: '14:00' }),
   ]
 
   /* ── 7 본인부담금관리 ─────────────────────────────────────── */
@@ -377,8 +377,8 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
     R('dm-72-2', { month: '2026-09', amount: '3920000', date: d(-48), memo: '계좌 입금 확인' }),
   ]
   out['m-7-2-1'] = [
-    R('dm-721-1', { year: '2026', name: '어1', amount: '4820000', memo: '연말정산 의료비 자료(보호자 요청)' }),
-    R('dm-721-2', { year: '2026', name: '어4', amount: '3960000', memo: '연말정산 의료비 자료' }),
+    R('dm-721-1', { year: '2026', name: '김영수', amount: '4820000', memo: '연말정산 의료비 자료(보호자 요청)' }),
+    R('dm-721-2', { year: '2026', name: '최순자', amount: '3960000', memo: '연말정산 의료비 자료' }),
   ]
   out['m-7-3'] = [
     R('dm-73-1', { month, unpaid: '438000', due: d(5), action: '1차 안내 문자 발송', state: '납부 예정' }),
@@ -443,9 +443,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
   ]
 
   out['m-9-2'] = [
-    R('dm-92-1', { room: '101호 1인실', beds: '1', use: '사용 중', memo: '어1' }),
-    R('dm-92-2', { room: '201호 2인실', beds: '2', use: '사용 중', memo: '어2 · 어3' }),
-    R('dm-92-3', { room: '202호 2인실', beds: '2', use: '사용 중', memo: '어4 · 어5' }),
+    R('dm-92-1', { room: '101호 1인실', beds: '1', use: '사용 중', memo: '김영수' }),
+    R('dm-92-2', { room: '201호 2인실', beds: '2', use: '사용 중', memo: '박종수 · 이만복' }),
+    R('dm-92-3', { room: '202호 2인실', beds: '2', use: '사용 중', memo: '최순자 · 박영희' }),
     R('dm-92-4', { room: '301호 1인실', beds: '1', use: '여유', memo: '입소 대기 배정 가능' }),
   ]
 
@@ -474,14 +474,14 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
   /* ── 10 부가서비스 ────────────────────────────────────────── */
 
   out['m-10-1'] = [
-    R('dm-101-1', { date: d(-2), kind: '안내', target: '보1', content: '12월 프로그램 일정 및 면회 안내', result: '발송 성공' }),
-    R('dm-101-2', { date: d(-4), kind: '청구', target: '보4', content: '11월 본인부담금 납부 안내', result: '발송 성공' }),
-    R('dm-101-3', { date: d(-6), kind: '생일', target: '보7', content: '어르신 생신 축하 안내', result: '발송 성공' }),
+    R('dm-101-1', { date: d(-2), kind: '안내', target: '김상현', content: '12월 프로그램 일정 및 면회 안내', result: '발송 성공' }),
+    R('dm-101-2', { date: d(-4), kind: '청구', target: '최미경', content: '11월 본인부담금 납부 안내', result: '발송 성공' }),
+    R('dm-101-3', { date: d(-6), kind: '생일', target: '이선영', content: '어르신 생신 축하 안내', result: '발송 성공' }),
   ]
 
   out['m-10-2'] = [
-    R('dm-102-1', { date: d(-2), target: '보1', period: '2026-10', result: '발송 완료' }),
-    R('dm-102-2', { date: d(-2), target: '보4', period: '2026-10', result: '발송 완료' }),
+    R('dm-102-1', { date: d(-2), target: '김상현', period: '2026-10', result: '발송 완료' }),
+    R('dm-102-2', { date: d(-2), target: '최미경', period: '2026-10', result: '발송 완료' }),
   ]
 
   out['m-10-2-1'] = [
@@ -510,9 +510,9 @@ export function demoRecords(s: AppState): Record<string, MenuRecord[]> {
   ]
 
   out['m-10-9'] = [
-    R('dm-109-1', { date: d(-2), kind: '문자', target: '보1', result: '성공 1건' }),
-    R('dm-109-2', { date: d(-4), kind: '문자', target: '보4', result: '성공 1건' }),
-    R('dm-109-3', { date: d(-9), kind: '이메일', target: '보7', result: '성공 1건' }),
+    R('dm-109-1', { date: d(-2), kind: '문자', target: '김상현', result: '성공 1건' }),
+    R('dm-109-2', { date: d(-4), kind: '문자', target: '최미경', result: '성공 1건' }),
+    R('dm-109-3', { date: d(-9), kind: '이메일', target: '이선영', result: '성공 1건' }),
   ]
 
   /* ── 11 직원 급여관리 ─────────────────────────────────────── */

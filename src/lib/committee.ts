@@ -16,7 +16,7 @@ export function seedCommittee(staff: { id: string; name: string; roles: string[]
   const byName = (name: string) => staff.find((s) => s.name.startsWith(name))
   const base: { id: string; name: string; role: string; staffId?: string }[] = [
     { id: '위1', name: byName('김병조')?.name ?? '김병조', role: '시설장(위원장)', staffId: byName('김병조')?.id },
-    { id: '위2', name: byName('요양보호사1')?.name ?? '요양보호사1', role: '종사자 대표', staffId: byName('요양보호사1')?.id },
+    { id: '위2', name: byName('김미숙')?.name ?? '김미숙', role: '종사자 대표', staffId: byName('김미숙')?.id },
     { id: '위3', name: '박정숙', role: '보호자 대표' },
     { id: '위4', name: '최영수', role: '외부위원' },
     { id: '위5', name: byName('이상훈')?.name ?? '이상훈', role: '기타', staffId: byName('이상훈')?.id },
@@ -42,7 +42,7 @@ export function memberSigOf(
   return undefined
 }
 
-/** 회의록 '출석위원'에 적는 한 사람 표기 — 김병조(위원장), 요양보호사1(종사자 대표) */
+/** 회의록 '출석위원'에 적는 한 사람 표기 — 김병조(위원장), 김미숙(종사자 대표) */
 export function attendeeLabel(m: CommitteeMember): string {
   const role = m.role.includes('위원장') ? '위원장' : m.role === '기타' ? '위원' : m.role
   return `${m.name}(${role})`

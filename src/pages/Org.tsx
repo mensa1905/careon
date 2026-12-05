@@ -461,8 +461,8 @@ export function OrgPage() {
                 <div className="text-center text-[12.5px] font-bold text-ink-800">장기요양급여 이용계약서</div>
                 <div className="mt-4 flex items-end justify-between text-[11px] text-ink-500">
                   <div>
-                    <div>수급자 어2 (서명)</div>
-                    <div className="mt-3">보호자 보2 (서명)</div>
+                    <div>수급자 박종수 (서명)</div>
+                    <div className="mt-3">보호자 박지훈 (서명)</div>
                   </div>
                   <SealSlot kind="org" label="아름다운요양원장" />
                 </div>

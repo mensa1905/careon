@@ -8,6 +8,7 @@ import { Badge, Btn, Modal } from '../components/ui'
 import { NOTICE_ORDER, OPERATOR_SENDER, type NoticeCat } from '../data/operatorNotices'
 import type { ScreenKey } from '../lib/types'
 import { crossCheckSummary } from '../lib/crossCheck'
+import { residentName } from '../lib/office'
 import { collectAdmitIssues } from '../lib/admitCheck'
 import { CrossGroupList, groupCross } from '../components/CrossGroupList'
 import { dayMissing, missingSummary } from '../lib/homeMissing'
@@ -405,7 +406,7 @@ export function HomePage() {
       .filter((c) => c.date === d)
       .map((c): DayEvent => ({
         time: c.start,
-        title: `${c.rid} ${c.kind} 상담`,
+        title: `${residentName(state, c.rid)} ${c.kind} 상담`,
         sub: `${c.method} · ${staffName(state, c.staffId)}`,
         to: 'counsel',
         tag: '상담',
@@ -707,7 +708,7 @@ export function HomePage() {
                 <span className="mt-[5px] h-1.5 w-1.5 shrink-0 self-start rounded-full bg-warn-500" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    {m.rid ? <b className="shrink-0 text-[12px] text-ink-800">{m.rid}</b> : null}
+                    {m.rid ? <b className="shrink-0 text-[12px] text-ink-800">{residentName(state, m.rid)}</b> : null}
                     <span className="truncate text-[11.5px] font-medium text-ink-700">{m.label}</span>
                   </span>
                   <span className="block truncate text-[10.5px] text-ink-500">{m.desc}</span>
@@ -1069,7 +1070,7 @@ export function HomePage() {
                     <span className="mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" />
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5">
-                        <b className="text-[11.5px] text-ink-800">{h.rid}</b>
+                        <b className="text-[11.5px] text-ink-800">{residentName(state, h.rid)}</b>
                         <span className="rounded bg-ink-100 px-1 py-[1px] text-[9.5px] font-bold text-ink-500">{h.tag}</span>
                       </span>
                       <span className="mt-[1px] block text-[11px] leading-snug text-ink-600">{h.text}</span>

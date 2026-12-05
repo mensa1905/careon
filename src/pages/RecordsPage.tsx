@@ -316,7 +316,7 @@ export function RecordsPage({ screen }: { screen: string }) {
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
           {item.no} 화면의 메뉴명·표 구성·버튼 흐름(작성 · 수정 · 저장 · 삭제 · 출력)을 그대로 옮겼습니다. 입력값은 이 브라우저에
-          저장되며, 대상자는 모두 가상(어1~어9)입니다.
+          저장되며, 대상자는 모두 가상 이름(김영수 등 9명)입니다.
         </Banner>
       </div>
 

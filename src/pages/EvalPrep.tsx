@@ -19,6 +19,7 @@ import { EvalFormIssueModal } from '../components/EvalFormIssue'
 import { subChecksOf } from '../lib/evalForms'
 import { kickBoard, takeEvalOpen } from '../lib/evalKicks'
 import type { EvalKick } from '../data/evalKicks'
+import { staffName } from '../lib/office'
 
 /* ────────────────────────────────────────────────────────────
  * 10-11 평가 매뉴얼 — 실버케어투데이 '평가 준비'와 같은 양식지 구조
@@ -650,14 +651,14 @@ export function EvalPrepPage() {
                       <Badge tone="brand">공단서식 {x.formNo}</Badge>
                       <span className="min-w-0 flex-1 truncate text-ink-600">{x.title}</span>
                       <span className="text-ink-400">{x.period}</span>
-                      <span className="text-ink-500">{x.by}</span>
+                      <span className="text-ink-500">{staffName(state, x.by)}</span>
                     </li>
                   ))}
                   {state.evalPrints.map((p) => (
                     <li key={p.id} className="flex items-center gap-2 py-1.5 text-[11.5px]">
                       <span className="num text-ink-400">{p.at}</span>
                       <Badge tone={p.kind === '증빙 묶음' ? 'brand' : 'gray'}>{p.kind}</Badge>
-                      <span className="text-ink-500">{p.by}</span>
+                      <span className="text-ink-500">{staffName(state, p.by)}</span>
                     </li>
                   ))}
                 </ul>

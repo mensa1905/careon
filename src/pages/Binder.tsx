@@ -880,7 +880,7 @@ export function BinderPage({ part }: { part?: StepKey }) {
           <div className="p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-500 text-[15px] font-extrabold text-white">
-                {r.name.replace('어', '')}
+                {r.name.slice(0, 1)}
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">

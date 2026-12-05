@@ -14,3 +14,6 @@ qa/
 tool-results/
 
 .qa_root/
+
+# 서명 생성용 폰트(내려받아 쓴다 — tools/gen-signatures.py 머리말 참고)
+tools/nanum-pen.ttf

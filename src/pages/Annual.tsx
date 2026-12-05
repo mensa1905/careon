@@ -549,7 +549,7 @@ export function AnnualPage() {
 
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
-          수급자·검진기관은 모두 가상(어1~어9, 한빛요양병원)입니다. 실제 운영에서는 검진 결과지를 스캔해 10-11 평가 매뉴얼의 증빙 보관함에 함께
+          수급자·검진기관은 모두 가상(김영수 등 9명, 한빛요양병원)입니다. 실제 운영에서는 검진 결과지를 스캔해 10-11 평가 매뉴얼의 증빙 보관함에 함께
           올려 두면 평가 때 바로 제출할 수 있습니다.
         </Banner>
       </div>
@@ -1210,7 +1210,7 @@ function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; 
 
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
-          수급자·검진기관은 모두 가상(어1~어9, 한빛요양병원)입니다. 실제 운영에서는 검진 결과지와 인권보호지침 확인서를 스캔해 10-11 증빙
+          수급자·검진기관은 모두 가상(김영수 등 9명, 한빛요양병원)입니다. 실제 운영에서는 검진 결과지와 인권보호지침 확인서를 스캔해 10-11 증빙
           보관함에 함께 올려 두면 평가 때 바로 제출할 수 있습니다.
         </Banner>
       </div>

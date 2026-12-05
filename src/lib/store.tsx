@@ -16,9 +16,11 @@ import { ensureDocs } from '../data/consentDocs'
 import { attachKeysIn, offloadInlineAttachments, sweepAttachments } from './fileStore'
 import { seedApprovals, seedClosings, seedEditLog, seedMissingReqs } from '../data/office'
 import { DEMO_SIGNATURES } from '../data/signatures'
+import { isLegacyName, personNameOf, withPeopleNames } from './people'
 import { feeOfGrade, withExtraTerms } from '../data/fees'
 
-const STORAGE_KEY = 'areumdaun-care-v31'
+const STORAGE_KEY = 'areumdaun-care-v32'
+const LEGACY_V31 = 'areumdaun-care-v31'
 const LEGACY_V30 = 'areumdaun-care-v30'
 const LEGACY_V29 = 'areumdaun-care-v29'
 const LEGACY_V28 = 'areumdaun-care-v28'
@@ -264,7 +266,7 @@ export function alignStaffRoles(input: AppState): AppState {
  * v17 저장본을 v18로 올린다 — 직원 명부를 7명(겸직 포함)으로 재세팅하고
  * 근무형태(workType)·복수 직책(roles)을 붙인다.
  *  · 예전 명부에만 있던 직8·직9가 남긴 기록 참조는 살아 있는 직원(직7·직1)으로 옮긴다.
- *  · 5-2 근무일정표도 새 명부(요양보호사1 주간, 요양보호사2·3·4 퐁당당 교대)로 다시 깐다.
+ *  · 5-2 근무일정표도 새 명부(김미숙 주간, 이영자·박선미·최은정 퐁당당 교대)로 다시 깐다.
  */
 export function migrateV17(parsed: AppState): AppState {
   const seed = buildSeed()
@@ -743,6 +745,98 @@ export function migrateV30(parsed: AppState): AppState {
   return { ...parsed, v: 31, contracts }
 }
 
+/** 기록·편철 가운데 사람 이름이 글자로 적히는 칸 — 여기만 예전 표시(어2·보1(자))를 가상 이름으로 바꾼다.
+ *  id 칸(rid·staffId·author·scope·key 등)은 참조가 끊기지 않도록 건드리지 않는다. */
+const NAME_TEXT_KEYS = new Set([
+  'name',
+  'attendees',
+  'attendee',
+  'absent',
+  'participant',
+  'note',
+  'memo',
+  'work',
+  'title',
+  'body',
+  'visitor',
+  'guardian',
+  'reporter',
+  'notifyTo',
+  'target',
+  'content',
+  'reason',
+  'before',
+  'after',
+  'summary',
+  'agenda',
+  'intro',
+  'report',
+  'review',
+  'decision',
+  'snapshot',
+  'special',
+  'detail',
+])
+
+function renamePeopleText(v: unknown, key: string): unknown {
+  if (typeof v === 'string') return NAME_TEXT_KEYS.has(key) ? withPeopleNames(v) : v
+  if (Array.isArray(v)) return v.map((x) => renamePeopleText(x, key))
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, renamePeopleText(x, k)]))
+  }
+  return v
+}
+
+/*
+ * v31 저장본을 v32로 올린다 — 공개 시연용 인명을 가상 이름으로 바꾼다.
+ *  · 수급자(어1~어9)·보호자(보1~보9)·직원(요양보호사1~4·조리원1)의 표시 이름만 바꾸고 id는 그대로 둔다.
+ *    id를 바꾸면 지난 기록·편철·서명 참조가 끊긴다.
+ *  · 기록에 글자로 적혀 있던 예전 표시(어2, 보1(자), 담당 요양보호사 직5 …)도 함께 바꾼다.
+ *  · 사용자가 직접 고쳐 둔 이름(실명 등)은 건드리지 않는다 — 예전 표시 모양일 때만 바꾼다.
+ *  · 시제품 기본 서명(요양1… 글자 사인)도 새 이름 사인으로 갈아 끼운다.
+ */
+export function migrateV31(parsed: AppState): AppState {
+  const renamed = renamePeopleText(parsed, '') as AppState
+  const residents = (renamed.residents ?? []).map((r) => ({
+    ...r,
+    name: isLegacyName(r.name) ? personNameOf(r.id) : r.name,
+    guardian: r.guardian
+      ? { ...r.guardian, name: isLegacyName(r.guardian.name) ? personNameOf(r.guardian.name) : r.guardian.name }
+      : r.guardian,
+  }))
+  const staff = (renamed.staff ?? []).map((s) => ({
+    ...s,
+    name: isLegacyName(s.name) ? personNameOf(s.id) : s.name,
+  }))
+  const staffNameOf = (id: string) => staff.find((s) => s.id === id)?.name
+
+  /* 시제품 기본 서명 — 본인이 그린 서명(device에 '시제품 기본 서명' 없음)은 그대로 둔다 */
+  const signatures: typeof renamed.signatures = {}
+  Object.entries(renamed.signatures ?? {}).forEach(([key, ev]) => {
+    const staffId = key.startsWith('staff:') ? key.slice(6) : ''
+    const demo = staffId && (ev.device ?? '').includes('시제품 기본 서명') && DEMO_SIGNATURES[staffId]
+    signatures[key] = demo
+      ? { ...ev, dataUrl: DEMO_SIGNATURES[staffId], signerName: staffNameOf(staffId) ?? ev.signerName }
+      : { ...ev, signerName: isLegacyName(ev.signerName) ? personNameOf(ev.signerName) : ev.signerName }
+  })
+
+  /* 2-4 신체제재 기록의 '제재자'는 id가 아니라 손으로 적는 이름 칸이다 */
+  const records = { ...(renamed.records ?? {}) }
+  if (Array.isArray(records['m-2-4'])) {
+    records['m-2-4'] = records['m-2-4'].map((r) => ({
+      ...r,
+      values: r.values && isLegacyName(r.values.by) ? { ...r.values, by: personNameOf(r.values.by) } : r.values,
+    }))
+  }
+
+  const committee = renamed.committee?.map((m) => ({
+    ...m,
+    name: m.staffId && staffNameOf(m.staffId) ? staffNameOf(m.staffId)! : isLegacyName(m.name) ? personNameOf(m.name) : m.name,
+  }))
+
+  return { ...renamed, v: 32, residents, staff, signatures, committee, records }
+}
+
 /** 수급자 정보(1-1)의 등급·본인부담률을 계약서(1-1-1)에 맞춘다 — 한 곳에서 읽고 한 곳에서 고친다 */
 function syncResidentTerms(s: AppState): AppState {
   if (!s.contracts) return s
@@ -819,6 +913,7 @@ function finalizeState(p: AppState): AppState {
   if ((next.v ?? 0) < 29) next = migrateV28(next)
   if ((next.v ?? 0) < 30) next = migrateV29(next)
   if ((next.v ?? 0) < 31) next = migrateV30(next)
+  if ((next.v ?? 0) < 32) next = migrateV31(next)
   /* 본인부담률·등급은 수급자 정보(1-1)가 기준 — 계약서(1-1-1)·본인부담금(6번)이 다른 숫자를
    * 보이지 않도록 저장본을 읽을 때마다 한 번 맞춰 둔다. */
   next = syncResidentTerms(next)
@@ -920,7 +1015,12 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 31 && usable(parsed)) return take(STORAGE_KEY, parsed)
+      if (parsed && parsed.v === 32 && usable(parsed)) return take(STORAGE_KEY, parsed)
+    }
+    const v31 = localStorage.getItem(LEGACY_V31)
+    if (v31) {
+      const parsed = JSON.parse(v31) as AppState
+      if (parsed && parsed.v === 31 && usable(parsed)) return take(LEGACY_V31, migrateV31(parsed))
     }
     const v30 = localStorage.getItem(LEGACY_V30)
     if (v30) {

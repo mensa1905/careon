@@ -433,7 +433,7 @@ export function OutingPage() {
               <Inp value={form.values.hospital} onChange={(v) => setForm({ ...form, values: { ...form.values, hospital: v } })} placeholder="한빛요양병원" />
             </Field>
             <Field label="동행 보호자 (관계·연락처)">
-              <Inp value={form.values.guardian} onChange={(v) => setForm({ ...form, values: { ...form.values, guardian: v } })} placeholder="보1(자) 010-0000-0001" />
+              <Inp value={form.values.guardian} onChange={(v) => setForm({ ...form, values: { ...form.values, guardian: v } })} placeholder="김상현(자) 010-1000-0001" />
             </Field>
             <Field label="작성자">
               <Sel
@@ -454,7 +454,7 @@ export function OutingPage() {
               <Inp
                 value={form.values.agreeBy}
                 onChange={(v) => setForm({ ...form, values: { ...form.values, agreeBy: v } })}
-                placeholder="보1(자) 010-0000-0001"
+                placeholder="김상현(자) 010-1000-0001"
               />
             </Field>
             <Field label="목적·특이사항" className="sm:col-span-2" right={<AIBtn label="AI 다듬기" onClick={() => setAi(true)} />}>

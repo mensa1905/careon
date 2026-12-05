@@ -199,7 +199,7 @@ export function seedCms(residents: Resident[], contracts: Record<string, CareCon
         rid: r.id,
         bank: ['○○은행', '△△은행', '□□은행'][i % 3],
         account: `000-000-${String(100001 + i * 7)}`,
-        holder: `보${i + 1}`,
+        holder: r.guardian.name,
         start: addDays(todayISO(), -120 + i * 9),
         state: auto ? '이체 중' : '신청',
         memo: auto ? '매월 5일 자동 출금' : '계좌 확인 후 이체 시작',

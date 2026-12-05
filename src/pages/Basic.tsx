@@ -93,7 +93,10 @@ export function BasicPage({
     patch({ docs: draft.docs.map((x) => (x.key === key ? { ...x, state: s } : x)) })
 
   const staffOptions = [{ value: '', label: '선택' }, ...state.staff.map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))]
-  const guardianOptions = Array.from({ length: 9 }, (_, i) => ({ value: `보${i + 1}`, label: `보${i + 1}` }))
+  /* 보호자 선택 — 수급자마다 등록된 보호자 이름(가상 인명)을 그대로 보여 준다 */
+  const guardianOptions = state.residents
+    .map((r) => ({ value: r.guardian.name, label: r.guardian.name }))
+    .filter((o, i, a) => o.value && a.findIndex((x) => x.value === o.value) === i)
 
   return (
     <>

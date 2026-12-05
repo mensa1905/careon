@@ -90,7 +90,7 @@ export function ResidentRail() {
                   active ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-600',
                 )}
               >
-                {r.name.replace('어', '')}
+                {r.name.slice(0, 1)}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">

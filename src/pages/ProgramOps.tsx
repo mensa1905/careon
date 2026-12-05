@@ -1081,7 +1081,7 @@ export function ProgramOpsPage({ screen = 'm-5-7' }: { screen?: string }) {
               />
             </Field>
             <Field label="참여자" className="sm:col-span-2">
-              <Inp value={exchangeForm.values.participant ?? ''} onChange={(v) => setExchangeForm({ ...exchangeForm, values: { ...exchangeForm.values, participant: v } })} placeholder="예) 어1·어3 보호자, ○○봉사단 5명" />
+              <Inp value={exchangeForm.values.participant ?? ''} onChange={(v) => setExchangeForm({ ...exchangeForm, values: { ...exchangeForm.values, participant: v } })} placeholder="예) 김영수·이만복 보호자, ○○봉사단 5명" />
             </Field>
             <Field label="내용" className="sm:col-span-2">
               <Area

@@ -224,7 +224,7 @@ export function ProgRecPage() {
                 value={log.content}
                 onChange={(v) => setLog({ ...log, content: v })}
                 rows={4}
-                placeholder="예) 실버체조 30분. 상체 스트레칭 후 의자 체조. 어2 어지럼 호소해 10분 휴식."
+                placeholder="예) 실버체조 30분. 상체 스트레칭 후 의자 체조. 박종수 어지럼 호소해 10분 휴식."
               />
             </Field>
             <Field label={`참여 수급자 (${log.participants.length}명)`}>

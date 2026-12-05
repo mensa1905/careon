@@ -10,6 +10,7 @@ import {  access, rolesTextOf } from '../lib/permissions'
 import { polish } from '../lib/ai'
 import { fmtKo } from '../lib/date'
 import type { Counsel } from '../lib/types'
+import { staffName } from '../lib/office'
 
 const KINDS = ['생활(요양)', '간호', '물리(작업)', '프로그램', '영양(식사)', '행정', '기타']
 const METHODS = ['대면', '전화', '문자', '기타']
@@ -121,7 +122,7 @@ export function CounselPage() {
         onCancel={cancel}
         editLabel={isNew ? '작성' : '수정'}
         editable={isNew ? access(state, 'counsel').canWrite : access(state, 'counsel', draft.staffId).canEdit}
-        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${draft.staffId} (현재 ${access(state, 'counsel').me?.name}).`}
+        lockReason={`본인 작성 문서만 수정할 수 있습니다 — 작성자 ${staffName(state, draft.staffId)} (현재 ${access(state, 'counsel').me?.name}).`}
         meta={<span>{resident.name} · {draft.date}</span>}
         extra={
           editing ? (

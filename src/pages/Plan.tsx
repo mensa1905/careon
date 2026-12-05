@@ -498,7 +498,7 @@ export function PlanPage({ embedded = false }: { embedded?: boolean } = {}) {
               {editing ? <Inp type="date" value={p.agreeDate} onChange={(v) => dm.patch({ agreeDate: v })} /> : <Ro value={p.agreeDate} />}
             </Field>
             <Field label="동의자">
-              {editing ? <Inp value={p.agreeBy} onChange={(v) => dm.patch({ agreeBy: v })} placeholder="보1" /> : <Ro value={p.agreeBy} />}
+              {editing ? <Inp value={p.agreeBy} onChange={(v) => dm.patch({ agreeBy: v })} placeholder="김상현" /> : <Ro value={p.agreeBy} />}
             </Field>
             <Field label="관계">
               {editing ? <Inp value={p.agreeRel} onChange={(v) => dm.patch({ agreeRel: v })} placeholder="자" /> : <Ro value={p.agreeRel} />}

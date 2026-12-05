@@ -133,7 +133,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('time', '회의 시간', { kind: 'text', placeholder: '예: 14:00~15:30' }),
       f('place', '장 소', { required: true, placeholder: '예: 2층 프로그램실' }),
       f('attendStats', '출석 현황', { placeholder: '재적위원 5인 · 5인 출석' }),
-      f('attendees', '출석위원', { kind: 'multi', span: 3, required: true, placeholder: '예: 김병조(위원장), 요양보호사1(종사자 대표), 박정숙(보호자 대표), 최영수(외부위원)' }),
+      f('attendees', '출석위원', { kind: 'multi', span: 3, required: true, placeholder: '예: 김병조(위원장), 김미숙(종사자 대표), 박정숙(보호자 대표), 최영수(외부위원)' }),
       f('absent', '불참위원', { kind: 'multi' }),
       /* 흐름: 안건 → 회의 내용 → 결과 → 발언 요약 → 처우개선·인권·건의사항 (2026-12-05 사용자 지시) */
       f('agenda', '안건', { kind: 'multi', required: true }),
@@ -321,7 +321,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     fields: [
       f('month', '해당 월', { auto: 'month' }),
       f('author', '작성자(야간근무자)', { auto: 'author' }),
-      f('nightWorker', '야간근무자(인력신고 여부)', { placeholder: '예: 직4(인력 신고자)' }),
+      f('nightWorker', '야간근무자(인력신고 여부)', { placeholder: '예: 이영자(인력 신고자)' }),
       f('prepFire', '준비) 소화기 위치·상태', { kind: 'check' }),
       f('prepExit', '준비) 생활실별 최단 비상대피로', { kind: 'check' }),
       f('prepClear', '준비) 대피로 방해요인 제거', { kind: 'check' }),
@@ -786,7 +786,7 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
       f('target', '대상 인원', { auto: 'residentCount' }),
       f('postDate', '게시일', { kind: 'date' }),
       f('postPlace', '게시 장소', { placeholder: '예: 식당 입구 게시판' }),
-      f('dislike', '기피식품·대체식 제공', { kind: 'multi', span: 3, placeholder: '예: 어3 생선 기피 — 두부·계란으로 대체 제공' }),
+      f('dislike', '기피식품·대체식 제공', { kind: 'multi', span: 3, placeholder: '예: 이만복 생선 기피 — 두부·계란으로 대체 제공' }),
     ],
     tables: [{ cols: ['일자', '아침', '점심', '저녁', '간식'], rows: 7, cellHint: '1식 4찬' }],
     note: '식단표는 게시판에 게시하고, 기피식품·대체식품 제공은 급여제공기록지에 남긴다.',

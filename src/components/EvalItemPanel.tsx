@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { Icon } from '../components/ui'
 import { cn } from '../lib/cn'
+import { staffName } from '../lib/office'
 import { fmtKo, todayISO } from '../lib/date'
 import type { EvalPrepItem } from '../data/evalPrep'
 import type { ManualItem } from '../data/evalManual'
@@ -409,7 +410,7 @@ export function EvalItemPanel({
                   <span className={cn('block break-keep text-[12px] leading-relaxed', now === '확인' ? 'text-ink-800' : 'text-ink-600')}>{s.t}</span>
                   {qiForm ? (
                     <span className={cn('mt-[2px] block text-[10px] font-semibold', qiLatest ? 'text-brand-700' : 'text-ink-400')}>
-                      {qiLatest ? `최근 기록 ${qiLatest.at.slice(0, 10).replace(/-/g, '.')} · ${qiLatest.author}` : '아직 기록 없음 — 오른쪽 [작성]으로 계획·결과를 남기세요'}
+                      {qiLatest ? `최근 기록 ${qiLatest.at.slice(0, 10).replace(/-/g, '.')} · ${staffName(state, qiLatest.author)}` : '아직 기록 없음 — 오른쪽 [작성]으로 계획·결과를 남기세요'}
                     </span>
                   ) : null}
                 </span>
