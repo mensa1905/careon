@@ -229,6 +229,7 @@ export function EvalItemPanel({
               <span className="text-[10.5px] text-ink-400">
                 첨부 {files.length}건 <span className="text-ink-300">·</span> 계획 {files.filter((f) => (f.slot ?? 'report') === 'plan').length} · 결과{' '}
                 {files.filter((f) => (f.slot ?? 'report') === 'result').length} · 보고서 {files.filter((f) => (f.slot ?? 'report') === 'report').length}
+                {files.some((f) => f.slot === 'photo') ? ` · 사진 ${files.filter((f) => f.slot === 'photo').length}` : ''}
               </span>
             ) : null}
             <button
