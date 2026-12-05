@@ -288,17 +288,17 @@ export const EVAL_KICKS: EvalKick[] = [
   k(34, 1, '계약의사 월 2회 진찰', 'auto', '감점', 'doctor.two',
     '{period} 계약의사 진찰 {n}회(기준 2회) 미달', { menu: 'nurse-clinic' }),
   k(34, 2, '연계기록지 제공대장', 'field', '주의', 'manual',
-    '퇴소 연계기록지 제공대장 기록 확인', { menu: 'm-1-12' }),
+    '퇴소 연계기록지 제공대장 기록 확인', { menu: 'admit' }),
 
   /* ── 35 체중 ── */
   k(35, 1, '월 1회 체중 측정', 'auto', '감점', 'weight.month',
-    '{names} 최근 30일 체중 미측정', { menu: 'nurse-weight' }),
+    '{names} 최근 30일 체중 미측정', { menu: 'nurse' }),
   k(35, 2, '급감 조치(1개월 5%·6개월 10%)', 'auto', '주의', 'weight.drop',
-    '{name} 1개월 {n}% 감소 — 조치 미기록', { menu: 'nurse-weight' }),
+    '{name} 1개월 {n}% 감소 — 조치 미기록', { menu: 'nurse' }),
 
   /* ── 36 백신 ── */
   k(36, 1, '독감·코로나 접종 증빙', 'auto', '주의', 'vaccine.proof',
-    '{names} 접종 기록·증빙 없음', { menu: 'evalPrep', form: 911 }),
+    '{names} 접종 기록·증빙 없음', { menu: 'nurse-vaccine' }),
 
   /* ── 37 욕창 회복 ── */
   k(37, 1, '발생·치유일 기록', 'auto', '주의', 'heal.record',

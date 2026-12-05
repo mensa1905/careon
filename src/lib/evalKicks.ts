@@ -2,6 +2,7 @@ import type { AppState, EvalFormDoc, Resident } from './types'
 import { ABUSE_NOTICE_DOC, EVAL_KICKS, OPRULE_ITEMS, kicksOf, type EvalKick } from '../data/evalKicks'
 import { addDays, parseISO, todayISO } from './date'
 import { consentOf } from './guardian'
+import { residentVac, weightLoss, weightSeries, woundCases } from './careStats'
 
 /* ────────────────────────────────────────────────────────────
  * '킥(감점 방지)' 판정 — 앱 기록·서식 칸에서 직접 계산한다.
@@ -463,42 +464,32 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
 
     /* ── 35 체중 ── */
     case 'weight.month': {
-      const from = addDays(today, -31)
-      const bad = admitted.filter((r) => !Object.entries(s.nurse ?? {}).some(([key, day]) => key.startsWith(`${r.id}|`) && day.date >= from && day.vitals?.some((v) => !!v.weight)))
+      /* 3-1 간호일지(주간 체중칸) + 활력 측정값을 함께 본다 — 35번 카드와 같은 계산 */
+      const bad = admitted.filter((r) => !weightSeries(s, r.id).some((p) => p.date >= addDays(today, -31)))
       return bad.length ? result('위험', fill(kick.reason, { names: namesOf(bad) })) : result('통과')
     }
     case 'weight.drop': {
       for (const r of admitted) {
-        const list = Object.entries(s.nurse ?? {})
-          .filter(([key, day]) => key.startsWith(`${r.id}|`) && day.vitals?.some((v) => !!v.weight))
-          .sort((a, b) => b[1].date.localeCompare(a[1].date))
-        if (list.length < 2) continue
-        const latest = Number(list[0][1].vitals.find((v) => !!v.weight)?.weight)
-        const prev = Number(list[1][1].vitals.find((v) => !!v.weight)?.weight)
-        if (latest && prev && (prev - latest) / prev >= 0.05) {
-          return result('주의', fill(kick.reason, { name: r.name, n: (((prev - latest) / prev) * 100).toFixed(1) }))
-        }
+        const w = weightLoss(s, r.id)
+        if (w.warn30) return result('주의', fill(kick.reason, { name: r.name, n: Math.abs(w.pct30 ?? 0).toFixed(1) }))
+        if (w.warn180) return result('주의', fill(kick.reason, { name: r.name, n: Math.abs(w.pct180 ?? 0).toFixed(1) }))
       }
       return result('통과')
     }
 
     /* ── 36 백신 ── */
     case 'vaccine.proof': {
-      const bad = admitted.filter((r) => {
-        const a = s.annuals?.[`${y}|${r.id}`]
-        return !a || !(a.fluDate || a.covidDate || a.pneumoDate)
-      })
+      /* 어르신 접종 여부·접종일이 하나도 기록되지 않은 사람만 — 미접종으로 남긴 사람은 사유가 있다 */
+      const bad = admitted.filter((r) => ['flu', 'covid', 'etc'].every((k) => residentVac(s, r.id, y, k as 'flu').state === ''))
       return bad.length ? result('주의', fill(kick.reason, { names: namesOf(bad) })) : result('통과')
     }
 
     /* ── 37 욕창 회복 ── */
     case 'heal.record': {
-      const rowsW = rows(s, 'nurse-wound')
-      const holders = Object.values(s.nurseWeek ?? {}).filter((w) => {
-        const stage = w.pressure?.stage ?? ''
-        return !!stage && stage !== '없음'
-      })
-      return holders.length && !rowsW.length ? result('주의', kick.reason) : result('통과')
+      /* 욕창 기록은 있는데 치유(마감)일이 하나도 없으면 치유율을 낼 수 없다 */
+      const cases = woundCases(s)
+      if (!cases.length) return result('통과')
+      return cases.some((c) => c.healed) ? result('통과') : result('주의', kick.reason)
     }
 
     /* ── 38 장기근속 ── */
