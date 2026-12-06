@@ -37,11 +37,100 @@ const SLOTS = [
 ] as const
 type Slot = (typeof SLOTS)[number]['key']
 const slotOf = (f: EvalFile): Slot | 'photo' => f.slot ?? 'report'
-/* 칸마다 다른 색 한 점 — 계획(그린) → 결과(블루) → 보고서(차분한 잉크). 케어온 톤 안에서만 쓴다 */
-const SLOT_TONE: Record<Slot, { chip: string; hint: string }> = {
-  plan: { chip: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100', hint: 'bg-brand-50 text-brand-700' },
-  result: { chip: 'bg-accent-50 text-accent-700 ring-1 ring-accent-100', hint: 'bg-accent-50 text-accent-700' },
-  report: { chip: 'bg-ink-100 text-ink-700 ring-1 ring-ink-200', hint: 'bg-ink-100 text-ink-600' },
+/* 칸마다 다른 색 기둥 — 계획(에메랄드) · 결과(블루) · 보고서(앰버).
+ *  2026-12-06 사용자 지시 "3단 구분이 안 띈다, 눈에 너무 안 띈다" →
+ *  세 칸을 색이 다른 카드로 세우고, 위에 굵은 색 띠 + 색 머리글 + 큰 번호 원 + 건수 배지를 준다.
+ *  색은 케어온 화면에서 이미 쓰는 에메랄드·블루·앰버 세 계열 안에서만 고른다. */
+const SLOT_TONE: Record<
+  Slot,
+  {
+    /** 카드 맨 위 굵은 색 띠 */
+    bar: string
+    /** 머리글 바탕 */
+    head: string
+    /** 카드 테두리 */
+    card: string
+    /** 번호 원(채운 색) */
+    num: string
+    /** 성격 배지(공문·본 문서) */
+    chip: string
+    /** 건수 배지 — 1건 이상 */
+    count: string
+    /** 건수 배지 — 0건 */
+    countOff: string
+    /** 빈 칸 점선 상자 */
+    dash: string
+    dashHover: string
+    /** 빈 칸 + 아이콘 바탕 */
+    iconBg: string
+    /** 머리 요약 점 */
+    dot: string
+    /** 머리 요약 칩(1건 이상) */
+    sumOn: string
+    /** 파일 줄 테두리 */
+    row: string
+    /** 파일 형식 배지 */
+    badge: string
+    /** 파일 추가 버튼 */
+    add: string
+    /** 끌어다 놓는 동안 테두리 */
+    drag: string
+  }
+> = {
+  plan: {
+    bar: 'bg-emerald-500',
+    head: 'bg-emerald-50',
+    card: 'border-emerald-200',
+    num: 'bg-emerald-600 text-white',
+    chip: 'bg-white text-emerald-700 ring-1 ring-emerald-200',
+    count: 'bg-emerald-600 text-white',
+    countOff: 'bg-white text-emerald-700 ring-1 ring-emerald-300',
+    dash: 'border-emerald-400',
+    dashHover: 'hover:border-emerald-600 hover:bg-emerald-50',
+    iconBg: 'bg-emerald-100 text-emerald-700',
+    dot: 'bg-emerald-500',
+    sumOn: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+    row: 'border-emerald-100',
+    badge: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+    add: 'border-emerald-200 text-emerald-700 hover:border-emerald-500 hover:bg-emerald-50',
+    drag: 'ring-emerald-300',
+  },
+  result: {
+    bar: 'bg-blue-500',
+    head: 'bg-blue-50',
+    card: 'border-blue-200',
+    num: 'bg-blue-600 text-white',
+    chip: 'bg-white text-blue-700 ring-1 ring-blue-200',
+    count: 'bg-blue-600 text-white',
+    countOff: 'bg-white text-blue-700 ring-1 ring-blue-300',
+    dash: 'border-blue-400',
+    dashHover: 'hover:border-blue-600 hover:bg-blue-50',
+    iconBg: 'bg-blue-100 text-blue-700',
+    dot: 'bg-blue-500',
+    sumOn: 'bg-blue-50 text-blue-800 ring-blue-200',
+    row: 'border-blue-100',
+    badge: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200',
+    add: 'border-blue-200 text-blue-700 hover:border-blue-500 hover:bg-blue-50',
+    drag: 'ring-blue-300',
+  },
+  report: {
+    bar: 'bg-amber-500',
+    head: 'bg-amber-50',
+    card: 'border-amber-200',
+    num: 'bg-amber-600 text-white',
+    chip: 'bg-white text-amber-800 ring-1 ring-amber-300',
+    count: 'bg-amber-600 text-white',
+    countOff: 'bg-white text-amber-800 ring-1 ring-amber-300',
+    dash: 'border-amber-400',
+    dashHover: 'hover:border-amber-600 hover:bg-amber-50',
+    iconBg: 'bg-amber-100 text-amber-800',
+    dot: 'bg-amber-500',
+    sumOn: 'bg-amber-50 text-amber-900 ring-amber-200',
+    row: 'border-amber-100',
+    badge: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
+    add: 'border-amber-200 text-amber-800 hover:border-amber-500 hover:bg-amber-50',
+    drag: 'ring-amber-300',
+  },
 }
 
 export function EvalFormWriteModal({
@@ -275,6 +364,54 @@ export function EvalFormWriteModal({
     setFlash(`${prev.at}에 쓴 기록을 불러왔습니다.`)
   }
 
+  /* 라벨–칸 표 한 벌 — 확인(체크) 칸은 ChecklistCard가 따로 세우므로 여기에는 글이 들어가는 칸만 온다 */
+  const renderFieldTable = (fields: FormField[]) => (
+    <div className="overflow-hidden rounded-xl border border-ink-200">
+      <table className="w-full table-fixed border-collapse">
+        <colgroup>
+          <col className="w-[132px]" />
+          <col />
+        </colgroup>
+        <tbody>
+          {fields.map((f, i) => (
+            <tr
+              key={f.key}
+              className={cn('border-t border-ink-100', i === 0 && 'border-t-0', form?.no === 8 && f.key === 'prevAction' && 'bg-brand-50/30')}
+              data-field-row={f.key}
+            >
+              <th className="border-r border-ink-100 bg-ink-50/70 px-2.5 py-2 text-left align-top">
+                <span className="text-[11.5px] font-bold text-ink-700">
+                  {f.kind === 'check' && /^[①-⑳]/.test(f.label) ? f.label.slice(0, 1) : f.label}
+                  {f.required ? <span className="ml-0.5 text-danger-600">*</span> : null}
+                </span>
+                {f.auto ? (
+                  <span className="mt-0.5 block text-[9.5px] font-bold text-brand-600" title="앱 기록에서 자동으로 채웠습니다">
+                    자동
+                  </span>
+                ) : null}
+                {f.hint && !(f.kind === 'check' && /^[①-⑳]/.test(f.label)) ? (
+                  <span className="mt-0.5 block break-keep text-[9.5px] font-medium leading-snug text-ink-400">{f.hint}</span>
+                ) : null}
+              </th>
+              <td className="px-2 py-1.5 align-top">
+                <FieldBox
+                  field={f}
+                  value={values[f.key] ?? ''}
+                  onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))}
+                  invalid={tried && !!f.required && !(values[f.key] ?? '').trim()}
+                  placeholder={f.key === 'prevAction' && prevQuarter?.request ? prevQuarter.request : f.placeholder}
+                  photos={f.kind === 'photo' ? photosOf(f.key) : undefined}
+                  onAddPhotos={f.kind === 'photo' ? (l) => void addPhotos(l, f.key) : undefined}
+                  onRemovePhoto={f.kind === 'photo' ? removePhoto : undefined}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+
   return (
     <Modal
       open={open && !!form}
@@ -341,33 +478,51 @@ export function EvalFormWriteModal({
             {docId ? <span className="rounded bg-brand-50 px-1.5 py-[2px] text-[10.5px] font-bold text-brand-700">서류함에 있음</span> : null}
           </div>
 
-          {/* 관련 문서 첨부 — 계획 · 결과 · 보고서 3칸 (2026-12-06 전면 개편)
-              · 빈 칸: 점선 드롭 상자 하나 — 누르거나 파일을 끌어다 놓으면 올라간다
+                    {/* 관련 문서 첨부 — 계획 · 결과 · 보고서 3칸 (2026-12-06 두 번째 개편)
+              · 사용자 지시 "운영규정을 눌렀는데 3단 구분이 안 띈다, 눈에 너무 안 띈다" →
+                세 칸을 색이 다른 카드 기둥으로 세운다(계획=에메랄드 · 결과=블루 · 보고서=앰버).
+                칸마다 위에 굵은 색 띠, 색 머리글 바탕, 채운 번호 원, 성격 배지, 건수 배지를 두어
+                한눈에 세 기둥이 갈라져 보이게 한다. 머리 안내 바에는 칸별 진행 현황과 총 건수를 세운다.
+              · 빈 칸: 색 점선 상자 — 누르거나 파일을 끌어다 놓으면 올라간다
               · 파일이 붙은 칸: 형식 배지 · 파일명 · 용량 · 내려받기 · 빼기 + 「파일 추가」
               · 내용은 IndexedDB(careon_files)에 두고 목록에는 참조만 남긴다(20MB · 전 확장자) */}
-          <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white" data-attach-box="eval" data-attach-slots="3">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ink-100 bg-ink-50/60 px-3.5 py-2">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-white text-ink-500 ring-1 ring-ink-200">
-                <Icon.doc className="h-3.5 w-3.5" />
+          <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-card" data-attach-box="eval" data-attach-slots="3">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-ink-200 bg-gradient-to-r from-ink-100/80 via-ink-50/70 to-white px-3.5 py-2.5">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-ink-800 text-white">
+                <Icon.doc className="h-4 w-4" />
               </span>
-              <span className="text-[12.5px] font-bold text-ink-900">관련 문서 첨부</span>
-              <span className="hidden items-center gap-1 text-[10.5px] font-semibold sm:flex">
-                <span className="rounded bg-brand-50 px-1 py-[1px] text-brand-700">계획</span>
-                <Icon.chevron className="h-2.5 w-2.5 text-ink-300" />
-                <span className="rounded bg-accent-50 px-1 py-[1px] text-accent-700">결과</span>
-                <Icon.chevron className="h-2.5 w-2.5 text-ink-300" />
-                <span className="rounded bg-ink-100 px-1 py-[1px] text-ink-600">보고서</span>
-                <span className="ml-0.5 font-medium text-ink-400">순서대로 올리면 평가 자료가 한눈에 정리됩니다</span>
+              <span className="text-[13px] font-extrabold tracking-tight text-ink-900">관련 문서 첨부</span>
+              <span className="hidden text-[10.5px] font-semibold text-ink-500 md:inline">
+                계획 → 결과 → 보고서 순서대로 올리면 평가 자료가 한눈에 정리됩니다
               </span>
-              <span
-                className="num ml-auto shrink-0 rounded-full bg-white px-2 py-[1px] text-[10.5px] font-bold text-ink-500 ring-1 ring-ink-200"
-                data-attach-total
-              >
-                총 {attach.filter((f) => slotOf(f) !== 'photo').length}건
-              </span>
+              <div className="flex shrink-0 flex-wrap items-center gap-1 sm:ml-auto">
+                {SLOTS.map((s) => {
+                  const n = attach.filter((f) => slotOf(f) === s.key).length
+                  const tone = SLOT_TONE[s.key]
+                  return (
+                    <span
+                      key={s.key}
+                      className={cn(
+                        'num inline-flex items-center gap-1 rounded-full px-2 py-[2px] text-[10.5px] font-extrabold ring-1 transition',
+                        n ? tone.sumOn : 'bg-white text-ink-400 ring-ink-200',
+                      )}
+                    >
+                      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', n ? tone.dot : 'bg-ink-300')} />
+                      {s.label}
+                      <span className="tabular-nums">{n}</span>
+                    </span>
+                  )
+                })}
+                <span
+                  className="num shrink-0 rounded-full bg-ink-800 px-2.5 py-[3px] text-[11px] font-extrabold text-white"
+                  data-attach-total
+                >
+                  총 {attach.filter((f) => slotOf(f) !== 'photo').length}건
+                </span>
+              </div>
             </div>
 
-            <div className="grid gap-2 p-2.5 sm:grid-cols-3 sm:gap-2.5">
+            <div className="grid gap-2.5 bg-ink-50/50 p-2.5 sm:grid-cols-3 sm:gap-3">
               {SLOTS.map((s, si) => {
                 const files = attach.filter((f) => slotOf(f) === s.key)
                 const tone = SLOT_TONE[s.key]
@@ -377,6 +532,7 @@ export function EvalFormWriteModal({
                   <div
                     key={s.key}
                     data-attach-slot={s.key}
+                    data-attach-filled={emptyCard ? 'false' : 'true'}
                     onDragOver={(e) => {
                       e.preventDefault()
                       setDrag(s.key)
@@ -388,21 +544,31 @@ export function EvalFormWriteModal({
                       void addPicked(e.dataTransfer.files, s.key)
                     }}
                     className={cn(
-                      'flex min-w-0 flex-col overflow-hidden rounded-xl border transition',
-                      drag === s.key
-                        ? 'border-brand-400 bg-brand-50/50 ring-2 ring-brand-100'
-                        : emptyCard
-                          ? 'border-dashed border-ink-200 bg-ink-50/40'
-                          : 'border-ink-200 bg-white shadow-card',
+                      'flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white transition',
+                      tone.card,
+                      drag === s.key ? cn('ring-2 ring-offset-1', tone.drag) : 'shadow-card',
                     )}
                   >
-                    <div className="flex items-center gap-1.5 px-2.5 pt-2">
-                      <span className={cn('num grid h-[18px] w-[18px] shrink-0 place-items-center rounded-md text-[10px] font-bold', tone.chip)}>
+                    {/* 굵은 색 띠 + 색 머리글 — 세 기둥을 가르는 가장 큰 표시 */}
+                    <span className={cn('block h-1.5 w-full shrink-0', tone.bar)} aria-hidden="true" />
+                    <div className={cn('flex items-center gap-1.5 px-2.5 py-2', tone.head)}>
+                      <span
+                        className={cn(
+                          'num grid h-[23px] w-[23px] shrink-0 place-items-center rounded-full text-[11.5px] font-extrabold shadow-sm',
+                          tone.num,
+                        )}
+                      >
                         {si + 1}
                       </span>
-                      <span className="truncate text-[12px] font-bold text-ink-900">{s.label}</span>
-                      <span className={cn('shrink-0 rounded px-1 py-[1px] text-[9px] font-bold', tone.hint)}>{s.hint}</span>
-                      <span className="num ml-auto shrink-0 text-[10.5px] font-bold text-ink-500" data-attach-count={s.key}>
+                      <span className="truncate text-[13px] font-extrabold tracking-tight text-ink-900">{s.label}</span>
+                      <span className={cn('shrink-0 rounded px-1 py-[1px] text-[9px] font-bold', tone.chip)}>{s.hint}</span>
+                      <span
+                        className={cn(
+                          'num ml-auto shrink-0 rounded-full px-1.5 py-[1px] text-[10px] font-extrabold',
+                          emptyCard ? tone.countOff : tone.count,
+                        )}
+                        data-attach-count={s.key}
+                      >
                         {files.length}건
                       </span>
                     </div>
@@ -413,13 +579,17 @@ export function EvalFormWriteModal({
                         onClick={pick}
                         disabled={busy !== null}
                         title={`${s.label} 칸에 파일을 올립니다 — 한글·엑셀·PDF·사진 모두`}
-                        className="mx-2 mb-2 mt-1.5 flex min-h-[72px] flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-ink-300 bg-white/80 px-2 py-2 transition hover:border-brand-400 hover:bg-white disabled:opacity-60"
+                        className={cn(
+                          'm-2 flex min-h-[84px] flex-1 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed bg-white px-2 py-3 transition disabled:opacity-60',
+                          tone.dash,
+                          tone.dashHover,
+                        )}
                       >
-                        <span className="grid h-7 w-7 place-items-center rounded-full bg-ink-50 text-ink-400">
-                          <Icon.plus className="h-3.5 w-3.5" />
+                        <span className={cn('grid h-8 w-8 place-items-center rounded-full', tone.iconBg)}>
+                          <Icon.plus className="h-4 w-4" />
                         </span>
-                        <span className="text-[11.5px] font-bold text-ink-700">{busy === s.key ? '올리는 중…' : '파일 첨부'}</span>
-                        <span className="text-[9.5px] font-medium text-ink-400">한글·엑셀·PDF·사진 · 20MB까지</span>
+                        <span className="text-[12px] font-extrabold text-ink-800">{busy === s.key ? '올리는 중…' : '파일 첨부'}</span>
+                        <span className="text-[9.5px] font-medium text-ink-400">끌어다 놓아도 됩니다 · 20MB까지</span>
                       </button>
                     ) : (
                       <div className="flex min-w-0 flex-1 flex-col">
@@ -427,9 +597,14 @@ export function EvalFormWriteModal({
                           {files.map((f) => (
                             <li
                               key={`${f.name}-${f.date}-${f.ref ?? ''}`}
-                              className="flex min-w-0 items-center gap-1.5 rounded-lg border border-ink-100 bg-ink-50/70 px-1.5 py-1"
+                              className={cn('flex min-w-0 items-center gap-1.5 rounded-lg border bg-white px-1.5 py-1', tone.row)}
                             >
-                              <span className="num grid h-5 w-9 shrink-0 place-items-center rounded bg-white text-[8.5px] font-bold text-ink-600 ring-1 ring-ink-200">
+                              <span
+                                className={cn(
+                                  'num grid h-5 w-9 shrink-0 place-items-center rounded text-[8.5px] font-extrabold',
+                                  tone.badge,
+                                )}
+                              >
                                 {fileKindOf(f)}
                               </span>
                               <span className="min-w-0 flex-1">
@@ -444,7 +619,7 @@ export function EvalFormWriteModal({
                                   onClick={() => void downloadOne(f)}
                                   title="내려받기"
                                   aria-label={`${f.name} 내려받기`}
-                                  className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-white hover:text-ink-800"
+                                  className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-ink-100 hover:text-ink-800"
                                 >
                                   <Icon.download className="h-3 w-3" />
                                 </button>
@@ -454,7 +629,7 @@ export function EvalFormWriteModal({
                                 onClick={() => removeAttach(f)}
                                 title="빼기"
                                 aria-label={`${f.name} 빼기`}
-                                className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-white hover:text-danger-600"
+                                className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-ink-100 hover:text-danger-600"
                               >
                                 <Icon.close className="h-2.5 w-2.5" />
                               </button>
@@ -465,7 +640,10 @@ export function EvalFormWriteModal({
                           type="button"
                           onClick={pick}
                           disabled={busy !== null}
-                          className="mx-2 mb-2 mt-1.5 flex items-center justify-center gap-1 rounded-lg border border-ink-200 bg-white py-1 text-[10.5px] font-bold text-ink-500 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-60"
+                          className={cn(
+                            'mx-2 mb-2 mt-1.5 flex items-center justify-center gap-1 rounded-lg border-2 border-dashed py-1.5 text-[11px] font-extrabold transition disabled:opacity-60',
+                            tone.add,
+                          )}
                         >
                           <Icon.plus className="h-3 w-3" /> {busy === s.key ? '올리는 중…' : '파일 추가'}
                         </button>
@@ -491,7 +669,7 @@ export function EvalFormWriteModal({
             </div>
           </div>
 
-          {form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
+{form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
 
           {/* 증빙 사진 — 훈련·조치·교육·프로그램처럼 사진이 요건인 서식(2026-12-05 지시) */}
           {form.hasPhotos ? (
@@ -538,51 +716,19 @@ export function EvalFormWriteModal({
             </div>
           ) : null}
 
-          {/* 라벨–칸 표 */}
-          <div className="overflow-hidden rounded-xl border border-ink-200">
-            <table className="w-full table-fixed border-collapse">
-              <colgroup>
-                <col className="w-[132px]" />
-                <col />
-              </colgroup>
-              <tbody>
-                {form.fields.map((f, i) => (
-                  <tr
-                    key={f.key}
-                    className={cn('border-t border-ink-100', i === 0 && 'border-t-0', form.no === 8 && f.key === 'prevAction' && 'bg-brand-50/30')}
-                    data-field-row={f.key}
-                  >
-                    <th className="border-r border-ink-100 bg-ink-50/70 px-2.5 py-2 text-left align-top">
-                      <span className="text-[11.5px] font-bold text-ink-700">
-                        {f.kind === 'check' && /^[①-⑳]/.test(f.label) ? f.label.slice(0, 1) : f.label}
-                        {f.required ? <span className="ml-0.5 text-danger-600">*</span> : null}
-                      </span>
-                      {f.auto ? (
-                        <span className="mt-0.5 block text-[9.5px] font-bold text-brand-600" title="앱 기록에서 자동으로 채웠습니다">
-                          자동
-                        </span>
-                      ) : null}
-                      {f.hint && !(f.kind === 'check' && /^[①-⑳]/.test(f.label)) ? (
-                        <span className="mt-0.5 block break-keep text-[9.5px] font-medium leading-snug text-ink-400">{f.hint}</span>
-                      ) : null}
-                    </th>
-                    <td className="px-2 py-1.5 align-top">
-                      <FieldBox
-                        field={f}
-                        value={values[f.key] ?? ''}
-                        onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))}
-                        invalid={tried && !!f.required && !(values[f.key] ?? '').trim()}
-                        placeholder={f.key === 'prevAction' && prevQuarter?.request ? prevQuarter.request : f.placeholder}
-                        photos={f.kind === 'photo' ? photosOf(f.key) : undefined}
-                        onAddPhotos={f.kind === 'photo' ? (l) => void addPhotos(l, f.key) : undefined}
-                        onRemovePhoto={f.kind === 'photo' ? removePhoto : undefined}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {/* 라벨–칸 표 — 「확인」 칸이 두 줄 이상 이어지면 확인 사항 카드로 따로 세운다(2026-12-06 지시) */}
+          {segmentsOf(form.fields).map((seg, si) =>
+            seg.kind === 'check' ? (
+              <ChecklistCard
+                key={`chk-${si}`}
+                fields={seg.fields}
+                values={values}
+                onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
+              />
+            ) : (
+              <div key={`tbl-${si}`}>{renderFieldTable(seg.fields)}</div>
+            ),
+          )}
 
           {/* 원본 양식지의 점검표 — 줄마다 [양호]·[불량]을 눌러 고른다(2026-12-05) */}
           {form.checkTables?.length ? (
@@ -766,5 +912,181 @@ function FieldBox({
         </div>
       ) : null}
     </div>
+  )
+}
+
+/* 서식의 칸을「확인 사항」과「글이 들어가는 칸」으로 나눈다.
+ *  · 확인 칸이 두 줄 이상 이어지면 한 장의 확인 카드로 세운다(한 줄짜리는 예전처럼 표 안에 둔다).
+ *  · 확인 카드가 끼어들어도 원래 칸 순서는 그대로 지킨다 — 서식 8(운영위원회)의 안건→결과 순서
+ *    처럼 순서가 뜻을 갖는 서식이 있으므로, 표를 앞뒤로 쪼개되 순서는 바꾸지 않는다. */
+function segmentsOf(fields: FormField[]): { kind: 'check' | 'field'; fields: FormField[] }[] {
+  const runs: { kind: 'check' | 'field'; fields: FormField[] }[] = []
+  for (const f of fields) {
+    const kind: 'check' | 'field' = f.kind === 'check' ? 'check' : 'field'
+    const last = runs[runs.length - 1]
+    if (last && last.kind === kind) last.fields.push(f)
+    else runs.push({ kind, fields: [f] })
+  }
+  /* 한 줄짜리 확인은 표 안 그대로 — 카드가 너무 잦아지지 않게 */
+  const merged: { kind: 'check' | 'field'; fields: FormField[] }[] = []
+  for (const r of runs) {
+    const kind: 'check' | 'field' = r.kind === 'check' && r.fields.length >= 2 ? 'check' : 'field'
+    const last = merged[merged.length - 1]
+    if (last && last.kind === kind) last.fields.push(...r.fields)
+    else merged.push({ kind, fields: [...r.fields] })
+  }
+  return merged
+}
+
+/* 확인 사항 카드 — 왼쪽 번호(①~)는 좁게, 항목 이름은 굵게, [확인] 단추는 오른쪽 한 줄로 세운다.
+ *  · 확인한 줄은 연한 초록 바탕 + 초록 번호 + 채운 단추 — 빠진 줄이 0.5초에 보인다.
+ *  · ①~⑳ 번호가 없는 확인 칸(예: 개정 절차 · 운영위원회 심의)은 절차 띠로 갈라 세운다. */
+function ChecklistCard({
+  fields,
+  values,
+  onChange,
+}: {
+  fields: FormField[]
+  values: Record<string, string>
+  onChange: (key: string, value: string) => void
+}) {
+  const total = fields.length
+  const done = fields.filter((f) => !!(values[f.key] ?? '').trim()).length
+  const allDone = done === total
+  const pct = total ? Math.round((done / total) * 100) : 0
+  return (
+    <section className="overflow-hidden rounded-xl border border-ink-200 bg-white shadow-card" data-check-card>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b-2 border-ink-200 bg-ink-50/90 px-3 py-2">
+        <span
+          className={cn(
+            'grid h-6 w-6 shrink-0 place-items-center rounded-lg text-white shadow-sm',
+            allDone ? 'bg-emerald-600' : 'bg-ink-700',
+          )}
+        >
+          <Icon.check className="h-3.5 w-3.5" />
+        </span>
+        <span className="text-[13px] font-extrabold tracking-tight text-ink-900">확인 사항</span>
+        <span className="hidden text-[10.5px] font-semibold text-ink-500 sm:inline">누르면 확인 · 빠진 항목이 한눈에 보입니다</span>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-ink-200 sm:block">
+            <span
+              className={cn('block h-full rounded-full transition-all', allDone ? 'bg-emerald-500' : 'bg-brand-500')}
+              style={{ width: `${pct}%` }}
+            />
+          </span>
+          <span
+            className={cn(
+              'num rounded-full px-2 py-[2px] text-[10.5px] font-extrabold ring-1 transition',
+              allDone ? 'bg-emerald-100 text-emerald-800 ring-emerald-300' : 'bg-white text-ink-600 ring-ink-300',
+            )}
+            data-check-count
+          >
+            {done} / {total} 확인
+          </span>
+        </div>
+      </div>
+
+      <table className="w-full table-fixed border-collapse">
+        <colgroup>
+          <col className="w-[38px]" />
+          <col />
+          <col className="w-[92px]" />
+        </colgroup>
+        <tbody>
+          {fields.map((f) => {
+            const on = !!(values[f.key] ?? '').trim()
+            const numbered = /^[①-⑳]/.test(f.label)
+            const num = numbered ? f.label.slice(0, 1) : ''
+            const main = numbered ? f.label.slice(1).trim() : f.label
+            const toggle = () => onChange(f.key, on ? '' : '확인')
+            const button = (
+              <button
+                type="button"
+                onClick={toggle}
+                aria-pressed={on}
+                title={on ? '확인됨 — 다시 누르면 해제' : '한 번 누르면 확인으로 표시됩니다'}
+                className={cn(
+                  'inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border text-[11.5px] font-extrabold transition',
+                  on
+                    ? 'border-emerald-700 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700'
+                    : 'border-ink-300 bg-white text-ink-600 hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-700',
+                )}
+              >
+                <span
+                  className={cn(
+                    'grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[4px] border text-[10px] font-bold leading-none',
+                    on ? 'border-white/70 bg-white text-emerald-700' : 'border-ink-400 bg-white text-transparent',
+                  )}
+                >
+                  ✓
+                </span>
+                확인
+              </button>
+            )
+            /* 번호 없는 확인 칸 — 절차 띠로 갈라 세운다 */
+            if (!numbered) {
+              return (
+                <tr
+                  key={f.key}
+                  data-field-row={f.key}
+                  data-checked={on ? 'true' : 'false'}
+                  className={cn('border-t-2 border-ink-200', on ? 'bg-emerald-50' : 'bg-indigo-50/60')}
+                >
+                  <td colSpan={2} className="relative py-2 pl-2.5 pr-2">
+                    <span
+                      className={cn('absolute inset-y-0 left-0 w-[3px]', on ? 'bg-emerald-500' : 'bg-indigo-500')}
+                      aria-hidden="true"
+                    />
+                    <div className="flex flex-wrap items-baseline gap-x-1.5">
+                      <span className="text-[12px] font-extrabold text-ink-900">{main}</span>
+                      {on ? (
+                        <span className="rounded bg-emerald-600 px-1 py-[1px] text-[9px] font-bold text-white">확인</span>
+                      ) : (
+                        <span className="rounded bg-indigo-600 px-1 py-[1px] text-[9px] font-bold text-white">절차</span>
+                      )}
+                    </div>
+                    {f.hint ? <div className="mt-0.5 break-keep text-[10px] font-medium text-ink-500">{f.hint}</div> : null}
+                  </td>
+                  <td className="px-2 py-2 text-right align-middle">{button}</td>
+                </tr>
+              )
+            }
+            return (
+              <tr
+                key={f.key}
+                data-field-row={f.key}
+                data-checked={on ? 'true' : 'false'}
+                className={cn(
+                  'border-t border-ink-100 transition-colors first:border-t-0',
+                  on ? 'bg-emerald-50' : 'bg-white hover:bg-ink-50/70',
+                )}
+              >
+                <td className="relative py-2 pl-2.5 pr-0 align-middle">
+                  <span
+                    className={cn('absolute inset-y-0 left-0 w-[3px]', on ? 'bg-emerald-500' : 'bg-transparent')}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={cn(
+                      'num relative block text-center text-[16px] font-extrabold leading-none',
+                      on ? 'text-emerald-700' : 'text-ink-400',
+                    )}
+                  >
+                    {num}
+                  </span>
+                </td>
+                <th scope="row" className="px-1.5 py-2 text-left align-middle font-normal">
+                  <span className="block break-keep text-[12px] font-bold leading-snug text-ink-900">{main}</span>
+                  {f.hint ? (
+                    <span className="mt-0.5 block break-keep text-[10px] font-medium leading-snug text-ink-400">{f.hint}</span>
+                  ) : null}
+                </th>
+                <td className="px-2 py-2 text-right align-middle">{button}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </section>
   )
 }

@@ -140,8 +140,10 @@ const squeeze = (s) => s.replace(/\s+/g, '')
 ok('901 작성/수정 모달 열림', await modal.isVisible(), (await modal.locator('h3').first().textContent()) || '')
 
 /* ① 뺀 항목 */
-const heads = (await modal.locator('table').first().locator('tbody tr th').allTextContents()).map((t) => squeeze(t))
-const has = (w) => heads.some((h) => h.includes(w))
+/* 2026-12-06 확인 칸은 「확인 사항」 카드(표 3열)로 나갔다 — 라벨은 카드 안 th, 절차 띠는 td */
+const heads = (await modal.locator('[data-check-card] [data-field-row] th').allTextContents()).map((t) => squeeze(t))
+const allRowText = (await modal.locator('[data-field-row]').allTextContents()).map((t) => squeeze(t))
+const has = (w) => allRowText.some((h) => h.includes(w))
 ok('작성일 칸 없음', !text.includes('작성일'), text.match(/작성일[^,]{0,20}/)?.[0] ?? '')
 ok('운영규정 현행판 칸 없음', !has('현행판'))
 ok('직원회의 공람 칸 없음', !has('직원회의'))
@@ -150,8 +152,13 @@ ok('공람 게시일 칸 없음', !has('게시일'))
 ok('개정 이력·비고 칸 없음', !has('개정이력') && !has('비고'))
 
 /* ② 남긴 항목 */
-const chkHeads = heads.filter((h) => /^[①-⑪]/.test(h))
-ok('확인사항 ①~⑪ 11개 유지', chkHeads.length === 11, chkHeads.join(' '))
+/* 번호(①~)는 이제 왼쪽 좁은 칸에 선다 — 칸 글자를 그대로 모아 순서를 본다 */
+const chkHeads = (
+  await modal
+    .locator('[data-check-card] [data-field-row]')
+    .evaluateAll((rows) => rows.map((r) => (r.querySelector('td')?.textContent ?? '').trim()))
+).filter((t) => /^[①-⑳]$/.test(t))
+ok('확인사항 ①~⑪ 11개 유지', chkHeads.join('') === '①②③④⑤⑥⑦⑧⑨⑩⑪', chkHeads.join(' '))
 ok('개정 절차 (운영위원회 심의) 라벨', has('개정절차(운영위원회심의)'), heads.filter((h) => h.includes('개정절차')).join(' / '))
 ok('개정 절차 메모 칸 있음', has('메모'))
 const memo = modal.locator('[data-field-row="procMeetMemo"] textarea')
@@ -277,8 +284,12 @@ ok('902 — 「눌러서 확인」 없음', !t2.includes('눌러서 확인'))
 const oldRows = await m2.locator('[data-field-row="year"], [data-field-row="field"], [data-field-row="name"], [data-field-row="body"], [data-field-row="budget"], [data-field-row="plan"], [data-field-row="review"]').count()
 ok('902 — 옛 입력 칸(연도·분야·세부사업명·내용·예산·일정·전년도) 모두 제거', oldRows === 0, `${oldRows}개 남음`)
 ok('902 — 라디오·긴 글 칸 없음', (await m2.locator('input[type="text"], textarea').count()) === 0, `${await m2.locator('input[type="text"], textarea').count()}개`)
-const heads2 = (await m2.locator('table').first().locator('tbody tr th').allTextContents()).map((h) => h.replace(/\s+/g, ''))
-ok('902 — 확인사항 ①~⑦ 7개', heads2.length === 7 && heads2.every((h, i) => h.startsWith('①②③④⑤⑥⑦'[i])), heads2.join(' '))
+const heads2 = (
+  await m2
+    .locator('[data-check-card] [data-field-row]')
+    .evaluateAll((rows) => rows.map((r) => (r.querySelector('td')?.textContent ?? '').trim()))
+).filter((t) => /^[①-⑳]$/.test(t))
+ok('902 — 확인사항 ①~⑦ 7개', heads2.join('') === '①②③④⑤⑥⑦', heads2.join(' '))
 const ck2 = (await m2.locator('[data-field-row] td button[aria-pressed]').allTextContents()).map((s) => s.replace(/[✓\s]/g, ''))
 ok(`902 — 체크 버튼 ${ck2.length}개 모두 '확인'`, ck2.length === 7 && ck2.every((s) => s === '확인'), `${ck2.length}개 / ${[...new Set(ck2)].join(',')}`)
 ok('902 — ⑦ 운영규정 반영 여부 확인 있음', (await m2.locator('[data-field-row="chkOpRule"]').count()) === 1)
@@ -347,15 +358,22 @@ const mlay = await overlapOf(mpage)
 ok('모바일 — 1열 배치(칸이 세로로)', mlay.cards.length === 3 && new Set(mlay.cards.map((c) => c.y)).size === 3, mlay.cards.map((c) => `${c.slot}:${c.w}@y${c.y}`).join(' '))
 ok('모바일 — 한 칸이 모달 폭을 다 씀', mlay.cards.every((c) => c.w > 300), mlay.cards.map((c) => c.w).join('/'))
 ok('모바일 — 파일 줄 겹침 없음', mlay.rows.every((r) => !r.bad), JSON.stringify(mlay.rows))
+/* 2026-12-06 확인 칸은 「번호 · 이름 · [확인]」 한 줄 — 모바일에서도 이름과 단추가 겹치지 않고
+ *  단추가 줄 오른쪽 끝에 붙는지 확인한다. */
 const mwrap = await mpage.evaluate(`(() => {
   const modal = document.querySelector('div.fixed.inset-0.z-50')
-  const row = modal.querySelector('[data-field-row] button[aria-pressed]').closest('tr')
+  const row = modal.querySelector('[data-check-card] [data-field-row]')
   const btn = row.querySelector('button[aria-pressed]').getBoundingClientRect()
-  const lab = row.querySelector('td span.break-keep')
-  const lr = lab ? lab.getBoundingClientRect() : null
-  return { btnBottom: Math.round(btn.bottom), labTop: lr ? Math.round(lr.top) : -1, labW: lr ? Math.round(lr.width) : -1 }
+  const lab = row.querySelector('th span')
+  const lr = lab.getBoundingClientRect()
+  const rr = row.getBoundingClientRect()
+  return { btnLeft: Math.round(btn.left), labRight: Math.round(lr.right), labW: Math.round(lr.width), rowRight: Math.round(rr.right) }
 })()`)
-ok('모바일 — 체크 설명이 버튼 아래 줄에 넓게', mwrap.labTop >= mwrap.btnBottom - 3 && mwrap.labW > 150, JSON.stringify(mwrap))
+ok(
+  '모바일 — 이름은 왼쪽, [확인] 단추는 줄 오른쪽(겹치지 않음)',
+  mwrap.labRight <= mwrap.btnLeft && mwrap.btnLeft > 200 && mwrap.rowRight <= 391,
+  JSON.stringify(mwrap),
+)
 const ov2 = await overflowOf(mpage)
 ok('모바일 모달 가로 넘침 0px', ov2.doc <= 0 && ov2.body <= 0, JSON.stringify(ov2))
 await mpage.screenshot({ path: '/workspace/downloads/careon-901-write-mobile.png', fullPage: false })

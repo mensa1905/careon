@@ -227,10 +227,29 @@ export function EvalItemPanel({
             <span className="text-[12px] font-bold text-ink-700">서류</span>
             <span className="num rounded bg-ink-100 px-1.5 py-[1px] text-[10px] font-bold text-ink-500">{mainForms.length}</span>
             {files.length ? (
-              <span className="text-[10.5px] text-ink-400">
-                첨부 {files.length}건 <span className="text-ink-300">·</span> 계획 {files.filter((f) => (f.slot ?? 'report') === 'plan').length} · 결과{' '}
-                {files.filter((f) => (f.slot ?? 'report') === 'result').length} · 보고서 {files.filter((f) => (f.slot ?? 'report') === 'report').length}
-                {files.some((f) => f.slot === 'photo') ? ` · 사진 ${files.filter((f) => f.slot === 'photo').length}` : ''}
+              /* 2026-12-06 — 작성 창의 3단 첨부 카드(계획=초록 · 결과=파랑 · 보고서=앰버)와 같은 색 점을 붙여
+               *  지표 패널에서도 어느 칸이 차 있는지 같은 색으로 읽히게 한다. */
+              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-ink-500">
+                <span className="num font-bold text-ink-600">첨부 {files.length}건</span>
+                {([
+                  ['plan', '계획', 'bg-emerald-500'],
+                  ['result', '결과', 'bg-blue-500'],
+                  ['report', '보고서', 'bg-amber-500'],
+                ] as const).map(([slot, label, dot]) => {
+                  const n = files.filter((f) => (f.slot ?? 'report') === slot).length
+                  return (
+                    <span key={slot} className="inline-flex items-center gap-1">
+                      <span className={cn('h-1.5 w-1.5 rounded-full', n ? dot : 'bg-ink-200')} />
+                      {label} <b className={cn('num', n ? 'text-ink-700' : 'text-ink-300')}>{n}</b>
+                    </span>
+                  )
+                })}
+                {files.some((f) => f.slot === 'photo') ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-ink-400" />사진{' '}
+                    <b className="num text-ink-700">{files.filter((f) => f.slot === 'photo').length}</b>
+                  </span>
+                ) : null}
               </span>
             ) : null}
             <button
