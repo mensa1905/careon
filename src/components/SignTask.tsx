@@ -279,6 +279,26 @@ export function SignTaskRequestModal({
   )
 }
 
+/* ───────── 최종 결재 도장 — 민원 서류의 결재인처럼 ───────── */
+export function ApprovalStamp({ by, at, size = 'sm' }: { by: string; at: string; size?: 'sm' | 'md' }) {
+  return (
+    <span
+      data-signtask-stamp
+      title={`최종 결재 — ${by} · ${stampKo(at)}`}
+      className={cn(
+        'inline-flex shrink-0 -rotate-[7deg] select-none flex-col items-center justify-center rounded-full border-2 border-danger-500/75 bg-danger-50/40 text-danger-700',
+        size === 'md' ? 'h-[62px] w-[62px]' : 'h-[46px] w-[46px]',
+      )}
+    >
+      <span className={cn('font-extrabold leading-none tracking-[1px]', size === 'md' ? 'text-[12px]' : 'text-[9.5px]')}>결 재</span>
+      <span className={cn('mt-[2px] font-bold leading-none', size === 'md' ? 'text-[10px]' : 'text-[8px]')}>{by.slice(0, 3)}</span>
+      <span className={cn('num mt-[2px] leading-none opacity-80', size === 'md' ? 'text-[8.5px]' : 'text-[7px]')}>
+        {at.slice(2, 10).replace(/-/g, '.')}
+      </span>
+    </span>
+  )
+}
+
 /* ───────── 대상자 한 줄 — 상태 칩 ───────── */
 export function TargetChip({ t, onClick }: { t: SignTaskTarget; onClick?: () => void }) {
   const tone = t.state === 'done' ? 'brand' : t.state === 'opened' ? 'blue' : 'warn'
@@ -418,11 +438,7 @@ export function SignTaskBoard({ compact = false }: { compact?: boolean }) {
                   <span className="num shrink-0 whitespace-nowrap text-[11px] font-bold text-ink-700">
                     {p.done}/{p.total}명 완료
                   </span>
-                  {t.status === 'approved' ? (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-brand-300 bg-brand-50 px-1.5 py-[1px] text-[10.5px] font-extrabold text-brand-800">
-                      결재 {t.approvedBy} · {stampKo(t.approvedAt ?? '')}
-                    </span>
-                  ) : null}
+                  {t.status === 'approved' ? <ApprovalStamp by={t.approvedBy ?? ''} at={t.approvedAt ?? ''} /> : null}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {t.targets.map((x) => (

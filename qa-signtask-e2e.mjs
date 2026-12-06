@@ -219,11 +219,11 @@ ok('취합 현황 카드', (await admin2.locator('[data-signtask-board]').count(
 const boardText = await admin2.locator('[data-signtask-board]').innerText()
 ok('취합 현황 — 직원 1/7명 완료', /1\/7명 완료/.test(boardText), (boardText.match(/\d+\/\d+명[^\n]*/g) ?? []).join(' | ').slice(0, 120))
 ok('취합 현황 — 운영위원 1/2명 완료', /1\/2명 완료/.test(boardText))
-await admin2.screenshot({ path: `${DL}/_shot-board.png` })
+await admin2.locator('[data-signtask-board]').screenshot({ path: `${DL}/_board-pre.png` })
 
 await admin2.locator(`[data-signtask-toggle="${msdTask.id}"] button`).click()
 await admin2.waitForTimeout(600)
-await admin2.screenshot({ path: `${DL}/careon-sign-request-flow.png`, fullPage: true })
+await admin2.locator('[data-signtask-board]').screenshot({ path: `${DL}/_board-mid.png` })
 await admin2.locator(`[data-signtask-approve="${msdTask.id}"] button`).click()
 await admin2.waitForTimeout(1000)
 const S4 = await readState(admin2)
@@ -232,7 +232,7 @@ const row4 = (S4.records['m-8-8'] ?? []).find((r) => r.values.staff === '직6' &
 ok('최종 결재 완료', t4.status === 'approved' && !!t4.approvedBy, `${t4.status} · ${t4.approvedBy}`)
 ok('5번(m-8-8) 반영 — 최은정 근골격계 유소견', row4?.values.musculo === '유소견', `${row4?.values.musculo} · ${row4?.values.musculoParts}`)
 ok('5번 반영 — 검진일·서명일 기록', !!row4?.values.date && !!row4?.values.sigAt, `${row4?.values.date} / ${row4?.values.sigAt}`)
-await admin2.screenshot({ path: `${DL}/_shot-approved.png` })
+await admin2.locator('[data-signtask-board]').screenshot({ path: `${DL}/_board-post.png` })
 
 console.log('errors:', errors.slice(0, 8))
 console.log(`\n${pass} PASS / ${fail} FAIL`)
