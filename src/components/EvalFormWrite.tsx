@@ -37,6 +37,12 @@ const SLOTS = [
 ] as const
 type Slot = (typeof SLOTS)[number]['key']
 const slotOf = (f: EvalFile): Slot | 'photo' => f.slot ?? 'report'
+/* 칸마다 다른 색 한 점 — 계획(그린) → 결과(블루) → 보고서(차분한 잉크). 케어온 톤 안에서만 쓴다 */
+const SLOT_TONE: Record<Slot, { chip: string; hint: string }> = {
+  plan: { chip: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100', hint: 'bg-brand-50 text-brand-700' },
+  result: { chip: 'bg-accent-50 text-accent-700 ring-1 ring-accent-100', hint: 'bg-accent-50 text-accent-700' },
+  report: { chip: 'bg-ink-100 text-ink-700 ring-1 ring-ink-200', hint: 'bg-ink-100 text-ink-600' },
+}
 
 export function EvalFormWriteModal({
   open,
@@ -113,6 +119,8 @@ export function EvalFormWriteModal({
   const attach = state.evalAttach?.[String(itemNo)] ?? []
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const [busy, setBusy] = useState<Slot | null>(null)
+  /* 파일을 끌어다 놓는 동안 그 칸을 표시한다 */
+  const [drag, setDrag] = useState<Slot | null>(null)
 
   /* 증빙 사진 — 이 서식(formNo)의 사진만. field가 있으면 그 칸의 사진, 없으면 서식 전체 사진 */
   const photosOf = (field?: string) =>
@@ -134,9 +142,14 @@ export function EvalFormWriteModal({
     )
   }
 
+  /* ‘지금 저장된 이 서류’ — 상태를 통째로 새로 만든 뒤(update)에도 같은 파일을 찾도록
+   *  참조가 아니라 이름·날짜·내용 참조·칸으로 가린다(빼기가 먹지 않던 원인) */
+  const sameFile = (a: EvalFile, b: EvalFile) =>
+    a.name === b.name && a.date === b.date && (a.ref ?? '') === (b.ref ?? '') && (a.field ?? '') === (b.field ?? '')
+
   const removePhoto = (file: EvalFile) => {
     update((d) => {
-      d.evalAttach = { ...(d.evalAttach ?? {}), [String(itemNo)]: (d.evalAttach?.[String(itemNo)] ?? []).filter((f) => f !== file) }
+      d.evalAttach = { ...(d.evalAttach ?? {}), [String(itemNo)]: (d.evalAttach?.[String(itemNo)] ?? []).filter((f) => !sameFile(f, file)) }
     })
     setFlash('사진을 뺐습니다.')
   }
@@ -184,7 +197,7 @@ export function EvalFormWriteModal({
 
   const removeAttach = (file: EvalFile) => {
     update((d) => {
-      const next = (d.evalAttach?.[String(itemNo)] ?? []).filter((f) => f !== file)
+      const next = (d.evalAttach?.[String(itemNo)] ?? []).filter((f) => !sameFile(f, file))
       d.evalAttach = { ...(d.evalAttach ?? {}), [String(itemNo)]: next }
       if (next[0]) d.evalFiles[String(itemNo)] = { name: next[0].name, date: next[0].date }
       else delete d.evalFiles[String(itemNo)]
@@ -296,7 +309,10 @@ export function EvalFormWriteModal({
         <div className="space-y-3">
           {/* 작성일 · 기간 · 지난 기록 — 한 줄 */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            <span className="text-[11.5px] font-bold text-ink-700">작성일 {fmtKo(todayISO())}</span>
+            {/* 901 운영규정·902 사업계획서 — 폼 안의 작성일·연도 칸을 없앴으므로 머리의 작성일도 세우지 않는다(2026-12-06 지시) */}
+            {form.no === 901 || form.no === 902 ? null : (
+              <span className="text-[11.5px] font-bold text-ink-700">작성일 {fmtKo(todayISO())}</span>
+            )}
             {form.period !== 'none' ? (
               <label className="flex items-center gap-1.5 text-[11.5px] text-ink-600">
                 <span className="font-semibold">기간</span>
@@ -325,30 +341,137 @@ export function EvalFormWriteModal({
             {docId ? <span className="rounded bg-brand-50 px-1.5 py-[2px] text-[10.5px] font-bold text-brand-700">서류함에 있음</span> : null}
           </div>
 
-          {/* 파일 첨부 3칸 — 계획 · 결과 · 보고서 (2026-12-05 사용자 지시) */}
-          <div className="grid gap-2 sm:grid-cols-3" data-attach-box="eval" data-attach-slots="3">
-            {SLOTS.map((s) => {
-              const files = attach.filter((f) => slotOf(f) === s.key)
-              return (
-                <div key={s.key} className="overflow-hidden rounded-xl border border-ink-200 bg-white" data-attach-slot={s.key}>
-                  <div className="flex items-center gap-1.5 border-b border-ink-100 bg-ink-50/70 px-2.5 py-1.5">
-                    <Icon.doc className="h-3.5 w-3.5 shrink-0 text-ink-400" />
-                    <span className="text-[12px] font-bold text-ink-800">{s.label}</span>
-                    <span className="truncate text-[10px] text-ink-400">{s.hint}</span>
-                    <span className="num ml-auto rounded bg-white px-1 text-[10px] font-bold text-ink-500 ring-1 ring-ink-200" data-attach-count={s.key}>
-                      {files.length}
-                    </span>
-                  </div>
-                  <div className="px-2 py-1.5">
-                    <button
-                      type="button"
-                      onClick={() => fileRefs.current[s.key]?.click()}
-                      disabled={busy !== null}
-                      title={`${s.label} 칸에 파일을 올립니다 — 한글·엑셀·PDF·사진 모두`}
-                      className="w-full rounded-lg border border-dashed border-ink-300 bg-ink-50/40 py-1 text-[11.5px] font-bold text-ink-600 transition hover:border-amber-400 hover:bg-amber-50/50 hover:text-amber-700 disabled:opacity-60"
-                    >
-                      <Icon.plus className="mr-0.5 inline h-3 w-3 align-[-1px]" /> {busy === s.key ? '올리는 중…' : '파일 첨부'}
-                    </button>
+          {/* 관련 문서 첨부 — 계획 · 결과 · 보고서 3칸 (2026-12-06 전면 개편)
+              · 빈 칸: 점선 드롭 상자 하나 — 누르거나 파일을 끌어다 놓으면 올라간다
+              · 파일이 붙은 칸: 형식 배지 · 파일명 · 용량 · 내려받기 · 빼기 + 「파일 추가」
+              · 내용은 IndexedDB(careon_files)에 두고 목록에는 참조만 남긴다(20MB · 전 확장자) */}
+          <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white" data-attach-box="eval" data-attach-slots="3">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ink-100 bg-ink-50/60 px-3.5 py-2">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-white text-ink-500 ring-1 ring-ink-200">
+                <Icon.doc className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-[12.5px] font-bold text-ink-900">관련 문서 첨부</span>
+              <span className="hidden items-center gap-1 text-[10.5px] font-semibold sm:flex">
+                <span className="rounded bg-brand-50 px-1 py-[1px] text-brand-700">계획</span>
+                <Icon.chevron className="h-2.5 w-2.5 text-ink-300" />
+                <span className="rounded bg-accent-50 px-1 py-[1px] text-accent-700">결과</span>
+                <Icon.chevron className="h-2.5 w-2.5 text-ink-300" />
+                <span className="rounded bg-ink-100 px-1 py-[1px] text-ink-600">보고서</span>
+                <span className="ml-0.5 font-medium text-ink-400">순서대로 올리면 평가 자료가 한눈에 정리됩니다</span>
+              </span>
+              <span
+                className="num ml-auto shrink-0 rounded-full bg-white px-2 py-[1px] text-[10.5px] font-bold text-ink-500 ring-1 ring-ink-200"
+                data-attach-total
+              >
+                총 {attach.filter((f) => slotOf(f) !== 'photo').length}건
+              </span>
+            </div>
+
+            <div className="grid gap-2 p-2.5 sm:grid-cols-3 sm:gap-2.5">
+              {SLOTS.map((s, si) => {
+                const files = attach.filter((f) => slotOf(f) === s.key)
+                const tone = SLOT_TONE[s.key]
+                const emptyCard = files.length === 0
+                const pick = () => fileRefs.current[s.key]?.click()
+                return (
+                  <div
+                    key={s.key}
+                    data-attach-slot={s.key}
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      setDrag(s.key)
+                    }}
+                    onDragLeave={() => setDrag((d) => (d === s.key ? null : d))}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      setDrag(null)
+                      void addPicked(e.dataTransfer.files, s.key)
+                    }}
+                    className={cn(
+                      'flex min-w-0 flex-col overflow-hidden rounded-xl border transition',
+                      drag === s.key
+                        ? 'border-brand-400 bg-brand-50/50 ring-2 ring-brand-100'
+                        : emptyCard
+                          ? 'border-dashed border-ink-200 bg-ink-50/40'
+                          : 'border-ink-200 bg-white shadow-card',
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5 px-2.5 pt-2">
+                      <span className={cn('num grid h-[18px] w-[18px] shrink-0 place-items-center rounded-md text-[10px] font-bold', tone.chip)}>
+                        {si + 1}
+                      </span>
+                      <span className="truncate text-[12px] font-bold text-ink-900">{s.label}</span>
+                      <span className={cn('shrink-0 rounded px-1 py-[1px] text-[9px] font-bold', tone.hint)}>{s.hint}</span>
+                      <span className="num ml-auto shrink-0 text-[10.5px] font-bold text-ink-500" data-attach-count={s.key}>
+                        {files.length}건
+                      </span>
+                    </div>
+
+                    {emptyCard ? (
+                      <button
+                        type="button"
+                        onClick={pick}
+                        disabled={busy !== null}
+                        title={`${s.label} 칸에 파일을 올립니다 — 한글·엑셀·PDF·사진 모두`}
+                        className="mx-2 mb-2 mt-1.5 flex min-h-[72px] flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-ink-300 bg-white/80 px-2 py-2 transition hover:border-brand-400 hover:bg-white disabled:opacity-60"
+                      >
+                        <span className="grid h-7 w-7 place-items-center rounded-full bg-ink-50 text-ink-400">
+                          <Icon.plus className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="text-[11.5px] font-bold text-ink-700">{busy === s.key ? '올리는 중…' : '파일 첨부'}</span>
+                        <span className="text-[9.5px] font-medium text-ink-400">한글·엑셀·PDF·사진 · 20MB까지</span>
+                      </button>
+                    ) : (
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <ul className="mt-1.5 space-y-1 px-2">
+                          {files.map((f) => (
+                            <li
+                              key={`${f.name}-${f.date}-${f.ref ?? ''}`}
+                              className="flex min-w-0 items-center gap-1.5 rounded-lg border border-ink-100 bg-ink-50/70 px-1.5 py-1"
+                            >
+                              <span className="num grid h-5 w-9 shrink-0 place-items-center rounded bg-white text-[8.5px] font-bold text-ink-600 ring-1 ring-ink-200">
+                                {fileKindOf(f)}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[11px] font-semibold text-ink-800" title={f.name}>
+                                  {f.name}
+                                </span>
+                                <span className="num block text-[9px] font-medium text-ink-400">{fileSizeOf(f.size ?? 0)}</span>
+                              </span>
+                              {f.ref ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void downloadOne(f)}
+                                  title="내려받기"
+                                  aria-label={`${f.name} 내려받기`}
+                                  className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-white hover:text-ink-800"
+                                >
+                                  <Icon.download className="h-3 w-3" />
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                onClick={() => removeAttach(f)}
+                                title="빼기"
+                                aria-label={`${f.name} 빼기`}
+                                className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-white hover:text-danger-600"
+                              >
+                                <Icon.close className="h-2.5 w-2.5" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        <button
+                          type="button"
+                          onClick={pick}
+                          disabled={busy !== null}
+                          className="mx-2 mb-2 mt-1.5 flex items-center justify-center gap-1 rounded-lg border border-ink-200 bg-white py-1 text-[10.5px] font-bold text-ink-500 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-60"
+                        >
+                          <Icon.plus className="h-3 w-3" /> {busy === s.key ? '올리는 중…' : '파일 추가'}
+                        </button>
+                      </div>
+                    )}
+
                     <input
                       ref={(el) => {
                         fileRefs.current[s.key] = el
@@ -362,41 +485,10 @@ export function EvalFormWriteModal({
                         e.target.value = ''
                       }}
                     />
-                    {files.length ? (
-                      <ul className="mt-1 space-y-px">
-                        {files.map((f) => (
-                          <li key={`${f.name}-${f.date}-${f.ref ?? ''}`} className="flex items-center gap-1 text-[10.5px]">
-                            <span className="num shrink-0 rounded bg-amber-50 px-1 text-[9px] font-bold text-amber-700">{fileKindOf(f)}</span>
-                            <span className="min-w-0 flex-1 truncate font-semibold text-ink-700" title={`${f.name} · ${fileSizeOf(f.size ?? 0)}`}>
-                              {f.name}
-                            </span>
-                            {f.ref ? (
-                              <button
-                                type="button"
-                                onClick={() => void downloadOne(f)}
-                                title="내려받기"
-                                aria-label={`${f.name} 내려받기`}
-                                className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-ink-100 hover:text-ink-700"
-                              >
-                                <Icon.download className="h-3 w-3" />
-                              </button>
-                            ) : null}
-                            <button
-                              type="button"
-                              onClick={() => removeAttach(f)}
-                              title="빼기"
-                              className="shrink-0 rounded px-0.5 text-[10px] font-bold text-ink-400 hover:text-danger-600"
-                            >
-                              빼기
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
 
           {form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
@@ -589,18 +681,27 @@ function FieldBox({
         <button
           type="button"
           onClick={() => onChange(value ? '' : '확인')}
+          aria-pressed={!!value}
+          title={value ? '확인됨 — 다시 누르면 해제' : '한 번 누르면 확인으로 표시됩니다'}
           className={cn(
-            'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11.5px] font-semibold transition',
-            value ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300',
+            'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-bold transition',
+            value
+              ? 'border-brand-700 bg-brand-600 text-white shadow-sm'
+              : 'border-ink-300 bg-white text-ink-700 hover:border-brand-400 hover:bg-brand-50/40',
           )}
         >
-          <span className={cn('grid h-4 w-4 place-items-center rounded border text-[10px]', value ? 'border-white bg-white text-brand-700' : 'border-ink-300')}>
-            {value ? '✓' : ''}
+          <span
+            className={cn(
+              'grid h-[17px] w-[17px] shrink-0 place-items-center rounded-[4px] border text-[11px] font-bold leading-none',
+              value ? 'border-white/80 bg-white text-brand-700' : 'border-ink-400 bg-white text-transparent',
+            )}
+          >
+            ✓
           </span>
-          {value ? '확인' : '눌러서 확인'}
+          확인
         </button>
         {/^[①-⑳]/.test(field.label) ? (
-          <span className="min-w-0 flex-1 basis-full break-keep pt-0.5 text-[11.5px] font-semibold leading-snug text-ink-800 sm:basis-0">
+          <span className="min-w-0 w-full break-keep pt-0.5 text-[11.5px] font-semibold leading-snug text-ink-800 sm:w-auto sm:flex-1">
             {field.label.slice(1).trim()}
             {field.hint ? <span className="mt-0.5 block text-[10px] font-medium text-ink-400">{field.hint}</span> : null}
           </span>

@@ -1971,13 +1971,27 @@ function fillEvalDemo(s: AppState, today: string): AppState {
       at: `${today} 09:30`,
       rev: 1,
       values: {
-        date: today,
-        ver: `${y}년 개정판`,
         chk1: '확인', chk2: '확인', chk3: '확인', chk4: '확인', chk5: '', chk6: '확인',
         chk7: '확인', chk8: '', chk9: '확인', chk10: '확인', chk11: '확인',
-        procMeet: '확인', procStaff: '확인', procBoard: '확인',
-        publicDate: `${y}-01-15`,
-        body: '2026년 운영규정 개정·공람 완료. (샘플)',
+        procMeet: '확인',
+        procMeetMemo: `${y}-01-15 제1차 운영위원회 심의 의결 (관련 근거: 회의록 제${y}-1호) — 샘플`,
+      },
+    },
+    /* 2 사업계획 — 매뉴얼 지표 2의 확인 기준 7개를 모두 확인한 상태(체크박스 서식 시연).
+     *  사업계획서·예산안 원본은 계획 칸에 올리는 것이 원칙이다. */
+    {
+      id: 'dem-f902',
+      formNo: 902,
+      itemNo: 2,
+      title: '사업계획서·사업평가서',
+      status: '승인요청' as const,
+      period: y,
+      author: '직1',
+      at: `${today} 09:40`,
+      rev: 1,
+      values: {
+        chkField1: '확인', chkField2: '확인', chkField3: '확인',
+        chkElements: '확인', chkBudget: '확인', chkEval: '확인', chkOpRule: '확인',
       },
     },
   ]

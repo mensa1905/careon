@@ -114,15 +114,47 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
     case 'oprule.procedure': {
       const d = docsOf(s, 901)[0]
       if (!d) return result('미확인')
-      const n = ['procMeet', 'procStaff', 'procBoard'].filter((key) => !!val(d, key)).length
-      return n >= 2 ? result('통과') : result('위험', fill(kick.reason, { n }))
+      return val(d, 'procMeet') ? result('통과') : result('위험', kick.reason)
     }
-    case 'oprule.recent': {
+    case 'oprule.meetMemo': {
       const d = docsOf(s, 901)[0]
+      if (!d || !val(d, 'procMeet')) return result('미확인')
+      return val(d, 'procMeetMemo') ? result('통과') : result('주의', kick.reason)
+    }
+
+    /* ── 2 사업계획 ── */
+    case 'plan.fields': {
+      const d = docsOf(s, 902)[0]
+      if (!d) return result('불인정', '사업계획서(2-1)가 아직 없습니다 — 계획 칸에 사업계획서·예산안을 올리고 3분야를 확인하세요')
+      const miss = [
+        ['chkField1', '기관운영'],
+        ['chkField2', '서비스제공'],
+        ['chkField3', '직원관리'],
+      ]
+        .filter(([key]) => !val(d, key))
+        .map(([, label]) => label)
+      return miss.length ? result('위험', fill(kick.reason, { list: miss.join('·') })) : result('통과')
+    }
+    case 'plan.elements': {
+      const d = docsOf(s, 902)[0]
       if (!d) return result('미확인')
-      const ver = val(d, 'ver') || '연도 미기재'
-      const vy = Number((ver.match(/(20\d{2})/) ?? [])[1] ?? 0)
-      return vy && vy >= Number(y) - 1 ? result('통과') : result('주의', fill(kick.reason, { ver, year: y }))
+      const miss = [
+        ['chkElements', '세부사업 필수 6요소'],
+        ['chkBudget', '예산 수립 내역(총수입·총지출)'],
+      ]
+        .filter(([key]) => !val(d, key))
+        .map(([, label]) => label)
+      return miss.length ? result('위험', fill(kick.reason, { list: miss.join(', ') })) : result('통과')
+    }
+    case 'plan.review': {
+      const d = docsOf(s, 902)[0]
+      if (!d) return result('미확인')
+      return val(d, 'chkEval') ? result('통과') : result('주의', kick.reason)
+    }
+    case 'plan.oprule': {
+      const d = docsOf(s, 902)[0]
+      if (!d) return result('미확인')
+      return val(d, 'chkOpRule') ? result('통과') : result('주의', kick.reason)
     }
 
     /* ── 3 운영위원회 ── */
