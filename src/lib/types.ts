@@ -1069,8 +1069,18 @@ export interface CommitteeMember {
   /** 내부 직원이면 직원 id — 등록된 전자서명(signatures['staff:id'])을 그대로 쓴다 */
   staffId?: string
   phone?: string
+  /** 소속·비고 — 예: '○○주민센터 사회복지팀', '어10 김상우 보호자' */
+  note?: string
+  /** 위촉일(YYYY-MM-DD) */
+  since?: string
   /** 손서명 패드로 등록한 서명 (내부 직원 서명보다 우선) */
-  sig?: { dataUrl: string; at: string; device?: string }
+  sig?: {
+    dataUrl: string
+    at: string
+    device?: string
+    /** 시연용 기본 서명(가상 위원) — 실제 본인 서명으로 다시 등록해야 한다 */
+    demo?: boolean
+  }
   at: string
 }
 

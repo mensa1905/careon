@@ -17,6 +17,7 @@ import { ensureDocs } from '../data/consentDocs'
 import { attachKeysIn, offloadInlineAttachments, sweepAttachments } from './fileStore'
 import { seedApprovals, seedClosings, seedEditLog, seedMissingReqs } from '../data/office'
 import { DEMO_SIGNATURES } from '../data/signatures'
+import { ensureCommitteeSignatures } from './committee'
 import { isLegacyName, personNameOf, withPeopleNames } from './people'
 import { feeOfGrade, withExtraTerms } from '../data/fees'
 
@@ -1025,7 +1026,7 @@ export function finalizeState(p: AppState): AppState {
       Object.entries(next.orgData ?? {}).map(([k, v]) => [k, { ...v, residents: (v.residents ?? []).map(ensureDocs) }]),
     ),
   }
-  return ensureStaffSignatures(withCareSheets(normalizeStaff(next)))
+  return ensureCommitteeSignatures(ensureStaffSignatures(withCareSheets(normalizeStaff(next))))
 }
 
 /** 이번에 화면을 열면서 어떤 저장본을 읽었는지 — [저장본 관리]와 첫 화면 안내가 쓴다 */
@@ -1105,7 +1106,10 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as AppState
-      if (parsed && parsed.v === 33 && usable(parsed)) return take(STORAGE_KEY, parsed)
+      /* 저장 키는 v33이지만, 시연용 새 저장본(buildSeed)은 v31로 적힌다 — v31 이상이면 읽어
+       * finalizeState가 v33까지 올린다. (예전에는 v33이 아니면 통째로 버려 새로고침마다
+       * 5-6에서 등록한 운영위원·서명 같은 기록이 사라졌다.) */
+      if (parsed && (parsed.v ?? 0) >= 31 && usable(parsed)) return take(STORAGE_KEY, parsed)
     }
     const v32 = localStorage.getItem(LEGACY_V32)
     if (v32) {

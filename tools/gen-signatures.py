@@ -41,6 +41,14 @@ GUARDIAN_SIGNS = {
     '보10': '김상우',
 }
 
+# 운영위원 id → (명부에 올린 이름, 사인 글자) — 보호자 대표·외부위원은 직원 전자서명이 없어
+# 시연용 기본 서명을 미리 만들어 둔다. 5-6 운영위원 화면에서 실제 서명으로 다시 등록한다.
+COMMITTEE_SIGNS = {
+    '위3': ('박정숙', '박정숙'),
+    '위4': ('최영수', '최영수'),
+    '위6': ('한지훈', '한지훈'),
+}
+
 font = TTFont(FONT_PATH)
 cmap = font.getBestCmap()
 glyphset = font.getGlyphSet()
@@ -143,8 +151,25 @@ lines += ['}', '', '/** 보호자 id → data:image/svg+xml 사인 — 1-1 편�
 for i, (gid, text) in enumerate(GUARDIAN_SIGNS.items()):
     lines.append(f'  {gid}:')
     lines.append(f'    {json.dumps(data_url(signature_svg(text, 40 + i * 3)), ensure_ascii=False)},')
+lines += [
+    '}',
+    '',
+    '/** 운영위원(보호자 대표·외부위원) 시연 기본 서명 — id → { 명부 이름, 서명 }',
+    ' *  · 명부의 이름이 이 값과 같을 때만 채운다(다른 사람으로 바뀐 칸은 건드리지 않는다).',
+    ' */',
+    'export const DEMO_COMMITTEE_SIGNATURES: Record<string, { name: string; dataUrl: string }> = {',
+]
+for i, (cid, (cname, text)) in enumerate(COMMITTEE_SIGNS.items()):
+    lines.append(f'  {cid}: {{')
+    lines.append(f"    name: {json.dumps(cname, ensure_ascii=False)},")
+    lines.append(f'    dataUrl:')
+    lines.append(f'      {json.dumps(data_url(signature_svg(text, 60 + i * 4)), ensure_ascii=False)},')
+    lines.append('  },')
 lines += ['}', '']
 
 with open(OUT_TS, 'w', encoding='utf-8') as f:
     f.write('\n'.join(lines))
-print(f'wrote {OUT_TS}: {len(SIGNS)} staff, {len(GUARDIAN_SIGNS)} guardian signatures')
+print(
+    f'wrote {OUT_TS}: {len(SIGNS)} staff, {len(GUARDIAN_SIGNS)} guardian, '
+    f'{len(COMMITTEE_SIGNS)} committee signatures'
+)

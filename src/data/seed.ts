@@ -2796,7 +2796,9 @@ export function buildSeed(): AppState {
   })
 
   const state: AppState = {
-    v: 31,
+    /* 저장 구조 판 — 저장 키(areumdaun-care-v33)와 같은 33으로 적는다.
+     * 31로 적혀 있으면 새로고침 때 저장본을 못 읽어 늘 시연 자료로 되돌아간다. */
+    v: 33,
     residents,
     /* 공용 태블릿 PIN — 시연용으로 1234를 넣어 두고, 조리원1(직7)은 'PIN 없음' 상태로 둔다 */
     staff: STAFF.map((s) => ({ ...s, pin: s.id === '직7' ? undefined : '1234' })),

@@ -30,6 +30,7 @@ import { ProgPlanPage } from './ProgPlan'
 import { MenuPage } from './MenuPage'
 import { FacilityPage } from './Facility'
 import { StaffPage } from './StaffPage'
+import { CommitteePage } from './Committee'
 import { ShiftPage } from './Shift'
 import { EduPage } from './Edu'
 import { HealthPage } from './Health'
@@ -156,6 +157,7 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   menu: MenuPage,
   facility: FacilityPage,
   staff: StaffPage,
+  committee: CommitteePage,
   shift: ShiftPage,
   edu: EduPage,
   'm-8-5': MinutesPage,

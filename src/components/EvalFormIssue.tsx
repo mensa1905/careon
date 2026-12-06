@@ -287,7 +287,7 @@ export function EvalFormIssueModal({
             </button>
           </div>
 
-          {form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
+          {form.no === 8 ? <CommitteeAttendPicker period={period} onPick={(names) => setValues((p) => ({ ...p, attendees: names }))} /> : null}
 
           {hand.length ? (
             <section>

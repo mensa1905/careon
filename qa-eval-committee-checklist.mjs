@@ -40,7 +40,7 @@ const openItem = async (re) => {
 let panel3 = await openItem(/^3\s*운영위원회/)
 const cp = p.locator('[data-committee-panel]')
 check('3번 패널에 운영위원 서명 등록 카드', (await cp.count()) === 1)
-check('운영위원 명부 5명', (await cp.locator('[data-member]').count()) === 5, String(await cp.locator('[data-member]').count()))
+check('운영위원 명부 6명', (await cp.locator('[data-member]').count()) === 6, String(await cp.locator('[data-member]').count()))
 console.log('위원 카드:', (await cp.innerText()).replace(/\n/g, ' | ').slice(0, 400))
 
 /* ── 2) 모바일 폭에서 보호자 대표 서명 등록(손서명 패드) ── */
@@ -67,8 +67,8 @@ if (box) {
 }
 const cpMobile = p.locator('[data-committee-panel]')
 const sigCount = await cpMobile.locator('[data-member] img[alt="서명"]').count()
-check('보호자 대표 서명 등록 후 서명 이미지 표시', sigCount >= 4, `서명 이미지 ${sigCount}개`)
-check('서명 등록 후 카드 배지 갱신', /서명\s*4\/5/.test(await cpMobile.innerText()), (await cpMobile.innerText()).split('\n').slice(0, 3).join(' / '))
+check('보호자 대표 서명 등록 후 서명 이미지 표시', sigCount >= 5, `서명 이미지 ${sigCount}개`)
+check('서명 등록 후 카드 배지 갱신', /서명\s*6\/6/.test(await cpMobile.innerText()), (await cpMobile.innerText()).split('\n').slice(0, 3).join(' / '))
 
 /* ── 3) 데스크톱 복귀 — 스크린샷 ── */
 await p.setViewportSize({ width: 1440, height: 900 })
@@ -87,7 +87,7 @@ await form8Row.click()
 await p.waitForTimeout(600)
 const picker = p.locator('[data-attend-picker]')
 check('회의록 작성 창에 참석 위원 고르기', (await picker.count()) === 1)
-check('참석 위원 칩 5명', (await picker.locator('button').count()) === 5)
+check('참석 위원 칩 6명', (await picker.locator('button').count()) === 6)
 const attendeeVal = await p.locator('input, textarea').evaluateAll((els) => els.map((e) => e.value).filter((v) => v && v.includes('(')))
 check('출석위원 칸 자동 채움', attendeeVal.some((v) => v.includes('박정숙')), attendeeVal.slice(0, 1).join('') || '값 없음')
 // 공단 양식으로 보기 → 빈칸 채우기 → 미리보기 (2026-12-05 단순화: 작성 창은 저장 하나)
@@ -102,7 +102,7 @@ await p.waitForTimeout(700)
 const blk = p.locator('[data-sign-block="committee"]')
 check('공단서식 8 서명란 존재', (await blk.count()) === 1)
 const stampImgs = await blk.locator('img').count()
-check('서명란에 등록 서명 자동 날인', stampImgs >= 4, `서명 이미지 ${stampImgs}개`)
+check('서명란에 등록 서명 자동 날인', stampImgs >= 5, `서명 이미지 ${stampImgs}개`)
 const blkText = await blk.innerText()
 check('서명란에 위원 이름·직책', blkText.includes('박정숙') && blkText.includes('보호자 대표'), blkText.replace(/\n/g, ' / ').slice(0, 120))
 await p.screenshot({ path: SHOT + 'qa-form8-print.png' })

@@ -669,7 +669,7 @@ export function EvalFormWriteModal({
             </div>
           </div>
 
-{form.no === 8 ? <CommitteeAttendPicker period={period} /> : null}
+{form.no === 8 ? <CommitteeAttendPicker period={period} onPick={(names) => setValues((p) => ({ ...p, attendees: names }))} /> : null}
 
           {/* 증빙 사진 — 훈련·조치·교육·프로그램처럼 사진이 요건인 서식(2026-12-05 지시) */}
           {form.hasPhotos ? (
