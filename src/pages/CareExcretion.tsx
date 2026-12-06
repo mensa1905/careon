@@ -365,7 +365,7 @@ export function CareExcretionPage() {
           <span>분 칸을 누르면 00~60을 한 번에 고르는 판이 뜹니다 — 직접 숫자를 쳐도 됩니다. 조회 중에도 칸을 누르면 수정 모드로 바뀝니다.</span>
         </div>
 
-        <FormGate editing={editing} hint={false} className="overflow-x-auto">
+        <FormGate editing={editing} hint={false} className="freeze-tbl overflow-x-auto">
           <table className="w-full min-w-[1080px] border-collapse">
             <thead>
               <tr>
@@ -392,7 +392,7 @@ export function CareExcretionPage() {
                     <th
                       key={`xh2-${d}-${h}`}
                       className={cn(
-                        'border-b border-l border-ink-100 bg-ink-50/60 px-0.5 py-[3px] text-center text-[9px] font-bold text-ink-500',
+                        'border-b border-l border-ink-100 bg-ink-50 px-0.5 py-[3px] text-center text-[9px] font-bold text-ink-500',
                         h === '시간(분)' ? 'w-[38px]' : h === '교환' ? 'w-[26px]' : h === '소변' ? 'w-[46px]' : 'w-[60px]',
                       )}
                     >

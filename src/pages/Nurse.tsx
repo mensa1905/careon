@@ -361,7 +361,7 @@ export function NursePage() {
                 </div>
               }
             />
-            <div data-ro={editing ? undefined : '1'} className="overflow-x-auto">
+            <div data-ro={editing ? undefined : '1'} className="freeze-tbl overflow-x-auto">
               <table className="nurse-matrix">
                 <thead>
                   <tr>

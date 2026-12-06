@@ -667,7 +667,7 @@ export function NurseMedPage() {
 
         {/* 투약기록 표 — PC */}
         <FormGate editing={editing} hint={false}>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="freeze-tbl hidden overflow-x-auto md:block">
             <table className="w-full min-w-[1040px] table-fixed border-collapse text-[10px]">
               <thead>
                 <tr className="bg-ink-50 text-ink-500">

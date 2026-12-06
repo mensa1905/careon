@@ -375,8 +375,66 @@ const MERGED_TAB: Record<string, { to: ScreenKey; tab: string }> = {
   'm-3-1-4': { to: 'nurse', tab: 'extra' }, // 3-1-4 응급상황 → 3-1 [체중·구강·응급]
 }
 
+/* ───────── 일지 표 「틀 고정」 — 표 머리가 화면 위에 닿으면 그 상자를 세로 스크롤 상자로 ─────────
+ * 표를 옆으로 밀기 위해 바깥 상자에 overflow-x가 걸려 있으면 그 상자가 세로 스크롤 기준이 되어
+ * 화면을 내려도 날짜·요일 머리행이 따라오지 않는다(index.css .freeze-tbl 참고).
+ * 표 머리가 화면(탭 줄 바로 아래)에 닿은 뒤부터만 상자 안에서 스크롤되고, 그전에는 화면이 그대로 내려간다. */
+function useFreezeTables(key: string) {
+  useEffect(() => {
+    const main = document.querySelector('main')
+    if (!main) return
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const mtop = main.getBoundingClientRect().top
+      /* 화면 아래 끝까지 채우는 높이 — 표가 화면 위로 지나가면 아래 빈자리가 생기지 않게 */
+      const room = Math.max(240, Math.round(window.innerHeight - mtop))
+      main.querySelectorAll<HTMLElement>('.freeze-tbl').forEach((el) => {
+        const r = el.getBoundingClientRect()
+        const pinned = el.dataset.pinned === '1'
+        /* 머리행이 화면 위에 닿으면 고정하고, 다시 화면 안으로 들어오면 푼다
+         * (붙는 순간과 풀리는 순간에 간격을 두어 깜박임을 막는다) */
+        const on = pinned ? r.top <= mtop + 24 : r.top <= mtop + 2
+        if (!on) {
+          if (pinned) {
+            delete el.dataset.pinned
+            el.style.maxHeight = ''
+            el.style.removeProperty('--ft-top')
+          }
+          return
+        }
+        /* 가로로 밀기만 필요한 표(화면보다 짧은 표)는 세로 스크롤 상자로 만들지 않는다 */
+        if (!pinned && el.scrollHeight <= room + 8) return
+        el.dataset.pinned = '1'
+        el.style.maxHeight = `${room}px`
+        /* 화면을 더 내려 표가 탭 줄 위로 조금 지나갔으면, 머리행은 그만큼 내려 붙여
+         * 어느 자리에서든 탭 줄 바로 밑에 걸리게 한다 */
+        el.style.setProperty('--ft-top', `${Math.max(0, Math.round(mtop - r.top))}px`)
+      })
+    }
+    const req = () => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    main.addEventListener('scroll', req, { passive: true })
+    window.addEventListener('resize', req)
+    /* 주(週)·수급자를 바꾸면 표가 새로 그려진다 — 새 표도 같은 규칙으로 */
+    const mo = new MutationObserver(req)
+    mo.observe(main, { childList: true, subtree: true })
+    req()
+    const t = window.setTimeout(update, 400)
+    return () => {
+      main.removeEventListener('scroll', req)
+      window.removeEventListener('resize', req)
+      mo.disconnect()
+      window.clearTimeout(t)
+      if (raf) cancelAnimationFrame(raf)
+    }
+  }, [key])
+}
+
 function Shell() {
   const { railOpen, setRailOpen, printNode, flash, screen, state, go, setRid, setTabHint } = useStore()
+  useFreezeTables(screen)
   const allowed = screen === 'home' || access(state, screen).canView
   /* 본사 서비스 제어 — 이 화면이 속한 대분류(또는 기능)가 꺼져 있으면 열지 않는다 */
   const nav = screen === 'home' ? null : navOf(screen)

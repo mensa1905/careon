@@ -839,7 +839,7 @@ export function CarePage() {
         </div>
 
         {/* 표 칸 안 버튼 — 조회 모드에서 한 번 누르면 수정 모드로 바뀌며 그 값이 찍힌다. */}
-        <div data-ro={editing ? undefined : '1'} className="overflow-x-auto">
+        <div data-ro={editing ? undefined : '1'} className="freeze-tbl overflow-x-auto">
           <table className="care-matrix w-full border-collapse">
             <thead>
               <tr>
@@ -1398,7 +1398,7 @@ function MealTab({
           </div>
           <span className="text-[11px] text-ink-400">식사 종류는 1 일반식 · 2 죽 · 3 유동식 · 4 보충식, 섭취량은 전량 · 1/2 이상 · 1/2 미만입니다.</span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="freeze-tbl overflow-x-auto">
           <table className="grid-table min-w-[760px]">
             <thead>
               <tr>

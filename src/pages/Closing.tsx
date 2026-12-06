@@ -528,10 +528,10 @@ export function ClosingPage() {
             </span>
             <span className="ml-auto text-[11px] text-ink-400">칸을 누르면 그날 하루 마감으로 갑니다.</span>
           </div>
-          <div className="overflow-x-auto">
+          <div className="freeze-tbl overflow-x-auto">
             <table className="w-full min-w-[980px] border-collapse text-[11px]">
               <thead>
-                <tr className="border-b border-ink-200 bg-ink-50/70 text-ink-500">
+                <tr className="border-b border-ink-200 bg-ink-50 text-ink-500">
                   <th className="sticky left-0 z-10 w-[92px] bg-ink-50 px-2 py-1.5 text-left font-semibold">어르신</th>
                   {days.map((d) => (
                     <th key={d} className={cn('px-0.5 py-1.5 text-center font-semibold', d === today && 'bg-brand-50 text-brand-700')}>

@@ -331,6 +331,39 @@
   }
 }
 
+/* ───────── 일지 표 「틀 고정」 — 엑셀의 틀 고정처럼 날짜·요일 머리행을 위에 붙인다 ─────────
+ * sticky는 「가장 가까운 스크롤 상자」를 기준으로 붙는다. 표를 옆으로 밀어야 해서
+ * 바깥 상자에 overflow-x가 걸려 있으면 그 상자가 세로 스크롤 상자도 되어,
+ * 화면(頁)을 내려도 머리행이 따라오지 않는다.
+ * 그래서 표 머리가 화면 위에 닿는 순간에만 이 상자를 세로 스크롤 상자로 바꾸고
+ * 높이를 화면에 맞춘다(App.tsx useFreezeTables). 머리행은 그 상자 위에 붙어
+ * 어디를 내려도 날짜·요일이 그대로 보인다. */
+.freeze-tbl {
+  overflow-x: auto;
+}
+.freeze-tbl[data-pinned='1'] {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  /* 안쪽 스크롤이 끝나면 화면 스크롤로 자연스럽게 이어지게 */
+  overscroll-behavior-y: auto;
+}
+.freeze-tbl > table > thead {
+  position: sticky;
+  top: 0;
+  /* 표 머리가 화면 위로 지나가면 붙는 자리를 그만큼 내려 탭 줄 바로 밑에 둔다
+   * (칸의 top을 직접 옮기면 표에서 붙는 거리가 제한되므로 transform으로 옮긴다) */
+  transform: translateY(var(--ft-top, 0px));
+  z-index: 25;
+}
+.freeze-tbl > table > thead > tr > * {
+  /* border-collapse: collapse 표에서 sticky 머리행의 테두리는 스크롤할 때 사라진다 — 그림자로 대신 */
+  box-shadow: 0 1px 0 0 #cbd5e1;
+}
+/* 배경색을 따로 주지 않은 머리행 칸은 아래 줄 글자가 비치므로 흰 바탕을 깔아 둔다 */
+.freeze-tbl > table > thead > tr > th:not([class*='bg-']) {
+  background-color: #fff;
+}
+
 /* ───────── 3-1 간호기록 — 주간 매트릭스 ─────────
  * 2-1과 같은 방식: 요일 칸 안에 선택 버튼을 직접 두고, 왼쪽 두 열은 sticky로 고정.
  * 칸 폭은 7요일이 화면 폭을 똑같이 나눠 갖는다(최소 900px).

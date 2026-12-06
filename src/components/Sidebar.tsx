@@ -30,6 +30,17 @@ export function Sidebar({
   const [heldOpen, setHeldOpen] = useState<string[]>([])
   const [helpOpen, setHelpOpen] = useState(false)
   const navRef = useRef<HTMLElement | null>(null)
+  const groupRefs = useRef<Record<string, HTMLDivElement | null>>({})
+  /* 휴대폰 가로 모드처럼 세로가 짧은 화면(높이 560px 이하)에서는 드로어 머리를 한 줄로 접는다.
+   * 예전에는 로고·[일일 현황]·[평가 매뉴얼]·검색창·아래 안내가 370px 중 180px을 차지해
+   * 대분류를 눌러도 하위 메뉴가 두 줄밖에 안 보여 "펼쳐지지 않는다"고 느껴졌다. */
+  const [short, setShort] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-height: 560px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-height: 560px)')
+    const on = () => setShort(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const org = activeOrgOf(state)
   const evalMenuOn = featureOn(state, 'evalPrep')
   const query = q.trim()
@@ -68,8 +79,27 @@ export function Sidebar({
   }, [query, state.permMatrix, state.session, screen])
 
   const searching = query.length > 0
-  const toggle = (id: string) =>
+  /* 대분류를 펼치면 그 하위 메뉴가 드로어 안에 보이도록 스크롤을 맞춘다.
+   * 창이 작을 때(가로 모드)는 펼친 목록이 화면 밖으로 밀려 "아무 일도 안 일어난" 것처럼 보였다. */
+  const revealGroup = (id: string) => {
+    requestAnimationFrame(() => {
+      const g = groupRefs.current[id]
+      const nav = navRef.current
+      if (!g || !nav) return
+      const gr = g.getBoundingClientRect()
+      const nr = nav.getBoundingClientRect()
+      const over = gr.bottom - nr.bottom
+      if (over <= 0) return
+      /* 펼친 목록 끝을 보이게 하되, 대분류 머리줄이 위로 사라지지는 않게 */
+      const limit = Math.max(0, gr.top - nr.top - 2)
+      nav.scrollTo({ top: nav.scrollTop + Math.min(over, limit), behavior: 'smooth' })
+    })
+  }
+  const toggle = (id: string) => {
+    const opening = !openIds.includes(id)
     setOpenIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]))
+    if (opening) revealGroup(id)
+  }
   const toggleHeld = (id: string) =>
     setHeldOpen((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]))
 
@@ -78,11 +108,72 @@ export function Sidebar({
     onNavigate?.()
   }
 
+  /* 고객지원 버튼 — 세로가 짧은 화면에서는 안내줄과 함께 한 줄로 접힌다 */
+  const helpBtn = (
+    <button
+      onClick={() => setHelpOpen(true)}
+      className={cn(
+        'flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2 font-bold text-hq-100 transition hover:border-brand-400/70 hover:bg-white/10 hover:text-white',
+        short ? 'py-1 text-[10.5px]' : 'mb-2 py-1.5 text-[11.5px]',
+      )}
+      title="고객지원 — 본사 원격 지원 동의·문의"
+    >
+      <Icon.bell className="h-3.5 w-3.5" /> 고객지원 · 본사 문의
+    </button>
+  )
+
   const total = ALL_ITEMS.filter((i) => !i.hidden).length
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
 
   return (
     <aside className={cn('flex h-full w-[232px] shrink-0 flex-col border-r border-hq-800 bg-hq-800 text-hq-100', className)}>
+      {short ? (
+        /* ── 세로가 짧은 화면(가로 모드) : 머리줄 한 줄 ── 메뉴가 펼쳐질 자리를 남긴다 */
+        <div className="flex items-center gap-1 px-2 pb-1 pt-1.5">
+          <span className="shrink-0 text-[11px] font-extrabold tracking-tight text-white">케어온</span>
+          <button
+            onClick={() => {
+              go('home')
+              onNavigate?.()
+            }}
+            title="일일 현황(홈)"
+            className={cn(
+              'flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-[3px] text-[10.5px] font-bold transition',
+              isHome ? 'border-brand-400 bg-white/10 text-white' : 'border-white/10 bg-white/[0.03] text-hq-100 hover:bg-white/10',
+            )}
+          >
+            <Icon.monitor className="h-3 w-3" /> 홈
+          </button>
+          {evalMenuOn ? (
+            <button
+              onClick={() => {
+                go('evalPrep')
+                onNavigate?.()
+              }}
+              title="평가 매뉴얼"
+              className={cn(
+                'flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-[3px] text-[10.5px] font-bold transition',
+                screen === 'evalPrep' ? 'border-manual-300/70 bg-manual-700 text-white' : 'border-white/10 bg-white/[0.03] text-hq-100 hover:bg-white/10',
+              )}
+            >
+              <Icon.doc className="h-3 w-3" /> 평가
+              <span className="num rounded bg-brand-400 px-1 text-[9.5px] text-hq-900">{prep.pct}%</span>
+            </button>
+          ) : null}
+          <span className="ml-auto min-w-0 max-w-[74px] truncate text-[9px] font-medium text-hq-300" title={org?.name}>
+            {org?.name ?? '아름다운요양원'}
+          </span>
+          {onClose ? (
+            <button
+              onClick={onClose}
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-hq-300 hover:bg-white/10 hover:text-white"
+              title="메뉴 닫기"
+            >
+              <Icon.close className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+      ) : (
       <div className="px-2 pb-1 pt-2">
         <div className="mb-1 flex items-center gap-1.5 px-1">
           <span className="text-[12px] font-extrabold tracking-tight text-white">케어온</span>
@@ -131,15 +222,16 @@ export function Sidebar({
         </button>
         ) : null}
       </div>
+      )}
 
-      <div className="flex items-center justify-between px-3 pb-1 pt-1">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-hq-300">
-          <Icon.grid className="h-3.5 w-3.5" />
-          업무 메뉴
-        </div>
-        <div className="flex items-center gap-1">
+      <div className={cn('flex items-center justify-between', short ? 'gap-1.5 px-2 pb-1' : 'px-3 pb-1 pt-1')}>
+        <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-hq-300">
+          <Icon.grid className={short ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+          {short ? null : '업무 메뉴'}
           <span className="num rounded-md bg-white/10 px-1.5 py-[1px] text-[10px] font-bold text-hq-300">{total}</span>
-          {onClose ? (
+        </div>
+        {short ? null : (
+          onClose ? (
             <button
               onClick={onClose}
               className="grid h-6 w-6 place-items-center rounded-md text-hq-300 hover:bg-white/10 hover:text-white lg:hidden"
@@ -147,18 +239,21 @@ export function Sidebar({
             >
               <Icon.close className="h-3.5 w-3.5" />
             </button>
-          ) : null}
-        </div>
+          ) : null
+        )}
       </div>
 
-      <div className="px-2.5 pb-2 pt-1">
+      <div className={cn(short ? 'px-2 pb-1' : 'px-2.5 pb-2 pt-1')}>
         <div className="relative">
-          <Icon.search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-hq-400" />
+          <Icon.search className={cn('pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-hq-400', short ? 'h-3 w-3' : 'h-3.5 w-3.5')} />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="메뉴 검색 (1-1-4, 상담, 근무…)"
-            className="w-full rounded-lg border border-white/15 bg-white/5 py-1 pl-7 pr-6 text-[11.5px] font-medium text-white placeholder:text-hq-300 focus:border-brand-400 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-brand-400/30"
+            className={cn(
+              'w-full rounded-lg border border-white/15 bg-white/5 pl-7 pr-6 font-medium text-white placeholder:text-hq-300 focus:border-brand-400 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-brand-400/30',
+              short ? 'py-[3px] text-[11px]' : 'py-1 text-[11.5px]',
+            )}
           />
           {q ? (
             <button
@@ -172,7 +267,7 @@ export function Sidebar({
         </div>
       </div>
 
-      <nav ref={navRef} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <nav ref={navRef} className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-2 pb-3">
         {groups.map((g) => {
           const expanded = searching || openIds.includes(g.id)
           const isCurrent = g.id === currentGroupId
@@ -242,7 +337,7 @@ export function Sidebar({
           }
 
           return (
-            <div key={g.id} className="mb-[3px]">
+            <div key={g.id} ref={(el) => { groupRefs.current[g.id] = el }} className="mb-[3px]">
               <button
                 onClick={() => (searching ? undefined : toggle(g.id))}
                 className={cn(
@@ -311,19 +406,15 @@ export function Sidebar({
         ) : null}
       </nav>
 
-      <div className="shrink-0 border-t border-white/10 px-3 py-2.5">
-        <button
-          onClick={() => setHelpOpen(true)}
-          className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2 py-1.5 text-[11.5px] font-bold text-hq-100 transition hover:border-brand-400/70 hover:bg-white/10 hover:text-white"
-          title="고객지원 — 본사 원격 지원 동의·문의"
-        >
-          <Icon.bell className="h-3.5 w-3.5" /> 고객지원 · 본사 문의
-        </button>
-        <div className="text-center text-[10.5px] leading-relaxed text-hq-300">
-          <span className="font-semibold text-hq-100">{org?.name ?? '아름다운요양원'} · 케어온 ERP</span>
-          <br />
-          {access(state, screen).roleText} 로그인{org ? ` · ${orgTypeShort(org.type)}` : ''}
-        </div>
+      <div className={cn('shrink-0 border-t border-white/10', short ? 'px-2 py-1' : 'px-3 py-2.5')}>
+        {helpBtn}
+        {short ? null : (
+          <div className="text-center text-[10.5px] leading-relaxed text-hq-300">
+            <span className="font-semibold text-hq-100">{org?.name ?? '아름다운요양원'} · 케어온 ERP</span>
+            <br />
+            {access(state, screen).roleText} 로그인{org ? ` · ${orgTypeShort(org.type)}` : ''}
+          </div>
+        )}
       </div>
 
       <Modal

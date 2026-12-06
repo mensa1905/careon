@@ -311,7 +311,7 @@ export function CareDietPage() {
           <span className="text-ink-500">· 물(ml)은 숫자로 적습니다.</span>
         </div>
 
-        <FormGate editing={editing} hint={false} className="overflow-x-auto">
+        <FormGate editing={editing} hint={false} className="freeze-tbl overflow-x-auto">
           <table className="w-full min-w-[980px] border-collapse">
             <thead>
               <tr>

@@ -295,7 +295,7 @@ export function KitchenDailyPage() {
         </div>
 
         <FormGate editing={editing} hint={false}>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="freeze-tbl hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] table-fixed border-collapse text-[11px]">
               <thead>
                 <tr className="bg-ink-50 text-ink-500">

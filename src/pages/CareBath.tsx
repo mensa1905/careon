@@ -282,7 +282,7 @@ export function CareBathPage() {
         {bathDates.length ? (
           <FormGate editing={editing} hint={false}>
             {/* PC·태블릿 — 원본과 같은 표 */}
-            <div className="hidden overflow-x-auto md:block">
+            <div className="freeze-tbl hidden overflow-x-auto md:block">
               <table className="w-full min-w-[880px] border-collapse text-[11.5px]">
                 <thead>
                   <tr className="bg-ink-50 text-ink-500">

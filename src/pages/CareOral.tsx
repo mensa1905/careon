@@ -252,7 +252,7 @@ export function CareOralPage() {
           <span>조회 중에도 칸을 그냥 누르면 수정 모드로 바뀌며 그 값이 찍힙니다. 관리방법은 여러 개를 함께 찍을 수 있습니다.</span>
         </div>
 
-        <FormGate editing={editing} hint={false} className="overflow-x-auto">
+        <FormGate editing={editing} hint={false} className="freeze-tbl overflow-x-auto">
           <table className="w-full min-w-[900px] border-collapse">
             <thead>
               <tr>

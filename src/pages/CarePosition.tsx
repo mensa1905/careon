@@ -360,7 +360,7 @@ export function CarePositionPage() {
 
         <FormGate editing={editing} hint={false}>
           {/* PC·태블릿 — 원본과 같은 24시간 × 일자 표 */}
-          <div className="hidden overflow-x-auto md:block">
+          <div className="freeze-tbl hidden overflow-x-auto md:block">
             <table className="w-full min-w-[900px] table-fixed border-collapse text-[10.5px]">
               <thead>
                 <tr className="bg-ink-50 text-ink-500">
