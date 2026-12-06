@@ -985,6 +985,29 @@ export function migrateV32(parsed: AppState): AppState {
   }
 }
 
+/*
+ * v33 저장보을 v34로 올린다 — 2-1 요양급여제공기록의 「건강 및 간호관리」 작성자 서명을
+ *  건호조무사(및 대표·시설장)만 하도록 바꾸면서, 건호조무사가 2-1을 열어 서명할 수 있게
+ *  그 직책의 care 칸에 열람(view)·서명(sign)만 보탠다.
+ *  · 이미 준 쓰기·수정 등 다른 칸은 건드리지 않는다(대표가 5-4에서 조정한 값을 지킨다).
+ */
+export function migrateV33(parsed: AppState): AppState {
+  const m = ensureMatrix(parsed.permMatrix)
+  const cur = m.care?.['간호조무사']
+  m.care = {
+    ...(m.care ?? {}),
+    간호조무사: {
+      view: true,
+      write: cur?.write ?? false,
+      editOwn: cur?.editOwn ?? false,
+      editAny: cur?.editAny ?? false,
+      del: cur?.del ?? false,
+      sign: true,
+    },
+  }
+  return { ...parsed, v: 34, permMatrix: m }
+}
+
 export function finalizeState(p: AppState): AppState {
   let next = alignStaffRoles(p)
   if ((next.v ?? 0) < 16) next = migrateV15(next)
@@ -1005,6 +1028,7 @@ export function finalizeState(p: AppState): AppState {
   if ((next.v ?? 0) < 31) next = migrateV30(next)
   if ((next.v ?? 0) < 32) next = migrateV31(next)
   if ((next.v ?? 0) < 33) next = migrateV32(next)
+  if ((next.v ?? 0) < 34) next = migrateV33(next)
   /* 본인부담률·등급은 수급자 정보(1-1)가 기준 — 계약서(1-1-1)·본인부담금(6번)이 다른 숫자를
    * 보이지 않도록 저장본을 읽을 때마다 한 번 맞춰 둔다. */
   next = syncResidentTerms(next)

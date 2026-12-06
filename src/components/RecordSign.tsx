@@ -6,7 +6,7 @@ import { SignModal, deviceSummary, signDocLink } from './Signature'
 import { cn } from '../lib/cn'
 import { dutyOf } from '../lib/roster'
 import { Badge, Btn, Icon } from './ui'
-import type { AppState, DocSign } from '../lib/types'
+import type { AppState, DocSign, Staff } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
  * 기록 안의 서명 칸 — 결재란(DocApproval)과 별개로, 날짜·주 단위 기록마다
@@ -101,6 +101,8 @@ export function RecordSign({
   multiple = false,
   label,
   date,
+  rolesOnly,
+  rolesOnlyLabel,
   onSigned,
 }: {
   /** 권한 판단에 쓰는 화면 키 (예: care, nurse) */
@@ -124,6 +126,11 @@ export function RecordSign({
   /** 이 서명란이 적는 날짜(YYYY-MM-DD) — 5-2 근무일정표에서 그날 근무자가 아니면
    *  일반 직원의 서명 버튼을 숨긴다(대표·시설장은 대신 서명할 수 있어 그대로 둔다). */
   date?: string
+  /** 이 칸에 서명할 수 있는 직책 — 예: 건강 및 간호관리 = ['간호조무사','대표','시설장'].
+   *  직책이 맞지 않는 직원에게는 [내 서명] 버튼을 띄우지 않고 조용한 라벨만 남긴다. */
+  rolesOnly?: string[]
+  /** 서명 버튼 자리에 대신 적는 조용한 라벨(예: '간호조무사 서명') */
+  rolesOnlyLabel?: string
   /** 서명이 저장된 뒤 — 3-2처럼 그날 제공자 칸을 함께 채울 때 */
   onSigned?: (sign: DocSign, all: DocSign[]) => void
 }) {
@@ -145,6 +152,11 @@ export function RecordSign({
    *  · 그 달 근무일정표가 아예 짜이지 않았으면(duty === null) 막지 않는다 — 기록을 못 남기는 쪽이 더 큰 문제다. */
   const duty = me && date ? dutyOf(state, me.id, date) : null
   const offDuty = !isManager && duty === false
+  /* 직책 제한 — 건강 및 간호관리처럼 정해진 직책만 서명하는 칸.
+   *  · 버튼 없는 조회만: 이미 찍힌 서명은 그대로 보이고, 빈 칸에는 '간호조무사 서명'만 조용히 적힌다.
+   *  · 대표·시설장이 목록에 들어 있으면 관리자는 그대로 쓸 수 있다. */
+  const roleBlocked = !!me && !!rolesOnly?.length && !rolesOnly.some((r) => hasRole(me, r))
+  const roleAllowed = (s: Staff) => !rolesOnly?.length || rolesOnly.some((r) => hasRole(s, r))
   const othersSigned = signers.some((s) => s.staffId !== me?.id)
   const canRemoveSigner = (s: DocSign) => canSign && (isManager || s.staffId === me?.id)
   const nextIdx = signers.reduce((n, s) => Math.max(n, seqOf(s.key)), 0) + 1
@@ -223,11 +235,19 @@ export function RecordSign({
 
   /** 내 등록 서명이 있으면 한 번에 날인, 없으면 본인 서명 패드(휴대폰) */
   const stampOrPad = () => {
+    if (roleBlocked) {
+      setFlash(`이 칸은 ${rolesOnly?.filter((r) => r !== '대표' && r !== '시설장').join('·') ?? ''}만 서명합니다 — 다른 직책은 넣을 수 없습니다.`)
+      return
+    }
     if (mine?.dataUrl) stamp()
     else setOpen(true)
   }
 
   const start = () => {
+    if (roleBlocked) {
+      setFlash(`이 칸은 ${rolesOnly?.filter((r) => r !== '대표' && r !== '시설장').join('·') ?? ''}만 서명합니다 — 다른 직책은 넣을 수 없습니다.`)
+      return
+    }
     if (!canSign) {
       setFlash('이 화면의 서명 권한이 없습니다. 5-4 권한 설정에서 대표가 조정합니다.')
       return
@@ -287,7 +307,13 @@ export function RecordSign({
   }
 
   const others = state.staff.filter(
-    (s) => !s.locked && s.id !== me?.id && !!state.signatures?.[`staff:${s.id}`]?.dataUrl && !signers.some((x) => x.staffId === s.id),
+    (s) =>
+      !s.locked &&
+      s.id !== me?.id &&
+      !!state.signatures?.[`staff:${s.id}`]?.dataUrl &&
+      !signers.some((x) => x.staffId === s.id) &&
+      /* 직책 제한이 있는 칸에서는 그 직책(과 대표·시설장)만 목록에 올린다 */
+      roleAllowed(s),
   )
   const padBtn = compact ? 'text-[9.5px]' : 'text-[10.5px]'
   /* 서명은 한 줄에 한 명씩 위아래로 쌓는다(가로 나열하지 않는다).
@@ -297,8 +323,8 @@ export function RecordSign({
   const signW = micro ? 96 : compact ? 132 : 172
   const signName = micro ? 'text-[8.5px]' : compact ? 'text-[10px]' : 'text-[11px]'
 
-  /** 서명이 있는 칸에서 지금 눌러야 할 동작 (그날 휴무인 일반 직원은 아무것도 띄우지 않는다) */
-  const action = offDuty ? null : signers.length ? (
+  /** 서명이 있는 칸에서 지금 눌러야 할 동작 (그날 휴무인 일반 직원·직책이 맞지 않는 직원은 아무것도 띄우지 않는다) */
+  const action = offDuty || roleBlocked ? null : signers.length ? (
     canSign ? (
       isManager ? (
         multiple ? (
@@ -435,6 +461,10 @@ export function RecordSign({
         ))}
 
         {action}
+        {/* 직책이 맞지 않아 서명할 수 없는 칸 — 버튼 대신 조용한 라벨만 남긴다(이미 찍힌 서명은 위에 그대로 보인다) */}
+        {roleBlocked && rolesOnlyLabel ? (
+          <span className="text-[8.5px] leading-none text-ink-300">{rolesOnlyLabel}</span>
+        ) : null}
       </div>
 
       {/* 공동 제공자 서명 — 5-1에 등록된 다른 직원의 서명을 함께 날인하거나, 내 휴대폰으로 서명

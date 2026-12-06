@@ -268,7 +268,8 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
     sign: RW,
     facility: RW,
   },
-  간호조무사: only([...NURSE_ONLY_KEYS, ...CARE_SUB_KEYS]),
+  /* 간호조무사 — 3번 간호기록·2-2~2-5 기록지. 2-1은 「건강 및 간호관리」 작성자 서명만 하므로 열람·서명만 연다. */
+  간호조무사: { ...only([...NURSE_ONLY_KEYS, ...CARE_SUB_KEYS]), care: { ...ROS } },
   물리치료사: {
     /* 공동생활가정에는 물리(작업)치료 메뉴가 없다 — 기록 열람과 서명만 */
     ...baseView(),

@@ -82,6 +82,10 @@ const SEC_LINES: Record<string, string[]> = {
   '건강 및 간호관리': ['건강·간호'],
   '기능회복훈련': ['기능', '회복훈련'],
 }
+/** 건강 및 간호관리 영역의 작성자 서명 — 내용을 3-1 간호일지에서 가져오므로
+ *  서명은 간호조무사가 하고, 관리 책임자인 대표(원장)·시설장이 대신할 수 있다.
+ *  요양보호사·조리원 등 다른 직책은 이 칸에 [내 서명] 버튼이 뜨지 않는다. */
+const HEALTH_SIGN_ROLES = ['간호조무사', '대표', '시설장']
 /** 모바일 섹션 머리줄에 쓰는 짧은 이름 */
 const SEC_SHORT: Record<string, string> = {
   '신체활동 지원': '신체활동 지원',
@@ -824,7 +828,7 @@ export function CarePage() {
             <Icon.pen className="h-3 w-3" />
             <span>칸 안 버튼을 한 번 누르면 수정 모드로 바뀌며 그 값이 찍힙니다</span>
             <span className="text-brand-600">· 고른 버튼을 한 번 더 누르면 지워집니다</span>
-            <span className="hidden text-ink-500 sm:inline">· 맨 아래 작성자 줄은 5-2 근무자 버튼을 눌러 바로 지정합니다</span>
+            <span className="hidden text-ink-500 sm:inline">· 영역마다 맨 아래 작성자 줄은 5-2 근무자 버튼을 눌러 바로 지정합니다</span>
           </div>
         ) : null}
 
@@ -907,6 +911,9 @@ export function CarePage() {
             <tbody>
               {CARE_SECTIONS.map((sec) => {
                 const rows = CARE_ROWS.filter((r) => r.section === sec.label)
+                /* 2026-12-06 — 원본 [별지 제16호서식]처럼 「작성자 성명」 줄을 표 맨 아래에 모아 두지 않고,
+                 *  영역(신체활동·인지·건강·기능회복)마다 그 영역의 맨 아래(특이사항 다음) 줄에 둔다. */
+                const healthSign = sec.key === 'health'
                 return (
                   <Fragment key={sec.key}>
                     {/* 모바일에서만: 구분 열 대신 섹션 머리줄 */}
@@ -919,7 +926,8 @@ export function CarePage() {
                     {rows.map((row, i) => (
                       <tr key={row.key} className={cn(i === 0 && 'border-t-2 border-ink-200')}>
                         {i === 0 ? (
-                          <td rowSpan={rows.length} className="c-sec sticky left-0 z-10 border-b border-r border-ink-200 bg-ink-50 px-0 py-2 text-center align-middle">
+                          /* 영역 이름 칸 — 항목 줄 + 특이사항 + 작성자 성명을 한 칸으로 묶는다 */
+                          <td rowSpan={rows.length + 2} className="c-sec sticky left-0 z-10 border-b border-r border-ink-200 bg-ink-50 px-0 py-2 text-center align-middle">
                             <span className="block text-[10px] font-bold leading-tight text-ink-600">
                               {(SEC_LINES[sec.label] ?? sec.label.split(' ')).map((w) => (
                                 <span key={w} className="block whitespace-nowrap">
@@ -966,31 +974,147 @@ export function CarePage() {
                         })}
                       </tr>
                     ))}
+
+                    {/* 특이사항 — 원본 서식처럼 그 영역의 마지막 항목 줄 */}
+                    <TextRow
+                      label={`${sec.label} 특이사항`}
+                      noSec
+                      days={days}
+                      editing={editing}
+                      onFocus={touch}
+                      get={(d) => getDay(d).notes[sec.key] ?? ''}
+                      onChange={(d, v) => setNote(d, sec.key, v)}
+                      placeholder="특이사항"
+                      hint={
+                        healthSign
+                          ? (d) => {
+                              const l = links.find((x) => x.date === d)
+                              if (!l) return ''
+                              return [l.special, medText(l)].filter(Boolean).join(' / ')
+                            }
+                          : undefined
+                      }
+                    />
+
+                    {/* 작성자 성명(서명) — 원본 서식처럼 그 영역의 맨 아래 줄.
+                     *  건강 및 간호관리는 3-1 간호일지에서 가져온 내용이므로 서명도 간호조무사(및 대표·시설장)만 넣는다. */}
+                    <tr data-writer-row={sec.key}>
+                      <td className="c-svc sticky z-10 border-b border-r border-ink-200 bg-ink-50 px-3 py-1.5 text-[11px] font-semibold text-ink-600">
+                        작성자 성명
+                        {healthSign ? (
+                          <span className="ml-1 rounded bg-brand-50 px-1 py-[1px] text-[9.5px] font-bold text-brand-700">간호조무사</span>
+                        ) : null}
+                        {isManager ? (
+                          <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">5-2 근무자 · 눌러서 지정</span>
+                        ) : healthSign ? (
+                          <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">간호조무사만 서명</span>
+                        ) : (
+                          <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">내 서명 · 그날 근무자만</span>
+                        )}
+                      </td>
+                      {days.map((d) => {
+                        const wid = writerOn(sec.key, d)
+                        const note = wid ? writerNote(state, wid, d) : null
+                        const roster = rosterOf(state, d)
+                        const noRoster = !roster.some((p) => p.working)
+                        const off = note ? !note.working && !noRoster : false
+                        const cell = `${sec.key}|${d}`
+                        const showAll = !!allStaffOpen[cell]
+                        const sigs = recordSigners(state, 'care', `${rid}|${d}|${sec.key}`)
+                        /* 그날 5-2 근무가 아닌 일반 직원인가 — 서명 버튼을 띄우지 않는다 */
+                        const mineOff = !!me && !isManager && dutyOf(state, me.id, d) === false
+                        /* 건강 및 간호관리 — 간호조무사·대표·시설장이 아닌 직원은 서명 버튼 자체가 없다 */
+                        const myRoleBlocked = healthSign && !!me && !HEALTH_SIGN_ROLES.some((r) => hasRole(me, r))
+                        /* 버튼 순서는 직원 명부 순서로 고정 — 사람을 바꿔도 자리가 흔들리지 않는다.
+                         * 기본은 그날 5-2 근무자만, [전체]를 펼치면 휴무·미배치까지(붉은 버튼).
+                         * 지금 이 칸에 지정된 사람은 휴무여도 빠지지 않는다. */
+                        const opts: InlineOpt[] = roster
+                          .filter((p) => p.working || p.id === wid || showAll)
+                          .map((p) => ({
+                            value: p.id,
+                            label: p.working ? p.name : `${p.name}·${p.sym === 'Ⅹ' ? '휴가' : '휴무'}`,
+                            tone: p.working ? undefined : ('off' as const),
+                            hint: `${p.name} · ${p.label}${p.working ? '' : ' — 휴무·미배치(확인 필요)'}`,
+                          }))
+                        const hidden = roster.filter((p) => !p.working && p.id !== wid)
+                        return (
+                          <td
+                            key={`${sec.key}-${d}`}
+                            className={cn(
+                              'c-day c-writer border-b border-l border-ink-100 px-1 py-1',
+                              off && isManager ? 'bg-danger-50/60' : 'bg-ink-50/60',
+                            )}
+                          >
+                            {/* 대표(원장)·시설장만 — 그날 근무자 중에서 이 영역의 작성자를 고른다.
+                             * 일반 직원에게는 이름 목록을 띄우지 않는다(자기 서명만 들어간다). */}
+                            {isManager ? (
+                              <InlinePick
+                                ariaLabel={`${sec.label} 작성자 ${fmtKo(d)}`}
+                                options={opts}
+                                value={wid}
+                                onPick={(v) => pickWriter(sec.key, d, v)}
+                              />
+                            ) : null}
+                            {/* 원본 서식의 작성자 성명(서명) 칸 — 5-1 등록 서명으로 바로 날인하고, 함께 제공한 직원도 서명을 더한다 */}
+                            <div className={cn(isManager ? 'mt-[3px]' : 'mt-0.5')}>
+                              <RecordSign
+                                screen="care"
+                                docKey="care"
+                                docNo="2-1"
+                                docTitle="요양급여제공 기록"
+                                scope={`${rid}|${d}|${sec.key}`}
+                                snapshot={`요양급여제공 기록 · ${resident.name} · ${d.replace(/-/g, '.')} · ${sec.label}`}
+                                compact
+                                micro
+                                multiple
+                                date={d}
+                                label={isManager ? '서명' : '내 서명'}
+                                rolesOnly={healthSign ? HEALTH_SIGN_ROLES : undefined}
+                                rolesOnlyLabel="간호조무사 서명"
+                              />
+                            </div>
+                            {isManager ? (
+                              <div className="mt-[3px] flex items-center justify-center gap-[3px] leading-none">
+                                {off ? (
+                                  <span className="text-[8.5px] font-bold text-danger-600">{note?.label} · 확인</span>
+                                ) : noRoster ? (
+                                  <span className="text-[8.5px] font-bold text-warn-700">근무표 미입력</span>
+                                ) : (
+                                  <span className="truncate text-[9px] text-ink-400">{note?.label ?? ''}</span>
+                                )}
+                                {hidden.length ? (
+                                  <button
+                                    type="button"
+                                    aria-pressed={showAll}
+                                    title={
+                                      showAll
+                                        ? '그날 근무자만 다시 보기'
+                                        : `휴무·미배치 ${hidden.length}명까지 펼치기 — 대체 근무·관리자를 고를 때`
+                                    }
+                                    aria-label={`${sec.label} ${fmtKo(d)} 작성자 ${showAll ? '근무자만 보기' : '전체 보기'}`}
+                                    onClick={() => setAllStaffOpen((m) => ({ ...m, [cell]: !m[cell] }))}
+                                    className={cn(
+                                      'shrink-0 rounded border px-[3px] py-[1px] text-[8.5px] font-bold leading-none transition active:scale-[.96]',
+                                      showAll
+                                        ? 'border-ink-300 bg-ink-100 text-ink-600'
+                                        : 'border-ink-200 bg-white text-ink-400 hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-700',
+                                    )}
+                                  >
+                                    {showAll ? '근무자만' : '전체'}
+                                  </button>
+                                ) : null}
+                              </div>
+                            ) : !sigs.length && mineOff && !myRoleBlocked ? (
+                              /* 그날 근무가 아닌 일반 직원 — 서명 버튼 없이 '휴무'만 조용히 남긴다 */
+                              <div className="mt-[3px] text-center text-[8.5px] leading-none text-ink-300">휴무</div>
+                            ) : null}
+                          </td>
+                        )
+                      })}
+                    </tr>
                   </Fragment>
                 )
               })}
-
-              {CARE_SECTIONS.map((sec) => (
-              <TextRow
-                key={`note-${sec.key}`}
-                label={`${sec.label} 특이사항`}
-                days={days}
-                editing={editing}
-                onFocus={touch}
-                get={(d) => getDay(d).notes[sec.key] ?? ''}
-                onChange={(d, v) => setNote(d, sec.key, v)}
-                  placeholder="특이사항"
-                  hint={
-                    sec.key === 'health'
-                      ? (d) => {
-                          const l = links.find((x) => x.date === d)
-                          if (!l) return ''
-                          return [l.special, medText(l)].filter(Boolean).join(' / ')
-                        }
-                      : undefined
-                  }
-                />
-              ))}
 
               <TextRow
                 label="입·퇴소 · 외박/복귀 · 외출시간"
@@ -1001,114 +1125,6 @@ export function CarePage() {
                 onChange={(d, v) => setText(d, 'io', v)}
                 placeholder="예) 10:20 외출 / 16:40 복귀"
               />
-
-              {AREAS.map((a) => (
-                <tr key={`w-${a.key}`}>
-                  <td className="c-sec sticky left-0 z-10 border-b border-r border-ink-100 bg-ink-50" />
-                  <td className="c-svc sticky z-10 border-b border-r border-ink-100 bg-ink-50 px-3 py-1.5 text-[11px] font-semibold text-ink-600">
-                    {a.label} 작성자 성명 (서명)
-                    {isManager ? (
-                      <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">5-2 근무자 · 눌러서 지정</span>
-                    ) : (
-                      <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">내 서명 · 그날 근무자만</span>
-                    )}
-                  </td>
-                  {days.map((d) => {
-                    const wid = writerOn(a.key, d)
-                    const note = wid ? writerNote(state, wid, d) : null
-                    const roster = rosterOf(state, d)
-                    const noRoster = !roster.some((p) => p.working)
-                    const off = note ? !note.working && !noRoster : false
-                    const cell = `${a.key}|${d}`
-                    const showAll = !!allStaffOpen[cell]
-                    const sigs = recordSigners(state, 'care', `${rid}|${d}|${a.key}`)
-                    /* 그날 5-2 근무가 아닌 일반 직원인가 — 서명 버튼을 띄우지 않는다 */
-                    const mineOff = !!me && !isManager && dutyOf(state, me.id, d) === false
-                    /* 버튼 순서는 직원 명부 순서로 고정 — 사람을 바꿔도 자리가 흔들리지 않는다.
-                     * 기본은 그날 5-2 근무자만, [전체]를 펼치면 휴무·미배치까지(붉은 버튼).
-                     * 지금 이 칸에 지정된 사람은 휴무여도 빠지지 않는다. */
-                    const opts: InlineOpt[] = roster
-                      .filter((p) => p.working || p.id === wid || showAll)
-                      .map((p) => ({
-                        value: p.id,
-                        label: p.working ? p.name : `${p.name}·${p.sym === 'Ⅹ' ? '휴가' : '휴무'}`,
-                        tone: p.working ? undefined : ('off' as const),
-                        hint: `${p.name} · ${p.label}${p.working ? '' : ' — 휴무·미배치(확인 필요)'}`,
-                      }))
-                    const hidden = roster.filter((p) => !p.working && p.id !== wid)
-                    return (
-                      <td
-                        key={`${a.key}-${d}`}
-                        className={cn(
-                          'c-day c-writer border-b border-l border-ink-100 px-1 py-1',
-                          off && isManager ? 'bg-danger-50/60' : 'bg-ink-50/60',
-                        )}
-                      >
-                        {/* 대표(원장)·시설장만 — 그날 근무자 중에서 이 영역의 작성자를 고른다.
-                         * 일반 직원에게는 이름 목록을 띄우지 않는다(자기 서명만 들어간다). */}
-                        {isManager ? (
-                          <InlinePick
-                            ariaLabel={`${a.label} 작성자 ${fmtKo(d)}`}
-                            options={opts}
-                            value={wid}
-                            onPick={(v) => pickWriter(a.key, d, v)}
-                          />
-                        ) : null}                        {/* 원본 서식의 작성자 성명(서명) 칸 — 5-1 등록 서명으로 바로 날인하고, 함께 제공한 직원도 서명을 더한다 */}
-                        <div className={cn(isManager ? 'mt-[3px]' : 'mt-0.5')}>
-                          <RecordSign
-                            screen="care"
-                            docKey="care"
-                            docNo="2-1"
-                            docTitle="요양급여제공 기록"
-                            scope={`${rid}|${d}|${a.key}`}
-                            snapshot={`요양급여제공 기록 · ${resident.name} · ${d.replace(/-/g, '.')} · ${a.label}`}
-                            compact
-                            micro
-                            multiple
-                            date={d}
-                            label={isManager ? '서명' : '내 서명'}
-                          />
-                        </div>
-                        {isManager ? (
-                          <div className="mt-[3px] flex items-center justify-center gap-[3px] leading-none">
-                            {off ? (
-                              <span className="text-[8.5px] font-bold text-danger-600">{note?.label} · 확인</span>
-                            ) : noRoster ? (
-                              <span className="text-[8.5px] font-bold text-warn-700">근무표 미입력</span>
-                            ) : (
-                              <span className="truncate text-[9px] text-ink-400">{note?.label ?? ''}</span>
-                            )}
-                            {hidden.length ? (
-                              <button
-                                type="button"
-                                aria-pressed={showAll}
-                                title={
-                                  showAll
-                                    ? '그날 근무자만 다시 보기'
-                                    : `휴무·미배치 ${hidden.length}명까지 펼치기 — 대체 근무·관리자를 고를 때`
-                                }
-                                aria-label={`${a.label} ${fmtKo(d)} 작성자 ${showAll ? '근무자만 보기' : '전체 보기'}`}
-                                onClick={() => setAllStaffOpen((m) => ({ ...m, [cell]: !m[cell] }))}
-                                className={cn(
-                                  'shrink-0 rounded border px-[3px] py-[1px] text-[8.5px] font-bold leading-none transition active:scale-[.96]',
-                                  showAll
-                                    ? 'border-ink-300 bg-ink-100 text-ink-600'
-                                    : 'border-ink-200 bg-white text-ink-400 hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-700',
-                                )}
-                              >
-                                {showAll ? '근무자만' : '전체'}
-                              </button>
-                            ) : null}
-                          </div>
-                        ) : !sigs.length && mineOff ? (
-                          /* 그날 근무가 아닌 일반 직원 — 서명 버튼 없이 '휴무'만 조용히 남긴다 */
-                          <div className="mt-[3px] text-center text-[8.5px] leading-none text-ink-300">휴무</div>
-                        ) : null}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
             </tbody>
           </table>
         </div>
@@ -1695,8 +1711,11 @@ function TextRow({
   hint,
   editing,
   onFocus,
+  noSec = false,
 }: {
   label: string
+  /** 영역 이름 칸(rowSpan) 안에 들어가는 줄 — 왼쪽 구분 칸을 따로 그리지 않는다 */
+  noSec?: boolean
   days: string[]
   get: (d: string) => string
   onChange: (d: string, v: string) => void
@@ -1708,7 +1727,7 @@ function TextRow({
 }) {
   return (
     <tr>
-      <td className="c-sec sticky left-0 z-10 border-b border-r border-ink-200 bg-ink-50" />
+      {noSec ? null : <td className="c-sec sticky left-0 z-10 border-b border-r border-ink-200 bg-ink-50" />}
       <td className="c-svc sticky z-10 border-b border-r border-ink-200 bg-ink-50 px-3 py-1.5 text-[11.5px] font-bold text-ink-600">
         {label}
       </td>
