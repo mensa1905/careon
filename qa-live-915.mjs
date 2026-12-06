@@ -77,7 +77,7 @@ ok('라이브 — 세 칸 색 띠 다름(계획·결과·보고서)', (await box
 ok('라이브 — 확인 사항 카드', (await modal.locator('[data-check-card]').count()) === 1)
 ok('라이브 — 카운터 0 / 16', /0\s*\/\s*16/.test((await modal.locator('[data-check-count]').textContent()) ?? ''), (await modal.locator('[data-check-count]').textContent()) ?? '')
 ok('라이브 — 확인 항목 16개', (await modal.locator('[data-check-card] [data-field-row]').count()) === 16)
-ok('라이브 — 신규 직원 7일 (면담)', /신규 직원 급여 개시일로부터 7일 이내 교육 및 내용 숙지 여부 확인 \(면담\)/.test(text))
+ok('라이브 — 신규 직원 7일 이내 전체 교육(면담)', /신규 직원 급여 개시일로부터 7일 이내 전체 교육\(급여제공지침 13개 항목 포함\) 실시 및 내용 숙지 여부 확인 \(면담\)/.test(text))
 ok('라이브 — (면담) 3곳', (await modal.locator('[data-check-card] [data-field-row] th').allTextContents()).filter((t) => t.includes('(면담)')).length === 3)
 const b1 = modal.locator('[data-field-row="chk1"] button[aria-pressed]').first()
 const s0 = await b1.getAttribute('aria-pressed')

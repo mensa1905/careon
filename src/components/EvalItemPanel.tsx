@@ -98,7 +98,7 @@ const CHECK_GROUP: Record<number, { formNo: number; title: string; hint?: string
   4: {
     formNo: 915,
     title: '직원교육 확인 사항',
-    hint: '급여제공지침 등 13개 항목 비치 + 운영규정·신규 7일·급여제공지침 교육(면담) — 항목마다 따로 확인',
+    hint: '급여제공지침 등 13개 항목 비치 + 운영규정·급여제공지침 교육(면담) + 신규 직원 7일 이내 전체 교육(면담) — 항목마다 따로 확인',
   },
 }
 

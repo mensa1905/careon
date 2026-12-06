@@ -116,7 +116,7 @@ ok('패널 — 묶음 이름 「직원교육 확인 사항」', /직원교육 �
 ok('패널 — 0/16 … 16개 항목', /\/\s*16/.test(ptext) || /16/.test((await plist.locator('span').first().textContent()) ?? ''), squeeze(ptext).match(/\d+\/\d+/)?.[0] ?? '')
 const pLabels = (await plist.locator('button').allTextContents()).map((t) => squeeze(t))
 ok('패널 — 16개 항목 나열', pLabels.length === 16, `${pLabels.length}개`)
-ok('패널 — 신규 7일 (면담) 항목 있음', pLabels.some((t) => t.includes('신규직원급여개시일로부터7일이내교육및내용숙지여부확인(면담)')))
+ok('패널 — 신규 7일 전체 교육 (면담) 항목 있음', pLabels.some((t) => t.includes('신규직원급여개시일로부터7일이내전체교육(급여제공지침13개항목포함)실시및내용숙지여부확인(면담)')))
 const kickText = (await panel.locator('[data-kick-card="4"]').textContent()) ?? ''
 ok('패널 — 킥 4개가 새 체크리스트와 연결', /급여제공지침 등 13개 항목 비치/.test(kickText) && /운영규정 교육/.test(kickText) && /급여제공지침 교육/.test(kickText) && /신규직원 7일/.test(kickText), squeeze(kickText).slice(0, 90))
 ok('패널 — 점검표를 시작하기 전에는 킥이 미확인으로 남는다(지표를 부족으로 내리지 않음)', !/위험/.test(kickText) && /미확인/.test(kickText), squeeze(kickText).slice(0, 80))
@@ -150,7 +150,7 @@ const rowText = (await modal.locator('[data-field-row]').allTextContents()).map(
 const has = (w) => rowText.some((h) => h.includes(squeeze(w)))
 ok('13개 지침 모두 있음', ['종사자윤리지침', '성폭력예방및대응지침', '응급상황대응지침', '감염예방및관리지침', '치매예방및관리지침', '욕창예방및관리지침', '낙상예방및관리지침', '노인인권보호지침', '근골격계질환예방지침', '개인정보보호지침', '인권침해대응지침', '고충처리지침', '야간근무지침'].every(has))
 ok('운영규정 교육 (면담)', has('운영규정 연 1회 이상 전 직원 교육 및 숙지 확인 (면담)'))
-ok('신규 직원 7일 이내 교육 (면담) — 사용자 지정 문구', has('신규 직원 급여 개시일로부터 7일 이내 교육 및 내용 숙지 여부 확인 (면담)'))
+ok('신규 직원 7일 이내 전체 교육 (면담) — 사용자 지정 문구', has('신규 직원 급여 개시일로부터 7일 이내 전체 교육(급여제공지침 13개 항목 포함) 실시 및 내용 숙지 여부 확인 (면담)'))
 ok('급여제공지침 교육 (면담)', has('급여제공지침 연 1회 이상 전 직원 교육 및 지침별 내용 숙지 확인 (면담)'))
 const parenCount = (await modal.locator('[data-check-card] [data-field-row] th').allTextContents()).filter((t) => t.includes('(면담)')).length
 ok('(면담) 표기 3곳', parenCount === 3, `${parenCount}곳`)
@@ -259,7 +259,7 @@ await page.waitForTimeout(1000)
 const pText = (await printModal.textContent()) ?? ''
 ok('인쇄 미리보기 — 발급하고 출력 단추 있음', (await printModal.getByRole('button', { name: /발급하고 출력/ }).count()) >= 1)
 ok('인쇄 미리보기 — 확인 16줄 ☑', (pText.match(/☑/g) ?? []).length === 16 && !/□/.test(pText), `${(pText.match(/☑/g) ?? []).length}개 ☑ / ${(pText.match(/□/g) ?? []).length}개 □`)
-ok('인쇄 미리보기 — 신규 7일 (면담) 줄 있음', /신규 직원 급여 개시일로부터 7일 이내 교육 및 내용 숙지 여부 확인 \(면담\)/.test(pText))
+ok('인쇄 미리보기 — 신규 7일 전체 교육 (면담) 줄 있음', /신규 직원 급여 개시일로부터 7일 이내 전체 교육\(급여제공지침 13개 항목 포함\) 실시 및 내용 숙지 여부 확인 \(면담\)/.test(pText))
 ok('인쇄 미리보기 — 점검일·점검자 줄 없음', !/점검자/.test(pText) && !/점검일/.test(pText))
 await printModal.getByRole('button', { name: /^닫기$/ }).first().click().catch(() => page.keyboard.press('Escape'))
 await page.waitForTimeout(400)
