@@ -43,7 +43,7 @@ export function UserManualButton() {
       >
         <Icon.doc className="h-3.5 w-3.5 text-brand-300" />
         <span className="hidden 2xl:inline">사용 매뉴얼</span>
-        <span className="grid h-4 w-4 place-items-center rounded-full bg-brand-400 text-[9px] font-extrabold text-hq-900">?</span>
+        <span className="hidden h-4 w-4 place-items-center rounded-full bg-brand-400 text-[9px] font-extrabold text-hq-900 sm:grid">?</span>
       </button>
 
       <Modal

@@ -34,6 +34,7 @@ import { TabletBand, TabletButton, TabletLock } from './components/Tablet'
 import { MissingRequestBand } from './components/OfficeBand'
 import { ReasonDialog } from './components/ReasonDialog'
 import { StorageDialog } from './components/StorageTools'
+import { StaffPickerButton } from './components/StaffPicker'
 
 const VISIBLE_COUNT = ALL_ITEMS.filter((i) => !i.hidden).length
 
@@ -46,7 +47,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
   const org = activeOrgOf(state)
   const evalMenuOn = featureOn(state, 'evalPrep')
   return (
-    <header className="z-30 flex h-[46px] shrink-0 items-center gap-1.5 border-b border-hq-900 bg-hq-900 px-2 text-white sm:gap-2 sm:px-4">
+    <header className="z-30 flex h-[46px] shrink-0 items-center gap-1 border-b border-hq-900 bg-hq-900 px-2 text-white sm:gap-2 sm:px-4">
       <button
         onClick={onOpenMenu}
         title="메뉴 열기"
@@ -122,7 +123,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
         <button
           onClick={onOpenRail}
           title="수급자 패널"          className={cn(
-            'flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition',
+            'flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-semibold transition sm:px-2.5',
             railOpen ? 'border-brand-400 bg-brand-400/20 text-white' : 'border-white/15 bg-transparent text-hq-100 hover:bg-white/10 hover:text-white',
           )}
         >
@@ -245,8 +246,10 @@ function UserSwitcher() {
   }
   return (
     <>
+    {/* 휴대폰: [직] 배지를 눌러 직원 목록(바텀시트)에서 고른다 — 어르신 선택과 같은 결 */}
+    <StaffPickerButton />
     <label
-      className="ml-0 flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/5 py-1 pl-0.5 pr-1.5 transition hover:border-brand-400/70 hover:bg-white/10 sm:ml-1 sm:gap-2 sm:pl-1 sm:pr-2"
+      className="ml-0 hidden cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-white/5 py-1 pl-0.5 pr-1.5 transition hover:border-brand-400/70 hover:bg-white/10 md:ml-1 md:flex md:gap-2 md:pl-1 md:pr-2"
       title="접속 직원·직책을 바꿔 권한을 테스트합니다"
     >
       <span className={cn('grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold', roles.includes('대표') ? 'bg-brand-400 text-hq-900' : 'bg-white/15 text-hq-100')}>
@@ -264,7 +267,7 @@ function UserSwitcher() {
             d.session = { userId: e.target.value, at: new Date().toISOString(), phone: s.phone }
           })
         }}
-        className="hidden max-w-[96px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-white outline-none md:block md:max-w-[150px]"
+        className="block max-w-[132px] cursor-pointer truncate bg-transparent text-[11.5px] font-semibold text-white outline-none xl:max-w-[150px]"
         aria-label="접속 직원·직책 전환"
         title="접속 직원·직책 전환 (같은 휴대폰 로그인으로 다시 들어갑니다)"
       >
@@ -281,15 +284,15 @@ function UserSwitcher() {
         })}
       </select>
       {/* 복수 직책(겸직)은 select에 첫 직책만 보이고, 전체 직책은 마우스를 올리면 보인다 */}
-      <button
-        onClick={logout}
-        title="로그아웃 — 휴대폰 번호로 다시 로그인"
-        aria-label="로그아웃"
-        className="grid h-5 w-5 place-items-center rounded text-hq-300 transition hover:bg-white/10 hover:text-white"
-      >
-        <Icon.close className="h-3 w-3" />
-      </button>
     </label>
+    <button
+      onClick={logout}
+      title="로그아웃 — 휴대폰 번호로 다시 로그인"
+      aria-label="로그아웃"
+      className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-hq-300 transition hover:bg-white/10 hover:text-white md:h-6 md:w-6"
+    >
+      <Icon.close className="h-3 w-3" />
+    </button>
     </>
   )
 }
