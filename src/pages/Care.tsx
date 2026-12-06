@@ -1030,6 +1030,18 @@ export function CarePage() {
                          * 지금 이 칸에 지정된 사람은 휴무여도 빠지지 않는다. */
                         const opts: InlineOpt[] = roster
                           .filter((p) => p.working || p.id === wid || showAll)
+                          .filter((p, _i, arr) => {
+                            /* 건강 및 간호관리 — 서명할 수 있는 직책(간호조무사·대표·시설장)만 고르게 한다.
+                             *  그날 그 직책 근무자가 아무도 없으면 막지 않는다(기록 못 남기는 쪽이 더 큰 문제). */
+                            if (!healthSign) return true
+                            const st = state.staff.find((x) => x.id === p.id)
+                            const ok = !!st && HEALTH_SIGN_ROLES.some((r) => hasRole(st, r))
+                            const anyEligible = arr.some((q) => {
+                              const sq = state.staff.find((x) => x.id === q.id)
+                              return !!sq && HEALTH_SIGN_ROLES.some((r) => hasRole(sq, r))
+                            })
+                            return ok || !anyEligible
+                          })
                           .map((p) => ({
                             value: p.id,
                             label: p.working ? p.name : `${p.name}·${p.sym === 'Ⅹ' ? '휴가' : '휴무'}`,
