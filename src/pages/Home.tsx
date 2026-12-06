@@ -1349,12 +1349,12 @@ function SignTaskBanner({ staffId }: { staffId: string }) {
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-brand-600 text-white">
         <Icon.pen className="h-4 w-4" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[210px]">
         <div className="flex flex-wrap items-center gap-1.5">
           <b className="text-[13.5px] font-extrabold text-brand-900">열람 및 서명 요청 {rows.length}건</b>
           <Badge tone="brand">내가 서명할 차례</Badge>
         </div>
-        <div className="mt-0.5 truncate text-[11.5px] text-ink-600">
+        <div className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-ink-600">
           {rows.length > 1
             ? `${rows[0].task.title}(${SIGN_TASK_KIND_LABEL[rows[0].task.kind]}) 외 ${rows.length - 1}건`
             : `${rows[0].task.title} — ${SIGN_TASK_KIND_LABEL[rows[0].task.kind]}`}
@@ -1363,7 +1363,7 @@ function SignTaskBanner({ staffId }: { staffId: string }) {
       <button
         type="button"
         onClick={() => go('signreq')}
-        className="shrink-0 rounded-xl bg-brand-600 px-3 py-2 text-[12.5px] font-bold text-white shadow-sm transition hover:bg-brand-700"
+        className="w-full shrink-0 rounded-xl bg-brand-600 px-3 py-2 text-[12.5px] font-bold text-white shadow-sm transition hover:bg-brand-700 sm:w-auto"
       >
         열람 및 서명 요청함 열기
       </button>
