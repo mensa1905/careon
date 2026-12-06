@@ -106,6 +106,7 @@ ok('라이브 홈 — 열람 및 서명 요청 배너', (await staff.locator('[d
 await staff.screenshot({ path: `${OUT}/careon-staff-inbox.png` })
 await staff.locator('[data-signtask-banner]').getByRole('button', { name: /열람 및 서명 요청함 열기/ }).click()
 await staff.waitForTimeout(1100)
+await staff.screenshot({ path: `${OUT}/_live-inbox-list.png` })
 await staff.locator('[data-mysign-open] button').first().click()
 await staff.waitForTimeout(900)
 ok('라이브 내 서명·제출함 — 조사표 열림', (await staff.locator('[data-msd]').count()) > 0)

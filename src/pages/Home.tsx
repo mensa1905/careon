@@ -1355,11 +1355,9 @@ function SignTaskBanner({ staffId }: { staffId: string }) {
           <Badge tone="brand">내가 서명할 차례</Badge>
         </div>
         <div className="mt-0.5 truncate text-[11.5px] text-ink-600">
-          {rows
-            .slice(0, 3)
-            .map((r) => `${r.task.no} ${r.task.title} (${SIGN_TASK_KIND_LABEL[r.task.kind]})`)
-            .join(' · ')}
-          {rows.length > 3 ? ` 외 ${rows.length - 3}건` : ''}
+          {rows.length > 1
+            ? `${rows[0].task.title}(${SIGN_TASK_KIND_LABEL[rows[0].task.kind]}) 외 ${rows.length - 1}건`
+            : `${rows[0].task.title} — ${SIGN_TASK_KIND_LABEL[rows[0].task.kind]}`}
         </div>
       </div>
       <button
