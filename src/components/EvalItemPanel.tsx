@@ -93,9 +93,13 @@ const KICK_STYLE: Record<KickState, { dot: string; text: string }> = {
   통과: { dot: 'bg-brand-500', text: 'text-brand-700' },
 }
 
-/* 지표 패널 안에서 따로 체크하는 묶음 — 1번 운영규정 11개 항목처럼 항목마다 하나씩 */
+/* 지표 패널 안에서 따로 체크하는 묶음 — 4번 직원교육의 점검표(915)처럼 항목마다 하나씩 */
 const CHECK_GROUP: Record<number, { formNo: number; title: string; hint?: string }> = {
-  4: { formNo: 915, title: '급여제공지침 등 13개 항목 비치', hint: '지침 10종 + 직원 인권침해 대응·고충처리·야간근무 지침 — 항목마다 따로 확인' },
+  4: {
+    formNo: 915,
+    title: '직원교육 확인 사항',
+    hint: '급여제공지침 등 13개 항목 비치 + 운영규정·신규 7일·급여제공지침 교육(면담) — 항목마다 따로 확인',
+  },
 }
 
 /* 8번 질향상노력 — 하위 점검 줄 오른쪽에 붙는 [작성]/[수정] 서식 (MYBOX 실서식) */

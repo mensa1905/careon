@@ -56,7 +56,7 @@ async function openWrite(word, no) {
   await page.waitForTimeout(900)
 }
 
-/* ① 확인 칸이 글 칸 사이에 긴 서식(915 직원교육) — 앞표·확인카드·뒷표로 나뉘고 순서는 그대로 */
+/* ① 915 직원교육 — 이제 확인 칸만 있는 서식(2026-12-06 개편): 확인 카드 한 장, 16개 */
 await openWrite('직원교육', 915)
 const m29 = page.locator('div.fixed.inset-0.z-50').last()
 const blocks = await m29.evaluate((el) => {
@@ -72,8 +72,8 @@ const blocks = await m29.evaluate((el) => {
   const order = [...el.querySelectorAll('[data-field-row]')].map((r) => r.dataset.fieldRow)
   return { seq, order }
 })
-ok('915 — 글 표 · 확인 카드 · 글 표 순서', blocks.seq.join(' ') === 'table:2 card:13 table:1', blocks.seq.join(' '))
-ok('915 — 첫 칸은 날짜(순서 유지)', blocks.order[0] === 'date', blocks.order.slice(0, 4).join(','))
+ok('915 — 확인 카드 한 장(16개)', blocks.seq.join(' ') === 'card:16', blocks.seq.join(' '))
+ok('915 — 첫 칸은 종사자 윤리지침(chk1)', blocks.order[0] === 'chk1', blocks.order.slice(0, 4).join(','))
 await page.keyboard.press('Escape')
 await page.waitForTimeout(400)
 

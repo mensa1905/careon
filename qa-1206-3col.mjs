@@ -236,11 +236,11 @@ await page.screenshot({ path: '/workspace/downloads/careon-902-v2-desktop.png', 
 await page.keyboard.press('Escape')
 await page.waitForTimeout(400)
 
-/* 다른 확인 서식(915 급여제공지침 13항)도 같은 카드로 */
+/* 다른 확인 서식(915 직원교육 — 13개 지침 + 교육 3항)도 같은 카드로 */
 await openItemWrite(page, '직원교육', 915)
 const m15 = page.locator('div.fixed.inset-0.z-50').last()
 const c15 = m15.locator('[data-check-card]')
-ok('915 — 확인 사항 카드 13줄', (await c15.locator('[data-field-row]').count()) === 13, `${await c15.locator('[data-field-row]').count()}`)
+ok('915 — 확인 사항 카드 16줄', (await c15.locator('[data-field-row]').count()) === 16, `${await c15.locator('[data-field-row]').count()}`)
 await page.keyboard.press('Escape')
 await page.waitForTimeout(300)
 

@@ -446,8 +446,8 @@ export function EvalFormWriteModal({
         <div className="space-y-3">
           {/* 작성일 · 기간 · 지난 기록 — 한 줄 */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            {/* 901 운영규정·902 사업계획서 — 폼 안의 작성일·연도 칸을 없앴으므로 머리의 작성일도 세우지 않는다(2026-12-06 지시) */}
-            {form.no === 901 || form.no === 902 ? null : (
+            {/* 901 운영규정·902 사업계획서·915 직원교육 — 폼 안의 작성일 칸을 없앴으므로 머리의 작성일도 세우지 않는다(2026-12-06 지시) */}
+            {form.no === 901 || form.no === 902 || form.no === 915 ? null : (
               <span className="text-[11.5px] font-bold text-ink-700">작성일 {fmtKo(todayISO())}</span>
             )}
             {form.period !== 'none' ? (

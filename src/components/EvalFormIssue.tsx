@@ -102,7 +102,12 @@ export function EvalFormIssueModal({
     return (doc?.values ?? {}) as Record<string, string>
   }, [form, rid, period, state.evalFormDocs])
 
-  const merged = useMemo(() => ({ ...docValues, ...autoValues, ...values }), [docValues, autoValues, values])
+  /* 빈 auto 값('')이 서류함 값을 덮어쓰지 않게 — 값이 있는 칸만 위에 얹는다.
+   *  (전부 체크 칸인 점검표는 auto 값이 없어, 예전에는 인쇄 미리보기에서 ☑가 모두 □로 나왔다) */
+  const merged = useMemo(() => {
+    const autoFilled = Object.fromEntries(Object.entries(autoValues).filter(([, v]) => (v ?? '') !== ''))
+    return { ...docValues, ...autoFilled, ...values }
+  }, [docValues, autoValues, values])
 
   const setValue = (k: string, v: string) => {
     setValues((p) => ({ ...p, [k]: v }))

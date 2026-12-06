@@ -1,5 +1,5 @@
 import type { AppState, EvalFormDoc, Resident } from './types'
-import { ABUSE_NOTICE_DOC, EVAL_KICKS, OPRULE_ITEMS, kicksOf, type EvalKick } from '../data/evalKicks'
+import { ABUSE_NOTICE_DOC, EVAL_KICKS, GUIDE13_ITEMS, OPRULE_ITEMS, kicksOf, type EvalKick } from '../data/evalKicks'
 import { addDays, parseISO, todayISO } from './date'
 import { consentOf } from './guardian'
 import { residentVac, weightLoss, weightSeries, woundCases } from './careStats'
@@ -187,7 +187,7 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
       return ok ? result('통과') : result('주의', kick.reason)
     }
 
-    /* ── 4 직원교육 ── */
+    /* ── 4 직원교육 — 서식 915 확인 사항과 교육일지(5-6)를 함께 본다 ── */
     case 'edu.newHire7': {
       const from = addDays(today, -120)
       const newbies = staff.filter((x) => x.hireDate && x.hireDate >= from && x.hireDate <= today)
@@ -203,9 +203,32 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
       if (!bad.length) return result('통과')
       return result('위험', fill(kick.reason, { names: bad.slice(0, 2).map((b) => b.x.name).join('·'), n: bad[0].days }))
     }
-    case 'edu.plan13': {
-      const ok = s.educations.some((t) => inY(t.date, y) && t.kind.includes('급여제공지침'))
-      return ok ? result('통과') : result('위험', kick.reason)
+    case 'edu.items13': {
+      const d = docsOf(s, 915)[0]
+      /* 점검표를 아직 시작하지 않았으면 '미확인' — 교육일지 등 다른 근거로 이미 확인된 지표를
+       * 새 서식이 비었다고 부족으로 떨어뜨리지 않는다(판정은 서식을 쓴 뒤부터). */
+      if (!d) return result('미확인')
+      const miss = GUIDE13_ITEMS.filter((it) => !val(d, it.key))
+      if (!miss.length) return result('통과')
+      const list =
+        miss.slice(0, 2).map((m) => `${m.no}${m.label}`).join(', ') + (miss.length > 2 ? ` 외 ${miss.length - 2}개` : '')
+      return result('위험', fill(kick.reason, { n: miss.length, list }))
+    }
+    case 'edu.rule': {
+      const d = docsOf(s, 915)[0]
+      if (!d) return result('미확인')
+      return val(d, 'chkRule') ? result('통과') : result('위험', kick.reason)
+    }
+    case 'edu.guide': {
+      const d = docsOf(s, 915)[0]
+      if (!d) return result('미확인')
+      const marked = !!val(d, 'chkGuide')
+      const log = s.educations.some((t) => inY(t.date, y) && t.kind.includes('급여제공지침'))
+      /* 확인 사항과 교육일지가 서로 다른 말을 하면 어느 쪽도 혼자 통과시키지 않는다 */
+      if (marked && log) return result('통과')
+      if (marked && !log) return result('주의', '확인 사항은 체크됐지만 올해 급여제공지침 교육일지(공단서식 50) 기록이 없습니다 — 5-6 교육일지에 남겨 주세요')
+      if (!marked && log) return result('주의', '올해 급여제공지침 교육일지는 있지만 확인 사항이 비어 있습니다 — 915 점검표에서 면담 확인을 눌러 주세요')
+      return result('위험', kick.reason)
     }
     case 'qi.year': {
       const ok = rows(s, 'm-8-9').some((r) => inY(r.values.date ?? '', y))
