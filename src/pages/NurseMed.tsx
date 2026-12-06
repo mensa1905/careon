@@ -819,6 +819,7 @@ export function NurseMedPage() {
                         docNo="3-2"
                         docTitle="투약기록"
                         scope={`${rid}|${d.date}`}
+                        date={d.date}
                         snapshot={`투약기록 · ${resident?.name ?? rid} · ${d.date}`}
                         compact
                         label="서명"
@@ -927,6 +928,7 @@ export function NurseMedPage() {
                     docNo="3-2"
                     docTitle="투약기록"
                     scope={`${rid}|${mDayCell.date}`}
+                    date={mDayCell.date}
                     snapshot={`투약기록 · ${resident?.name ?? rid} · ${mDayCell.date}`}
                     compact
                     label="서명"

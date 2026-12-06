@@ -537,6 +537,7 @@ export function CareNightPage() {
                 docNo="2-7"
                 docTitle="야간 순찰 기록"
                 scope={`${date}|staff`}
+                date={date}
                 snapshot={`야간 순찰 기록 · ${date} · 근무자`}
                 compact
                 multiple
@@ -691,6 +692,7 @@ export function CareNightPage() {
                   docNo="2-7"
                   docTitle="야간 순찰 기록"
                   scope={`${date}|${col}`}
+                  date={date}
                   snapshot={`야간 순찰 ${col}회차 점검 · ${date}`}
                   compact
                   multiple

@@ -44,6 +44,15 @@ export const workingOn = (state: AppState, date: string) => rosterOf(state, date
 
 export const offOn = (state: AppState, date: string) => rosterOf(state, date).filter((p) => !p.working)
 
+/** 기록 날짜에 이 직원이 근무인가 — 5-2 근무일정표에 그 날짜 칸이 없으면 null(판단 불가)
+ *  · '칸이 아예 없는 경우'를 휴무로 단정하면, 근무표를 반만 짜 둔 달에 모든 서명이 막힌다.
+ *    그래서 명시적으로 휴무(―)·휴가(Ⅹ)로 적힌 날만 근무 아님으로 본다. */
+export function dutyOf(state: AppState, staffId: string, date: string): boolean | null {
+  const map = state.shifts[staffId]
+  if (!map || !(date in map)) return null
+  return isWorkingShift(map[date])
+}
+
 /** 화면에 한 줄로 보여 줄 근무 요약 — "주간 직4·직5 · 야간 직6" */
 export function rosterLine(state: AppState, date: string): string {
   const on = workingOn(state, date)

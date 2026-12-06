@@ -4,6 +4,7 @@ import { useStore } from '../lib/store'
 import { access, hasRole, rolesTextOf } from '../lib/permissions'
 import { SignModal, deviceSummary, signDocLink } from './Signature'
 import { cn } from '../lib/cn'
+import { dutyOf } from '../lib/roster'
 import { Badge, Btn, Icon } from './ui'
 import type { AppState, DocSign } from '../lib/types'
 
@@ -62,7 +63,7 @@ export function SignerMarks({
   showName?: boolean
   className?: string
 }) {
-  if (!signers.length) return <span className="text-[7px] text-neutral-400">서명</span>
+  if (!signers.length) return <span className="text-[7px] text-neutral-400">(서명)</span>
   /* 세로로 쌓아 가로가 넉넉해졌으니 서명·이름을 한 단계 키운다(인쇄 가독성) */
   const h = Math.max(11, Math.round(height * 1.2))
   return (
@@ -99,6 +100,7 @@ export function RecordSign({
   className,
   multiple = false,
   label,
+  date,
   onSigned,
 }: {
   /** 권한 판단에 쓰는 화면 키 (예: care, nurse) */
@@ -119,6 +121,9 @@ export function RecordSign({
   multiple?: boolean
   /** 빈 칸 버튼 글자(기본 '서명하기') */
   label?: string
+  /** 이 서명란이 적는 날짜(YYYY-MM-DD) — 5-2 근무일정표에서 그날 근무자가 아니면
+   *  일반 직원의 서명 버튼을 숨긴다(대표·시설장은 대신 서명할 수 있어 그대로 둔다). */
+  date?: string
   /** 서명이 저장된 뒤 — 3-2처럼 그날 제공자 칸을 함께 채울 때 */
   onSigned?: (sign: DocSign, all: DocSign[]) => void
 }) {
@@ -135,6 +140,11 @@ export function RecordSign({
   /* 대표(원장)·시설장만 다른 직원을 골라 대신 서명할 수 있다.
    * 일반 직원은 고르는 단계 없이 자기 서명만 넣고, 남의 서명은 지우지 못한다. */
   const isManager = !!me && (hasRole(me, '대표') || hasRole(me, '시설장'))
+  /* 5-2 근무일정표 연동 — 그날 근무(○●◉◐△)가 아닌 일반 직원에게는 서명 버튼 자체를 띄우지 않는다.
+   *  · 이미 찍힌 서명은 그대로 보여 준다(조회).
+   *  · 그 달 근무일정표가 아예 짜이지 않았으면(duty === null) 막지 않는다 — 기록을 못 남기는 쪽이 더 큰 문제다. */
+  const duty = me && date ? dutyOf(state, me.id, date) : null
+  const offDuty = !isManager && duty === false
   const othersSigned = signers.some((s) => s.staffId !== me?.id)
   const canRemoveSigner = (s: DocSign) => canSign && (isManager || s.staffId === me?.id)
   const nextIdx = signers.reduce((n, s) => Math.max(n, seqOf(s.key)), 0) + 1
@@ -287,8 +297,8 @@ export function RecordSign({
   const signW = micro ? 96 : compact ? 132 : 172
   const signName = micro ? 'text-[8.5px]' : compact ? 'text-[10px]' : 'text-[11px]'
 
-  /** 서명이 있는 칸에서 지금 눌러야 할 동작 */
-  const action = signers.length ? (
+  /** 서명이 있는 칸에서 지금 눌러야 할 동작 (그날 휴무인 일반 직원은 아무것도 띄우지 않는다) */
+  const action = offDuty ? null : signers.length ? (
     canSign ? (
       isManager ? (
         multiple ? (

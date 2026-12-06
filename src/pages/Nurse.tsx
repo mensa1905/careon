@@ -486,6 +486,7 @@ export function NursePage() {
                             docNo="3-1"
                             docTitle="간호급여 제공기록"
                             scope={`${rid}|day|${date}`}
+                            date={date}
                             snapshot={`간호급여 제공기록 · ${resident.name} · ${date.replace(/-/g, '.')}`}
                             compact
                             multiple

@@ -352,6 +352,7 @@ export function CareBathPage() {
                               docNo="2-5"
                               docTitle="목욕 제공 기록"
                               scope={`${rid}|${d}`}
+                              date={d}
                               snapshot={`목욕 제공 기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
                               compact
                               multiple
@@ -464,6 +465,7 @@ export function CareBathPage() {
                         docNo="2-5"
                         docTitle="목욕 제공 기록"
                         scope={`${rid}|${d}`}
+                        date={d}
                         snapshot={`목욕 제공 기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
                         compact
                         multiple

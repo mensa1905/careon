@@ -5,7 +5,7 @@ import { Badge, Btn, Card, CardHead, Icon, Sel } from '../components/ui'
 import { InlinePick } from '../components/InlinePick'
 import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
-import { docAction, rolesSuffixOf, rolesTextOf } from '../lib/permissions'
+import { docAction, hasRole, rolesSuffixOf, rolesTextOf } from '../lib/permissions'
 import { addDays, fmtKo, isWeekend, startOfWeek, todayISO, weekDates, DOW, dowIdx } from '../lib/date'
 import { PrintPage } from '../components/PrintDocs'
 import { findDocSign, PrintApproval } from '../components/DocSign'
@@ -47,6 +47,9 @@ const MEALS: { key: string; label: string; water: boolean }[] = [
 
 export function CareDietPage() {
   const { state, rid, update, setFlash, printDoc, today } = useStore()
+  /* 대표(원장)·시설장만 다른 직원을 작성자로 고른다 — 일반 직원은 본인 서명만 */
+  const me = state.staff.find((s) => s.id === state.session?.userId)
+  const isManager = !!me && (hasRole(me, '대표') || hasRole(me, '시설장'))
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()))
   const days = useMemo(() => weekDates(weekStart), [weekStart])
@@ -484,6 +487,7 @@ export function CareDietPage() {
                       docNo="2-2"
                       docTitle="식이형태 및 섭취량"
                       scope={`${rid}|${d}`}
+                      date={d}
                       snapshot={`식이형태 및 섭취량 · ${resident.name} · ${d.replace(/-/g, '.')}`}
                       compact
                       multiple
@@ -512,6 +516,7 @@ export function CareDietPage() {
                   docNo="2-2"
                   docTitle="식이형태 및 섭취량"
                   scope={`${rid}|${d}`}
+                  date={d}
                   snapshot={`식이형태 및 섭취량 · ${resident.name} · ${d.replace(/-/g, '.')}`}
                   compact
                   multiple
@@ -526,7 +531,11 @@ export function CareDietPage() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-ink-100 px-3 py-2.5 sm:px-4">
           <span className="text-[11.5px] font-bold text-ink-600">작성자 성명</span>
           {editing ? (
-            <Sel value={writerId} onChange={setWriter} options={staffOpts} className="w-[190px]" />
+            isManager ? (
+              <Sel value={writerId} onChange={setWriter} options={staffOpts} className="w-[190px]" />
+            ) : (
+              <span className="text-[12px] font-semibold text-ink-700">{state.staff.find((s) => s.id === writerId)?.name ?? '—'}</span>
+            )
           ) : (
             <span className="text-[12px] font-semibold text-ink-800">
               {writer?.name ?? '—'} <span className="text-[11px] font-normal text-ink-400">{rolesSuffixOf(writer)}</span>

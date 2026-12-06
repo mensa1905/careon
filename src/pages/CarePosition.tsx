@@ -443,6 +443,7 @@ export function CarePositionPage() {
                         docNo="2-6"
                         docTitle="체위변경기록"
                         scope={`${rid}|${d}`}
+                        date={d}
                         snapshot={`체위변경기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
                         compact
                         multiple
@@ -501,6 +502,7 @@ export function CarePositionPage() {
                 docNo="2-6"
                 docTitle="체위변경기록"
                 scope={`${rid}|${days.includes(mDay) ? mDay : days[0]}`}
+                date={days.includes(mDay) ? mDay : days[0]}
                 snapshot={`체위변경기록 · ${resident.name} · ${(days.includes(mDay) ? mDay : days[0]).replace(/-/g, '.')}`}
                 compact
                 multiple

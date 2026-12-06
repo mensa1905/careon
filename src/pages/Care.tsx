@@ -11,9 +11,9 @@ import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign
 import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
 import { logEdit } from '../lib/office'
-import { docAction, roleLabel, rolesTextOf } from '../lib/permissions'
+import { docAction, hasRole, roleLabel, rolesTextOf } from '../lib/permissions'
 import { importPlan, medText, vitalText, weekLinks, type DayLink } from '../lib/link'
-import { rosterLine, rosterOf, suggestWriter, workingOn, writerNote } from '../lib/roster'
+import { dutyOf, rosterLine, rosterOf, suggestWriter, workingOn, writerNote } from '../lib/roster'
 import { cn } from '../lib/cn'
 import { crossCheckWeek, pressureOf } from '../lib/crossCheck'
 import { CrossBanner } from '../components/CrossBanner'
@@ -108,6 +108,10 @@ export function CarePage() {
 
   const days = useMemo(() => weekDates(weekStart), [weekStart])
   const status = state.careStatus[rid] ?? { conditions: [], pressureSite: '', antiTool: '' }
+  /* 로그인한 사람 — 대표(원장)·시설장만 다른 직원을 골라 대신 서명하고,
+   * 일반 직원은 이름 목록 없이 본인 서명만 넣는다(5-2에서 그날 근무자일 때만). */
+  const me = state.staff.find((s) => s.id === state.session?.userId)
+  const isManager = !!me && (hasRole(me, '대표') || hasRole(me, '시설장'))
 
   /* 정리된 옛 메뉴(2-1-1·2-1-3)로 들어오면 이 화면의 해당 탭을 바로 연다 */
   const { tabHint, setTabHint } = useStore()
@@ -427,18 +431,24 @@ export function CarePage() {
                   ))}
                 </tr>
                 <tr>
-                  <th className="border border-neutral-500 px-1 py-0.5 text-left font-medium">작성자 성명 (서명)</th>
+                  {/* 원본 서식처럼 「작성자 성명」 줄을 두고, 요일 칸 안에 (서명)을 찍는다 */}
+                  <th className="border border-neutral-500 px-1 py-0.5 text-left font-bold">작성자 성명</th>
                   {weekDays.map((d) => {
                     const wid = writerOn(sec.key, d)
                     const sigs = recordSigners(state, 'care', `${rid}|${d}|${sec.key}`)
                     const note = writerNote(state, wid, d)
                     return (
-                      <td key={`w-${d}`} className="border border-neutral-500 px-1 py-0.5 text-center">
-                        <div className="leading-tight">
-                          {state.staff.find((s) => s.id === wid)?.name ?? ''}
-                          <span className="ml-0.5 text-[7px] text-neutral-500">{note.label}</span>
-                        </div>
-                        <SignerMarks signers={sigs} height={13} showName={false} />
+                      <td key={`w-${d}`} className="border border-neutral-500 px-1 py-0.5 text-center align-middle">
+                        {sigs.length ? (
+                          /* 서명한 사람마다 한 줄씩 위아래로 — 이름도 서명 아래에 작게 남긴다 */
+                          <SignerMarks signers={sigs} height={24} />
+                        ) : (
+                          <div className="leading-tight">
+                            {state.staff.find((s) => s.id === wid)?.name ?? ''}
+                            <span className="ml-0.5 text-[7px] text-neutral-500">{note.label}</span>
+                            <div className="text-[7px] text-neutral-400">(서명)</div>
+                          </div>
+                        )}
                       </td>
                     )
                   })}
@@ -611,12 +621,16 @@ export function CarePage() {
               <Btn size="sm" onClick={() => setCopyOpen(true)}>
                 <Icon.copy className="h-3.5 w-3.5" /> 전일 기록 복사
               </Btn>
-              <Btn size="sm" onClick={() => setWriterOpen(true)}>
-                <Icon.user className="h-3.5 w-3.5" /> 작성자 지정
-              </Btn>
-              <Btn size="sm" variant="primary" onClick={autoMatch}>
-                <Icon.check className="h-3.5 w-3.5" /> 당일 근무자 자동 매칭
-              </Btn>
+              {isManager ? (
+                <>
+                  <Btn size="sm" onClick={() => setWriterOpen(true)}>
+                    <Icon.user className="h-3.5 w-3.5" /> 작성자 지정
+                  </Btn>
+                  <Btn size="sm" variant="primary" onClick={autoMatch}>
+                    <Icon.check className="h-3.5 w-3.5" /> 당일 근무자 자동 매칭
+                  </Btn>
+                </>
+              ) : null}
             </>
           ) : null
         }
@@ -993,7 +1007,11 @@ export function CarePage() {
                   <td className="c-sec sticky left-0 z-10 border-b border-r border-ink-100 bg-ink-50" />
                   <td className="c-svc sticky z-10 border-b border-r border-ink-100 bg-ink-50 px-3 py-1.5 text-[11px] font-semibold text-ink-600">
                     {a.label} 작성자 성명 (서명)
-                    <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">5-2 근무자 · 눌러서 지정</span>
+                    {isManager ? (
+                      <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">5-2 근무자 · 눌러서 지정</span>
+                    ) : (
+                      <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">내 서명 · 그날 근무자만</span>
+                    )}
                   </td>
                   {days.map((d) => {
                     const wid = writerOn(a.key, d)
@@ -1003,6 +1021,9 @@ export function CarePage() {
                     const off = note ? !note.working && !noRoster : false
                     const cell = `${a.key}|${d}`
                     const showAll = !!allStaffOpen[cell]
+                    const sigs = recordSigners(state, 'care', `${rid}|${d}|${a.key}`)
+                    /* 그날 5-2 근무가 아닌 일반 직원인가 — 서명 버튼을 띄우지 않는다 */
+                    const mineOff = !!me && !isManager && dutyOf(state, me.id, d) === false
                     /* 버튼 순서는 직원 명부 순서로 고정 — 사람을 바꿔도 자리가 흔들리지 않는다.
                      * 기본은 그날 5-2 근무자만, [전체]를 펼치면 휴무·미배치까지(붉은 버튼).
                      * 지금 이 칸에 지정된 사람은 휴무여도 빠지지 않는다. */
@@ -1018,16 +1039,22 @@ export function CarePage() {
                     return (
                       <td
                         key={`${a.key}-${d}`}
-                        className={cn('c-day c-writer border-b border-l border-ink-100 px-1 py-1', off ? 'bg-danger-50/60' : 'bg-ink-50/60')}
+                        className={cn(
+                          'c-day c-writer border-b border-l border-ink-100 px-1 py-1',
+                          off && isManager ? 'bg-danger-50/60' : 'bg-ink-50/60',
+                        )}
                       >
-                        <InlinePick
-                          ariaLabel={`${a.label} 작성자 ${fmtKo(d)}`}
-                          options={opts}
-                          value={wid}
-                          onPick={(v) => pickWriter(a.key, d, v)}
-                        />
-                        {/* 원본 서식의 작성자 성명(서명) 칸 — 5-1 등록 서명으로 바로 날인하고, 함께 제공한 직원도 서명을 더한다 */}
-                        <div className="mt-[3px]">
+                        {/* 대표(원장)·시설장만 — 그날 근무자 중에서 이 영역의 작성자를 고른다.
+                         * 일반 직원에게는 이름 목록을 띄우지 않는다(자기 서명만 들어간다). */}
+                        {isManager ? (
+                          <InlinePick
+                            ariaLabel={`${a.label} 작성자 ${fmtKo(d)}`}
+                            options={opts}
+                            value={wid}
+                            onPick={(v) => pickWriter(a.key, d, v)}
+                          />
+                        ) : null}                        {/* 원본 서식의 작성자 성명(서명) 칸 — 5-1 등록 서명으로 바로 날인하고, 함께 제공한 직원도 서명을 더한다 */}
+                        <div className={cn(isManager ? 'mt-[3px]' : 'mt-0.5')}>
                           <RecordSign
                             screen="care"
                             docKey="care"
@@ -1038,39 +1065,45 @@ export function CarePage() {
                             compact
                             micro
                             multiple
-                            label="서명"
+                            date={d}
+                            label={isManager ? '서명' : '내 서명'}
                           />
                         </div>
-                        <div className="mt-[3px] flex items-center justify-center gap-[3px] leading-none">
-                          {off ? (
-                            <span className="text-[8.5px] font-bold text-danger-600">{note?.label} · 확인</span>
-                          ) : noRoster ? (
-                            <span className="text-[8.5px] font-bold text-warn-700">근무표 미입력</span>
-                          ) : (
-                            <span className="truncate text-[9px] text-ink-400">{note?.label ?? ''}</span>
-                          )}
-                          {hidden.length ? (
-                            <button
-                              type="button"
-                              aria-pressed={showAll}
-                              title={
-                                showAll
-                                  ? '그날 근무자만 다시 보기'
-                                  : `휴무·미배치 ${hidden.length}명까지 펼치기 — 대체 근무·관리자를 고를 때`
-                              }
-                              aria-label={`${a.label} ${fmtKo(d)} 작성자 ${showAll ? '근무자만 보기' : '전체 보기'}`}
-                              onClick={() => setAllStaffOpen((m) => ({ ...m, [cell]: !m[cell] }))}
-                              className={cn(
-                                'shrink-0 rounded border px-[3px] py-[1px] text-[8.5px] font-bold leading-none transition active:scale-[.96]',
-                                showAll
-                                  ? 'border-ink-300 bg-ink-100 text-ink-600'
-                                  : 'border-ink-200 bg-white text-ink-400 hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-700',
-                              )}
-                            >
-                              {showAll ? '근무자만' : '전체'}
-                            </button>
-                          ) : null}
-                        </div>
+                        {isManager ? (
+                          <div className="mt-[3px] flex items-center justify-center gap-[3px] leading-none">
+                            {off ? (
+                              <span className="text-[8.5px] font-bold text-danger-600">{note?.label} · 확인</span>
+                            ) : noRoster ? (
+                              <span className="text-[8.5px] font-bold text-warn-700">근무표 미입력</span>
+                            ) : (
+                              <span className="truncate text-[9px] text-ink-400">{note?.label ?? ''}</span>
+                            )}
+                            {hidden.length ? (
+                              <button
+                                type="button"
+                                aria-pressed={showAll}
+                                title={
+                                  showAll
+                                    ? '그날 근무자만 다시 보기'
+                                    : `휴무·미배치 ${hidden.length}명까지 펼치기 — 대체 근무·관리자를 고를 때`
+                                }
+                                aria-label={`${a.label} ${fmtKo(d)} 작성자 ${showAll ? '근무자만 보기' : '전체 보기'}`}
+                                onClick={() => setAllStaffOpen((m) => ({ ...m, [cell]: !m[cell] }))}
+                                className={cn(
+                                  'shrink-0 rounded border px-[3px] py-[1px] text-[8.5px] font-bold leading-none transition active:scale-[.96]',
+                                  showAll
+                                    ? 'border-ink-300 bg-ink-100 text-ink-600'
+                                    : 'border-ink-200 bg-white text-ink-400 hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-700',
+                                )}
+                              >
+                                {showAll ? '근무자만' : '전체'}
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : !sigs.length && mineOff ? (
+                          /* 그날 근무가 아닌 일반 직원 — 서명 버튼 없이 '휴무'만 조용히 남긴다 */
+                          <div className="mt-[3px] text-center text-[8.5px] leading-none text-ink-300">휴무</div>
+                        ) : null}
                       </td>
                     )
                   })}

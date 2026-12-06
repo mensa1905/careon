@@ -4,7 +4,7 @@ import { PageHead } from '../components/PageHead'
 import { Badge, Btn, Card, CardHead, Icon, Sel } from '../components/ui'
 import { DocToolbar } from '../components/DocMode'
 import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
-import { docAction, rolesTextOf } from '../lib/permissions'
+import { docAction, hasRole, rolesTextOf } from '../lib/permissions'
 import { DOW, dowIdx, fmtKo, isWeekend, startOfWeek, todayISO, weekDates } from '../lib/date'
 import { PrintPage } from '../components/PrintDocs'
 import { findDocSign, PrintApproval } from '../components/DocSign'
@@ -41,6 +41,9 @@ const partsOf = (v: string) => {
 
 export function CareExcretionPage() {
   const { state, rid, update, setFlash, printDoc } = useStore()
+  /* 대표(원장)·시설장만 다른 직원을 작성자로 고른다 — 일반 직원은 본인 서명만 */
+  const me = state.staff.find((s) => s.id === state.session?.userId)
+  const isManager = !!me && (hasRole(me, '대표') || hasRole(me, '시설장'))
   const resident = state.residents.find((r) => r.id === rid) ?? state.residents[0]
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()))
   const days = useMemo(() => weekDates(weekStart), [weekStart])
@@ -481,7 +484,13 @@ export function CareExcretionPage() {
                 {days.map((d) => (
                   <td key={`w-${d}`} colSpan={4} className="border-l border-ink-100 px-1 py-1 text-center align-middle">
                   {editing ? (
+                    isManager ? (
                     <Sel value={writerOf(d)} onChange={(v) => setWriter(d, v)} options={staffOpts} className="h-[28px] w-full text-[10.5px]" />
+                  ) : (
+                    <span className="text-[10.5px] font-semibold text-ink-700">
+                      {state.staff.find((s) => s.id === writerOf(d))?.name ?? '—'}
+                    </span>
+                  )
                   ) : (
                     <span className="text-[10.5px] font-semibold text-ink-700">
                       {state.staff.find((s) => s.id === writerOf(d))?.name ?? '—'}
@@ -494,6 +503,7 @@ export function CareExcretionPage() {
                       docNo="2-4"
                       docTitle="배설관찰기록"
                       scope={`${rid}|${d}`}
+                      date={d}
                       snapshot={`배설관찰기록 · ${resident.name} · ${d.replace(/-/g, '.')}`}
                       compact
                       multiple
