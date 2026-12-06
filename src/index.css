@@ -567,6 +567,22 @@
   .print-section {
     break-inside: avoid;
   }
+  /* [결과 보기] 인쇄 — PDF는 한 쪽씩 종이 한 장에, 마지막 쪽 뒤에는 빈 장을 만들지 않는다 */
+  .print-layer .pdf-print-page {
+    break-after: page;
+    page-break-after: always;
+  }
+  .print-layer .pdf-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .print-layer [data-attach-paper] > div {
+    break-inside: auto;
+  }
+  .print-layer [data-hwp-thumb] {
+    max-height: 240mm;
+    object-fit: contain;
+  }
   @page {
     size: A4;
     margin: 16mm 14mm;

@@ -9,7 +9,7 @@ import type { ManualItem } from '../data/evalManual'
 import type { EvalFormDef } from '../data/evalForms'
 import { formOf, primaryFormOf, selfFormOf } from '../data/evalForms'
 import type { EvalStatus } from '../lib/evalStatus'
-import { nextSubState, subChecksOf, subKey, orgFormTitle, type SubState } from '../lib/evalForms'
+import { isResultForm, nextSubState, subChecksOf, subKey, orgFormTitle, type SubState } from '../lib/evalForms'
 import { resolveKickList, type KickState } from '../lib/evalKicks'
 import { type EvalKick } from '../data/evalKicks'
 import { menuText } from '../data/catalog'
@@ -26,8 +26,8 @@ import { WoundHeal } from './WoundHeal'
 
 /* ────────────────────────────────────────────────────────────
  * 지표 행을 눌렀을 때 그 줄 아래에서 열리는 패널 — 네이버식으로 단순하게
- *   ① [작성]·[수정] (인쇄가 필요한 공단서식만 [출력])
- *   ② 하위 점검 + [저장]
+ *   ① [작성]·[수정] (인쇄가 필요한 공단서식만 [출력], 첨부·체크 중심 서식은 [결과 보기])
+ *   ② 필수 확인사항 + [저장]
  *   ③ 감점 방지 — 누르면 확인, 다시 누르면 해제
  *   ④ 평가자가 확인하는 것(매뉴얼 원문)
  *  · 배지의 '자체' 표기는 지표번호-순번(2-1, 3-1)으로만 쓴다.
@@ -35,12 +35,14 @@ import { WoundHeal } from './WoundHeal'
  * ──────────────────────────────────────────────────────────── */
 
 /* 액션 버튼 색 — 역할마다 하나씩 (케어온 1~3번 화면의 솔리드 버튼 톤) */
-type ActTone = 'write' | 'edit' | 'save' | 'print'
+type ActTone = 'write' | 'edit' | 'save' | 'print' | 'result'
 const ACT_STYLE: Record<ActTone, string> = {
   write: 'bg-brand-600 hover:bg-brand-700 focus-visible:ring-brand-300',
   edit: 'bg-blue-600 hover:bg-blue-700 focus-visible:ring-blue-300',
   save: 'bg-emerald-700 hover:bg-emerald-800 focus-visible:ring-emerald-300',
   print: 'bg-hq-800 hover:bg-hq-900 focus-visible:ring-hq-300',
+  /* 결과 보기 — 계획·결과·보고서·확인 사항을 한 번에 보는 자리(짙은 청록) */
+  result: 'bg-teal-700 hover:bg-teal-800 focus-visible:ring-teal-300',
 }
 
 function ActBtn({
@@ -111,6 +113,7 @@ export function EvalItemPanel({
   manual,
   onWrite,
   onIssue,
+  onResult,
   onJump,
   onLedger,
   onKickGo,
@@ -121,6 +124,8 @@ export function EvalItemPanel({
   manual: ManualItem
   onWrite: (form: EvalFormDef) => void
   onIssue: (form: EvalFormDef) => void
+  /** 첨부·체크 중심 서식 — 계획 → 결과 → 보고서 → 확인 사항 통합 미리보기 */
+  onResult: (form: EvalFormDef) => void
   /** 열람 및 서명 요청 — 직원건강관리(49)·직원교육(50)·운영위원회(8) 서류 */
   onRequest?: (form: EvalFormDef) => void
   onJump: (rid?: string) => void
@@ -131,7 +136,7 @@ export function EvalItemPanel({
   const { state, update, setFlash } = useStore()
 
   const sub = subChecksOf(state, manual)
-  /* 하위 점검은 고친 뒤 [저장]으로 남긴다 — 조회 중에는 저장본 그대로 보인다 */
+  /* 필수 확인사항은 고친 뒤 [저장]으로 남긴다 — 조회 중에는 저장본 그대로 보인다 */
   const savedSig = sub.list.map((s) => s.state).join('|')
   const [draft, setDraft] = useState<Record<number, SubState>>(() => Object.fromEntries(sub.list.map((s) => [s.idx, s.state])))
   useEffect(() => {
@@ -178,7 +183,7 @@ export function EvalItemPanel({
       })
       d.evalSubChecks = map
     })
-    setFlash(`${manual.subs.length}개 하위 점검을 저장했습니다 — 판정에 바로 반영됩니다.`)
+    setFlash(`필수 확인사항 ${manual.subs.length}개를 저장했습니다 — 판정에 바로 반영됩니다.`)
   }
 
   const toggleKick = (kick: EvalKick) => {
@@ -294,7 +299,16 @@ export function EvalItemPanel({
                       <Icon.plus className="h-3.5 w-3.5" /> 작성
                     </ActBtn>
                   )}
-                  {!form.noPrint ? (
+                  {isResultForm(form) ? (
+                    <ActBtn
+                      tone="result"
+                      small
+                      onClick={() => onResult(form)}
+                      title="계획 → 결과 → 보고서 → 필수 확인사항을 한 화면에서 보고 인쇄합니다"
+                    >
+                      <Icon.doc className="h-3.5 w-3.5" /> 결과 보기
+                    </ActBtn>
+                  ) : !form.noPrint ? (
                     <ActBtn tone="print" small onClick={() => onIssue(form)} title="공단서식 양식으로 미리 보고 인쇄합니다">
                       <Icon.print className="h-3.5 w-3.5" /> 출력
                     </ActBtn>
@@ -343,7 +357,7 @@ export function EvalItemPanel({
       {item.no === 11 ? <DisasterTriple itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
 
       {/* 12번 시설안전 — 12-1 소방 / 12-2 전기·가스 / 12-3 법정점검·부적합 조치 */}
-      {item.no === 12 ? <FacilitySafety itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
+      {item.no === 12 ? <FacilitySafety itemNo={item.no} onWrite={onWrite} onIssue={onIssue} onResult={onResult} /> : null}
 
       {/* 34번 간호 및 의료서비스 — 보관 확인(10·65) · 의료적 조치 · 연계기록지(94) */}
       {item.no === 34 ? <MedicalService itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
@@ -409,15 +423,21 @@ export function EvalItemPanel({
         </div>
       ) : null}
 
-      {/* ③ 하위 점검 — 누르면 확인(녹색), 다시 누르면 해제. 고친 뒤 [저장] */}
-      <div className="mt-2 overflow-hidden rounded-xl border border-ink-200 bg-white">
-        <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-3 py-1.5">
-          <span className="text-[12px] font-bold text-ink-700">{isField ? '현장·면담에서 확인할 세부사항' : '하위 점검'}</span>
-          <span className="num text-[10.5px] font-bold text-ink-500">
+      {/* ③ 필수 확인사항 — 누르면 확인(녹색), 다시 누르면 해제. 고친 뒤 [저장] */}
+      <div className="mt-2 overflow-hidden rounded-xl border-2 border-emerald-200 bg-white shadow-card" data-required-checks={item.no}>
+        <div className="relative flex flex-wrap items-center gap-2 border-b-2 border-emerald-200 bg-emerald-50 px-3 py-2 pl-4">
+          <span className="absolute inset-y-0 left-0 w-1.5 bg-emerald-500" aria-hidden="true" />
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-emerald-600 text-white shadow-sm">
+            <Icon.check className="h-4 w-4" />
+          </span>
+          <span className="text-[14px] font-extrabold tracking-tight text-emerald-900 sm:text-[14.5px]">
+            {isField ? '현장·면담에서 확인할 세부사항' : '필수 확인사항'}
+          </span>
+          <span className="num rounded-full bg-emerald-600 px-2 py-[2px] text-[11.5px] font-extrabold text-white shadow-sm ring-2 ring-emerald-200">
             {doneDraft + naDraft}/{sub.total}
           </span>
-          <span className="hidden text-[10.5px] text-ink-400 sm:inline">누르면 확인 — 다시 누르면 해제</span>
-          {dirty ? <span className="text-[10.5px] font-bold text-warn-700">저장 안 됨</span> : null}
+          <span className="hidden text-[10.5px] font-semibold text-emerald-800/80 sm:inline">누르면 확인 — 다시 누르면 해제</span>
+          {dirty ? <span className="rounded bg-danger-50 px-1.5 py-[1px] text-[10.5px] font-bold text-danger-600 ring-1 ring-danger-200">저장 안 됨</span> : null}
           <div className="ml-auto flex items-center gap-1.5">
             <ActBtn tone="save" small onClick={saveSubs} title="점검 결과를 저장합니다" dim={!dirty}>
               <Icon.save className="h-3.5 w-3.5" /> 저장
@@ -472,6 +492,83 @@ export function EvalItemPanel({
             )
           })}
         </div>
+        {/* 필수 확인사항 안으로 합친 감점 방지 — 평가위원이 지적하는 함정을 같은 카드에서 체크·이해한다.
+         *  (2026-12-07 지시: 따로 떨어진 '감점 방지' 박스를 없애고 필수 확인사항에 통합 — 40지표 공통) */}
+        {kicks.length ? (
+          <div className="border-t-2 border-amber-200 bg-amber-50/40" data-kick-inline={item.no}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1 pt-2">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-amber-500 text-white">
+                <Icon.alert className="h-3 w-3" />
+              </span>
+              <span className="text-[13px] font-extrabold tracking-tight text-amber-900">감점 방지</span>
+              <span className="text-[10.5px] font-semibold text-amber-800/80">평가위원이 지적하는 함정 — 같은 카드에서 함께 확인합니다</span>
+              {kickBlocked ? <span className="rounded bg-danger-600 px-1.5 py-[1px] text-[10px] font-extrabold text-white">막는 항목 {kickBlocked}</span> : null}
+              {kickOpen ? <span className="text-[10.5px] font-semibold text-amber-800">미확인 {kickOpen}</span> : null}
+            </div>
+            <div className="divide-y divide-amber-100 border-t border-amber-100">
+              {kicks.map(({ kick, state: ks, reason }) => {
+                const auto = kick.kind === 'auto'
+                const canGo = auto || !!kick.go.form || (!!kick.go.menu && kick.go.menu !== 'evalPrep')
+                const done = ks === '통과'
+                return (
+                  <div key={kick.id} className="flex items-stretch" data-kick-row={kick.id}>
+                    <button
+                      type="button"
+                      onClick={() => (auto ? onKickGo(kick) : toggleKick(kick))}
+                      title={auto ? '자동 판정 — 기록을 고치면 다시 계산합니다. 눌러서 해당 칸으로 이동' : kick.basis ?? kick.reason}
+                      className="flex min-w-0 flex-1 items-start gap-2.5 px-3 py-2 text-left transition hover:bg-amber-50"
+                    >
+                      <span className={cn('mt-[5px] h-2 w-2 shrink-0 rounded-full', KICK_STYLE[ks].dot)} />
+                      <span className="min-w-0 flex-1">
+                        <span className={cn('block break-keep text-[12px] font-semibold leading-relaxed', done ? 'text-ink-600' : 'text-ink-900')}>
+                          {kick.label}
+                        </span>
+                        {reason ? (
+                          <span className={cn('mt-[1px] block break-keep text-[10.5px] font-semibold leading-snug', KICK_STYLE[ks].text)}>{reason}</span>
+                        ) : null}
+                        {kick.basis ? (
+                          <span className="mt-[2px] block break-keep text-[10px] font-medium leading-snug text-amber-800/80">
+                            <b className="font-extrabold text-amber-900">감점 포인트</b> · {kick.basis}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className={cn('shrink-0 rounded px-1.5 py-[1px] text-[9.5px] font-extrabold', done ? 'bg-emerald-100 text-emerald-700' : ks === '미확인' ? 'bg-white text-ink-400 ring-1 ring-ink-200' : 'bg-danger-50 text-danger-700')}>
+                        {done ? '확인' : ks === '불인정' || ks === '위험' || ks === '주의' ? ks : auto ? '자동' : '미확인'}
+                      </span>
+                    </button>
+                    {canGo ? (
+                      <button
+                        type="button"
+                        onClick={() => onKickGo(kick)}
+                        title="이 칸으로 이동"
+                        aria-label="이 칸으로 이동"
+                        className="grid w-7 shrink-0 place-items-center text-ink-300 hover:bg-amber-100 hover:text-ink-700"
+                      >
+                        <Icon.chevron className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <span className="grid w-7 shrink-0 place-items-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleKick(kick)}
+                          title={kick.basis ?? '현장에서 확인했으면 눌러 주세요'}
+                          aria-label={`${kick.label} 확인`}
+                          className={cn(
+                            'grid h-5 w-5 place-items-center rounded-[5px] border text-[10px] font-bold transition',
+                            done ? 'border-emerald-700 bg-emerald-600 text-white' : 'border-amber-400 bg-white text-transparent hover:border-emerald-500 hover:text-emerald-500',
+                          )}
+                        >
+                          ✓
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
         {item.no === 8 ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 px-3 py-1 text-[10.5px] text-ink-400">
             <span>증빙 첨부 {files.length}건 — ④·⑤ [작성] 창 맨 위 파일 첨부로 올립니다</span>
@@ -493,53 +590,7 @@ export function EvalItemPanel({
       {/* ③-1 서식 체크 칸을 항목마다 따로 — 급여제공지침 13개 / 고충처리 비치·운영 */}
       {checkGroup ? <EvalCheckList itemNo={item.no} formNo={checkGroup.formNo} title={checkGroup.title} hint={checkGroup.hint} /> : null}
 
-      {/* ④ 감점 방지 — 누르면 확인, 다시 누르면 해제. 자동 판정은 기록을 고치면 다시 계산 */}
-      {kicks.length ? (
-        <div className="mt-2 overflow-hidden rounded-xl border border-ink-200 bg-white" data-kick-card={item.no}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-3 py-1.5">
-            <span className="text-[12px] font-bold text-ink-700">감점 방지</span>
-            {kickBlocked ? <span className="text-[10.5px] font-bold text-danger-600">막는 항목 {kickBlocked}</span> : null}
-            {kickOpen ? <span className="text-[10.5px] text-ink-400">미확인 {kickOpen}</span> : null}
-            <span className="ml-auto hidden text-[10px] text-ink-400 sm:inline">누르면 확인 — 다시 누르면 해제 · 평가위원이 지적하는 감점 함정</span>
-          </div>
-          <div className="divide-y divide-ink-100">
-            {kicks.map(({ kick, state: ks, reason }) => {
-              const auto = kick.kind === 'auto'
-              const canGo = auto || !!kick.go.form || (!!kick.go.menu && kick.go.menu !== 'evalPrep')
-              return (
-                <div key={kick.id} className="flex items-center gap-1 pr-2">
-                  <button
-                    type="button"
-                    onClick={() => (auto ? onKickGo(kick) : toggleKick(kick))}
-                    title={auto ? '자동 판정 — 기록을 고치면 다시 계산합니다. 눌러서 해당 칸으로 이동' : kick.basis ?? kick.reason}
-                    className="flex min-w-0 flex-1 items-start gap-2 px-3 py-1.5 text-left transition hover:bg-ink-50/60"
-                  >
-                    <span className={cn('mt-[5px] h-2 w-2 shrink-0 rounded-full', KICK_STYLE[ks].dot)} />
-                    <span className="min-w-0 flex-1">
-                      <span className={cn('block break-keep text-[11.5px] font-semibold', ks === '통과' ? 'text-ink-600' : 'text-ink-800')}>{kick.label}</span>
-                      {reason ? <span className={cn('block break-keep text-[10.5px] font-medium', KICK_STYLE[ks].text)}>{reason}</span> : null}
-                    </span>
-                    <span className={cn('shrink-0 text-[9.5px] font-bold', ks === '통과' ? 'text-brand-600' : 'text-danger-600')}>
-                      {ks === '통과' ? '확인' : ks === '불인정' || ks === '위험' || ks === '주의' ? ks : auto ? '자동' : ''}
-                    </span>
-                  </button>
-                  {canGo ? (
-                    <button
-                      type="button"
-                      onClick={() => onKickGo(kick)}
-                      title="이 칸으로 이동"
-                      aria-label="이 칸으로 이동"
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-ink-300 hover:bg-ink-100 hover:text-ink-700"
-                    >
-                      <Icon.chevron className="h-3.5 w-3.5" />
-                    </button>
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      ) : null}
+      {/* 감점 방지 — 필수 확인사항 카드 안으로 통합했다(2026-12-07 지시). 위 목록의 앰버 구역이 그 자리다. */}
 
       {/* ⑤ 평가자가 확인하는 것 — 매뉴얼 원문 */}
       {!isField ? (

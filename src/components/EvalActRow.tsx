@@ -8,7 +8,7 @@ import { cn } from '../lib/cn'
  *  · 버튼은 케어온 1~3번 화면과 같은 솔리드 컬러(작성=초록, 수정=파랑, 출력=먹색)
  * ──────────────────────────────────────────────────────────── */
 
-export type ActTone = 'write' | 'edit' | 'save' | 'print' | 'check'
+export type ActTone = 'write' | 'edit' | 'save' | 'print' | 'check' | 'result'
 
 export function ActBtn({
   tone,
@@ -36,11 +36,13 @@ export function ActBtn({
         tone === 'save' && 'bg-emerald-700 hover:bg-emerald-800',
         tone === 'print' && 'bg-hq-800 hover:bg-hq-900',
         tone === 'check' && 'bg-manual-600 hover:bg-manual-700',
+        tone === 'result' && 'bg-teal-700 hover:bg-teal-800',
       )}
     >
       {tone === 'write' ? <Icon.plus className="h-3 w-3" /> : null}
       {tone === 'edit' ? <Icon.pen className="h-3 w-3" /> : null}
       {tone === 'print' ? <Icon.print className="h-3 w-3" /> : null}
+      {tone === 'result' ? <Icon.doc className="h-3 w-3" /> : null}
       {tone === 'save' ? <Icon.save className="h-3 w-3" /> : null}
       {children}
     </button>

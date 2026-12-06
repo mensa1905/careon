@@ -35,6 +35,18 @@ export function subChecksOf(state: AppState, item: ManualItem) {
 /** 다음 상태 — 누를 때마다 확인 ↔ 미확인 (녹색 체크가 생기고, 다시 누르면 사라진다) */
 export const nextSubState = (s: SubState): SubState => (s === '확인' ? '미확인' : '확인')
 
+/* ───────────── [결과 보기] 서식 — 안에 내용물을 쓰지 않아도 되는 서류 ─────────────
+ *  · 첨부가 본체인 게시판형(931·933)이거나,
+ *  · 칸이 확인(체크)·메모뿐이라 새로 쓸 글이 없는 서식(901·902·915 …).
+ *  이런 서식은 [출력] → '다음 빈칸 채우기' 로 보내지 않고,
+ *  [결과 보기] 로 계획 → 결과 → 보고서 → 확인 사항을 한 화면에 세운 뒤 그대로 인쇄한다.
+ *  (2026-12-07 사용자 지시) */
+export function isResultForm(form: EvalFormDef): boolean {
+  if (form.attachmentBoard) return true
+  const needsWriting = form.fields.some((f) => f.kind !== 'check' && f.kind !== 'multi')
+  return !needsWriting
+}
+
 /* ───────────── 공단서식 자동 채움 ───────────── */
 
 export interface FormCtx {

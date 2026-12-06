@@ -6,7 +6,7 @@ import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFormDef, FormField } from '../data/evalForms'
 import type { EvalFile } from '../lib/types'
 import { downloadAttach, putAttach } from '../lib/fileStore'
-import { defaultPeriod, initialValues, orgFormTitle, type FormCtx } from '../lib/evalForms'
+import { defaultPeriod, initialValues, isResultForm, orgFormTitle, type FormCtx } from '../lib/evalForms'
 import { CommitteeAttendPicker } from './CommitteeSign'
 import { attendeesOf, attendeeLabel } from '../lib/committee'
 import { EvalPhotoField, toPhotoFiles } from './EvalPhotos'
@@ -796,8 +796,10 @@ export function EvalFormWriteModal({
             </div>
           ) : null}
 
-          {/* 인쇄하는 서식만 — 쓴 내용을 양식지로 확인한다 */}
-          {!form.noPrint ? (
+          {/* 인쇄하는 서식만 — 쓴 내용을 양식지로 확인한다.
+           *  첨부·체크 중심 서식(901·902·915·931·933 …)은 [출력] 대신 지표 패널의 [결과 보기]에서
+           *  계획 → 결과 → 보고서 → 확인 사항을 한 번에 보고 인쇄한다(2026-12-07 지시). */}
+          {!form.noPrint && !isResultForm(form) ? (
             <div>
               <button
                 type="button"

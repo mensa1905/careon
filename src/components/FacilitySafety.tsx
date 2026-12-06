@@ -1,6 +1,7 @@
 import { useStore } from '../lib/store'
 import { cn } from '../lib/cn'
 import { formOf, type EvalFormDef } from '../data/evalForms'
+import { isResultForm } from '../lib/evalForms'
 import { ActBtn, ActRow, PanelHead, latestDoc } from './EvalActRow'
 
 /* ────────────────────────────────────────────────────────────
@@ -14,10 +15,13 @@ export function FacilitySafety({
   itemNo,
   onWrite,
   onIssue,
+  onResult,
 }: {
   itemNo: number
   onWrite: (form: EvalFormDef) => void
   onIssue: (form: EvalFormDef) => void
+  /** 첨부·체크 중심 서식(931·933) — 통합 결과 보기 */
+  onResult: (form: EvalFormDef) => void
 }) {
   const { state } = useStore()
   const docs = (state.evalFormDocs ?? []).filter((d) => d.itemNo === itemNo)
@@ -43,9 +47,15 @@ export function FacilitySafety({
       <ActBtn tone={doc ? 'edit' : 'write'} onClick={() => onWrite(form)}>
         {doc ? '수정' : '작성'}
       </ActBtn>
-      <ActBtn tone="print" onClick={() => onIssue(form)}>
-        출력
-      </ActBtn>
+      {isResultForm(form) ? (
+        <ActBtn tone="result" onClick={() => onResult(form)}>
+          결과 보기
+        </ActBtn>
+      ) : (
+        <ActBtn tone="print" onClick={() => onIssue(form)}>
+          출력
+        </ActBtn>
+      )}
     </>
   )
 

@@ -17,6 +17,7 @@ import { EvalItemPanel } from '../components/EvalItemPanel'
 import { EvalFormWriteModal, type WriteTarget } from '../components/EvalFormWrite'
 import { SignTaskRequestModal, type SignTaskDoc } from '../components/SignTask'
 import { EvalFormIssueModal } from '../components/EvalFormIssue'
+import { EvalResultViewModal } from '../components/EvalResultView'
 import { subChecksOf } from '../lib/evalForms'
 import { kickBoard, takeEvalOpen } from '../lib/evalKicks'
 import type { EvalKick } from '../data/evalKicks'
@@ -101,6 +102,8 @@ export function EvalPrepPage() {
   const [issueTarget, setIssueTarget] = useState<{ form: EvalFormDef; itemNo: number } | null>(null)
   const [issueInitial, setIssueInitial] = useState<{ period: string; rid?: string; values: Record<string, string> } | undefined>(undefined)
   const [issueSeq, setIssueSeq] = useState(0)
+  /* [결과 보기] — 첨부·체크 중심 서식의 통합 미리보기(계획 → 결과 → 보고서 → 확인 사항) */
+  const [resultTarget, setResultTarget] = useState<{ form: EvalFormDef; itemNo: number; title: string; verdict: string } | null>(null)
   /* 열람 및 서명 요청 — 평가 매뉴얼 서류(49 근골격계·50 교육·8 운영위원회)에서 바로 */
   const [reqTask, setReqTask] = useState<SignTaskDoc | null>(null)
 
@@ -450,7 +453,7 @@ export function EvalPrepPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12px] font-semibold text-ink-800">{item.title}</span>
                       <span className="block truncate text-[10.5px] text-ink-400">
-                        {saved ? `최근 점검 ${fmtKo(saved.date)} · ${saved.verdict}` : '점검 기록 없음'} · 하위 점검 {sub.done + sub.na}/{sub.total}
+                        {saved ? `최근 점검 ${fmtKo(saved.date)} · ${saved.verdict}` : '점검 기록 없음'} · 필수 확인사항 {sub.done + sub.na}/{sub.total}
                       </span>
                     </span>
                     <span className={cn('shrink-0 rounded px-1.5 py-[1px] text-[10px] font-bold', st.checked ? 'bg-brand-50 text-brand-700' : 'bg-ink-100 text-ink-500')}>
@@ -514,7 +517,7 @@ export function EvalPrepPage() {
                       {st.last ? <span className="hidden text-[10px] text-ink-400 sm:inline">최근 {fmtKo(st.last)}</span> : null}
                     </span>
                     <span className="mt-0.5 block truncate text-[10.5px] text-ink-500">
-                      하위 점검 {sub.done + sub.na}/{sub.total} · {m.docs}
+                      <b className="font-bold text-emerald-700">필수 확인사항 {sub.done + sub.na}/{sub.total}</b> · {m.docs}
                     </span>
                     {st.kick && st.kick.reasons.length ? (
                       <span className="mt-[3px] flex w-full items-start gap-1">
@@ -546,6 +549,7 @@ export function EvalPrepPage() {
                     manual={m}
                     onWrite={(form) => openWrite(item, form)}
                     onIssue={(form) => openIssue(item.no, form)}
+                    onResult={(form) => setResultTarget({ form, itemNo: item.no, title: item.title, verdict: st.verdict })}
                     onJump={(rid) => jump(item, rid)}
                     onLedger={() => (item.menuKey ? go(item.menuKey) : setFlash('서류는 위 [작성]으로 남기고, 보관함에 파일을 올릴 수 있습니다.'))}
                     onKickGo={(k) => kickGo(item, k)}
@@ -704,6 +708,16 @@ export function EvalPrepPage() {
             if (item) openWrite(item, form)
           }, 180)
         }}
+      />
+
+      {/* 결과 보기 — 첨부·체크 중심 서식의 통합 미리보기 + 인쇄 */}
+      <EvalResultViewModal
+        open={resultTarget !== null}
+        form={resultTarget?.form ?? null}
+        itemNo={resultTarget?.itemNo ?? 0}
+        itemTitle={resultTarget?.title ?? ''}
+        verdict={resultTarget?.verdict}
+        onClose={() => setResultTarget(null)}
       />
 
       {/* 자세히 — 번호·지표·주기·상태 표 한 장 */}
