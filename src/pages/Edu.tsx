@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
+import { SignTaskRequestButton } from '../components/SignTask'
 import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, MultiChips, Pick, Sel, Stat } from '../components/ui'
 import { AIDialog } from '../components/AIDialog'
 import { polish } from '../lib/ai'
@@ -43,6 +44,22 @@ export function EduPage() {
   )
 
   const doneCount = rows.filter((r) => r.done).length
+  /* 4번 직원교육 — 교육자료 열람 및 서명 요청(문서 내용은 최근 교육일지) */
+  const latestEdu = [...state.educations].sort((a, b) => b.date.localeCompare(a.date))[0]
+  const eduDoc = {
+    no: '4',
+    title: `직원교육 열람 및 서명 (${(latestEdu?.kind ?? '직무교육')})`,
+    screen: 'edu' as const,
+    body: `직원교육 자료를 읽고 이수 확인 서명을 해 주세요.
+
+· 교육 구분 : ${latestEdu?.kind ?? '직무교육'}
+· 교육일 : ${latestEdu?.date ? fmtKo(latestEdu.date) : fmtKo(todayISO())}
+· 강사·방법 : ${latestEdu ? `${state.staff.find((s) => s.id === latestEdu.instructor)?.name ?? latestEdu.instructor} · ${latestEdu.method}` : '자체'}
+· 교육 내용
+${latestEdu?.content || '  (교육일지에 적힌 교육 내용을 읽고 이수해 주세요)'}
+
+위 내용을 확인하였으며, 교육을 이수하였음을 서명으로 확인합니다.`,
+  }
   /* 전자서명이 등록된 참석자는 서면 서명 인원과 별개로 자동 집계한다 */
   const sigCount = (e: EduLog) => e.attendees.filter((id) => state.signatures[`staff:${id}`]).length
   const signedOf = (e: EduLog) => Math.max(e.signed, sigCount(e))
@@ -133,6 +150,7 @@ export function EduPage() {
         desc="인권·재난·구강·직무·임종 교육과 개인정보·성희롱·아동학대·장애인학대·감염병 법정 의무교육의 주기별 이행과 참석자 서명을 관리합니다."
         actions={
           <>
+            <SignTaskRequestButton doc={eduDoc} />
             <Btn onClick={() => setPreview(docs())}>
               <Icon.print className="h-4 w-4" /> 기록지·서명목록
             </Btn>

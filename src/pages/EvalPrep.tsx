@@ -15,6 +15,7 @@ import { manualFallback, manualOf, type ManualItem } from '../data/evalManual'
 import { formOf, selfFormOf, type EvalFormDef } from '../data/evalForms'
 import { EvalItemPanel } from '../components/EvalItemPanel'
 import { EvalFormWriteModal, type WriteTarget } from '../components/EvalFormWrite'
+import { SignTaskRequestModal, type SignTaskDoc } from '../components/SignTask'
 import { EvalFormIssueModal } from '../components/EvalFormIssue'
 import { subChecksOf } from '../lib/evalForms'
 import { kickBoard, takeEvalOpen } from '../lib/evalKicks'
@@ -100,6 +101,8 @@ export function EvalPrepPage() {
   const [issueTarget, setIssueTarget] = useState<{ form: EvalFormDef; itemNo: number } | null>(null)
   const [issueInitial, setIssueInitial] = useState<{ period: string; rid?: string; values: Record<string, string> } | undefined>(undefined)
   const [issueSeq, setIssueSeq] = useState(0)
+  /* 열람 및 서명 요청 — 평가 매뉴얼 서류(49 근골격계·50 교육·8 운영위원회)에서 바로 */
+  const [reqTask, setReqTask] = useState<SignTaskDoc | null>(null)
 
   /* 자가 점검 */
   const [checkNo, setCheckNo] = useState<number | null>(null)
@@ -546,6 +549,7 @@ export function EvalPrepPage() {
                     onJump={(rid) => jump(item, rid)}
                     onLedger={() => (item.menuKey ? go(item.menuKey) : setFlash('서류는 위 [작성]으로 남기고, 보관함에 파일을 올릴 수 있습니다.'))}
                     onKickGo={(k) => kickGo(item, k)}
+                    onRequest={(form) => setReqTask(reqDocOf(form, item.no))}
                   />
                 ) : null}
               </Fragment>
@@ -669,6 +673,8 @@ export function EvalPrepPage() {
       </Card>
 
       {/* 서류 쓰기 */}
+      {reqTask ? <SignTaskRequestModal doc={reqTask} open onClose={() => setReqTask(null)} defaultGroup={reqTask.screen === 'committee' ? 'committee' : 'all'} /> : null}
+
       <EvalFormWriteModal
         open={writeTarget !== null}
         target={writeTarget}
@@ -982,4 +988,49 @@ function StatTile({
       ) : null}
     </Tag>
   )
+}
+
+
+/* ───────── 열람 및 서명 요청 문서 — 평가 매뉴얼 서류에서 바로 보낸다 ─────────
+ *  49 근골격계 증상조사표 → 전 직원 양식 작성·서명
+ *  50 교육 이수 확인 → 전 직원 열람 후 서명
+ *  8  운영위원회 회의록 → 운영위원 열람 후 서명
+ */
+function reqDocOf(form: EvalFormDef, itemNo: number): SignTaskDoc {
+  if (form.no === 49) {
+    return {
+      no: '5',
+      title: `근골격계 증상조사표 작성 요청 (${new Date().getFullYear()}년)`,
+      form: 'msd',
+      screen: 'm-8-8',
+      body: `근골격계질환 예방을 위한 증상조사표(공단서식 49)를 본인이 작성해 주세요.
+
+· 대상 : 전 직원 (연 1회)
+· 작성 : 이 요청을 열면 조사표 1쪽(인적·작업 기본, 문항 1~5)과 2쪽(통증 부위 6곳 × 6개 질문)이 그대로 나옵니다 — 네모 칸을 눌러 찍습니다.
+· 제출 : 본인 서명 후 [본인 서명 후 제출]을 누르면 시설 결재함으로 전달됩니다.
+· 확인 : 시설장 확인 후 최종 결재되면 5번 직원건강관리(연간관리현황)에 자동 반영됩니다.
+· 통증이 있는 부위는 업무 조정·보건관리 상담으로 이어집니다.`,
+    }
+  }
+  if (form.no === 50) {
+    return {
+      no: '4',
+      title: '직원교육 이수 확인 열람 및 서명',
+      screen: 'edu',
+      body: `직원교육 자료를 읽고 이수 확인 서명을 해 주세요.
+
+· 교육 : 급여제공지침 등 13개 항목 비치 교육 · 운영규정·급여제공지침 교육 · 신규 직원 7일 이내 전체 교육
+· 내용 : 공단서식 50 「직원교육 확인 사항」의 교육 내용을 확인합니다.
+· 서명 : 위 교육을 이수하였음을 서명으로 확인합니다.`,
+    }
+  }
+  return {
+    no: '3',
+    title: '운영위원회 회의록 열람 및 서명',
+    screen: 'committee',
+    body: `운영위원회 회의록을 읽고 참석 확인 서명을 해 주세요.
+
+· 회의 : ${new Date().getFullYear()}년 운영위원회 (${itemNo}번 지표 · 공단서식 8)
+· 확인 : 회의 안건·심의·의결 내용을 확인하고 서명합니다.`,
+  }
 }

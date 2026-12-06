@@ -11,6 +11,8 @@ import { fmtKoFull, nowStamp } from './lib/date'
 import { PAGES } from './pages'
 import { RecordsPage } from './pages/RecordsPage'
 import { GuardianSignPage } from './pages/GuardianSign'
+import { SignTaskSignPage } from './pages/SignTaskSign'
+import { signTaskOf } from './lib/signTask'
 import { ALL_ITEMS } from './data/catalog'
 import { computeEvalStatus, summarize, activeEvalItems } from './lib/evalStatus'
 import { access, DOC_MAP, rolesOf, rolesTextOf, rolesSuffixOf, staffLabel } from './lib/permissions'
@@ -517,7 +519,7 @@ export default function App() {
   return (
     <StoreProvider>
       {signCode ? (
-        <GuardianSignPage code={signCode} />
+        <SignEntry code={signCode} />
       ) : joinCode ? (
         <JoinPage code={joinCode} />
       ) : applyOpen ? (
@@ -527,6 +529,13 @@ export default function App() {
       )}
     </StoreProvider>
   )
+}
+
+/* #sign/… — 열람 및 서명 요청(직원·운영위원)이면 그 전용 화면, 보호자 서명 요청이면 기존 화면 */
+function SignEntry({ code }: { code: string }) {
+  const { state } = useStore()
+  const task = signTaskOf(state, code)
+  return task ? <SignTaskSignPage id={code} /> : <GuardianSignPage code={code} />
 }
 
 function readApply() {

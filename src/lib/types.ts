@@ -214,6 +214,60 @@ export interface SignRequest {
   log: { at: string; action: string; by: string; device?: string }[]
 }
 
+/* ───────── 열람 및 서명 요청 ─────────
+ * 관리자(원장·시설장)가 교육자료·공람문서·회의록·근골격계 조사표를 직원·운영위원에게
+ * 보내 열람·서명(또는 양식 작성·서명 제출)을 받고, 취합해 [최종 결재]로 마무리한다.
+ *  · 열람 후 서명(read)  : 문서를 읽고 본인 서명
+ *  · 양식 작성·서명 제출(write) : 근골격계 증상조사표처럼 양식을 작성해 서명·제출
+ */
+
+export type SignTaskKind = 'read' | 'write'
+
+/** 대상자 한 명의 진행 상태 — 미열람(sent) / 열람(opened) / 서명·제출 완료(done) */
+export type SignTaskTargetState = 'sent' | 'opened' | 'done'
+
+export interface SignTaskTarget {
+  /** 'staff:직3' 또는 '위원:위3' */
+  key: string
+  name: string
+  /** 직책·구분 — 요양보호사 / 외부위원 등 */
+  role: string
+  phone?: string
+  state: SignTaskTargetState
+  openedAt?: string
+  signedAt?: string
+  /** 제출된 서명 PNG dataURL */
+  signature?: string
+  device?: string
+  /** 양식 작성 제출 값 — 근골격계 증상조사표 JSON */
+  data?: string
+  /** 대상자 메모(전달 사항) */
+  memo?: string
+}
+
+export interface SignTask {
+  id: string
+  /** 외부인 서명 링크 주소(#sign/코드)에 쓰는 코드 */
+  code: string
+  /** 붙은 문서 번호 — '3', '4', '5', '5-5' 등 */
+  no: string
+  title: string
+  kind: SignTaskKind
+  /** 양식 종류 — 근골격계 증상조사표(공단서식 49) */
+  form?: 'msd'
+  /** 요청 시점 문서 내용(스냅샷) */
+  body: string
+  targets: SignTaskTarget[]
+  status: 'open' | 'approved' | 'canceled'
+  createdAt: string
+  createdBy: string
+  approvedAt?: string
+  approvedBy?: string
+  /** 원래 화면 — 취합 현황에서 [문서 열기] */
+  screen?: ScreenKey
+  log: { at: string; action: string; by: string; device?: string }[]
+}
+
 /** 서류 상단 결재란 [서명하기] 1건 — 서명 이미지·일시·서명자·직책·기기를 함께 남긴다 */
 export interface DocSign {
   key: string
@@ -1929,6 +1983,8 @@ export interface AppState {
   docSigns: Record<string, DocSign>
   /** 보호자 서명 요청·회수 이력 */
   signRequests: SignRequest[]
+  /** 열람 및 서명 요청 — 직원·운영위원 취합·최종 결재 */
+  signTasks?: SignTask[]
   /** 1-0 개인 편철 — 보호자 동의란(`${rid}|${doc}`) */
   guardianConsents?: Record<string, GuardianConsent>
   /** 2-8 하루 마감 — `${rid}|${date}` */

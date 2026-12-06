@@ -18,6 +18,7 @@ import { access } from '../lib/permissions'
 import { medDoseDue } from '../lib/medPlan'
 import { activeEvalSet, computeEvalStatus, summarize } from '../lib/evalStatus'
 import { kickBoard, requestEvalOpen } from '../lib/evalKicks'
+import { mySignTasks, SIGN_TASK_KIND_LABEL } from '../lib/signTask'
 
 /* ────────────────────────────────────────────────────────────
    첫 화면(홈) — 케어포 일일현황판과 같은 구성
@@ -464,6 +465,7 @@ export function HomePage() {
   return (
     <div className="animate-in space-y-3">
       <FirstRunNote />
+      <SignTaskBanner staffId={me} />
       {/* ── 머리: 일일 현황 · 날짜 이동 · 기준시각 ── */}
       <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="min-w-0">
@@ -1324,5 +1326,49 @@ export function HomePage() {
         )}
       </Modal>
     </div>
+  )
+}
+
+
+/* ───────────── 홈 상단 — 열람 및 서명 요청 알림함 ─────────────
+ * 나에게 온 요청(교육자료·공람문서·회의록·근골격계 조사표)을 한 줄 배너로 알린다.
+ * 누르면 5-7 「내 서명·제출함」으로 바로 간다.
+ */
+function SignTaskBanner({ staffId }: { staffId: string }) {
+  const { state, go } = useStore()
+  const rows = useMemo(
+    () => mySignTasks(state, staffId).filter((r) => r.target.state !== 'done' && r.task.status === 'open'),
+    [state, staffId],
+  )
+  if (!rows.length) return null
+  return (
+    <section
+      data-signtask-banner
+      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border-2 border-brand-300 bg-brand-50/70 px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-brand-600 text-white">
+        <Icon.pen className="h-4 w-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <b className="text-[13.5px] font-extrabold text-brand-900">열람 및 서명 요청 {rows.length}건</b>
+          <Badge tone="brand">내가 서명할 차례</Badge>
+        </div>
+        <div className="mt-0.5 truncate text-[11.5px] text-ink-600">
+          {rows
+            .slice(0, 3)
+            .map((r) => `${r.task.no} ${r.task.title} (${SIGN_TASK_KIND_LABEL[r.task.kind]})`)
+            .join(' · ')}
+          {rows.length > 3 ? ` 외 ${rows.length - 3}건` : ''}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => go('signreq')}
+        className="shrink-0 rounded-xl bg-brand-600 px-3 py-2 text-[12.5px] font-bold text-white shadow-sm transition hover:bg-brand-700"
+      >
+        열람 및 서명 요청함 열기
+      </button>
+    </section>
   )
 }

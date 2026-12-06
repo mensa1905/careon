@@ -11,6 +11,9 @@ import { CommitteeAttendPicker } from './CommitteeSign'
 import { attendeesOf, attendeeLabel } from '../lib/committee'
 import { EvalPhotoField, toPhotoFiles } from './EvalPhotos'
 import { CheckTableGrid, CheckTableHead } from './EvalCheckGrid'
+import { MsdEditor } from './MsdForm'
+import { parseMsd, withStaffPrefill } from '../lib/msd'
+import { rolesTextOf } from '../lib/permissions'
 
 /* ────────────────────────────────────────────────────────────
  * 서류 쓰기 — 매뉴얼이 요구하는 칸을 「라벨–칸」 표로 세워 둔 양식지
@@ -167,6 +170,13 @@ export function EvalFormWriteModal({
     setRid(r)
     setPeriod(p)
     const next = initialValues(ctx, prev?.values)
+    /* 공단서식 49 — 직원 한 명을 고르고, 그 직원 정보로 1쪽 머리를 미리 채운다 */
+    if (form.no === 49) {
+      const sid = state.staff.some((x) => x.id === next.staff) ? next.staff : state.staff[0]?.id ?? ''
+      const st = state.staff.find((x) => x.id === sid)
+      next.staff = sid
+      next.msd = next.msd || JSON.stringify(withStaffPrefill(parseMsd(prev?.values?.msd), st ?? {}, rolesTextOf(st)))
+    }
     /* 운영위원회 회의록 — 분기를 비워 두지 않는다(지금 달로 채운다) */
     if (form.no === 8 && !next.quarter) {
       const m = Number(p.slice(5, 7)) || Number(todayISO().slice(5, 7)) || 12
@@ -697,6 +707,32 @@ export function EvalFormWriteModal({
             </div>
           ) : null}
 
+          {form.no === 49 ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-brand-200 bg-brand-50/40 px-2.5 py-2" data-msd-staff-picker>
+              <span className="text-[11.5px] font-bold text-ink-700">직원</span>
+              {state.staff.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() =>
+                    setValues((p) => ({
+                      ...p,
+                      staff: st.id,
+                      msd: JSON.stringify(withStaffPrefill(parseMsd(p.msd), st, rolesTextOf(st))),
+                    }))
+                  }
+                  className={cn(
+                    'rounded-lg border px-2 py-[3px] text-[11.5px] font-semibold transition',
+                    values.staff === st.id ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300',
+                  )}
+                >
+                  {st.name} <span className="text-[10px] font-normal opacity-80">{rolesTextOf(st)}</span>
+                </button>
+              ))}
+              <span className="ml-auto text-[10.5px] text-ink-500">고른 직원의 성명·만 나이·직책이 1쪽에 자동으로 들어갑니다</span>
+            </div>
+          ) : null}
+
           {form.target === '어르신별' ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11.5px] font-bold text-ink-600">어르신</span>
@@ -716,8 +752,13 @@ export function EvalFormWriteModal({
             </div>
           ) : null}
 
+          {/* 공단서식 49 — 원본 서식 그대로의 클릭식 조사표(1쪽 인적·작업 + 문항 1~5, 2쪽 6부위 × 6질문) */}
+          {form.no === 49 ? (
+            <MsdEditor value={parseMsd(values.msd)} onChange={(v) => setValues((p) => ({ ...p, msd: JSON.stringify(v) }))} />
+          ) : null}
+
           {/* 라벨–칸 표 — 「확인」 칸이 두 줄 이상 이어지면 확인 사항 카드로 따로 세운다(2026-12-06 지시) */}
-          {segmentsOf(form.fields).map((seg, si) =>
+          {form.no === 49 ? null : segmentsOf(form.fields).map((seg, si) =>
             seg.kind === 'check' ? (
               <ChecklistCard
                 key={`chk-${si}`}

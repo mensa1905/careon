@@ -114,12 +114,15 @@ export function EvalItemPanel({
   onJump,
   onLedger,
   onKickGo,
+  onRequest,
 }: {
   item: EvalPrepItem
   st: EvalStatus
   manual: ManualItem
   onWrite: (form: EvalFormDef) => void
   onIssue: (form: EvalFormDef) => void
+  /** 열람 및 서명 요청 — 직원건강관리(49)·직원교육(50)·운영위원회(8) 서류 */
+  onRequest?: (form: EvalFormDef) => void
   onJump: (rid?: string) => void
   onLedger: () => void
   /** 킥의 동선 — 서식 쓰기 또는 연결 화면으로 이동 */
@@ -294,6 +297,16 @@ export function EvalItemPanel({
                   {!form.noPrint ? (
                     <ActBtn tone="print" small onClick={() => onIssue(form)} title="공단서식 양식으로 미리 보고 인쇄합니다">
                       <Icon.print className="h-3.5 w-3.5" /> 출력
+                    </ActBtn>
+                  ) : null}
+                  {onRequest && [8, 49, 50].includes(form.no) ? (
+                    <ActBtn
+                      tone="write"
+                      small
+                      onClick={() => onRequest(form)}
+                      title="직원·운영위원에게 보내 열람·서명(또는 양식 작성)을 받습니다"
+                    >
+                      <Icon.pen className="h-3.5 w-3.5" /> 서명 요청
                     </ActBtn>
                   ) : null}
                 </div>

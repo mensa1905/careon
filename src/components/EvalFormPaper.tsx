@@ -4,6 +4,8 @@ import { orgFormTitle } from '../lib/evalForms'
 import { fmtKo, todayISO } from '../lib/date'
 import { attendeesOf, memberSigOf } from '../lib/committee'
 import { CheckTablePaper } from './EvalCheckGrid'
+import { MsdPaper } from './MsdForm'
+import { parseMsd } from '../lib/msd'
 
 /* ────────────────────────────────────────────────────────────
  * 공단서식 양식지 — 화면 미리보기와 인쇄가 같은 종이를 쓴다.
@@ -26,6 +28,19 @@ export function EvalFormPaper({
   photos?: { name: string; src: string; field?: string }[]
 }) {
   const resident = ctx.rid ? ctx.state.residents.find((r) => r.id === ctx.rid) : undefined
+  /* 공단서식 49 근골격계 증상조사표 — 5-5 자가 문진과 같은 원본 양식(2쪽)으로 인쇄한다 */
+  if (form.no === 49) {
+    const staff = ctx.state.staff.find((s) => s.id === values.staff)
+    const msd = parseMsd(values.msd)
+    return (
+      <MsdPaper
+        value={msd}
+        orgName={ctx.state.orgInfo?.name ?? '아름다운요양원'}
+        signerName={staff?.name ?? msd.name}
+        signUrl={staff ? ctx.state.signatures?.[`staff:${staff.id}`]?.dataUrl : undefined}
+      />
+    )
+  }
   const rows = form.tables ?? []
   const head = form.note
   /* 사진은 칸별(사진 칸)과 서식 전체(붙임)로 나뉜다 */

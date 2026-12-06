@@ -38,6 +38,7 @@ import { StaffHealthSelfPage } from './StaffHealthSelf'
 import { EvalItemsPage } from './EvalItems'
 import { EvalPrepPage } from './EvalPrep'
 import { SignCenterPage } from './SignCenter'
+import { SignRequestPage } from './SignRequest'
 import { PermSettingsPage } from './PermSettings'
 import { OrgPage } from './Org'
 import { OutingPage } from './Outing'
@@ -196,6 +197,7 @@ export const PAGES: Record<ScreenKey, ComponentType> = {
   evalItems: EvalItemsPage,
   evalPrep: EvalPrepPage,
   sign: SignCenterPage,
+  signreq: SignRequestPage,
   perms: PermSettingsPage,
   /* 3-3 ~ 3-9 간호 원본 서식 */
   'nurse-contagion': ContagionPage,

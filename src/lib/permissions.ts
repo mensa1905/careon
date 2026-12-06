@@ -153,6 +153,7 @@ export const DOCS: DocDef[] = [
   { key: 'm-8-8', no: '5-8', label: '건강검진·근골격계', group: '직원' },
   { key: 'staff-health', no: '5-5', label: '내 건강·근골격계 자가 문진', group: '직원' },
   { key: 'committee', no: '5-6', label: '운영위원 명부·서명', group: '직원' },
+  { key: 'signreq', no: '5-7', label: '열람 및 서명 요청(내 서명·제출함)', group: '직원' },
   { key: 'payroll', no: '8-2', label: '직원 급여관리(급여대장·요율)', group: '급여' },
   { key: 'payslip', no: '8-5', label: '급여명세서·간이지급명세서', group: '급여' },
   { key: 'm-7-10', no: '7-1', label: '본인부담금 계산', group: '본인부담금' },
@@ -295,6 +296,19 @@ const ROLE_DEFAULTS: Record<Role, Record<string, Perm>> = {
 for (const role of ROLES) ROLE_DEFAULTS[role]['staff-health'] = { ...RW }
 
 /** 최초 권한 매트릭스(모든 문서 × 모든 직책) */
+/* 5-7 열람 및 서명 요청 — 대상이 되는 전 직원이 자기 제출함을 열 수 있어야 한다.
+ *  · 관리자(대표·시설장)는 요청 발송·취합·최종 결재까지,
+ *  · 그 밖의 직책은 자기 요청을 열어 읽고 서명·제출만 한다. */
+for (const role of ROLES) {
+  ROLE_DEFAULTS[role] = {
+    ...ROLE_DEFAULTS[role],
+    signreq:
+      role === '대표' || role === '시설장'
+        ? { view: true, write: true, editOwn: true, editAny: true, del: false, sign: true }
+        : { view: true, write: false, editOwn: false, editAny: false, del: false, sign: true },
+  }
+}
+
 export function defaultMatrix(): PermMatrix {
   const m: PermMatrix = {}
   for (const d of DOCS) {

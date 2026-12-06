@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
 import { ApprovalRequest } from '../components/ApprovalRequest'
+import { SignTaskRequestButton } from '../components/SignTask'
 import { AIBtn, Area, Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, MultiChips, Pick, Sel, Stat } from '../components/ui'
 import { AIDialog } from '../components/AIDialog'
 import { PrintPage } from '../components/PrintDocs'
@@ -68,6 +69,35 @@ export function MinutesPage() {
     [state.minutes, kind, year],
   )
 
+  /* 5-5 회의록 — 위원·직원에게 회의록 열람 및 서명 요청 */
+  const minuteDoc = {
+    no: '5-5',
+    title: `회의록 열람 및 서명 (${list[0]?.round ?? '운영위원회'})`,
+    screen: 'm-8-5' as const,
+    body: list[0]
+      ? `${list[0].kind} 회의록을 읽고 참석 확인 서명을 해 주세요.
+
+· 회의 : ${list[0].round} (${list[0].date} ${list[0].time})
+· 장소 : ${list[0].place}
+· 안건 : ${list[0].agenda || '—'}
+· 주재 : ${state.staff.find((s) => s.id === list[0].chair)?.name ?? list[0].chair}
+
+[기(起) — 개최 배경·경과]
+${list[0].intro || '—'}
+
+[승(承) — 보고사항]
+${list[0].report || '—'}
+
+[전(轉) — 심의·논의]
+${list[0].review || '—'}
+
+[결(結) — 의결·향후 계획]
+${list[0].decision || '—'}
+
+위 회의에 참석하여 내용을 확인하였음을 서명으로 확인합니다.`
+      : '회의록을 읽고 참석 확인 서명을 해 주세요.',
+  }
+
   const attendeeName = (id: string) => {
     const s = state.staff.find((x) => x.id === id)
     return s ? `${s.name}(${rolesTextOf(s)})` : id
@@ -107,6 +137,7 @@ export function MinutesPage() {
         desc="운영위원회·보호자 간담회를 기승전결로 기록하고, 계획 기안문·회의록·결과 보고 기안문 3단을 바로 출력합니다."
         actions={
           <>
+            <SignTaskRequestButton doc={minuteDoc} defaultGroup="committee" />
             <Btn onClick={() => list[0] && openDocs(list[0])} disabled={!list.length}>
               <Icon.print className="h-4 w-4" /> 3단 내부결재 출력
             </Btn>

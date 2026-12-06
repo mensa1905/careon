@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { TierDocsForScreen } from '../components/TierDocs'
+import { SignTaskRequestButton } from '../components/SignTask'
 import { PageHead } from '../components/PageHead'
 import { Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Modal, Pick, Stat } from '../components/ui'
 import { PrintPage } from '../components/PrintDocs'
@@ -20,6 +21,20 @@ export function HealthPage() {
   const [form, setForm] = useState<MenuRecord | null>(null)
   const canEdit = access(state, 'm-8-8').canWrite
   const rows = state.records['m-8-8'] ?? []
+  /* 5번 직원건강관리 — 근골격계 증상조사표(공단서식 49) 작성·서명 요청 */
+  const msdDoc = {
+    no: '5',
+    title: `근골격계 증상조사표 작성 요청 (${year}년)`,
+    form: 'msd' as const,
+    screen: 'm-8-8' as const,
+    body: `근골격계질환 예방을 위한 증상조사표(공단서식 49)를 본인이 작성해 주세요.
+
+· 대상 : 전 직원 (연 1회)
+· 작성 : 이 요청을 열면 조사표 1쪽(인적·작업 기본, 문항 1~5)과 2쪽(통증 부위 6곳 × 6개 질문)이 그대로 나옵니다 — 네모 칸을 눌러 찍습니다.
+· 제출 : 본인 서명 후 [본인 서명 후 제출]을 누르면 시설 결재함으로 전달됩니다.
+· 확인 : 시설장 확인 후 최종 결재되면 5번 직원건강관리(연간관리현황)에 자동 반영됩니다.
+· 통증이 있는 부위는 업무 조정·보건관리 상담으로 이어집니다.`,
+  }
 
   const rowOf = (staffId: string) =>
     rows.find((r) => r.values.staff === staffId && r.values.year === year) ?? rows.find((r) => r.values.staff === staffId)
@@ -101,6 +116,7 @@ export function HealthPage() {
         desc="직원별 건강검진 실시·유소견과 근골격계 증상·조치를 연도별로 관리합니다."
         actions={
           <>
+            <SignTaskRequestButton doc={msdDoc} />
             <Btn onClick={print}>
               <Icon.print className="h-4 w-4" /> 관리대장 출력
             </Btn>

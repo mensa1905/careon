@@ -3,35 +3,24 @@ import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
 import { Badge, Banner, Btn, Card, CardHead, Icon, Inp, Pick } from '../components/ui'
 import { SigImage, SignModal, signDocLink } from '../components/Signature'
-import { PrintPage } from '../components/PrintDocs'
+import { MsdEditor, MsdPaper } from '../components/MsdForm'
+import { SignTaskRequestButton } from '../components/SignTask'
 import { downloadAttach, putAttach } from '../lib/fileStore'
 import { rolesTextOf, hasRole } from '../lib/permissions'
 import { fmtKo, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import type { EvalFile, MenuRecord } from '../lib/types'
 import { staffVac } from '../lib/careStats'
+import { msdHasPain, msdPainText, msdValues, parseMsd, stringifyMsd, withStaffPrefill, type MsdData } from '../lib/msd'
 
 /* ────────────────────────────────────────────────────────────
  * 5-5 내 건강·근골격계 자가 문진 (직원 본인용)
  *  · 요양보호사·간호조무사·조리원 등 일반 직원이 7번 기초설정을 열지 않고도
  *    자기 건강검진 결과통보서(결핵 포함)를 첨부하고, 근골격계 증상조사표
- *    (공단서식 49 — 목·어깨·팔/팔꿈치·손목/손·허리·다리/발)를 직접 쓰고 서명한다.
+ *    (공단서식 49)를 원본 그대로 클릭식 체크박스로 작성·서명한다.
  *  · 저장하면 m-8-8 기록에 바로 들어가 5번(직원건강관리) 판정·킥(health.musculo)과
  *    '전체 직원 N명 중 M명 완료' 집계에 즉시 반영된다.
  * ──────────────────────────────────────────────────────────── */
-
-const PARTS = [
-  { key: 'neck', label: '목' },
-  { key: 'shoulder', label: '어깨' },
-  { key: 'arm', label: '팔/팔꿈치' },
-  { key: 'wrist', label: '손목/손' },
-  { key: 'back', label: '허리' },
-  { key: 'leg', label: '다리' },
-  { key: 'foot', label: '발' },
-] as const
-
-const PERIODS = ['3개월 미만', '3~6개월', '6개월 이상']
-const LEVELS = ['경미', '중간', '심함']
 
 /** 5-5 ② 백신 접종 — 36번 지표와 같은 세 가지 */
 const VAC_ROWS = [
@@ -39,29 +28,6 @@ const VAC_ROWS = [
   { k: 'covid', label: '코로나19' },
   { k: 'etc', label: '기타' },
 ] as const
-
-interface PartState {
-  pain: boolean
-  period: string
-  level: string
-}
-
-const parseParts = (raw?: string): Record<string, PartState> => {
-  const empty = Object.fromEntries(PARTS.map((p) => [p.key, { pain: false, period: '', level: '' }])) as Record<string, PartState>
-  if (!raw) return empty
-  try {
-    const parsed = JSON.parse(raw) as Record<string, PartState>
-    for (const p of PARTS) {
-      const v = parsed[p.key]
-      if (v) empty[p.key] = { pain: !!v.pain, period: v.period ?? '', level: v.level ?? '' }
-    }
-  } catch {
-    /* 예전 저장본은 부위 이름만 글자로 남아 있다 — 그 경우 통증 있음으로만 읽는다 */
-    const has = (name: string) => raw.includes(name)
-    for (const p of PARTS) if (has(p.label)) empty[p.key] = { pain: true, period: '', level: '' }
-  }
-  return empty
-}
 
 export function StaffHealthSelfPage() {
   const { state, update, setFlash, printDoc } = useStore()
@@ -78,10 +44,11 @@ export function StaffHealthSelfPage() {
     agency: rec?.values.agency ?? '',
     result: rec?.values.result ?? '',
     tb: rec?.values.tb ?? '',
-    parts: parseParts(rec?.values.musculoData),
     etc: rec?.values.musculoEtc ?? '',
     action: rec?.values.action ?? '',
   }))
+  /* 근골격계 증상조사표 — 공단서식 49 원본 구조(1쪽 인적·작업 + 문항 1~5, 2쪽 6부위 × 6질문) */
+  const [msd, setMsd] = useState<MsdData>(() => withStaffPrefill(parseMsd(rec?.values.musculoData), me ?? {}, rolesTextOf(me)))
 
   /* 5-5 ② 백신 접종 — 직원 1명·1년 1건(`staff-vaccine`). 36번 백신 접종률(직원)이 이 값을 읽는다 */
   const vacRec = (state.records['staff-vaccine'] ?? []).find((r) => r.values.staff === me?.id && r.values.year === year)
@@ -99,8 +66,8 @@ export function StaffHealthSelfPage() {
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
 
-  const painParts = PARTS.filter((p) => form.parts[p.key]?.pain)
-  const hasPain = painParts.length > 0
+  const painText = msdPainText(msd)
+  const hasPain = msdHasPain(msd)
   const musculo = hasPain ? '유소견' : '이상 없음'
   const sigAt = rec?.values.sigAt ?? ''
 
@@ -120,6 +87,20 @@ export function StaffHealthSelfPage() {
 
   /* 관리자(대표·시설장) — 직원 접종 일괄 체크. 누르는 즉시 저장되어 36번에 반영된다 */
   const isManager = hasRole(me, '대표') || hasRole(me, '시설장')
+  /* 5번 직원건강관리 — 근골격계 증상조사표(공단서식 49) 작성·서명 요청(관리자) */
+  const msdDoc = {
+    no: '5',
+    title: `근골격계 증상조사표 작성 요청 (${year}년)`,
+    form: 'msd' as const,
+    screen: 'staff-health' as const,
+    body: `근골격계질환 예방을 위한 증상조사표(공단서식 49)를 본인이 작성해 주세요.
+
+· 대상 : 전 직원 (연 1회)
+· 작성 : 이 요청을 열면 조사표 1쪽(인적·작업 기본, 문항 1~5)과 2쪽(통증 부위 6곳 × 6개 질문)이 그대로 나옵니다 — 네모 칸을 눌러 찍습니다.
+· 제출 : 본인 서명 후 [본인 서명 후 제출]을 누르면 시설 결재함으로 전달됩니다.
+· 확인 : 시설장 확인 후 최종 결재되면 5번 직원건강관리(연간관리현황)에 자동 반영됩니다.
+· 통증이 있는 부위는 업무 조정·보건관리 상담으로 이어집니다.`,
+  }
   const [bulkOpen, setBulkOpen] = useState(false)
   const bulkSet = (staffId: string, k: string, v: '접종' | '미접종') => {
     update((d) => {
@@ -143,9 +124,6 @@ export function StaffHealthSelfPage() {
     })
     setFlash(`${state.staff.find((s) => s.id === staffId)?.name ?? staffId} — ${VAC_ROWS.find((v) => v.k === k)?.label ?? k} ${v}로 저장했습니다.`)
   }
-
-  const setPart = (key: string, patch: Partial<PartState>) =>
-    setForm((f) => ({ ...f, parts: { ...f.parts, [key]: { ...f.parts[key], ...patch } } }))
 
   const addPicked = async (list: FileList | null) => {
     if (!list?.length) return
@@ -190,23 +168,21 @@ export function StaffHealthSelfPage() {
   const save = () => {
     const at = fmtKo(todayISO())
     const by = me?.name ?? '직원'
-    const partsText = painParts.map((p) => `${p.label}(${form.parts[p.key].period || '기간 미기재'}·${form.parts[p.key].level || '정도 미기재'})`).join(', ')
     const values: Record<string, string> = {
       year,
       staff: me?.id ?? '',
       checkup: '실시',
-      date: form.date,
+      date: form.date || msd.date,
       agency: form.agency,
       result: form.result,
       tb: form.tb,
-      musculo,
-      musculoData: JSON.stringify(form.parts),
-      musculoParts: partsText,
-      musculoEtc: form.etc,
-      action: form.action || (hasPain ? '증상 부위 업무 조정·보건관리 상담 예정' : ''),
-      files: files.map((f) => f.name).join(', '),
-      sigAt: sigAt || (sig ? `${at} ${by}` : ''),
-      memo: `자가 문진 ${at} · ${by}`,
+      ...msdValues(msd, {
+        musculoEtc: form.etc,
+        action: form.action || (hasPain ? '증상 부위 업무 조정·보건관리 상담 예정' : ''),
+        files: files.map((f) => f.name).join(', '),
+        sigAt: sigAt || (sig ? `${at} ${by}` : ''),
+        memo: `자가 문진 ${at} · ${by}`,
+      }),
     }
     const next: MenuRecord = rec ? { ...rec, values: { ...rec.values, ...values } } : { id: `hc${Date.now()}`, values }
     const vacValues: Record<string, string> = {
@@ -239,7 +215,7 @@ export function StaffHealthSelfPage() {
       d.records['staff-vaccine'] = vlist
     })
     setFlash(
-      `자가 문진을 저장했습니다 — 5번 직원건강관리와 36번 백신 접종률에 바로 반영됩니다.${hasPain ? ` (근골격계 유소견: ${partsText})` : ' (근골격계 이상 없음)'}`,
+      `자가 문진을 저장했습니다 — 5번 직원건강관리와 36번 백신 접종률에 바로 반영됩니다.${hasPain ? ` (근골격계 유소견: ${painText})` : ' (근골격계 이상 없음)'}`,
     )
   }
 
@@ -252,46 +228,13 @@ export function StaffHealthSelfPage() {
 
   const print = () =>
     printDoc(
-      <PrintPage title="근골격계 증상조사표" sub={`${me?.name ?? ''} · ${rolesTextOf(me)} · ${year}년 · 공단서식 49 준용`}>
-        <table className="w-full border-collapse text-[9px]">
-          <thead>
-            <tr>
-              {['부위', '통증', '기간', '정도'].map((h) => (
-                <th key={h} className="border border-neutral-500 bg-neutral-100 px-1 py-0.5">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {PARTS.map((p) => {
-              const st = form.parts[p.key]
-              return (
-                <tr key={p.key}>
-                  <td className="border border-neutral-500 px-1 py-0.5 text-center font-bold">{p.label}</td>
-                  <td className="border border-neutral-500 px-1 py-0.5 text-center">{st?.pain ? '있음' : '없음'}</td>
-                  <td className="border border-neutral-500 px-1 py-0.5 text-center">{st?.pain ? st?.period || '—' : ''}</td>
-                  <td className="border border-neutral-500 px-1 py-0.5 text-center">{st?.pain ? st?.level || '—' : ''}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-        <div className="mt-2 border border-neutral-500 px-1.5 py-1 text-[9px] leading-relaxed">
-          <b>특이사항</b> {form.etc || (hasPain ? '—' : '특이사항 없음')}
-          <br />
-          <b>요청·조치</b> {form.action || '—'}
-        </div>
-        <div className="mt-3 flex items-end justify-between text-[9px]">
-          <span>검진일 {form.date || '—'} · {form.agency || '—'} · 판정 {form.result || '—'} · 결핵 {form.tb || '—'}</span>
-          <span className="text-right">
-            작성자 {me?.name ?? ''} (서명)
-            <div className="mt-1">
-              <SigImage dataUrl={sig?.dataUrl} height={34} label="서명" />
-            </div>
-          </span>
-        </div>
-      </PrintPage>,
+      <MsdPaper
+        value={msd}
+        orgName={state.orgInfo?.name ?? '아름다운요양원'}
+        signerName={me?.name}
+        signUrl={sig?.dataUrl}
+        approverLine={`검진 ${form.date || '—'} · ${form.agency || '—'} · 판정 ${form.result || '—'} · 결핵 ${form.tb || '—'}`}
+      />,
     )
 
   return (
@@ -299,11 +242,17 @@ export function StaffHealthSelfPage() {
       <PageHead
         no="5-5"
         title="내 건강·근골격계 자가 문진"
-        desc="본인 건강진단 결과통보서(결핵 포함)를 첨부하고, 근골격계 증상조사표(공단서식 49)를 직접 작성·서명합니다. 저장하면 5번 직원건강관리 판정에 바로 반영됩니다."
+        desc="본인 건강진단 결과통보서(결핵 포함)를 첨부하고, 근골격계 증상조사표(공단서식 49)를 원본 그대로 직접 작성·서명합니다. 저장하면 5번 직원건강관리 판정에 바로 반영됩니다."
         actions={
-          <Badge tone={stat.done === stat.total ? 'brand' : 'warn'}>
-            전체 직원 {stat.total}명 중 {stat.done}명 완료
-          </Badge>
+          <>
+            {isManager ? <SignTaskRequestButton doc={msdDoc} /> : null}
+            <Btn size="sm" onClick={print} data-msd-print>
+              <Icon.print className="h-3.5 w-3.5" /> 조사표 인쇄
+            </Btn>
+            <Badge tone={stat.done === stat.total ? 'brand' : 'warn'}>
+              전체 직원 {stat.total}명 중 {stat.done}명 완료
+            </Badge>
+          </>
         }
       />
 
@@ -319,10 +268,73 @@ export function StaffHealthSelfPage() {
         )}
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-2">
-        {/* ① 건강진단 결과통보서 */}
+      {/* ① 근골격계 증상조사표 — 공단서식 49 (원본 그대로 클릭식) */}
+      <Card>
+        <CardHead
+          title="① 근골격계 증상조사표 (공단서식 49)"
+          sub="원본 서식 그대로 — 1쪽 인적·작업 기본과 문항 1~5, 2쪽 통증 부위 6곳 × 6개 질문을 네모 칸(□)을 눌러 찍습니다."
+          icon={<Icon.check />}
+          right={<Badge tone={hasPain ? 'warn' : 'brand'}>{hasPain ? `통증 ${painText}` : '통증 없음'}</Badge>}
+        />
+        <div className="p-3">
+          <MsdEditor value={msd} onChange={setMsd} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 bg-ink-50/60 px-3 py-2">
+          <span className="text-[11px] text-ink-500">
+            작성자 <b className="text-ink-800">{me?.name}</b> · {fmtKo(msd.date || todayISO())} · 근골격계 {musculo}
+            {painText ? ` (${painText})` : ''}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] text-ink-500">
+            본인 서명 <SigImage dataUrl={sig?.dataUrl} height={24} label="서명" />
+          </span>
+          <span className="ml-auto flex items-center gap-1.5">
+            <Btn size="sm" onClick={print}>
+              <Icon.print className="h-3.5 w-3.5" /> 인쇄
+            </Btn>
+            <Btn size="sm" variant="primary" onClick={save}>
+              <Icon.save className="h-3.5 w-3.5" /> 저장
+            </Btn>
+          </span>
+        </div>
+      </Card>
+
+      {/* 조치 기록 — 공단서식 49에는 없는 관리자 확인용 칸(5번 판정·비고에 남는다) */}
+      <Card className="mt-3">
+        <CardHead title="② 조치 기록 (관리자 확인용)" sub="공단서식 49에는 없는 칸입니다 — 5번 직원건강관리의 조치·비고로 남습니다." icon={<Icon.doc />} />
+        <div className="grid gap-2 p-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-bold text-ink-500">특이사항</span>
+            <textarea
+              value={form.etc}
+              onChange={(e) => setForm({ ...form, etc: e.target.value })}
+              rows={3}
+              placeholder="예: 허리 통증은 2024년부터, 2시간 이상 서 있으면 심해짐. 업무 조정 상담 희망."
+              className="w-full rounded-lg border border-ink-200 px-2 py-1.5 text-[11.5px] leading-relaxed focus:border-brand-400 focus:outline-none"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-bold text-ink-500">요청·조치 (관리자 확인용)</span>
+            <textarea
+              value={form.action}
+              onChange={(e) => setForm({ ...form, action: e.target.value })}
+              rows={3}
+              placeholder={hasPain ? '예: 중량물 들기 업무 조정, 보건관리자 상담 예약' : '해당 없음'}
+              className="w-full rounded-lg border border-ink-200 px-2 py-1.5 text-[11.5px] leading-relaxed focus:border-brand-400 focus:outline-none"
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 bg-ink-50/60 px-3 py-2">
+          <span className="text-[11px] text-ink-500">이번 저장으로 5번 직원건강관리 상태 — <b className={hasPain ? 'text-warn-700' : 'text-brand-700'}>{musculo}</b></span>
+          <Btn size="sm" variant="primary" className="ml-auto" onClick={save}>
+            <Icon.save className="h-3.5 w-3.5" /> 저장
+          </Btn>
+        </div>
+      </Card>
+
+      <div className="grid gap-3 xl:grid-cols-2 mt-3">
+        {/* ③ 건강진단 결과통보서 */}
         <Card>
-          <CardHead title="① 건강진단 결과통보서(결핵 포함)" sub="근무 시작일까지 제출 — 공단 EDI 확인용" icon={<Icon.doc />} right={<Badge tone={files.length ? 'brand' : 'warn'}>첨부 {files.length}건</Badge>} />
+          <CardHead title="③ 건강진단 결과통보서(결핵 포함)" sub="근무 시작일까지 제출 — 공단 EDI 확인용" icon={<Icon.doc />} right={<Badge tone={files.length ? 'brand' : 'warn'}>첨부 {files.length}건</Badge>} />
           <div className="space-y-3 p-4">
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2">
               <span className="text-[12px] font-bold text-ink-800">결과통보서 파일</span>
@@ -410,9 +422,9 @@ export function StaffHealthSelfPage() {
           </div>
         </Card>
 
-        {/* ③ 서명 */}
+        {/* ④ 서명 */}
         <Card>
-          <CardHead title="③ 본인 전자서명" sub="문진 내용이 본인 것임을 서명으로 남깁니다" icon={<Icon.user />} right={<Badge tone={sig ? 'brand' : 'warn'}>{sig ? '등록됨' : '미등록'}</Badge>} />
+          <CardHead title="④ 본인 전자서명" sub="문진 내용이 본인 것임을 서명으로 남깁니다" icon={<Icon.user />} right={<Badge tone={sig ? 'brand' : 'warn'}>{sig ? '등록됨' : '미등록'}</Badge>} />
           <div className="space-y-2 p-4">
             <SigImage dataUrl={sig?.dataUrl} height={54} label="본인 서명" />
             <div className="flex flex-wrap items-center gap-2">
@@ -428,18 +440,18 @@ export function StaffHealthSelfPage() {
               함께 남습니다.
             </div>
             <div className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] text-ink-600 ring-1 ring-ink-200">
-              이번 저장으로 5번 직원건강관리 상태 — <b className={hasPain ? 'text-warn-700' : 'text-brand-700'}>{musculo}</b>
-              {hasPain ? ` (${painParts.map((p) => p.label).join('·')})` : ''}
+              지금 작성한 조사표는 <b className={hasPain ? 'text-warn-700' : 'text-brand-700'}>{musculo}</b>
+              {painText ? ` (${painText})` : ''} — [저장]을 누르면 5번에 반영됩니다.
             </div>
           </div>
         </Card>
       </div>
 
-      {/* ② 백신 접종 — 36번 백신 접종률(직원)로 자동 집계 */}
+      {/* ⑤ 백신 접종 — 36번 백신 접종률(직원)로 자동 집계 */}
       <Card className="mt-3">
         <div data-staff-vaccine>
         <CardHead
-          title="② 백신 접종 (독감 · 코로나19 · 기타)"
+          title="⑤ 백신 접종 (독감 · 코로나19 · 기타)"
           sub="본인 또는 관리자가 접종 여부를 가로 버튼으로 찍고 접종일을 적습니다 — 저장하면 36번 백신 접종률(직원)에 바로 반영됩니다."
           icon={<Icon.check />}
           right={
@@ -582,121 +594,6 @@ export function StaffHealthSelfPage() {
           ) : null}
         </Card>
       ) : null}
-
-      {/* ② 근골격계 증상조사표 — 공단서식 49 */}
-      <Card className="mt-3">
-        <CardHead
-          title="② 근골격계 증상조사표 (공단서식 49)"
-          sub="부위별 통증·기간·정도를 버튼으로 찍습니다 — 목·어깨·팔/팔꿈치·손목/손·허리·다리/발"
-          icon={<Icon.check />}
-          right={<Badge tone={hasPain ? 'warn' : 'brand'}>{hasPain ? `통증 ${painParts.length}부위` : '통증 없음'}</Badge>}
-        />
-        <div className="divide-y divide-ink-100">
-          {PARTS.map((p) => {
-            const st = form.parts[p.key]
-            return (
-              <div key={p.key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2" data-part={p.key}>
-                <span className="w-[86px] shrink-0 text-[12.5px] font-bold text-ink-900">{p.label}</span>
-                <div className="flex shrink-0 items-center gap-1">
-                  <span className="text-[10.5px] font-bold text-ink-400">통증</span>
-                  {['없음', '있음'].map((v) => {
-                    const on = v === '있음' ? st?.pain : !st?.pain
-                    return (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => setPart(p.key, { pain: v === '있음', ...(v === '없음' ? { period: '', level: '' } : {}) })}
-                        aria-pressed={on}
-                        className={cn(
-                          'h-7 min-w-[42px] rounded-lg border px-2 text-[11px] font-bold transition',
-                          on ? (v === '있음' ? 'border-warn-400 bg-warn-50 text-warn-800' : 'border-brand-400 bg-brand-50 text-brand-700') : 'border-ink-200 bg-white text-ink-400',
-                        )}
-                      >
-                        {v}
-                      </button>
-                    )
-                  })}
-                </div>
-                <div className={cn('flex shrink-0 items-center gap-1', !st?.pain && 'opacity-40')}>
-                  <span className="text-[10.5px] font-bold text-ink-400">기간</span>
-                  {PERIODS.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      disabled={!st?.pain}
-                      onClick={() => setPart(p.key, { period: st?.period === v ? '' : v })}
-                      aria-pressed={st?.period === v}
-                      className={cn(
-                        'h-7 rounded-lg border px-1.5 text-[10.5px] font-bold transition',
-                        st?.period === v ? 'border-brand-400 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-500',
-                      )}
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </div>
-                <div className={cn('flex shrink-0 items-center gap-1', !st?.pain && 'opacity-40')}>
-                  <span className="text-[10.5px] font-bold text-ink-400">정도</span>
-                  {LEVELS.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      disabled={!st?.pain}
-                      onClick={() => setPart(p.key, { level: st?.level === v ? '' : v })}
-                      aria-pressed={st?.level === v}
-                      className={cn(
-                        'h-7 rounded-lg border px-1.5 text-[10.5px] font-bold transition',
-                        st?.level === v ? 'border-warn-400 bg-warn-50 text-warn-800' : 'border-ink-200 bg-white text-ink-500',
-                      )}
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-          <div className="grid gap-2 px-3 py-2 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-bold text-ink-500">특이사항</span>
-              <textarea
-                value={form.etc}
-                onChange={(e) => setForm({ ...form, etc: e.target.value })}
-                rows={3}
-                placeholder="예: 허리 통증은 2024년부터, 2시간 이상 서 있으면 심해짐. 업무 조정 상담 희망."
-                className="w-full rounded-lg border border-ink-200 px-2 py-1.5 text-[11.5px] leading-relaxed focus:border-brand-400 focus:outline-none"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-bold text-ink-500">요청·조치 (관리자 확인용)</span>
-              <textarea
-                value={form.action}
-                onChange={(e) => setForm({ ...form, action: e.target.value })}
-                rows={3}
-                placeholder={hasPain ? '예: 중량물 들기 업무 조정, 보건관리자 상담 예약' : '해당 없음'}
-                className="w-full rounded-lg border border-ink-200 px-2 py-1.5 text-[11.5px] leading-relaxed focus:border-brand-400 focus:outline-none"
-              />
-            </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 bg-ink-50/60 px-3 py-2">
-            <span className="text-[11px] text-ink-500">
-              작성자 <b className="text-ink-800">{me?.name}</b> · {fmtKo(todayISO())} · 근골격계 {musculo}
-              {hasPain ? ` (${painParts.map((p) => p.label).join('·')})` : ''}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] text-ink-500">
-              본인 서명 <SigImage dataUrl={sig?.dataUrl} height={24} label="서명" />
-            </span>
-            <span className="ml-auto flex items-center gap-1.5">
-              <Btn size="sm" onClick={print} title="이 조사표를 인쇄합니다(공단서식 49 양식 출력은 평가 매뉴얼 5번에서)">
-                <Icon.print className="h-3.5 w-3.5" /> 인쇄
-              </Btn>
-              <Btn size="sm" variant="primary" onClick={save}>
-                <Icon.save className="h-3.5 w-3.5" /> 저장
-              </Btn>
-            </span>
-          </div>
-        </div>
-      </Card>
 
       <div className="mt-3">
         <Banner tone="blue">

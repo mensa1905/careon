@@ -4,6 +4,7 @@ import { PageHead } from '../components/PageHead'
 import { Badge, Btn, Card, Icon, Inp } from '../components/ui'
 import { SigImage } from '../components/Signature'
 import { CommitteeMemberDialog, CommitteeSigDialog } from '../components/CommitteeSign'
+import { SignTaskRequestButton } from '../components/SignTask'
 import { COMMITTEE_QUORUM, committeeCheck, committeeOf, memberSigOf, writeCommittee } from '../lib/committee'
 import { access } from '../lib/permissions'
 import { requestEvalOpen } from '../lib/evalKicks'
@@ -30,6 +31,34 @@ export function CommitteePage() {
 
   const rows = q.trim() ? list.filter((m) => `${m.name}${m.role}${m.note ?? ''}${m.phone ?? ''}`.includes(q.trim())) : list
 
+  /* 3번 운영위원회 — 위원에게 회의록·공람문서를 보내 열람·서명을 받는다 */
+  const latestMinute = [...state.minutes].sort((a, b) => b.date.localeCompare(a.date))[0]
+  const committeeDoc = {
+    no: '3',
+    title: `운영위원회 회의록 열람 및 서명 (${latestMinute?.round ?? '운영위원회'})`,
+    screen: 'committee' as const,
+    body: latestMinute
+      ? `운영위원회 회의록을 읽고 참석 확인 서명을 해 주세요.
+
+· 회의 : ${latestMinute.round} (${latestMinute.date} ${latestMinute.time})
+· 장소 : ${latestMinute.place}
+· 안건 : ${latestMinute.agenda || '—'}
+
+[심의·논의]
+${latestMinute.review || '—'}
+
+[의결·향후 계획]
+${latestMinute.decision || '—'}
+
+위 회의에 참석하여 내용을 확인하였음을 서명으로 확인합니다.`
+      : `운영위원회 회의록을 읽고 참석 확인 서명을 해 주세요.
+
+· 회의 : ${new Date().getFullYear()}년 운영위원회
+· 안건 : 심의 안건을 확인하고 서명해 주세요.
+
+위 회의에 참석하여 내용을 확인하였음을 서명으로 확인합니다.`,
+  }
+
   const del = (m: CommitteeMember) => {
     if (!confirm(`${m.name} 위원을 운영위원 명부에서 뺄까요? 이미 쓴 회의록의 서명란은 그대로 남습니다.`)) return
     writeCommittee(state, update, (xs) => xs.filter((x) => x.id !== m.id))
@@ -45,6 +74,7 @@ export function CommitteePage() {
         desc="운영위원 명부와 전자서명을 등록해 두면 평가 매뉴얼 3번 운영위원회 회의록(공단서식 8)의 참석 위원 서명란에 그대로 날인됩니다."
         actions={
           <>
+            <SignTaskRequestButton doc={committeeDoc} defaultGroup="committee" />
             <Btn size="sm" onClick={() => go('staff')} title="5-1 직원 정보관리 — 내부 직원 전자서명 등록">
               <Icon.user className="h-4 w-4" /> 직원 전자서명
             </Btn>
