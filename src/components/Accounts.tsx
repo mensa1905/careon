@@ -10,6 +10,7 @@ import {
   hashPw,
   inviteLink,
   inviteState,
+  nameKey,
   nextStaffId,
   newInviteCode,
 } from '../lib/accounts'
@@ -147,7 +148,7 @@ export function InvitePanel({ pending, decided }: { pending: JoinRequest[]; deci
         inv.usedName = inv.usedName ?? req.name
       }
     })
-    setFlash(`${r.name} 님 가입을 승인했습니다 — 5-1 직원 정보에 ${newId}로 등록되고, 같은 아이디(${r.loginId})로 로그인할 수 있습니다.`)
+    setFlash(`${r.name} 님 가입을 승인했습니다 — 5-1 직원 정보에 ${newId}로 등록됐고, 이제 성함(${r.name})과 비밀번호로 로그인합니다.`)
   }
 
   const rejectNow = () => {
@@ -294,7 +295,8 @@ export function InvitePanel({ pending, decided }: { pending: JoinRequest[]; deci
                       <Badge tone="gray">{r.workType}</Badge>
                     </div>
                     <div className="num text-[11px] text-ink-500">
-                      아이디 {r.loginId} · {r.phone} · 신청 {r.at.slice(5, 16)}
+                      아이디 {r.loginId}
+                      {nameKey(r.loginId) === nameKey(r.name) ? <span className="ml-1 font-bold text-brand-700">= 성함</span> : null} · {r.phone} · 신청 {r.at.slice(5, 16)}
                       <span className="ml-1.5 text-ink-400">코드 {r.code}</span>
                     </div>
                     {r.memo ? <div className="truncate text-[11px] text-ink-400">{r.memo}</div> : null}
@@ -545,6 +547,7 @@ export function StaffAccountPanel() {
                 </div>
                 <div className="mt-0.5 text-[11px] text-ink-500">
                   {rolesTextOf(s)} · {s.workType} · <span className="num">{s.loginId}</span>
+                  {nameKey(s.loginId) === nameKey(s.name) ? <span className="ml-1 font-bold text-brand-700">(실명 아이디)</span> : null}
                   <span className="num ml-1 text-ink-400">{s.phone}</span>
                 </div>
                 <div className="mt-1.5 flex gap-1.5">
@@ -588,7 +591,12 @@ export function StaffAccountPanel() {
                       <div className="text-[11px] text-ink-500">{rolesTextOf(s)}</div>
                     </td>
                     <td className="text-[11.5px] text-ink-600">{s.workType}</td>
-                    <td className="num text-[11.5px] text-ink-600">{s.loginId}</td>
+                    <td className="text-[11.5px] text-ink-600">
+                      {s.loginId}
+                      {nameKey(s.loginId) === nameKey(s.name) ? (
+                        <span className="ml-1 rounded bg-brand-50 px-1 py-[1px] text-[9.5px] font-bold text-brand-700">실명</span>
+                      ) : null}
+                    </td>
                     <td className="num text-[11.5px] text-ink-500">{s.phone}</td>
                     <td>
                       <Badge tone={s.signDone ? 'brand' : 'warn'}>{s.signDone ? '등록' : '미등록'}</Badge>
@@ -621,7 +629,7 @@ export function StaffAccountPanel() {
           </table>
         </div>
         <div className="border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-[11px] leading-relaxed text-ink-500">
-          · 신규 승인 직원은 아이디·비밀번호를 본인이 정하고, 대표가 승인하는 순간 5-1 명부에 들어갑니다.<br />
+          · 신규 승인 직원은 성함을 아이디로 쓰고 비밀번호를 본인이 정합니다 — 대표가 승인하는 순간 5-1 명부에 들어갑니다. 로그인은 성함·아이디·휴대폰 번호 모두 됩니다.<br />
           · 퇴사 처리 후 재입사하면 [잠금 해제] 또는 [비밀번호 초기화]로 다시 열 수 있습니다(기록은 그대로).
         </div>
       </Card>

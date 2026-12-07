@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '../lib/cn'
 import { useBackClose } from '../lib/historyNav'
@@ -236,6 +236,7 @@ export function Field({
   hint,
   className,
   right,
+  labelClassName,
 }: {
   label?: ReactNode
   children: ReactNode
@@ -243,12 +244,14 @@ export function Field({
   hint?: ReactNode
   className?: string
   right?: ReactNode
+  /** 라벨 글자 크기 — 가입·로그인처럼 어르신이 직접 쓰는 화면은 크게 */
+  labelClassName?: string
 }) {
   return (
     <div className={className}>
       {label ? (
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="text-[12.5px] font-semibold text-ink-500">
+          <span className={cn('text-[12.5px] font-semibold text-ink-500', labelClassName)}>
             {label}
             {required ? <span className="ml-0.5 text-danger-500">*</span> : null}
           </span>
@@ -271,6 +274,8 @@ export function Inp({
   maxLength,
   onEnter,
   ariaLabel,
+  inputMode,
+  autoComplete,
 }: {
   value: string
   onChange: (v: string) => void
@@ -283,6 +288,9 @@ export function Inp({
   onEnter?: () => void
   /** 화면에 보이는 라벨이 따로 없는 칸의 이름(접근성·화면 검사용) */
   ariaLabel?: string
+  /** 휴대폰 번호처럼 숫자 자리에서 숫자 키패드를 띄운다 */
+  inputMode?: 'text' | 'numeric' | 'tel' | 'email'
+  autoComplete?: string
 }) {
   return (
     <input
@@ -292,12 +300,64 @@ export function Inp({
       maxLength={maxLength}
       aria-label={ariaLabel}
       placeholder={placeholder}
+      inputMode={inputMode}
+      autoComplete={autoComplete}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && onEnter) onEnter()
       }}
       className={cn('field', disabled && 'bg-ink-50 text-ink-500', className)}
     />
+  )
+}
+
+/**
+ * 비밀번호 칸 — 오른쪽 [보기]/[가리기] 단추로 적은 글자를 그대로 확인한다.
+ * 50~70대는 점(••••)만 보이면 오타를 찾기 어려워, 누르면 보이게 된다.
+ * 글자 크기는 화면에서 className으로 키운다.
+ */
+export function PwInp({
+  value,
+  onChange,
+  placeholder,
+  className,
+  ariaLabel,
+  onEnter,
+  autoComplete,
+}: {
+  value: string
+  onChange: (v: string) => void
+  placeholder?: string
+  className?: string
+  ariaLabel?: string
+  onEnter?: () => void
+  autoComplete?: string
+}) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative">
+      <input
+        type={show ? 'text' : 'password'}
+        value={value}
+        aria-label={ariaLabel}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && onEnter) onEnter()
+        }}
+        className={cn('field pr-[52px]', className)}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        aria-pressed={show}
+        aria-label={show ? '비밀번호 가리기' : '비밀번호 보기'}
+        className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[12px] font-bold text-ink-500 hover:bg-ink-100 hover:text-ink-800"
+      >
+        {show ? '가리기' : '보기'}
+      </button>
+    </div>
   )
 }
 

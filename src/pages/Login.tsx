@@ -5,7 +5,7 @@ import { hasRole, rolesSuffixOf, rolesTextOf } from '../lib/permissions'
 import { cn } from '../lib/cn'
 import { CareOnTile } from '../components/CareOnLogo'
 import { deviceSummary } from '../components/Signature'
-import { DEFAULT_PASSWORD, digitsOf, signIn, signInPhone } from '../lib/accounts'
+import { DEFAULT_PASSWORD, digitsOf, nameKey, signIn, signInPhone } from '../lib/accounts'
 import { JoinForm } from './Join'
 import { HqLoginModal, HqLoginPage } from '../components/HqLogin'
 
@@ -31,6 +31,7 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
   const [pw, setPw] = useState('')
   const [phone, setPhone] = useState('')
   const [error, setError] = useState('')
+  const [showPw, setShowPw] = useState(false)
   const [showList, setShowList] = useState(false)
   const [joinOpen, setJoinOpen] = useState(false)
   const [hqOpen, setHqOpen] = useState(!!hqMode)
@@ -108,48 +109,65 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
           {mode === 'id' ? (
             <div className="grid gap-2.5">
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-bold text-ink-600">아이디</span>
+                <span className="mb-1 block text-[13.5px] font-bold text-ink-700">아이디 (본인 성함)</span>
                 <input
                   value={loginId}
                   onChange={(e) => {
-                    setLoginId(e.target.value.replace(/\s/g, ''))
+                    /* 한글 조합 중에는 건드리지 않는다 — 빈칸 지우기·자르기는 로그인할 때 한다 */
+                    setLoginId(e.target.value)
                     setError('')
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') submit()
                   }}
                   autoComplete="username"
-                  placeholder="예) staff01"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder="예) 김미숙"
                   aria-label="아이디"
-                  className="num field"
+                  className="field text-[17px] py-2.5"
                 />
+                <span className="mt-1 block text-[11.5px] leading-relaxed text-ink-500">
+                  성함만 넣어도 됩니다 — 따로 만든 아이디가 있으면 그것을 넣어도 됩니다.
+                </span>
               </label>
               <label className="block">
-                <span className="mb-1 block text-[11.5px] font-bold text-ink-600">비밀번호</span>
+                <span className="mb-1 block text-[13.5px] font-bold text-ink-700">비밀번호</span>
                 <div className="flex gap-1.5">
-                  <input
-                    value={pw}
-                    type="password"
-                    onChange={(e) => {
-                      setPw(e.target.value)
-                      setError('')
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') submit()
-                    }}
-                    autoComplete="current-password"
-                    placeholder="••••"
-                    aria-label="비밀번호"
-                    className="field num"
-                  />
-                  <Btn variant="primary" onClick={submit} className="shrink-0 px-4">
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      value={pw}
+                      type={showPw ? 'text' : 'password'}
+                      onChange={(e) => {
+                        setPw(e.target.value)
+                        setError('')
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') submit()
+                      }}
+                      autoComplete="current-password"
+                      placeholder="비밀번호"
+                      aria-label="비밀번호"
+                      className="field pr-[52px] text-[17px] py-2.5"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw((v) => !v)}
+                      aria-pressed={showPw}
+                      aria-label={showPw ? '비밀번호 가리기' : '비밀번호 보기'}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[12.5px] font-bold text-ink-500 hover:bg-ink-100 hover:text-ink-800"
+                    >
+                      {showPw ? '가리기' : '보기'}
+                    </button>
+                  </div>
+                  <Btn variant="primary" onClick={submit} className="shrink-0 px-4 text-[14px]">
                     로그인
                   </Btn>
                 </div>
               </label>
-              <p className="text-[11px] leading-relaxed text-ink-400">
-                시제품 기본 계정 — 아이디 <b className="num text-ink-600">staff01~staff07</b>, 비밀번호{' '}
-                <b className="num text-ink-600">{DEFAULT_PASSWORD}</b> (대표는 staff02 · 이상훈). 5-1 직원 정보에서 바꿀 수 있습니다.
+              <p className="text-[11.5px] leading-relaxed text-ink-500">
+                시제품 기본 계정 — 성함 <b className="text-ink-800">김병조·이상훈·김미숙·이영자·박선미·최은정·한정희</b>, 비밀번호{' '}
+                <b className="text-ink-800">{DEFAULT_PASSWORD}</b> (대표는 이상훈). 5-1 직원 정보에서 바꿀 수 있습니다.
               </p>
             </div>
           ) : (
@@ -228,7 +246,9 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
                     <span className="block text-[12.5px] font-bold text-ink-900">
                       {s.name}
                       <span className="ml-1.5 text-[11px] font-semibold text-ink-500">{rolesSuffixOf(s)}</span>
-                      <span className="num ml-1.5 text-[10.5px] font-normal text-ink-400">({s.loginId})</span>
+                      {nameKey(s.loginId) !== nameKey(s.name) ? (
+                        <span className="ml-1.5 text-[10.5px] font-normal text-ink-400">(아이디 {s.loginId})</span>
+                      ) : null}
                     </span>
                     <span className="num block text-[10.5px] text-ink-400">{s.phone}</span>
                   </span>

@@ -13,7 +13,7 @@ import type { Staff } from '../lib/types'
 import { cn } from '../lib/cn'
 import { shiftMetaOf, planOfStaff, isCook } from '../lib/workhours'
 import { InvitePanel, StaffAccountPanel } from '../components/Accounts'
-import { DEFAULT_PASSWORD, hashPw, nextStaffId } from '../lib/accounts'
+import { DEFAULT_PASSWORD, cleanLoginId, hashPw, loginIdProblem, loginIdNameClash, loginIdTaken, nameKey, nextStaffId } from '../lib/accounts'
 import { putAttach } from '../lib/fileStore'
 import { fmtKo, todayISO } from '../lib/date'
 import type { EvalFile } from '../lib/types'
@@ -78,7 +78,7 @@ export function StaffPage() {
       hireDate: todayISO(),
       workType: '주간',
       phone: '',
-      loginId: nextStaffId(state).replace('직', 'staff0') + '',
+      loginId: '',
       checkupDate: '',
       checkupResult: '정상',
       tb: '음성',
@@ -116,17 +116,33 @@ export function StaffPage() {
 
   const saveHire = () => {
     if (!hire.name.trim()) {
-      setFlash('신규 직원의 이름을 적어 주세요.')
+      setFlash('신규 직원의 성함을 적어 주세요.')
       return
     }
     if (!hire.hireDate) {
       setFlash('입사일을 적어 주세요.')
       return
     }
+    /* 아이디 — 비워 두면 성함 그대로 쓴다(2자 이상이면 된다) */
+    const wantedId = cleanLoginId(hire.loginId.trim() || hire.name)
+    const idBad = loginIdProblem(wantedId)
+    if (idBad) {
+      setFlash(idBad)
+      return
+    }
+    if (loginIdTaken(state, wantedId)) {
+      setFlash('이미 쓰고 있는 아이디입니다. 뒤에 숫자를 붙여 보세요. (예: 김미숙2)')
+      return
+    }
+    const clash = loginIdNameClash(state, wantedId)
+    if (clash) {
+      setFlash(`'${clash.name}' 님이 이미 그 성함으로 등록되어 있습니다. 동명이인은 아이디를 다르게 해 주세요. (예: ${wantedId}2)`)
+      return
+    }
     let newId = ''
     update((d) => {
       newId = nextStaffId(d)
-      const loginId = hire.loginId.trim() && !d.staff.some((x) => x.loginId === hire.loginId.trim()) ? hire.loginId.trim() : `staff${String(d.staff.length + 1).padStart(2, '0')}`
+      const loginId = wantedId
       const preset = ROLE_PRESETS.find((p) => p.role === hire.roles[0])?.perms ?? ['수급자 정보', '제공기록']
       const st: Staff = {
         id: newId,
@@ -193,7 +209,7 @@ export function StaffPage() {
     setHireOpen(false)
     setSid(newId)
     setTab('list')
-    setFlash(`${hire.name.trim()} 님을 ${newId}로 입사 등록했습니다 — 초기 비밀번호 ${DEFAULT_PASSWORD}, 5-1에서 서명을 등록해 주세요.`)
+    setFlash(`${hire.name.trim()} 님을 ${newId}로 입사 등록했습니다 — 아이디${hire.loginId.trim() ? '' : `는 성함 그대로(${wantedId})`}, 초기 비밀번호 ${DEFAULT_PASSWORD}, 5-1에서 서명을 등록해 주세요.`)
   }
 
   const openExit = (id?: string) => {
@@ -300,9 +316,24 @@ export function StaffPage() {
   }
 
   const save = () => {
+    /* 아이디 — 성함 그대로 2자 이상이면 된다(영문 아이디를 강요하지 않는다) */
+    const idBad = loginIdProblem(draft.loginId)
+    if (idBad) {
+      setFlash(idBad)
+      return
+    }
+    if (loginIdTaken(state, draft.loginId, undefined, draft.id)) {
+      setFlash('이미 다른 직원이 쓰고 있는 아이디입니다. 뒤에 숫자를 붙여 보세요. (예: 김미숙2)')
+      return
+    }
+    const clash = loginIdNameClash(state, draft.loginId, draft.id)
+    if (clash) {
+      setFlash(`'${clash.name}' 님이 이미 그 성함으로 등록되어 있습니다. 그 성함으로 들어올 때 엉킬 수 있어 아이디를 다르게 해 주세요. (예: ${cleanLoginId(draft.loginId)}2)`)
+      return
+    }
     update((d) => {
       const i = d.staff.findIndex((s) => s.id === sid)
-      if (i >= 0) d.staff[i] = draft
+      if (i >= 0) d.staff[i] = { ...draft, loginId: cleanLoginId(draft.loginId) }
     })
     gate.save()
     setFlash('직원 정보를 저장했습니다.')
@@ -504,7 +535,7 @@ export function StaffPage() {
             />
             <FormGate editing={editing} className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="성명" required>
-                <Inp value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
+                <Inp value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} ariaLabel="성명" />
               </Field>
               <Field label="근무형태" required hint="5-2 근무일정표·출퇴근 관리에 함께 표시됩니다">
                 <Pick
@@ -540,8 +571,29 @@ export function StaffPage() {
               <Field label="휴대폰 (로그인 번호)" hint="이 번호로 로그인하면 직책 권한이 바로 적용됩니다">
                 <Inp value={draft.phone} onChange={(v) => setDraft({ ...draft, phone: v })} placeholder="010-0000-0001" />
               </Field>
-              <Field label="아이디">
-                <Inp value={draft.loginId} onChange={(v) => setDraft({ ...draft, loginId: v })} />
+              <Field label="아이디 (본인 성함)" hint="성함 그대로 2자 이상 — 따로 만든 아이디가 있으면 그것을 넣어도 됩니다">
+                <div className="flex gap-1.5">
+                  <Inp value={draft.loginId} onChange={(v) => setDraft({ ...draft, loginId: v })} placeholder="예) 김미숙" className="text-[14px]" ariaLabel="아이디" />
+                  <Btn
+                    size="xs"
+                    className="shrink-0 whitespace-nowrap"
+                    disabled={!editing || !draft.name.trim()}
+                    onClick={() => setDraft({ ...draft, loginId: draft.name })}
+                    title="아이디를 성함과 같게 바꿉니다"
+                  >
+                    성함과 같게
+                  </Btn>
+                </div>
+                <div className="mt-1 text-[11px] leading-relaxed">
+                  {nameKey(draft.loginId) === nameKey(draft.name) && draft.name.trim() ? (
+                    <span className="font-bold text-brand-700">성명 {draft.name} = 아이디 {draft.loginId} — 같습니다 ✓</span>
+                  ) : (
+                    <span className="text-ink-500">
+                      성명 <b className="text-ink-700">{draft.name || '—'}</b> · 아이디 <b className="text-ink-700">{draft.loginId || '—'}</b> — 달라도
+                      <b className="text-ink-700"> 성함으로도 로그인</b>됩니다.
+                    </span>
+                  )}
+                </div>
               </Field>
               <Field label="근로계약">
                 <Pick
@@ -774,8 +826,19 @@ export function StaffPage() {
         }
       >
         <div className="grid gap-3 sm:grid-cols-2" data-hire-modal>
-          <Field label="성명" required>
-            <Inp value={hire.name} onChange={(v) => setHire({ ...hire, name: v })} placeholder="예: 직9" />
+          <Field label="성함" required labelClassName="text-[13px]">
+            <Inp
+              value={hire.name}
+              onChange={(v) =>
+                setHire((h) => ({
+                  ...h,
+                  name: v,
+                  /* 아이디를 손으로 고치기 전에는 성함을 따라간다 */
+                  loginId: h.loginId && cleanLoginId(h.loginId) !== cleanLoginId(h.name) ? h.loginId : v,
+                }))
+              }
+              placeholder="예: 김미숙"
+            />
           </Field>
           <Field label="입사일" required>
             <Inp type="date" value={hire.hireDate} onChange={(v) => setHire({ ...hire, hireDate: v })} />
@@ -786,8 +849,8 @@ export function StaffPage() {
           <Field label="휴대폰 (로그인 번호)">
             <Inp value={hire.phone} onChange={(v) => setHire({ ...hire, phone: v })} placeholder="010-0000-0000" />
           </Field>
-          <Field label="아이디">
-            <Inp value={hire.loginId} onChange={(v) => setHire({ ...hire, loginId: v })} placeholder={`예: staff${String(state.staff.length + 1).padStart(2, '0')}`} />
+          <Field label="아이디" hint="비워 두면 성함 그대로" labelClassName="text-[13px]">
+            <Inp value={hire.loginId} onChange={(v) => setHire({ ...hire, loginId: v })} placeholder={`예: ${hire.name || '김미숙'}`} ariaLabel="신규 직원 아이디" />
           </Field>
           <Field label="직책 (복수 선택)" className="sm:col-span-2">
             <div className="flex flex-wrap gap-1.5">

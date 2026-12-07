@@ -84,8 +84,8 @@ export function ApplyPage() {
       setFlash('대표자 정보(대표자명·휴대폰·이메일)를 모두 적어 주세요.')
       return
     }
-    if (!form.adminId.trim() || form.adminPw.length < 4) {
-      setFlash('관리자 로그인 아이디와 비밀번호(4자 이상)를 정해 주세요.')
+    if (!form.adminId.trim() || !form.adminPw) {
+      setFlash('관리자 로그인 아이디와 비밀번호를 정해 주세요. (아이디는 성함 그대로도 됩니다, 비밀번호 자릿수 제한 없음)')
       return
     }
     for (const [i, u] of units.entries()) {
@@ -272,11 +272,11 @@ export function ApplyPage() {
               <Field label="이메일" required>
                 <Inp value={form.email} onChange={(v) => patch({ email: v })} placeholder="example@example.kr" />
               </Field>
-              <Field label="관리자 로그인 아이디" required hint="승인 후 이 아이디로 로그인합니다">
-                <Inp value={form.adminId} onChange={(v) => patch({ adminId: v.replace(/\s/g, '') })} placeholder="예) areum-ceo" />
+              <Field label="관리자 로그인 아이디" required hint="승인 후 이 아이디로 로그인합니다 — 대표자 성함 그대로도 됩니다">
+                <Inp value={form.adminId} onChange={(v) => patch({ adminId: v })} placeholder="예) 홍길동" />
               </Field>
-              <Field label="관리자 비밀번호" required hint="4자 이상">
-                <Inp type="password" value={form.adminPw} onChange={(v) => patch({ adminPw: v })} placeholder="••••" />
+              <Field label="관리자 비밀번호" required hint="자릿수 제한 없음 — 기억하기 쉬운 것으로">
+                <Inp type="password" value={form.adminPw} onChange={(v) => patch({ adminPw: v })} placeholder="비밀번호" />
               </Field>
               <Field label="희망 요금제">
                 <Pick

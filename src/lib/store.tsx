@@ -1008,8 +1008,42 @@ export function migrateV33(parsed: AppState): AppState {
   return { ...parsed, v: 34, permMatrix: m }
 }
 
+/**
+ * v34 → v35 — 시제품 기본 직원의 아이디를 성함 그대로 바꿄다.
+ *  · 예전 저장본의 staff01~07은 외우기 어려워, 현장(50~70대)에서 그대로 쓰기 힘들다.
+ *  · 손대지 않은 **기본값**이면서 그 성함의 본인일 때만 바꾸고, 이미 바꿔 둔 아이디는 건드리지 않는다.
+ *  · 예전 아이디(staff01…)도 로그인에서 성함으로 이어 준다(lib/accounts.legacyStaffOf).
+ */
+const LEGACY_STAFF_ID: Record<string, string> = {
+  staff01: '김병조',
+  staff02: '이상훈',
+  staff03: '김미숙',
+  staff04: '이영자',
+  staff05: '박선미',
+  staff06: '최은정',
+  staff07: '한정희',
+}
+
+export function migrateV34(parsed: AppState): AppState {
+  const key = (v?: string) => (v ?? '').replace(/\s+/g, '').toLowerCase()
+  const all = parsed.staff ?? []
+  const staff = all.map((s) => {
+    const to = LEGACY_STAFF_ID[key(s.loginId)]
+    if (!to) return s
+    if (key(s.name) !== key(to)) return s
+    /* 이미 그 성함을 아이디로 쓰는 직원이 있으면 겹치지 않게 그대로 둔다 */
+    if (all.some((o) => o.id !== s.id && key(o.loginId) === key(to))) return s
+    return { ...s, loginId: to }
+  })
+  const joinReqs = (parsed.joinReqs ?? []).map((r) =>
+    key(r.loginId) === 'staff11' && key(r.name) === key('최지영') ? { ...r, loginId: '최지영' } : r,
+  )
+  return { ...parsed, v: 35, staff, joinReqs }
+}
+
 export function finalizeState(p: AppState): AppState {
   let next = alignStaffRoles(p)
+  if ((next.v ?? 0) < 35) next = migrateV34(next)
   if ((next.v ?? 0) < 16) next = migrateV15(next)
   if ((next.v ?? 0) < 17) next = migrateV16(next)
   if ((next.v ?? 0) < 18) next = migrateV17(next)
