@@ -269,7 +269,6 @@ export function DocApproval({
                                 label="취소"
                                 onCancel={() => cancelSign(c)}
                                 title={`${sign.name} 님의 ${CELL_LABEL[c]} 서명 취소`}
-                                className="!h-[14px] !px-[3px] !text-[7.5px]"
                               />
                             ) : null}
                           </span>
