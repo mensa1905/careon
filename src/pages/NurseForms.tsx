@@ -8,6 +8,7 @@ import { FormGate } from '../components/EditGate'
 import { PrintPage, PrintTable } from '../components/PrintDocs'
 import { cn } from '../lib/cn'
 import { docAction } from '../lib/permissions'
+import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign'
 import { todayISO } from '../lib/date'
 import { admitDefaultDate, assessDateOf, useAdmitDateDefault } from '../lib/admitCheck'
 import { DateWarn, PrintDateWarn } from '../components/DateWarn'
@@ -1246,10 +1247,26 @@ export function FoleyPage() {
     printDoc(
       <PrintPage title={`(${Number(todayISO().slice(5, 7))}월) 유치도뇨관 관리 기록`} sub={`${r.name} · 최초 삽입일 ${values.first ?? '-'}`} wide>
         <PrintTable
-          head={['주차', '점검일', '삽입부분 청결', '꼬임', '막힘', '교체', '도뇨관 위치', 'URINE BAG 위치', '특이사항', '점검자']}
+          head={['주차', '점검일', '삽입부분 청결', '꼬임', '막힘', '교체', '도뇨관 위치', 'URINE BAG 위치', '특이사항', '점검자 서명']}
           rows={FOLEY_WEEKS.map((w, i) => {
             const n = i + 1
-            return [w, values[`w${n}_date`] ?? '', values[`w${n}_clean`] ?? '', values[`w${n}_twist`] ?? '', values[`w${n}_block`] ?? '', values[`w${n}_change`] ?? '', values[`w${n}_pos`] ?? '', values[`w${n}_bag`] ?? '', values[`w${n}_note`] ?? '', values[`w${n}_who`] ?? '']
+            const sigs = recordSigners(state, 'nurse-foley', `${r.id}|foley|w${n}`)
+            return [
+              w,
+              values[`w${n}_date`] ?? '',
+              values[`w${n}_clean`] ?? '',
+              values[`w${n}_twist`] ?? '',
+              values[`w${n}_block`] ?? '',
+              values[`w${n}_change`] ?? '',
+              values[`w${n}_pos`] ?? '',
+              values[`w${n}_bag`] ?? '',
+              values[`w${n}_note`] ?? '',
+              sigs.length ? (
+                <SignerMarks signers={sigs} height={13} />
+              ) : (
+                values[`w${n}_who`] ?? ''
+              ),
+            ]
           })}
         />
         <div className="mt-1 text-[8.5px]">삽입사유: {values.reason ?? '-'} · 특이사항: {values.memo ?? '-'}</div>
@@ -1311,7 +1328,7 @@ export function FoleyPage() {
                   <th rowSpan={2} className="w-[44px] border border-ink-200 px-1">주차</th>
                   <th rowSpan={2} className="w-[92px] border border-ink-200 px-1">점검일</th>
                   <th colSpan={5} className="border border-ink-200 px-1 py-1">점 검 내 용</th>
-                  <th rowSpan={2} className="w-[64px] border border-ink-200 px-1">점검자</th>
+                  <th rowSpan={2} className="w-[96px] border border-ink-200 px-1">점검자 서명</th>
                 </tr>
                 <tr className="bg-ink-50">
                   <th className="border border-ink-200 px-1">삽입부분 청결상태</th>
@@ -1377,7 +1394,24 @@ export function FoleyPage() {
                         </div>
                       </td>
                       <td className="border border-ink-200 p-0"><input value={values[k('note')] ?? ''} onChange={(e) => set(k('note'), e.target.value)} className="h-full min-h-[26px] w-full bg-transparent px-1 text-[10px]" /></td>
-                      <td className="border border-ink-200 p-0"><input value={values[k('who')] ?? ''} onChange={(e) => set(k('who'), e.target.value)} className="h-full min-h-[26px] w-full bg-transparent px-1 text-center text-[10px]" /></td>
+                      <td className="border border-ink-200 p-1 text-center align-middle">
+                        {!recordSigners(state, 'nurse-foley', `${r.id}|foley|w${n}`).length && values[k('who')] ? (
+                          <div className="mb-[2px] text-[9.5px] text-ink-500">{values[k('who')]}</div>
+                        ) : null}
+                        <RecordSign
+                          screen="nurse-foley"
+                          docKey="nurse-foley"
+                          docNo="3-5"
+                          docTitle="유치도뇨관 관리기록"
+                          scope={`${r.id}|foley|w${n}`}
+                          date={values[k('date')] || undefined}
+                          snapshot={`유치도뇨관 관리기록 · ${r.name} · ${w}${values[k('date')] ? ` (${values[k('date')]})` : ''}`}
+                          compact
+                          multiple
+                          label="서명"
+                          onSigned={(sg) => set(k('who'), sg.name)}
+                        />
+                      </td>
                     </tr>
                   )
                 })}

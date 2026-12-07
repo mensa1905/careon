@@ -89,7 +89,7 @@ export function PrintTable({
   widths,
 }: {
   head: string[]
-  rows: (string | number)[][]
+  rows: ReactNode[][]
   widths?: string[]
 }) {
   return (

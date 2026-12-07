@@ -477,7 +477,6 @@ export function CareDietPage() {
               <tr>
                 <th className="border-r border-ink-100 bg-ink-50/60 px-2 py-1.5 text-left text-[11.5px] font-semibold text-ink-600">
                   서명
-                  <div className="text-[9.5px] font-normal text-ink-400">날마다 · 2~3인 공동 가능</div>
                 </th>
                 {days.map((d) => (
                   <td key={`dsg-${d}`} colSpan={5} className="border-l border-ink-100 px-1 py-1.5 text-center align-middle">

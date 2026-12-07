@@ -389,7 +389,7 @@ export function RecordSign({
             micro ? 'px-1.5 py-[3px] text-[8.5px]' : compact ? 'px-2 py-[4px] text-[10px]' : 'px-2.5 py-[6px] text-[11px]',
           )}
         >
-          내 서명
+          서명
         </span>
       ) : null
     ) : null

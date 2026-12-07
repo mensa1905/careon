@@ -12,6 +12,7 @@ import { RecordSign, SignerMarks, recordSigners } from '../components/RecordSign
 import { WeekBar } from '../components/CareWeekBar'
 import { MiniPick, MinuteBox } from '../components/CareCells'
 import { cn } from '../lib/cn'
+import { dutyOf } from '../lib/roster'
 
 /* ────────────────────────────────────────────────────────────
  * 2-4 배설관찰기록 — 요양기록지(2026) 뒷면 세 번째 표
@@ -121,6 +122,16 @@ export function CareExcretionPage() {
   }
   const writerOf = (date: string) =>
     weekRec[`w.${date}`] ?? resident.staffId ?? state.session?.userId ?? ''
+  /** 작성자 칸에 이름·서명을 보일지 — 5-2 근무일정표에서 그날 근무가 아닌 사람은
+   *  원본 서식처럼 칸을 비워 둔다(대표가 직접 지정한 작성자는 그대로 보인다). */
+  const writerShown = (date: string) => {
+    const id = writerOf(date)
+    const st = state.staff.find((s) => s.id === id)
+    if (!st) return { staff: undefined, show: false }
+    const explicit = !!weekRec[`w.${date}`]
+    const duty = dutyOf(state, id, date)
+    return { staff: st, show: explicit || duty !== false }
+  }
   const staffOpts = state.staff.filter((s) => !s.locked).map((s) => ({ value: s.id, label: `${s.name} (${rolesTextOf(s)})` }))
 
   /* 옛 2-1 배설 관찰 기록(records['m-2-2']) — 지우지 않고 이번 주 것만 모아 보여 준다 */
@@ -223,11 +234,15 @@ export function CareExcretionPage() {
             <tr>
               <th className="border border-neutral-500 bg-neutral-100 px-0 text-center text-[6.5px] font-bold leading-tight">작성자<br />성명 (서명)</th>
               {days.map((d) => {
-                const w = state.staff.find((s) => s.id === writerOf(d))
+                const w = writerShown(d)
                 return (
                   <td key={`w-${d}`} colSpan={4} className="h-[20px] border border-neutral-500 px-0 py-[1px] text-center text-[6.5px] leading-tight">
-                    {w?.name ?? ''}
-                    <SignerMarks signers={recordSigners(state, 'care-excretion', `${rid}|${d}`)} height={9} showName={false} />
+                    {w.show ? (
+                      <>
+                        {w.staff?.name ?? ''}
+                        <SignerMarks signers={recordSigners(state, 'care-excretion', `${rid}|${d}`)} height={9} showName={false} />
+                      </>
+                    ) : null}
                   </td>
                 )
               })}
@@ -481,21 +496,16 @@ export function CareExcretionPage() {
                   <br />
                   성명
                 </th>
-                {days.map((d) => (
+                {days.map((d) => {
+                  const w = writerShown(d)
+                  return (
                   <td key={`w-${d}`} colSpan={4} className="border-l border-ink-100 px-1 py-1 text-center align-middle">
-                  {editing ? (
-                    isManager ? (
+                  {editing && isManager ? (
                     <Sel value={writerOf(d)} onChange={(v) => setWriter(d, v)} options={staffOpts} className="h-[28px] w-full text-[10.5px]" />
-                  ) : (
-                    <span className="text-[10.5px] font-semibold text-ink-700">
-                      {state.staff.find((s) => s.id === writerOf(d))?.name ?? '—'}
-                    </span>
-                  )
-                  ) : (
-                    <span className="text-[10.5px] font-semibold text-ink-700">
-                      {state.staff.find((s) => s.id === writerOf(d))?.name ?? '—'}
-                    </span>
-                  )}
+                  ) : w.show ? (
+                    <span className="text-[10.5px] font-semibold text-ink-700">{w.staff?.name ?? '—'}</span>
+                  ) : null}
+                  {w.show ? (
                   <div className="mt-1 flex justify-center">
                     <RecordSign
                       screen="care-excretion"
@@ -510,8 +520,10 @@ export function CareExcretionPage() {
                       label="서명"
                     />
                   </div>
+                  ) : null}
                 </td>
-                ))}
+                )
+                })}
               </tr>
             </tbody>
           </table>

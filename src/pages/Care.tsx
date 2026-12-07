@@ -13,7 +13,7 @@ import { EditFooterBar, FormGate, useEditGate, useResetEditOn } from '../compone
 import { logEdit } from '../lib/office'
 import { docAction, hasRole, roleLabel, rolesTextOf } from '../lib/permissions'
 import { importPlan, medText, vitalText, weekLinks, type DayLink } from '../lib/link'
-import { dutyOf, rosterLine, rosterOf, suggestWriter, workingOn, writerNote } from '../lib/roster'
+import { rosterLine, rosterOf, suggestWriter, workingOn, writerNote } from '../lib/roster'
 import { cn } from '../lib/cn'
 import { crossCheckWeek, pressureOf } from '../lib/crossCheck'
 import { CrossBanner } from '../components/CrossBanner'
@@ -441,18 +441,18 @@ export function CarePage() {
                     const wid = writerOn(sec.key, d)
                     const sigs = recordSigners(state, 'care', `${rid}|${d}|${sec.key}`)
                     const note = writerNote(state, wid, d)
+                    const who = state.staff.find((s) => s.id === wid)
                     return (
                       <td key={`w-${d}`} className="border border-neutral-500 px-1 py-0.5 text-center align-middle">
                         {sigs.length ? (
                           /* 서명한 사람마다 한 줄씩 위아래로 — 이름도 서명 아래에 작게 남긴다 */
                           <SignerMarks signers={sigs} height={24} />
-                        ) : (
+                        ) : note.working && who ? (
                           <div className="leading-tight">
-                            {state.staff.find((s) => s.id === wid)?.name ?? ''}
-                            <span className="ml-0.5 text-[7px] text-neutral-500">{note.label}</span>
+                            {who.name}
                             <div className="text-[7px] text-neutral-400">(서명)</div>
                           </div>
-                        )}
+                        ) : null}
                       </td>
                     )
                   })}
@@ -792,27 +792,30 @@ export function CarePage() {
           </div>
         </div>
 
-        {/* 5-2 근무일정표 연동 줄 — 날짜별로 그날 근무자가 바로 보인다 */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-y border-ink-100 bg-ink-50/50 px-4 py-2 text-[11px]">
-          <span className="inline-flex items-center gap-1 font-bold text-ink-600">
-            <Icon.clock className="h-3.5 w-3.5 text-brand-600" /> 5-2 연동
-          </span>
-          {days.map((d) => {
-            const on = workingOn(state, d)
-            return (
-              <span key={`r-${d}`} className="hidden items-center gap-1 rounded-md border border-ink-100 bg-white px-1.5 py-[2px] sm:inline-flex">
-                <b className="text-ink-400">{DOW[dowIdx(d)]}</b>
-                <span className={cn('font-semibold', on.length ? 'text-ink-700' : 'text-danger-600')}>{on.length ? rosterLine(state, d) : '미배치'}</span>
-              </span>
-            )
-          })}
-          <span className="text-[11px] font-semibold text-ink-500 sm:hidden">
-            {dayHasNoStaff.length ? `근무자 없는 날 ${dayHasNoStaff.length}일` : '날짜별 근무자는 표 머리글에'}
-          </span>
-          <Btn size="xs" className="ml-auto" onClick={() => go('shift')}>
-            5-2 근무일정표 열기
-          </Btn>
-        </div>
+        {/* 5-2 근무일정표 연동 줄 — 날짜별 근무자는 작성자를 고르는 대표·시설장에게만 보여 준다
+         *  (일반 직원 화면은 원본 서식처럼 이름 없이 깔끔하게 둔다). */}
+        {isManager ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-y border-ink-100 bg-ink-50/50 px-4 py-2 text-[11px]">
+            <span className="inline-flex items-center gap-1 font-bold text-ink-600">
+              <Icon.clock className="h-3.5 w-3.5 text-brand-600" /> 5-2 연동
+            </span>
+            {days.map((d) => {
+              const on = workingOn(state, d)
+              return (
+                <span key={`r-${d}`} className="hidden items-center gap-1 rounded-md border border-ink-100 bg-white px-1.5 py-[2px] sm:inline-flex">
+                  <b className="text-ink-400">{DOW[dowIdx(d)]}</b>
+                  <span className={cn('font-semibold', on.length ? 'text-ink-700' : 'text-danger-600')}>{on.length ? rosterLine(state, d) : '미배치'}</span>
+                </span>
+              )
+            })}
+            <span className="text-[11px] font-semibold text-ink-500 sm:hidden">
+              {dayHasNoStaff.length ? `근무자 없는 날 ${dayHasNoStaff.length}일` : '날짜별 근무자는 표 머리글에'}
+            </span>
+            <Btn size="xs" className="ml-auto" onClick={() => go('shift')}>
+              5-2 근무일정표 열기
+            </Btn>
+          </div>
+        ) : null}
         {dayHasNoStaff.length ? (
           <div className="border-b border-warn-200 bg-warn-50 px-4 py-1.5 text-[11.5px] font-semibold text-warn-800">
             <span className="sm:hidden">근무자 없는 날 {dayHasNoStaff.length}일 — 기록지 작성자를 먼저 지정하세요.</span>
@@ -828,7 +831,9 @@ export function CarePage() {
             <Icon.pen className="h-3 w-3" />
             <span>칸 안 버튼을 한 번 누르면 수정 모드로 바뀌며 그 값이 찍힙니다</span>
             <span className="text-brand-600">· 고른 버튼을 한 번 더 누르면 지워집니다</span>
-            <span className="hidden text-ink-500 sm:inline">· 영역마다 맨 아래 작성자 줄은 5-2 근무자 버튼을 눌러 바로 지정합니다</span>
+            {isManager ? (
+              <span className="hidden text-ink-500 sm:inline">· 영역마다 맨 아래 작성자 줄은 5-2 근무자 버튼을 눌러 바로 지정합니다</span>
+            ) : null}
           </div>
         ) : null}
 
@@ -849,7 +854,6 @@ export function CarePage() {
                 </th>
                 {days.map((date) => {
                   const isToday = date === todayISO()
-                  const staffOn = workingOn(state, date)
                   return (
                     <th
                       key={date}
@@ -865,43 +869,6 @@ export function CarePage() {
                       <div className={cn('num flex items-baseline justify-center gap-[2px] whitespace-nowrap text-[10.5px] leading-tight', isToday ? 'text-brand-600' : 'text-ink-400')}>
                         {date.slice(5).replace('-', '.')}
                         {isToday ? <span className="text-[8.5px] font-bold">오늘</span> : null}
-                      </div>
-                      <div className="mt-[3px] flex flex-wrap items-center justify-center gap-[2px]">
-                        {staffOn.length ? (
-                          staffOn.slice(0, 3).map((p, pi) => (
-                            <span
-                              key={p.id}
-                              title={`${p.name}(${p.role}) · ${p.label}`}
-                              className={cn(
-                                'max-w-full truncate rounded px-1 py-[1px] text-[9px] font-semibold leading-tight',
-                                pi >= 1 && 'hidden sm:inline-block',
-                                p.sym === '●' || p.sym === '◉' || p.sym === '◐' ? 'bg-brand-700 text-white' : 'bg-brand-50 text-brand-700',
-                              )}
-                            >
-                              {p.name}
-                              <span className="ml-[1px] font-normal">{p.sym === '○' ? '주' : p.sym === '●' ? '야' : p.sym === '◉' ? '당' : p.sym === '◐' ? '전' : '반'}</span>
-                            </span>
-                          ))
-                        ) : (
-                          <span className="rounded bg-warn-50 px-1 py-[1px] text-[9px] font-bold text-warn-700">미배치</span>
-                        )}
-                        {staffOn.length > 1 ? (
-                          <span
-                            title={staffOn.map((p) => `${p.name}(${p.role})`).join(' · ')}
-                            className="rounded bg-ink-100 px-1 py-[1px] text-[8.5px] font-bold leading-tight text-ink-600 sm:hidden"
-                          >
-                            +{staffOn.length - 1}
-                          </span>
-                        ) : null}
-                        {/* 데스크톱에서도 근무자가 4명을 넘으면 머리글이 여러 줄로 늘어나므로 나머지는 +n으로 접는다 */}
-                        {staffOn.length > 3 ? (
-                          <span
-                            title={staffOn.map((p) => `${p.name}(${p.role})`).join(' · ')}
-                            className="hidden rounded bg-ink-100 px-1 py-[1px] text-[8.5px] font-bold leading-tight text-ink-600 sm:inline-block"
-                          >
-                            +{staffOn.length - 3}
-                          </span>
-                        ) : null}
                       </div>
                     </th>
                   )
@@ -1001,16 +968,6 @@ export function CarePage() {
                     <tr data-writer-row={sec.key}>
                       <td className="c-svc sticky z-10 border-b border-r border-ink-200 bg-ink-50 px-3 py-1.5 text-[11px] font-semibold text-ink-600">
                         작성자 성명
-                        {healthSign ? (
-                          <span className="ml-1 rounded bg-brand-50 px-1 py-[1px] text-[9.5px] font-bold text-brand-700">간호조무사</span>
-                        ) : null}
-                        {isManager ? (
-                          <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">5-2 근무자 · 눌러서 지정</span>
-                        ) : healthSign ? (
-                          <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">간호조무사만 서명</span>
-                        ) : (
-                          <span className="ml-1 hidden text-[10px] font-normal text-ink-400 sm:inline">내 서명 · 그날 근무자만</span>
-                        )}
                       </td>
                       {days.map((d) => {
                         const wid = writerOn(sec.key, d)
@@ -1020,11 +977,6 @@ export function CarePage() {
                         const off = note ? !note.working && !noRoster : false
                         const cell = `${sec.key}|${d}`
                         const showAll = !!allStaffOpen[cell]
-                        const sigs = recordSigners(state, 'care', `${rid}|${d}|${sec.key}`)
-                        /* 그날 5-2 근무가 아닌 일반 직원인가 — 서명 버튼을 띄우지 않는다 */
-                        const mineOff = !!me && !isManager && dutyOf(state, me.id, d) === false
-                        /* 건강 및 간호관리 — 간호조무사·대표·시설장이 아닌 직원은 서명 버튼 자체가 없다 */
-                        const myRoleBlocked = healthSign && !!me && !HEALTH_SIGN_ROLES.some((r) => hasRole(me, r))
                         /* 버튼 순서는 직원 명부 순서로 고정 — 사람을 바꿔도 자리가 흔들리지 않는다.
                          * 기본은 그날 5-2 근무자만, [전체]를 펼치면 휴무·미배치까지(붉은 버튼).
                          * 지금 이 칸에 지정된 사람은 휴무여도 빠지지 않는다. */
@@ -1080,45 +1032,32 @@ export function CarePage() {
                                 micro
                                 multiple
                                 date={d}
-                                label={isManager ? '서명' : '내 서명'}
+                                label="서명"
                                 rolesOnly={healthSign ? HEALTH_SIGN_ROLES : undefined}
-                                rolesOnlyLabel="간호조무사 서명"
                               />
                             </div>
-                            {isManager ? (
+                            {isManager && hidden.length ? (
                               <div className="mt-[3px] flex items-center justify-center gap-[3px] leading-none">
-                                {off ? (
-                                  <span className="text-[8.5px] font-bold text-danger-600">{note?.label} · 확인</span>
-                                ) : noRoster ? (
-                                  <span className="text-[8.5px] font-bold text-warn-700">근무표 미입력</span>
-                                ) : (
-                                  <span className="truncate text-[9px] text-ink-400">{note?.label ?? ''}</span>
-                                )}
-                                {hidden.length ? (
-                                  <button
-                                    type="button"
-                                    aria-pressed={showAll}
-                                    title={
-                                      showAll
-                                        ? '그날 근무자만 다시 보기'
-                                        : `휴무·미배치 ${hidden.length}명까지 펼치기 — 대체 근무·관리자를 고를 때`
-                                    }
-                                    aria-label={`${sec.label} ${fmtKo(d)} 작성자 ${showAll ? '근무자만 보기' : '전체 보기'}`}
-                                    onClick={() => setAllStaffOpen((m) => ({ ...m, [cell]: !m[cell] }))}
-                                    className={cn(
-                                      'shrink-0 rounded border px-[3px] py-[1px] text-[8.5px] font-bold leading-none transition active:scale-[.96]',
-                                      showAll
-                                        ? 'border-ink-300 bg-ink-100 text-ink-600'
-                                        : 'border-ink-200 bg-white text-ink-400 hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-700',
-                                    )}
-                                  >
-                                    {showAll ? '근무자만' : '전체'}
-                                  </button>
-                                ) : null}
+                                <button
+                                  type="button"
+                                  aria-pressed={showAll}
+                                  title={
+                                    showAll
+                                      ? '그날 근무자만 다시 보기'
+                                      : `휴무·미배치 ${hidden.length}명까지 펼치기 — 대체 근무·관리자를 고를 때`
+                                  }
+                                  aria-label={`${sec.label} ${fmtKo(d)} 작성자 ${showAll ? '근무자만 보기' : '전체 보기'}`}
+                                  onClick={() => setAllStaffOpen((m) => ({ ...m, [cell]: !m[cell] }))}
+                                  className={cn(
+                                    'shrink-0 rounded border px-[3px] py-[1px] text-[8.5px] font-bold leading-none transition active:scale-[.96]',
+                                    showAll
+                                      ? 'border-ink-300 bg-ink-100 text-ink-600'
+                                      : 'border-ink-200 bg-white text-ink-400 hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-700',
+                                  )}
+                                >
+                                  {showAll ? '근무자만' : '전체'}
+                                </button>
                               </div>
-                            ) : !sigs.length && mineOff && !myRoleBlocked ? (
-                              /* 그날 근무가 아닌 일반 직원 — 서명 버튼 없이 '휴무'만 조용히 남긴다 */
-                              <div className="mt-[3px] text-center text-[8.5px] leading-none text-ink-300">휴무</div>
                             ) : null}
                           </td>
                         )

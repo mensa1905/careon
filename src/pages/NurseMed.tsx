@@ -65,6 +65,8 @@ export function NurseMedPage() {
   const staffName = (id?: string) => state.staff.find((s) => s.id === id)?.name ?? ''
   const daySigner = (d: string) => recordSigners(state, 'nurse-med', `${rid}|${d}`)[0]
   const daySignerName = (d: string) => daySigner(d)?.name ?? ''
+  /** 그날 제공자 서명들 — 시간대(아침·점심·저녁·취침·필요 시) 제공자 칸에 실서명을 그대로 찍는다 */
+  const daySigners = (d: string) => recordSigners(state, 'nurse-med', `${rid}|${d}`)
   /** 인쇄·화면 공통 — 그 시간대의 전/후 투약시간(자동 포함) */
   const timeText = (d: DayCell, g: MedGroupKey) =>
     groupTimings(rows, g)
@@ -294,7 +296,11 @@ export function NurseMedPage() {
                         <td colSpan={2} className="border border-neutral-500 bg-neutral-50 px-1 py-[1px] text-center text-[6.5px]">제공자</td>
                         {s.days.map((d) => (
                           <td key={`pb-${d.date}-${g.key}`} className="border border-neutral-500 px-0 py-[1px] text-center text-[6.5px]">
-                            {daySignerName(d.date) || staffName(d.bys[g.key])}
+                            {daySigners(d.date).length ? (
+                              <SignerMarks signers={daySigners(d.date)} height={9} showName={false} />
+                            ) : (
+                              staffName(d.bys[g.key])
+                            )}
                           </td>
                         ))}
                         <td className="border border-neutral-500" />
@@ -337,7 +343,7 @@ export function NurseMedPage() {
         no="3-2"
         title="투약기록"
         sign={false}
-        desc="2026년 간호기록지 「[평가지표-28] 투약 및 약품관리」와 실제 투약기록지 그대로입니다 — 시간대·처방과별 줄마다 시작일과 잔여 개수를 적으면 1일 1개씩 자동 차감되고(0에서 멈춤), 병원입원 등 중지 기간에는 차감하지 않습니다. 투약시간은 처방과의 전·후에 맞춰 자동으로 채워지고, 제공자 서명은 하루 한 칸으로 통합했습니다."
+        desc="2026년 간호기록지 「[평가지표-28] 투약 및 약품관리」와 실제 투약기록지 그대로입니다 — 시간대·처방과별 줄마다 시작일과 잔여 개수를 적으면 1일 1개씩 자동 차감되고(0에서 멈춤), 병원입원 등 중지 기간에는 차감하지 않습니다. 투약시간은 처방과의 전·후에 맞춰 자동으로 채워지고, 제공자 서명 한 번이면 아침·점심·저녁·취침·필요 시 제공자 칸 모두에 실서명이 찍힙니다."
         actions={
           <Btn onClick={doPrint}>
             <Icon.print className="h-4 w-4" /> 투약기록 출력
@@ -771,20 +777,21 @@ export function NurseMedPage() {
                       <tr key={`b-${g.key}`}>
                         <td colSpan={2} className="border border-ink-200 bg-ink-50/50 px-1 py-[2px] text-left text-[9px] font-semibold text-ink-500">
                           제공자
-                          <span className="ml-1 text-[8px] font-normal text-ink-400">서명 한 번</span>
                         </td>
                         {segDays.map((d) => (
-                          <td key={`b-${d.date}-${g.key}`} className="border border-ink-200 px-0 py-0 text-center">
-                            <span
-                              className="block h-[23px] w-full truncate px-0 text-[9px] leading-[23px] text-ink-600"
-                              title={
-                                daySignerName(d.date)
-                                  ? `${daySignerName(d.date)} — 그날 제공자 서명 한 번으로 채워집니다`
-                                  : '아래 서명 칸에서 그날 제공자가 한 번 서명하면 모든 시간대가 함께 채워집니다'
-                              }
-                            >
-                              {daySignerName(d.date) || staffName(d.bys[g.key]) || ''}
-                            </span>
+                          <td key={`b-${d.date}-${g.key}`} className="border border-ink-200 px-0 py-0 text-center align-middle">
+                            {daySigners(d.date).length ? (
+                              <span
+                                className="flex min-h-[23px] w-full items-center justify-center"
+                                title={`${daySignerName(d.date)} — 그날 제공자 서명`}
+                              >
+                                <SignerMarks signers={daySigners(d.date)} height={12} showName={false} />
+                              </span>
+                            ) : (
+                              <span className="block h-[23px] w-full truncate px-0 text-[9px] leading-[23px] text-ink-600">
+                                {staffName(d.bys[g.key]) || ''}
+                              </span>
+                            )}
                           </td>
                         ))}
                         <td className="border border-ink-200" />
@@ -809,7 +816,7 @@ export function NurseMedPage() {
                 <tr>
                   <td colSpan={2} className="border border-ink-200 bg-ink-50/60 px-2 py-1 text-left text-[10px] font-bold text-ink-600">
                     제공자 서명
-                    <span className="ml-1 text-[8.5px] font-normal text-ink-400">하루 한 칸 · 모든 시간대 공통</span>
+                    <span className="ml-1 text-[8.5px] font-normal text-ink-400">한 번이면 모든 시간대 제공자 칸에 실서명</span>
                   </td>
                   {segDays.map((d) => (
                     <td key={`sg-${d.date}`} className={cn('border border-ink-200 px-0 py-0.5 text-center', d.date === today && 'bg-brand-50/30')}>
@@ -913,9 +920,15 @@ export function NurseMedPage() {
                           )
                         })}
                         <span className="ml-auto text-[10px] font-bold text-ink-500">제공자</span>
-                        <span className="text-[10.5px] font-semibold text-ink-700" title="제공자 서명 한 번으로 그날 모든 시간대가 채워집니다">
-                          {daySignerName(mDayCell.date) || staffName(mDayCell.bys[g.key]) || '서명 전'}
-                        </span>
+                        {daySigners(mDayCell.date).length ? (
+                          <span className="flex items-center" title={`${daySignerName(mDayCell.date)} — 그날 제공자 서명`}>
+                            <SignerMarks signers={daySigners(mDayCell.date)} height={16} showName={false} />
+                          </span>
+                        ) : (
+                          <span className="text-[10.5px] font-semibold text-ink-700">
+                            {staffName(mDayCell.bys[g.key]) || '서명 전'}
+                          </span>
+                        )}
                       </div>
                     </div>
                   )
@@ -963,7 +976,7 @@ export function NurseMedPage() {
           · 처방과 줄마다 시작일·시작 개수를 적으면 하루 1개씩 자동 차감되고 0에서 멈춥니다. 같은 날 숫자를 고치면 그날부터 그 숫자로 다시 셉니다.
           <br />· 중지 기간(병원입원 등)은 개수가 줄지 않고 칸에 사유가 표시됩니다.
           <br />· 투약시간은 처방과의 전/후 구분에 맞춰 프리셋에서 자동으로 채워집니다(위 「투약시간 자동 설정」). 직접 적으면 그날만 그 시각으로 바뀝니다.
-          <br />· 제공자 서명은 그날 하나로 통합했습니다 — 서명 한 번이면 그날 모든 시간대·처방과의 제공자가 함께 채워집니다.
+          <br />· 제공자 서명은 그날 한 번이면 아침·점심·저녁·취침·필요 시 제공자 칸 모두에 실서명으로 찍힙니다.
         </div>
       </Card>
 
