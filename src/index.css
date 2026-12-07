@@ -532,6 +532,11 @@
   #root {
     display: none !important;
   }
+  /* 창(모달)은 body 에 직접 그려져 #root 밖에 있다 — 인쇄에는 print-layer 만 나가야 하므로
+   * 창·배경막을 인쇄에서 숨긴다(출력 버튼을 누른 화면이 종이 위에 덮이지 않게). */
+  [data-app-dialog] {
+    display: none !important;
+  }
   .print-layer {
     display: block !important;
   }

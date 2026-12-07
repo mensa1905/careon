@@ -607,7 +607,7 @@ export function Modal({
   /* body에 직접 그린다 — 페이지 안쪽 여백·스크롤 상자의 영향을 받지 않고
      화면(뷰포트) 정중앙에 뜨게 하기 위해서다. */
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink-900/35 p-4 backdrop-blur-[2px] sm:p-8">
+    <div data-app-dialog className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink-900/35 p-4 backdrop-blur-[2px] sm:p-8">
       <div className={cn('animate-pop my-auto w-full rounded-2xl bg-white shadow-lift', w)}>
         <div className="flex items-start justify-between gap-4 border-b border-ink-100 px-5 py-4">
           <div>
