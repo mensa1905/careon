@@ -75,6 +75,14 @@ export function EvalResultViewModal({
   const kickRows = kickRowsOf(resolveKickList(state, todayISO(), itemNo))
   const checkDone = checkRows.filter((r) => rowChecked(state, r, itemNo, values)).length
   const memoText = (values.memo ?? '').trim()
+  /* 예전에 앱에서 길게 적어 둔 내용(회의 내용·세부내용 …) — 지우지 않고 아래에 그대로 보여 준다.
+   *  2026-12-07 개편 전에 저장한 서식도 [결과 보기]에서 내용이 사라지지 않게 한다. */
+  const oldMemos = form
+    ? form.fields
+        .filter((f) => f.kind === 'multi' && f.key !== 'memo')
+        .map((f) => ({ key: f.key, label: f.label, value: (values[f.key] ?? '').trim() }))
+        .filter((r) => r.value)
+    : []
   /* 세부 칸 — 파일에 들어 있는 사실값(날짜·구분·장소)만 한 줄씩 */
   const factRows = form
     ? form.fields
@@ -129,6 +137,7 @@ export function EvalResultViewModal({
         checkDone={checkDone}
         kickRows={kickRows}
         factRows={factRows}
+        oldMemos={oldMemos}
         memoText={memoText}
         groups={groups.map((g) => ({ no: g.no, label: g.label, sub: g.sub, files: resolved.filter((r) => g.files.some((x) => x === r.file)).map((r) => r) }))}
         photos={resolved.filter((r) => photos.includes(r.file))}
@@ -251,6 +260,7 @@ export function EvalResultViewModal({
           hasDoc={!!doc}
           memoText={memoText}
           factRows={factRows}
+          oldMemos={oldMemos}
         />
         <ResultKicks rows={kickRows} />
 
@@ -345,6 +355,7 @@ function ResultChecks({
   hasDoc,
   memoText,
   factRows,
+  oldMemos,
 }: {
   rows: ChecklistRow[]
   state: ReturnType<typeof useStore>['state']
@@ -353,6 +364,7 @@ function ResultChecks({
   hasDoc: boolean
   memoText: string
   factRows: { key: string; label: string; value: string }[]
+  oldMemos: { key: string; label: string; value: string }[]
 }) {
   const done = rows.filter((r) => rowChecked(state, r, itemNo, values)).length
   return (
@@ -409,6 +421,17 @@ function ResultChecks({
               <div key={r.key} className="flex items-center gap-1.5 rounded-lg border border-ink-100 bg-ink-50/50 px-2 py-1">
                 <span className="text-[10.5px] font-bold text-ink-500">{r.label}</span>
                 <span className="num ml-auto text-[11px] font-bold text-ink-800">{r.value}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {oldMemos.length ? (
+          <div className="mt-2 space-y-1" data-result-oldmemo>
+            {oldMemos.map((r) => (
+              <div key={r.key} className="rounded-lg border border-ink-100 bg-ink-50/40 px-2.5 py-1.5">
+                <div className="text-[10px] font-bold text-ink-500">{r.label}</div>
+                <div className="mt-0.5 whitespace-pre-wrap break-keep text-[11.5px] leading-relaxed text-ink-700">{r.value}</div>
               </div>
             ))}
           </div>
@@ -475,6 +498,7 @@ function ResultPrint({
   checkDone,
   kickRows,
   factRows,
+  oldMemos,
   memoText,
   groups,
   photos,
@@ -492,6 +516,7 @@ function ResultPrint({
   checkDone: number
   kickRows: ReturnType<typeof kickRowsOf>
   factRows: { key: string; label: string; value: string }[]
+  oldMemos: { key: string; label: string; value: string }[]
   memoText: string
   groups: { no: string; label: string; sub: string; files: { file: EvalFile; block: PreviewBlock }[] }[]
   photos: { file: EvalFile; block: PreviewBlock }[]
@@ -573,6 +598,13 @@ function ResultPrint({
             </tbody>
           </table>
         ) : null}
+
+        {oldMemos.map((r) => (
+          <div key={r.key} className="mt-2 border border-neutral-400">
+            <div className="border-b border-neutral-300 bg-neutral-100 px-1.5 py-[3px] text-[9px] font-bold">{r.label}</div>
+            <div className="whitespace-pre-wrap px-1.5 py-[4px] text-[10px] leading-relaxed">{r.value}</div>
+          </div>
+        ))}
 
         {memoText ? (
           <div className="mt-2 border border-neutral-400">
