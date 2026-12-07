@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { Badge, Btn, Card, CardHead, Field, Icon, Inp, Area, Modal, Pick } from './ui'
-import { SigImage } from './Signature'
+import { SigImage, deviceSummary } from './Signature'
+import { SignCancelButton } from './SignCancel'
+import { isSignManager } from '../lib/signCancel'
 import { MsdPaper } from './MsdForm'
 import { cn } from '../lib/cn'
 import { committeeOf } from '../lib/committee'
@@ -14,6 +16,7 @@ import {
   approveTask,
   makeSignTask,
   progressText,
+  revertTarget,
   signTaskLink,
   signTasksOf,
   taskProgress,
@@ -366,6 +369,18 @@ export function SignTaskBoard({ compact = false }: { compact?: boolean }) {
     setFlash('요청을 취소했습니다.')
   }
 
+  /** 서명·제출 취소 — 본인 제출은 본인이, 남의 제출은 대표·시설장이 되돌린다 */
+  const canCancelTarget = (x: SignTaskTarget) => !!me && (isSignManager(me) || x.key === `staff:${me.id}`)
+  const cancelTarget = (t: SignTask, x: SignTaskTarget) => {
+    if (!canCancelTarget(x)) {
+      setFlash('다른 직원의 서명·제출 취소는 대표(원장)·시설장만 할 수 있습니다.')
+      return
+    }
+    if (!confirm(`${x.name} 님의 서명·제출을 취소할까요?\n대상자는 '열람함 · 서명 전'으로 돌아가고 다시 서명·제출할 수 있습니다.`)) return
+    update((d) => revertTarget(d, t.id, x.key, me?.name ?? '관리자', deviceSummary()))
+    setFlash(`${x.name} 님의 서명·제출을 취소했습니다.`)
+  }
+
   return (
     <div data-signtask-board>
     <Card>
@@ -478,6 +493,9 @@ export function SignTaskBoard({ compact = false }: { compact?: boolean }) {
                                       조사표 보기
                                     </button>
                                   ) : null}
+                                  {x.state === 'done' && canCancelTarget(x) ? (
+                                    <SignCancelButton kind="task" label="서명 취소" size="compact" onCancel={() => cancelTarget(t, x)} title={`${x.name} 님의 서명·제출 취소`} />
+                                  ) : null}
                                 </span>
                               ) : (
                                 <span className="text-[10.5px] text-ink-300">—</span>
@@ -522,10 +540,10 @@ export function SignTaskBoard({ compact = false }: { compact?: boolean }) {
             {docTask.kind === 'write' && docTask.form === 'msd' ? (
               <div className="space-y-2">
                 <div className="text-[11.5px] font-bold text-ink-600">제출된 근골격계 증상조사표</div>
-                {docTask.targets.filter((x) => x.data).length ? (
+                {docTask.targets.filter((x) => x.data && x.state === 'done').length ? (
                   <div className="space-y-3">
                     {docTask.targets
-                      .filter((x) => x.data)
+                      .filter((x) => x.data && x.state === 'done')
                       .map((x) => (
                         <div key={x.key} className="overflow-hidden rounded-xl border border-ink-200">
                           <div className="flex items-center gap-2 bg-ink-50 px-2.5 py-1.5 text-[11.5px] font-bold text-ink-700">

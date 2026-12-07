@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import { Badge, Btn, Icon } from '../components/ui'
 import { SignaturePad, SigImage, QrSvg, deviceSummary, useMobileSign } from '../components/Signature'
+import { SignCancelButton } from '../components/SignCancel'
 import { MsdEditor, MsdPaper } from '../components/MsdForm'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import { parseMsd, withStaffPrefill, type MsdData } from '../lib/msd'
-import { SIGN_TASK_KIND_LABEL, SIGN_TASK_STATE_LABEL, markOpened, signTaskOf, submitTarget } from '../lib/signTask'
+import { SIGN_TASK_KIND_LABEL, SIGN_TASK_STATE_LABEL, markOpened, revertTarget, signTaskOf, submitTarget } from '../lib/signTask'
 
 /* ────────────────────────────────────────────────────────────
  * 외부인(운영위원·보호자 등) 모바일 서명 화면 — #sign/{요청 id}
@@ -55,6 +56,16 @@ export function SignTaskSignPage({ id }: { id: string }) {
     })
     setDoneKey(target.key)
     setFlash('서명을 제출했습니다 — 요양원 결재함으로 바로 전달되었습니다. 감사합니다.')
+  }
+
+  /** 제출한 내 서명 취소 — 다시 작성·서명할 수 있게 되돌린다 */
+  const cancelMine = () => {
+    if (!task || !target) return
+    if (!confirm('제출하신 서명을 취소할까요?\n취소하면 본인 서명을 지우고, 다시 확인해 서명·제출할 수 있습니다.')) return
+    update((d) => revertTarget(d, task.id, target.key, target.name, deviceSummary()))
+    setDoneKey('')
+    setSig('')
+    setFlash('서명을 취소했습니다. 내용을 다시 확인하고 서명해 주세요.')
   }
 
   const Wrap = ({ children }: { children: React.ReactNode }) => (
@@ -149,6 +160,9 @@ export function SignTaskSignPage({ id }: { id: string }) {
                   </div>
                 </div>
               ) : null}
+              <div className="flex justify-end">
+                <SignCancelButton kind="task" label="서명 취소" size="normal" onCancel={cancelMine} title="제출한 서명을 취소하고 다시 서명합니다" />
+              </div>
             </div>
           ) : (
             <>

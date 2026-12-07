@@ -3,6 +3,7 @@ import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
 import { Badge, Banner, Btn, Card, CardHead, Icon, Stat } from '../components/ui'
 import { SignModal, SignaturePad, SigImage, signDocLink, deviceSummary, useMobileSign, QrSvg } from '../components/Signature'
+import { SignCancelButton } from '../components/SignCancel'
 import { MsdEditor, MsdPaper } from '../components/MsdForm'
 import { SignTaskBoard } from '../components/SignTask'
 import { cn } from '../lib/cn'
@@ -14,10 +15,11 @@ import {
   markOpened,
   myOpenTaskCount,
   mySignTasks,
+  revertTarget,
   signTaskOf,
   submitTarget,
 } from '../lib/signTask'
-import type { SignTask } from '../lib/types'
+import type { SignTask, SignTaskTarget } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
  * 5-7 열람 및 서명 요청
@@ -125,8 +127,14 @@ function MyInbox({ mobile }: { mobile: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expand])
 
-  const submit = (t: SignTask) => {
-    if (!me) return
+  /** 내가 제출한 서명 취소 — 다시 열람·서명할 수 있게 되돌린다 */
+  const cancelMine = (t: SignTask, target: SignTaskTarget) => {
+    if (!confirm(`[${t.title}] 제출한 서명을 취소할까요?\n취소하면 '서명 전'으로 돌아가고, 다시 열어 서명·제출할 수 있습니다.`)) return
+    update((d) => revertTarget(d, t.id, target.key, me?.name ?? '본인', deviceSummary()))
+    setFlash(`[${t.title}] 서명·제출을 취소했습니다. 다시 서명해 제출할 수 있습니다.`)
+  }
+
+  const submit = (t: SignTask) => {    if (!me) return
     const key = `staff:${me.id}`
     const sig = regSig?.dataUrl ?? pads[t.id] ?? ''
     if (!sig) {
@@ -189,6 +197,7 @@ function MyInbox({ mobile }: { mobile: boolean }) {
                     <Btn size="xs" onClick={() => setExpand(open ? null : task.id)}>
                       {open ? '접기' : '제출 내용'}
                     </Btn>
+                    <SignCancelButton kind="task" label="서명 취소" size="compact" onCancel={() => cancelMine(task, target)} title="제출한 내 서명을 취소하고 다시 서명합니다" />
                   </>
                 ) : (
                   <span data-mysign-open={task.id} className="inline-flex">
@@ -231,6 +240,7 @@ function MyInbox({ mobile }: { mobile: boolean }) {
                           <Icon.print className="h-3 w-3" /> 조사표 인쇄
                         </Btn>
                       ) : null}
+                      <SignCancelButton kind="task" label="서명 취소" size="compact" onCancel={() => cancelMine(task, target)} title="제출한 내 서명을 취소하고 다시 서명합니다" />
                     </div>
                   </div>
                 ) : (

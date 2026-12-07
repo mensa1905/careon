@@ -290,6 +290,7 @@ export function CommitteeSigDialog({
   }
 
   const clearSig = () => {
+    if (!confirm(`${member.name} 위원의 등록 서명을 취소할까요?\n회의록(공단서식 8) 참석 위원 서명란에서 빠지고, 다시 서명을 받아 등록할 수 있습니다.`)) return
     writeCommittee(state, update, (rows) =>
       rows.map((x) => (x.id === member.id ? { ...x, sig: undefined } : x)),
     )

@@ -3,9 +3,11 @@ import type { AppState, DocSign } from '../lib/types'
 import { useStore } from '../lib/store'
 import { Btn, Icon, Modal } from './ui'
 import { SignModal, deviceSummary, isMobileSign, signDocLink } from './Signature'
-import { access, roleLabel, rolesTextOf, hasRole } from '../lib/permissions'
+import { access, roleLabel, rolesTextOf } from '../lib/permissions'
 import { cn } from '../lib/cn'
 import { stampKo } from './SignProof'
+import { SignCancelButton } from './SignCancel'
+import { canCancelDocSign, isSignManager } from '../lib/signCancel'
 import { clearSignSlot, clearSignTarget, getSignTarget, setSignSlot } from '../lib/signSlot'
 
 /* ────────────────────────────────────────────────────────────
@@ -73,7 +75,8 @@ export function DocApproval({
   const staffSign = findDocSign(state, docKey, scope, 'staff')
   const headSign = findDocSign(state, docKey, scope, 'head')
   const canStaff = ac.canSign
-  const canHead = ac.canSign && (hasRole(me, '대표') || hasRole(me, '시설장'))
+  const isMgr = isSignManager(me)
+  const canHead = ac.canSign && isMgr
   /* 5-1에 등록된 내 서명 — 있으면 [서명하기]가 바로 날인한다 */
   const mine = me ? state.signatures?.[`staff:${me.id}`] : undefined
   const hasRegistered = !!mine?.dataUrl
@@ -197,6 +200,26 @@ export function DocApproval({
 
   const signed = (staffSign ? 1 : 0) + (headSign ? 1 : 0)
 
+  /** 결재란 서명 취소 — 본인 서명은 본인이, 남의 서명은 대표·시설장만 */
+  const cancelSign = (cell: SignCell) => {
+    const s = cell === 'staff' ? staffSign : headSign
+    if (!s) return
+    if (!canCancelDocSign(me, s)) {
+      setFlash(`${s.name} 님의 서명은 본인 또는 대표(원장)·시설장만 취소할 수 있습니다.`)
+      return
+    }
+    if (
+      !confirm(
+        `${s.name} 님의 ${CELL_LABEL[cell]} 서명을 취소할까요?\n취소하면 ${docNo} ${docTitle}의 결재란·인쇄물·10-12 서명 기록에서 함께 빠집니다.`,
+      )
+    )
+      return
+    update((d) => {
+      delete d.docSigns[s.key]
+    })
+    setFlash(`${docNo} ${docTitle} — ${CELL_LABEL[cell]} 칸 ${s.name} 님의 서명을 취소했습니다.`)
+  }
+
   return (
     <>
       <div data-doc-approval data-sign-scope={scope} className={cn('w-[222px] max-w-full select-none', className)}>
@@ -227,17 +250,29 @@ export function DocApproval({
                           <span className="num mt-0.5 max-w-[84px] truncate text-[8.5px] leading-none text-ink-500">
                             {sign.name} {stampKo(sign.signedAt).slice(5, 10)}
                           </span>
-                          {allowed ? (
-                            <button
-                              type="button"
-                              data-rewrite={c}
-                              onClick={() => doSign(c, true)}
-                              className="mt-[1px] text-[7.5px] font-semibold leading-none text-ink-400 underline decoration-dotted hover:text-brand-700"
-                              title={hasRegistered ? '등록된 서명 대신 이 문서만 새로 서명합니다' : '서명을 다시 그립니다'}
-                            >
-                              다시 쓰기
-                            </button>
-                          ) : null}
+                          <span className="mt-[1.5px] flex items-center justify-center gap-[3px]">
+                            {allowed ? (
+                              <button
+                                type="button"
+                                data-rewrite={c}
+                                onClick={() => doSign(c, true)}
+                                className="text-[7.5px] font-semibold leading-none text-ink-400 underline decoration-dotted hover:text-brand-700"
+                                title={hasRegistered ? '등록된 서명 대신 이 문서만 새로 서명합니다' : '서명을 다시 그립니다'}
+                              >
+                                다시 쓰기
+                              </button>
+                            ) : null}
+                            {canCancelDocSign(me, sign) ? (
+                              <SignCancelButton
+                                size="micro"
+                                kind="doc"
+                                label="취소"
+                                onCancel={() => cancelSign(c)}
+                                title={`${sign.name} 님의 ${CELL_LABEL[c]} 서명 취소`}
+                                className="!h-[14px] !px-[3px] !text-[7.5px]"
+                              />
+                            ) : null}
+                          </span>
                         </div>
                       ) : allowed ? (
                         <button

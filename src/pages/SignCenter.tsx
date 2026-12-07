@@ -3,16 +3,46 @@ import { useStore } from '../lib/store'
 import { PageHead } from '../components/PageHead'
 import { Badge, Banner, Btn, Card, CardHead, Field, Icon, Inp, Area, Modal, Pick, Sel, Stat } from '../components/ui'
 import { SignModal, SigImage, EvidenceList, deviceSummary, makeCode, signDocLink, signLink } from '../components/Signature'
+import { SignCancelButton } from '../components/SignCancel'
+import { canCancelDocSign, canCancelStaffSign, isSignManager, removeDocSign, removeGuardianSign, removeStaffSign } from '../lib/signCancel'
 import { PrintPage } from '../components/PrintDocs'
 import { cn } from '../lib/cn'
 import { stampKo } from '../components/SignProof'
 import { CELL_LABEL } from '../components/DocSign'
-import type { SignDocType, SignRequest } from '../lib/types'
+import type { AppState, DocSign, SignDocType, SignRequest, Staff } from '../lib/types'
 import { DOC_LABEL, docSnapshot } from '../lib/signDoc'
 import { rolesTextOf } from '../lib/permissions'
 
+/* 서류별 [서명하기] 기록 한 줄 — 서명 옆에 [서명 취소](본인 서명, 관리자는 전체)를 둔다 */
+function DocSignRow({ ds, me, onCancel }: { ds: DocSign; me?: Staff; onCancel: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-2.5" data-docsign-row={ds.key}>
+      <span className="num w-[46px] shrink-0 text-[11.5px] font-bold text-ink-500">{ds.docNo}</span>
+      <div className="min-w-[160px] flex-1">
+        <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-bold text-ink-800">
+          {ds.docTitle}
+          <Badge tone={ds.cell === 'head' ? 'violet' : 'brand'}>{CELL_LABEL[ds.cell === 'head' ? 'head' : 'staff']}</Badge>
+        </div>
+        <div className="num text-[10.5px] text-ink-400">범위 {ds.scope}</div>
+      </div>
+      <img src={ds.dataUrl} alt="서명" className="h-7 max-w-[90px] object-contain" />
+      <div className="text-[11px] leading-tight text-ink-500">
+        <b className="block text-ink-800">
+          {ds.name} · {ds.role}
+        </b>
+        <span className="num">{stampKo(ds.signedAt)}</span>
+        <span className="block text-[10px] text-ink-400">{ds.device}</span>
+      </div>
+      {canCancelDocSign(me, ds) ? (
+        <SignCancelButton kind="doc" label="서명 취소" size="compact" onCancel={onCancel} title={`${ds.name} 님의 ${ds.docNo} ${ds.docTitle} 서명 취소`} />
+      ) : null}
+    </div>
+  )
+}
+
 export function SignCenterPage() {
   const { state, rid: currentRid, update, setFlash, printDoc, go } = useStore()
+  const me = state.staff.find((s) => s.id === state.session?.userId)
   const [tab, setTab] = useState<'req' | 'ev' | 'staff' | 'doc'>('req')
   const [statusFilter, setStatusFilter] = useState<'all' | 'sent' | 'signed'>('all')
   const [newOpen, setNewOpen] = useState(false)
@@ -180,8 +210,42 @@ export function SignCenterPage() {
     setFlash(`${staff.name} 전자서명을 휴대폰에서 등록했습니다. (${meta.device})`)
   }
 
-  const printEvidence = (req: SignRequest) => {
-    printDoc(
+  /* ── 서명 취소 — 본인 서명은 본인이, 남의 서명은 관리자 ── */
+  const cancelDoc = (ds: AppState['docSigns'][string]) => {
+    if (!canCancelDocSign(me, ds)) {
+      setFlash(`${ds.name} 님의 서명은 본인 또는 대표(원장)·시설장만 취소할 수 있습니다.`)
+      return
+    }
+    if (!confirm(`${ds.name} 님의 ${ds.docNo} ${ds.docTitle} 서명을 취소할까요?\n결재란·인쇄물·서명 증빙에서 함께 빠집니다.`)) return
+    update((d) => removeDocSign(d, ds))
+    setFlash(`${ds.docNo} ${ds.docTitle} — ${ds.name} 님의 서명을 취소했습니다.`)
+  }
+
+  const cancelStaffSig = (staffId: string, name: string) => {
+    if (!canCancelStaffSign(me, staffId)) {
+      setFlash(`${name} 님의 등록 서명은 본인 또는 대표(원장)·시설장만 취소할 수 있습니다.`)
+      return
+    }
+    if (!confirm(`${name} 님의 등록 전자서명을 취소할까요?\n이 서명으로 찍힌 결재란 서명은 그대로 두고, 앞으로의 [서명하기]는 휴대폰 서명을 다시 받습니다.`)) return
+    update((d) => removeStaffSign(d, staffId))
+    setFlash(`${name} 님의 등록 전자서명을 취소했습니다.`)
+  }
+
+  const cancelGuardianEv = (key: string, name: string) => {
+    if (!isSignManager(me)) {
+      setFlash('보호자 서명 취소는 대표(원장)·시설장 또는 그 서류 화면에서 할 수 있습니다.')
+      return
+    }
+    const rest = key.replace(/^guardian:/, '')
+    const cut = rest.indexOf(':')
+    const rid = cut >= 0 ? rest.slice(0, cut) : rest
+    const slot = cut >= 0 ? rest.slice(cut + 1) : ''
+    if (!confirm(`보호자 ${name} 님의 전자서명을 취소할까요?\n서류 서명란·인쇄물에서 빠지고, 서명 요청은 '서명 대기'로 되돌아갑니다.`)) return
+    update((d) => removeGuardianSign(d, rid, slot, me?.name ?? '관리자', deviceSummary()))
+    setFlash(`보호자 ${name} 님의 전자서명을 취소했습니다.`)
+  }
+
+  const printEvidence = (req: SignRequest) => {    printDoc(
       <PrintPage title="전자서명 확인서" sub={`${req.docTitle} · ${req.rid}`}>
         <table className="w-full border-collapse text-[9.5px]">
           <tbody>
@@ -310,24 +374,7 @@ export function SignCenterPage() {
             {Object.values(state.docSigns ?? {})
               .sort((a, b) => b.signedAt.localeCompare(a.signedAt))
               .map((ds) => (
-                <div key={ds.key} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                  <span className="num w-[46px] shrink-0 text-[11.5px] font-bold text-ink-500">{ds.docNo}</span>
-                  <div className="min-w-[160px] flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-bold text-ink-800">
-                      {ds.docTitle}
-                      <Badge tone={ds.cell === 'head' ? 'violet' : 'brand'}>{CELL_LABEL[ds.cell === 'head' ? 'head' : 'staff']}</Badge>
-                    </div>
-                    <div className="num text-[10.5px] text-ink-400">범위 {ds.scope}</div>
-                  </div>
-                  <img src={ds.dataUrl} alt="서명" className="h-7 max-w-[90px] object-contain" />
-                  <div className="text-[11px] leading-tight text-ink-500">
-                    <b className="block text-ink-800">
-                      {ds.name} · {ds.role}
-                    </b>
-                    <span className="num">{stampKo(ds.signedAt)}</span>
-                    <span className="block text-[10px] text-ink-400">{ds.device}</span>
-                  </div>
-                </div>
+                <DocSignRow key={ds.key} ds={ds} me={me} onCancel={() => cancelDoc(ds)} />
               ))}
             {!Object.keys(state.docSigns ?? {}).length ? (
               <div className="px-4 py-6 text-center text-[11.5px] text-ink-400">
@@ -484,7 +531,29 @@ export function SignCenterPage() {
                   title={e.kind === 'guardian' ? `보호자 서명 — ${e.signerName}(${e.relation})` : `직원 서명 — ${e.signerName}`}
                   sub={`${e.signedAt.replace('T', ' ').slice(0, 19)} · ${e.device}`}
                   icon={<Icon.check />}
-                  right={<Badge tone={e.kind === 'guardian' ? 'brand' : 'blue'}>{e.kind === 'guardian' ? '보호자' : '직원'}</Badge>}
+                  right={
+                    <span className="flex items-center gap-1.5">
+                      <Badge tone={e.kind === 'guardian' ? 'brand' : 'blue'}>{e.kind === 'guardian' ? '보호자' : '직원'}</Badge>
+                      {e.kind === 'staff' && canCancelStaffSign(me, e.signerId) ? (
+                        <SignCancelButton
+                          kind="staff"
+                          label="서명 취소"
+                          size="compact"
+                          onCancel={() => cancelStaffSig(e.signerId, e.signerName)}
+                          title={`${e.signerName} 님의 등록 전자서명 취소`}
+                        />
+                      ) : null}
+                      {e.kind === 'guardian' && isSignManager(me) ? (
+                        <SignCancelButton
+                          kind="guardian"
+                          label="서명 취소"
+                          size="compact"
+                          onCancel={() => cancelGuardianEv(e.key, e.signerName)}
+                          title={`보호자 ${e.signerName} 님의 전자서명 취소`}
+                        />
+                      ) : null}
+                    </span>
+                  }
                 />
                 <div className="grid gap-3 p-4 sm:grid-cols-[220px_minmax(0,1fr)]">
                   <SigImage dataUrl={e.dataUrl} height={64} />
@@ -515,24 +584,7 @@ export function SignCenterPage() {
               .sort((a, b) => b.signedAt.localeCompare(a.signedAt))
               .slice(0, 12)
               .map((ds) => (
-                <div key={ds.key} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                  <span className="num w-[46px] shrink-0 text-[11.5px] font-bold text-ink-500">{ds.docNo}</span>
-                  <div className="min-w-[160px] flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-bold text-ink-800">
-                      {ds.docTitle}
-                      <Badge tone={ds.cell === 'head' ? 'violet' : 'brand'}>{CELL_LABEL[ds.cell === 'head' ? 'head' : 'staff']}</Badge>
-                    </div>
-                    <div className="num text-[10.5px] text-ink-400">범위 {ds.scope}</div>
-                  </div>
-                  <img src={ds.dataUrl} alt="서명" className="h-7 max-w-[90px] object-contain" />
-                  <div className="text-[11px] leading-tight text-ink-500">
-                    <b className="block text-ink-800">
-                      {ds.name} · {ds.role}
-                    </b>
-                    <span className="num">{stampKo(ds.signedAt)}</span>
-                    <span className="block text-[10px] text-ink-400">{ds.device}</span>
-                  </div>
-                </div>
+                <DocSignRow key={ds.key} ds={ds} me={me} onCancel={() => cancelDoc(ds)} />
               ))}
             {!Object.keys(state.docSigns ?? {}).length ? (
               <div className="px-4 py-6 text-center text-[11.5px] text-ink-400">
@@ -561,6 +613,9 @@ export function SignCenterPage() {
                   <Btn size="xs" onClick={() => setSigOpen(s.id)}>
                     {sig ? '다시 서명' : '서명 등록'}
                   </Btn>
+                  {sig && canCancelStaffSign(me, s.id) ? (
+                    <SignCancelButton kind="staff" label="서명 취소" size="compact" onCancel={() => cancelStaffSig(s.id, s.name)} title={`${s.name} 님의 등록 전자서명 취소`} />
+                  ) : null}
                 </div>
               )
             })}

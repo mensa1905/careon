@@ -102,6 +102,14 @@ export function ApprovalPage() {
     setFlash(self ? '자기 승인으로 처리했습니다(관리자 1명).' : '승인했습니다.')
   }
 
+  /** 기안 회수 — 아직 검토가 끝나지 않은 내 기안을 내린다(결재 취소) */
+  const doRecall = (doc: ApprovalDoc) => {
+    if (doc.author !== me) return
+    if (!confirm(`${doc.no} ${doc.title} — 결재 요청을 회수할까요?\n검토·승인 대기에서 내려가고, 고쳐서 다시 올릴 수 있습니다.`)) return
+    push(doc, { state: '작성' }, '기안 회수', '작성자가 결재 요청을 회수')
+    setFlash('결재 요청을 회수했습니다. 고쳐서 다시 올릴 수 있습니다.')
+  }
+
   const doReject = (doc: ApprovalDoc) => {
     askReason({
       title: `${doc.no} — 반려`,
@@ -138,6 +146,11 @@ export function ApprovalPage() {
       {doc.state === '작성' && doc.author === me ? (
         <Btn size="xs" variant="primary" onClick={() => submit(doc)}>
           검토 요청
+        </Btn>
+      ) : null}
+      {doc.state === '검토요청' && doc.author === me ? (
+        <Btn size="xs" onClick={() => doRecall(doc)} title="내 기안을 결재선에서 내립니다(아직 검토 전)">
+          회수(취소)
         </Btn>
       ) : null}
       {canReview(state, doc, me) ? (

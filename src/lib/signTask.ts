@@ -150,6 +150,24 @@ export function submitTarget(
 }
 
 /**
+ * 서명·제출 취소 — 본인(또는 관리자)이 제출을 되돌린다.
+ *  · 상태를 '열람(opened)'으로 되돌리고 서명·서명일시·기기를 지운다(작성한 양식은 남겨 다시 서명만 하게).
+ *  · 이력에는 취소한 사람과 시각이 남는다.
+ */
+export function revertTarget(d: AppState, taskId: string, key: string, by: string, device?: string) {
+  const t = (d.signTasks ?? []).find((x) => x.id === taskId)
+  const target = t?.targets.find((x) => x.key === key)
+  if (!t || !target || target.state !== 'done') return null
+  const at = new Date().toISOString()
+  target.state = target.openedAt ? 'opened' : 'sent'
+  target.signedAt = undefined
+  target.signature = undefined
+  target.device = undefined
+  t.log.push({ at, action: `${target.name} 서명 취소`, by, ...(device ? { device } : {}) })
+  return t
+}
+
+/**
  * 최종 결재 — 요청을 결재 완료로 닫고,
  * 양식 작성 요청(근골격계 조사표)은 제출된 값을 5-8(m-8-8) 기록에 자동으로 옮긴다.
  *  · 한 사람이 여러 번 제출해도 같은 해 기록을 덮어써 한 줄만 남는다.
@@ -169,6 +187,8 @@ export function approveTask(d: AppState, taskId: string, by: string): { task?: S
     const list = d.records['m-8-8'] ?? []
     const year = at.slice(0, 4)
     for (const target of t.targets) {
+      /* 서명을 취소한 대상은 결재에 넘기지 않는다 */
+      if (target.state !== 'done') continue
       if (!target.data || !isStaffTargetKey(target.key)) continue
       const staffId = target.key.replace('staff:', '')
       const msd = parseMsd(target.data)

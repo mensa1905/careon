@@ -4,6 +4,8 @@ import type { SignDocType, SignRequest } from '../lib/types'
 import { useStore } from '../lib/store'
 import { Badge, Banner, Btn, Field, Icon, Modal, Inp, Pick } from './ui'
 import { cn } from '../lib/cn'
+import { SignCancelButton } from './SignCancel'
+import { canCancelGuardianSign, removeGuardianSign } from '../lib/signCancel'
 
 /* ────────────────────────────────────────────────────────────
  * 전자서명 — 서명 패드 · 서명 이미지 · 보호자 서명 요청/회수
@@ -420,7 +422,7 @@ export function GuardianSignButton({
   slot?: string
 }) {
   const sigSlot = slot ?? docType
-  const { state, update, setFlash } = useStore()
+  const { state, update, setFlash, screen } = useStore()
   const resident = state.residents.find((r) => r.id === rid)
   const list = state.signRequests
     .filter((r) => r.rid === rid && r.docType === docType && (slot ? (r.slot ?? docType) === slot : true))
@@ -474,6 +476,25 @@ export function GuardianSignButton({
     setFlash('서명 요청을 취소했습니다.')
   }
 
+  /** 보호자 전자서명 취소 — 관리자 또는 이 서류를 다루는(서명 권한 있는) 직원 */
+  const cancelSigned = () => {
+    const me = state.staff.find((s) => s.id === state.session?.userId)
+    if (!canCancelGuardianSign(state, me, screen)) {
+      setFlash('보호자 서명 취소는 대표(원장)·시설장 또는 이 서류의 서명 권한이 있는 직원만 할 수 있습니다.')
+      return
+    }
+    if (
+      !confirm(
+        `보호자 ${signed?.signerName ?? ''} 님의 전자서명을 취소할까요?\n서류의 서명란·인쇄물·10-12 증빙에서 함께 빠지고, 같은 링크로 다시 서명을 받을 수 있습니다.`,
+      )
+    )
+      return
+    update((d) => {
+      removeGuardianSign(d, rid, sigSlot, me?.name ?? '관리자', deviceSummary())
+    })
+    setFlash(`${docTitle} — 보호자 전자서명을 취소했습니다. 서명 대기로 되돌렸으니 같은 링크로 다시 받을 수 있습니다.`)
+  }
+
   const resend = (r: SignRequest) => {
     update((d) => {
       const it = d.signRequests.find((x) => x.id === r.id)
@@ -518,6 +539,22 @@ export function GuardianSignButton({
         <div className="space-y-3">
           {!latest ? (
             <>
+              {signed ? (
+                <div className="rounded-xl border border-brand-200 bg-brand-50/40 p-3">
+                  <div className="mb-1.5 flex items-center gap-2">
+                    <Badge tone="brand">서명 완료</Badge>
+                    <span className="text-[12px] text-ink-600">
+                      {signed.signerName}({signed.relation}) · {signed.signedAt.replace('T', ' ').slice(0, 16)}
+                    </span>
+                    {canCancelGuardianSign(state, state.staff.find((s) => s.id === state.session?.userId), screen) ? (
+                      <span className="ml-auto">
+                        <SignCancelButton kind="guardian" label="서명 취소" size="compact" onCancel={cancelSigned} title="보호자 전자서명을 취소합니다" />
+                      </span>
+                    ) : null}
+                  </div>
+                  <SigImage dataUrl={signed.dataUrl} height={54} />
+                </div>
+              ) : null}
               <div className="rounded-xl bg-ink-50 p-3 text-[12px] leading-relaxed text-ink-600">
                 보호자의 휴대폰으로 서명 링크와 6자리 코드를 보냅니다. 보호자가 문서를 확인하고 서명하면 원본 서식의 서명란에
                 서명 이미지가 들어가고, 발송·열람·서명 이력이 증빙으로 남습니다.
@@ -592,6 +629,11 @@ export function GuardianSignButton({
                     <span className="text-[12px] text-ink-600">
                       {signed.signerName}({signed.relation}) · {signed.signedAt.replace('T', ' ').slice(0, 16)}
                     </span>
+                    {canCancelGuardianSign(state, state.staff.find((s) => s.id === state.session?.userId), screen) ? (
+                      <span className="ml-auto">
+                        <SignCancelButton kind="guardian" label="서명 취소" size="compact" onCancel={cancelSigned} title="보호자 전자서명을 취소하고 다시 받습니다" />
+                      </span>
+                    ) : null}
                   </div>
                   <SigImage dataUrl={signed.dataUrl} height={54} />
                 </div>

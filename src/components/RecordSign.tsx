@@ -6,6 +6,8 @@ import { SignModal, deviceSummary, signDocLink } from './Signature'
 import { cn } from '../lib/cn'
 import { dutyOf } from '../lib/roster'
 import { Badge, Btn, Icon } from './ui'
+import { SignCancelButton } from './SignCancel'
+import { canCancelDocSign } from '../lib/signCancel'
 import type { AppState, DocSign, Staff } from '../lib/types'
 
 /* ────────────────────────────────────────────────────────────
@@ -158,7 +160,9 @@ export function RecordSign({
   const roleBlocked = !!me && !!rolesOnly?.length && !rolesOnly.some((r) => hasRole(me, r))
   const roleAllowed = (s: Staff) => !rolesOnly?.length || rolesOnly.some((r) => hasRole(s, r))
   const othersSigned = signers.some((s) => s.staffId !== me?.id)
-  const canRemoveSigner = (s: DocSign) => canSign && (isManager || s.staffId === me?.id)
+  /* 서명 취소 — 본인이 넣은 서명은 본인이 언제든, 남의 서명은 대표·시설장만(관리자 권한).
+   *  화면 서명 권한이 나중에 바뀌어도 본인 서명은 취소할 수 있게 canSign 으로 막지 않는다. */
+  const canRemoveSigner = (s: DocSign) => canCancelDocSign(me, s)
   const nextIdx = signers.reduce((n, s) => Math.max(n, seqOf(s.key)), 0) + 1
   const keyFor = () => (multiple && signers.length > 0 ? `${base}#${nextIdx}` : base)
 
@@ -296,10 +300,10 @@ export function RecordSign({
   const remove = (s: DocSign) => {
     /* 자기 서명은 본인이, 다른 직원의 서명은 대표·시설장만 지운다 */
     if (!canRemoveSigner(s)) {
-      setFlash(`${s.name} 님의 서명은 본인 또는 대표(원장)·시설장만 지울 수 있습니다.`)
+      setFlash(`${s.name} 님의 서명은 본인 또는 대표(원장)·시설장만 취소할 수 있습니다.`)
       return
     }
-    if (!confirm(`${s.name} 님의 서명을 이 기록에서 지울까요? (10-12 서명 증빙에서도 함께 지워집니다)`)) return
+    if (!confirm(`${s.name} 님의 서명을 이 기록에서 취소할까요?\n취소하면 서명란·인쇄물·10-12 서명 증빙에서 함께 빠집니다.`)) return
     update((d) => {
       delete d.docSigns[s.key]
     })
@@ -443,18 +447,12 @@ export function RecordSign({
                 {s.addedBy ? '*' : ''}
               </span>
               {canRemoveSigner(s) ? (
-                <button
-                  type="button"
-                  onClick={() => remove(s)}
-                  aria-label={`${s.name} 서명 지우기`}
-                  title="이 서명 지우기"
-                  className={cn(
-                    'shrink-0 cursor-pointer font-bold leading-none text-ink-300 transition hover:text-danger-600',
-                    s.staffId === me?.id ? 'block' : 'hidden group-hover:block',
-                  )}
-                >
-                  ×
-                </button>
+                <SignCancelButton
+                  size={micro ? 'micro' : compact ? 'compact' : 'normal'}
+                  kind="sign"
+                  onCancel={() => remove(s)}
+                  title={`${s.name} 님의 서명 취소${s.staffId === me?.id ? '' : ' (관리자 권한)'}`}
+                />
               ) : null}
             </span>
           </span>

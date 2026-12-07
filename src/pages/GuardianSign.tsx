@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { Badge, Btn, Icon } from '../components/ui'
 import { MOBILE_DEVICE, QrSvg, SignaturePad, SigImage, deviceSummary, useMobileSign } from '../components/Signature'
+import { SignCancelButton } from '../components/SignCancel'
+import { removeGuardianSign } from '../lib/signCancel'
 import { PrintPage } from '../components/PrintDocs'
 
 /* ────────────────────────────────────────────────────────────
@@ -95,8 +97,24 @@ export function GuardianSignPage({ code }: { code: string }) {
     setDoneLocal(true)
   }
 
-  const printEvidence = () => {
-    const ev = req.evidence
+  /** 서명을 잘못 올렸을 때 — 보호자 본인이 서명을 취소하고 다시 서명할 수 있다 */
+  const cancelSigned = () => {
+    if (
+      !confirm(
+        '제출하신 서명을 취소할까요?\n취소하면 이 화면으로 다시 돌아오며, 내용을 확인한 뒤 다시 서명할 수 있습니다.',
+      )
+    )
+      return
+    update((d) => {
+      removeGuardianSign(d, req.rid, req.slot ?? req.docType, req.guardianName, deviceSummary())
+    })
+    setDoneLocal(false)
+    setAgree(false)
+    setSig('')
+    setFlash('서명을 취소했습니다. 내용을 다시 확인한 후 서명해 주세요.')
+  }
+
+  const printEvidence = () => {    const ev = req.evidence
     printDoc(
       <PrintPage title="전자서명 확인서" sub={`${req.docTitle} · ${resident?.name ?? req.rid}`}>
         <table className="w-full border-collapse text-[9.5px]">
@@ -181,6 +199,9 @@ export function GuardianSignPage({ code }: { code: string }) {
               <Btn variant="primary" onClick={printEvidence}>
                 <Icon.print className="h-4 w-4" /> 서명 확인서 PDF
               </Btn>
+              <div className="flex justify-end">
+                <SignCancelButton kind="guardian" label="서명 취소" size="normal" onCancel={cancelSigned} title="제출한 서명을 취소하고 다시 서명합니다" />
+              </div>
             </>
           ) : (
             <>

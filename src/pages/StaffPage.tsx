@@ -6,6 +6,8 @@ import { ALL_PERMS, PERM_TREE, ROLE_PRESETS } from '../data/catalog'
 import { DocToolbar } from '../components/DocMode'
 import { FormGate, useEditGate, useResetEditOn } from '../components/EditGate'
 import { SigImage, SignModal, signDocLink } from '../components/Signature'
+import { SignCancelButton } from '../components/SignCancel'
+import { canCancelStaffSign, removeStaffSign } from '../lib/signCancel'
 import { DOCS, ROLES, access, canEditAnyPerms, canManagePerms, isCeoLogin, permForRoles, roleLabel, rolesSuffixOf, rolesText, rolesTextOf, staffLabel } from '../lib/permissions'
 import type { Staff } from '../lib/types'
 import { cn } from '../lib/cn'
@@ -231,8 +233,26 @@ export function StaffPage() {
     setFlash(`${target.name} 님을 퇴사 처리했습니다${exitLock ? ' — 계정을 잠가 로그인·전환에서 차단됩니다' : ''}. (${exitDate})`)
   }
 
-  const saveSignature = (dataUrl: string, meta: { signedAt: string; device: string }) => {
-    if (!dataUrl) return
+  /** 등록 전자서명 취소 — 본인 또는 대표·시설장. 이미 찍힌 결재란 서명은 그대로 둔다. */
+  const cancelSignature = () => {
+    const me = state.staff.find((x) => x.id === state.session?.userId)
+    if (!canCancelStaffSign(me, sid)) {
+      setFlash('등록 서명은 본인 또는 대표(원장)·시설장만 취소할 수 있습니다.')
+      return
+    }
+    const who = state.staff.find((x) => x.id === sid)
+    if (
+      !confirm(
+        `${who?.name ?? ''} 님의 등록 전자서명을 취소할까요?\n이 서명으로 이미 찍힌 결재란·기록지 서명은 그대로 남고, 이후 [서명하기]는 휴대폰 서명을 다시 받습니다.`,
+      )
+    )
+      return
+    update((d) => removeStaffSign(d, sid))
+    window.setTimeout(() => beginEdit(), 0)
+    setFlash(`${who?.name ?? ''} 님의 등록 전자서명을 취소했습니다.`)
+  }
+
+  const saveSignature = (dataUrl: string, meta: { signedAt: string; device: string }) => {    if (!dataUrl) return
     update((d) => {
       d.signatures[`staff:${sid}`] = {
         key: `staff:${sid}`,
@@ -621,6 +641,11 @@ export function StaffPage() {
                   <Btn size="sm" disabled={!editing} onClick={() => setSigOpen(true)}>
                     {state.signatures[`staff:${sid}`] ? '다시 서명' : '서명 등록'}
                   </Btn>
+                  {state.signatures[`staff:${sid}`] && canCancelStaffSign(state.staff.find((x) => x.id === state.session?.userId), sid) ? (
+                    <span className="ml-1.5 inline-flex align-middle">
+                      <SignCancelButton kind="staff" label="서명 취소" size="compact" onCancel={cancelSignature} title={`${draft.name} 님의 등록 전자서명 취소`} />
+                    </span>
+                  ) : null}
                   <div className="mt-1.5 text-[11px] text-ink-500">
                     결재란(<b className="text-ink-700">[담당자 | 원장/시설장]</b>)의 [서명하기]를 누르면 <b className="text-ink-700">여기 등록한 본인 서명이 바로 날인</b>됩니다. 아직 등록 전이면 휴대폰 서명 창이 열리고(PC는 QR 안내), 그 서명이 최초 서명으로 저장됩니다.
                     <span className="num ml-1 text-ink-400">{draft.phone}</span>
