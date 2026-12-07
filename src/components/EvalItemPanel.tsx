@@ -304,15 +304,30 @@ export function EvalItemPanel({
                       tone="result"
                       small
                       onClick={() => onResult(form)}
-                      title="계획 → 결과 → 보고서 → 필수 확인사항을 한 화면에서 보고 인쇄합니다"
+                      title="계획 → 결과 → 보고서 → 확인 사항을 한 화면에서 보고 인쇄합니다"
                     >
                       <Icon.doc className="h-3.5 w-3.5" /> 결과 보기
                     </ActBtn>
-                  ) : !form.noPrint ? (
-                    <ActBtn tone="print" small onClick={() => onIssue(form)} title="공단서식 양식으로 미리 보고 인쇄합니다">
-                      <Icon.print className="h-3.5 w-3.5" /> 출력
-                    </ActBtn>
-                  ) : null}
+                  ) : (
+                    <>
+                      {!form.noPrint ? (
+                        <ActBtn tone="print" small onClick={() => onIssue(form)} title="원본 양식으로 미리 보고 인쇄합니다">
+                          <Icon.print className="h-3.5 w-3.5" /> 출력
+                        </ActBtn>
+                      ) : null}
+                      {/* 원본 점검표·조사표(930·932·49)는 표 입력을 지키되 [결과 보기]도 함께 준다 */}
+                      {form.keepFields ? (
+                        <ActBtn
+                          tone="result"
+                          small
+                          onClick={() => onResult(form)}
+                          title="첨부한 파일과 확인 사항을 한 화면에서 봅니다"
+                        >
+                          <Icon.doc className="h-3.5 w-3.5" /> 결과 보기
+                        </ActBtn>
+                      ) : null}
+                    </>
+                  )}
                   {onRequest && [8, 49, 50].includes(form.no) ? (
                     <ActBtn
                       tone="write"
@@ -348,19 +363,19 @@ export function EvalItemPanel({
       {item.no === 3 ? <CommitteeSignPanel /> : null}
 
       {/* 6번 직원권익향상 — 고충처리 3요소(지침·대장·현장 확인) */}
-      {item.no === 6 ? <GrievanceTriple itemNo={item.no} onWrite={onWrite} onIssue={onIssue} onLedger={onLedger} /> : null}
+      {item.no === 6 ? <GrievanceTriple itemNo={item.no} onWrite={onWrite} onIssue={onIssue} onResult={onResult} onLedger={onLedger} /> : null}
 
       {/* 7번 직원인권보호 ③ — 1-1-3 직원 인권보호 안내·서약서와 실시간 연동 */}
       {item.no === 7 ? <StaffRightsNotice itemNo={item.no} /> : null}
 
       {/* 11번 재난상황대응 — 매뉴얼·훈련일지·현장 시연 3요소 */}
-      {item.no === 11 ? <DisasterTriple itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
+      {item.no === 11 ? <DisasterTriple itemNo={item.no} onWrite={onWrite} onIssue={onIssue} onResult={onResult} /> : null}
 
       {/* 12번 시설안전 — 12-1 소방 / 12-2 전기·가스 / 12-3 법정점검·부적합 조치 */}
       {item.no === 12 ? <FacilitySafety itemNo={item.no} onWrite={onWrite} onIssue={onIssue} onResult={onResult} /> : null}
 
       {/* 34번 간호 및 의료서비스 — 보관 확인(10·65) · 의료적 조치 · 연계기록지(94) */}
-      {item.no === 34 ? <MedicalService itemNo={item.no} onWrite={onWrite} onIssue={onIssue} /> : null}
+      {item.no === 34 ? <MedicalService itemNo={item.no} onWrite={onWrite} onIssue={onIssue} onResult={onResult} /> : null}
 
       {/* 35번 체중관리 — 3-1 확인 · 급감 조치 · 특수 체중계 */}
       {item.no === 35 ? <WeightManage /> : null}

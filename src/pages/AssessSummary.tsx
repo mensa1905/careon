@@ -49,7 +49,7 @@ export function AssessSummaryPage() {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<{ rid: string; kind: CellKind } | null>(null)
 
-  /* 10-11 평가 매뉴얼과 같은 판정 함수 — 지표 23·24·33의 어르신별 결과를 그대로 쓴다 */
+  /* 10-11 평가 서류과 같은 판정 함수 — 지표 23·24·33의 어르신별 결과를 그대로 쓴다 */
   const ev = useMemo(() => computeEvalStatus(state, todayISO(), EVAL_SETS['노인요양공동생활가정'].items), [state])
   const per23 = ev[23]?.per ?? {}
   const per24 = ev[24]?.per ?? {}
@@ -151,7 +151,7 @@ export function AssessSummaryPage() {
           <>
             <Choice options={[2026, 2025].map((y) => ({ value: String(y), label: `${y}년` }))} value={String(year)} onChange={(v) => setYear(Number(v))} size="sm" />
             <Btn onClick={() => go('evalPrep')}>
-              <Icon.doc className="h-4 w-4" /> 10-11 평가 매뉴얼
+              <Icon.doc className="h-4 w-4" /> 10-11 평가 서류
             </Btn>
             <Btn variant="primary" onClick={print}>
               <Icon.print className="h-4 w-4" /> 양식 출력
@@ -393,7 +393,7 @@ export function AssessSummaryPage() {
           를 이용하세요.
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink-100 px-3 py-2 text-[11px] text-ink-400">
-          <span className="font-semibold text-ink-500">10-11 평가 매뉴얼과 같은 저장본·같은 판정</span>
+          <span className="font-semibold text-ink-500">10-11 평가 서류과 같은 저장본·같은 판정</span>
           <button onClick={() => go('evalPrep')} className="hover:text-brand-700">
             23 통합적사정 <b className="num text-ink-700">{counts.needs}/{counts.n}</b>
           </button>

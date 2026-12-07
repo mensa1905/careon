@@ -10,6 +10,7 @@ import { Icon, Modal, Btn } from './ui'
 import { access, hasRole, isCeoLogin, meOf, roleLabel } from '../lib/permissions'
 import { activeOrgOf, orgCodeText, orgTypeShort } from '../lib/orgs'
 import { featureOn, groupOn } from '../lib/service'
+import { requestEvalViewStart } from '../lib/evalView'
 import { SupportPanel } from './Accounts'
 
 /* ───────── 좌측 대분류·하위 메뉴 사이드바 (케어포 메뉴 번호 그대로) ───────── */
@@ -32,7 +33,7 @@ export function Sidebar({
   const navRef = useRef<HTMLElement | null>(null)
   const groupRefs = useRef<Record<string, HTMLDivElement | null>>({})
   /* 휴대폰 가로 모드처럼 세로가 짧은 화면(높이 560px 이하)에서는 드로어 머리를 한 줄로 접는다.
-   * 예전에는 로고·[일일 현황]·[평가 매뉴얼]·검색창·아래 안내가 370px 중 180px을 차지해
+   * 예전에는 로고·[일일 현황]·[평가 서류]·검색창·아래 안내가 370px 중 180px을 차지해
    * 대분류를 눌러도 하위 메뉴가 두 줄밖에 안 보여 "펼쳐지지 않는다"고 느껴졌다. */
   const [short, setShort] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-height: 560px)').matches)
   useEffect(() => {
@@ -124,6 +125,13 @@ export function Sidebar({
 
   const total = ALL_ITEMS.filter((i) => !i.hidden).length
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
+  /* 공단 평가자 열람 모드 — 대표(원장)만 시작할 수 있다. 사이드바 하단 고객지원 바로 위에 고정(2026-12-07 지시). */
+  const canStartView = evalMenuOn && hasRole(meOf(state), '대표')
+  const startEvalView = () => {
+    requestEvalViewStart()
+    go('evalPrep')
+    onNavigate?.()
+  }
 
   return (
     <aside className={cn('flex h-full w-[232px] shrink-0 flex-col border-r border-hq-800 bg-hq-800 text-hq-100', className)}>
@@ -150,7 +158,7 @@ export function Sidebar({
                 go('evalPrep')
                 onNavigate?.()
               }}
-              title="평가 매뉴얼"
+              title="평가 서류"
               className={cn(
                 'flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-[3px] text-[10.5px] font-bold transition',
                 screen === 'evalPrep' ? 'border-manual-300/70 bg-manual-700 text-white' : 'border-white/10 bg-white/[0.03] text-hq-100 hover:bg-white/10',
@@ -206,7 +214,7 @@ export function Sidebar({
             go('evalPrep')
             onNavigate?.()
           }}
-          title="평가 매뉴얼 — 기관 유형별 지표 기준·배점·증빙"
+          title="평가 서류 — 기관 유형별 지표 기준·배점·증빙"
           className={cn(
             'mt-1.5 flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[12px] font-bold transition',
             screen === 'evalPrep'
@@ -215,7 +223,7 @@ export function Sidebar({
           )}
         >
           <Icon.doc className={cn('h-4 w-4', screen === 'evalPrep' ? 'text-manual-100' : 'text-manual-300')} />
-          평가 매뉴얼
+          평가 서류
           <span className="num ml-auto rounded bg-brand-400 px-1.5 py-[1px] text-[10.5px] font-extrabold text-hq-900">
             {prep.pct}%
           </span>
@@ -407,6 +415,19 @@ export function Sidebar({
       </nav>
 
       <div className={cn('shrink-0 border-t border-white/10', short ? 'px-2 py-1' : 'px-3 py-2.5')}>
+        {canStartView ? (
+          <button
+            onClick={startEvalView}
+            data-sidebar-eval-view
+            title="공단 평가자 열람 모드 — 지표별 제출 서류를 평가자에게 그대로 보여 줍니다"
+            className={cn(
+              'flex w-full items-center justify-center gap-1.5 rounded-lg border border-manual-300/50 bg-manual-700/80 px-2 font-bold text-white transition hover:border-manual-200 hover:bg-manual-600',
+              short ? 'mb-1 py-1 text-[10.5px]' : 'mb-2 py-1.5 text-[11.5px]',
+            )}
+          >
+            <Icon.user className="h-3.5 w-3.5" /> 공단 평가자 열람 모드
+          </button>
+        ) : null}
         {helpBtn}
         {short ? null : (
           <div className="text-center text-[10.5px] leading-relaxed text-hq-300">

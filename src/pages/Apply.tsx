@@ -18,7 +18,7 @@ import type { FacilityType, MemberOrg, OrgUnit } from '../lib/types'
  * ──────────────────────────────────────────────────────────── */
 
 const PLANS: { value: MemberOrg['plan']; label: string; hint: string }[] = [
-  { value: '스탠다드', label: '스탠다드', hint: '평가 매뉴얼·공단 서식·원격 지원 포함' },
+  { value: '스탠다드', label: '스탠다드', hint: '평가 서류·공단 서식·원격 지원 포함' },
   { value: '베이직', label: '베이직', hint: '기록·출력 중심' },
   { value: '체험', label: '체험(14일)', hint: '가입 승인 후 14일 무료' },
 ]

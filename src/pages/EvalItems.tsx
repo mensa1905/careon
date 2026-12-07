@@ -83,7 +83,7 @@ export function EvalItemsPage() {
     printDoc(
       <PrintPage title="평가 사전 준비자료" sub={`아름다운요양원 · 2026년 장기요양기관 평가 대비 · 출력일 ${fmtKo(todayISO())}`}>
         <PrintSection title="준비 현황 요약">
-          {sum.total}지표 중 완료 {sum.done}개 ({sum.pct}%) · 부족 {sum.short} · 주의 {sum.warn} · 현장확인 {sum.field} (10-11 평가 매뉴얼 계산)
+          {sum.total}지표 중 완료 {sum.done}개 ({sum.pct}%) · 부족 {sum.short} · 주의 {sum.warn} · 현장확인 {sum.field} (10-11 평가 서류 계산)
         </PrintSection>
         {(['수급자', '직원', '기관운영'] as const).map((t) => (
           <PrintSection key={t} title={`${t} 영역`}>
@@ -115,11 +115,11 @@ export function EvalItemsPage() {
       <PageHead
         no="10-10"
         title="평가항목 및 사전 준비자료 출력"
-        desc={`${set.label} ${items.length}지표 준비율은 평가 매뉴얼·상단 배지와 같은 계산값입니다. 아래 표는 사전 준비자료(참고)로 평가번호 → 확인내용 → 작성메뉴 → 출력을 정리했습니다.`}
+        desc={`${set.label} ${items.length}지표 준비율은 평가 서류·상단 배지와 같은 계산값입니다. 아래 표는 사전 준비자료(참고)로 평가번호 → 확인내용 → 작성메뉴 → 출력을 정리했습니다.`}
         actions={
           <>
             <Btn onClick={() => go('evalPrep')} className="border-manual-700 bg-manual-700 text-white hover:bg-manual-800">
-              <Icon.doc className="h-4 w-4" /> 평가 매뉴얼 40지표
+              <Icon.doc className="h-4 w-4" /> 평가 서류 40지표
             </Btn>
             <Btn onClick={print}>
               <Icon.print className="h-4 w-4" /> 사전 준비자료 양식 출력
@@ -132,7 +132,7 @@ export function EvalItemsPage() {
       />
 
       <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-        <Stat label="평가 매뉴얼 준비율" value={`${sum.pct}%`} tone={sum.pct >= 70 ? 'brand' : 'warn'} />
+        <Stat label="평가 서류 준비율" value={`${sum.pct}%`} tone={sum.pct >= 70 ? 'brand' : 'warn'} />
         <Stat label="완료" value={sum.done} unit={`/ ${sum.total}`} tone="brand" />
         <Stat label="부족" value={sum.short} unit="지표" tone="danger" />
         <Stat label="주의" value={sum.warn} unit="지표" tone="warn" />
@@ -141,7 +141,7 @@ export function EvalItemsPage() {
 
       <Card className="mb-3 border-manual-200">
         <div className="flex flex-wrap items-center gap-2 border-b border-manual-200 bg-manual-50/60 px-4 py-2.5">
-          <span className="text-[12.5px] font-bold text-manual-800">{items.length}지표 상태 (10-11 평가 매뉴얼과 동일 계산)</span>
+          <span className="text-[12.5px] font-bold text-manual-800">{items.length}지표 상태 (10-11 평가 서류과 동일 계산)</span>
           <span className="num rounded bg-white px-1.5 py-[1px] text-[10.5px] font-bold text-manual-700 ring-1 ring-manual-200">{sum.done}/{sum.total} · {sum.pct}%</span>
           {(['충족', '진행 중', '주의', '부족', '현장 확인'] as const).map((v) => (
             <span key={v} className="flex items-center gap-1 text-[10.5px] text-ink-500">
@@ -150,7 +150,7 @@ export function EvalItemsPage() {
             </span>
           ))}
           <button onClick={() => go('evalPrep')} className="ml-auto rounded-md border border-manual-300 bg-white px-2 py-[3px] text-[11px] font-bold text-manual-700 hover:bg-manual-100">
-            평가 매뉴얼에서 보기
+            평가 서류에서 보기
           </button>
         </div>
         <div className="flex flex-wrap gap-1 bg-manual-50/30 px-4 py-2.5">

@@ -96,7 +96,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
         {evalMenuOn ? (
         <button
           onClick={() => go('evalPrep')}
-          title={`평가 매뉴얼 — ${prep.total}지표 중 충족 ${prep.done} · 부족 ${prep.short} · 주의 ${prep.warn}`}
+          title={`평가 서류 — ${prep.total}지표 중 충족 ${prep.done} · 부족 ${prep.short} · 주의 ${prep.warn}`}
           className={cn(
             'hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[12px] font-bold transition sm:flex',
             screen === 'evalPrep'
@@ -105,7 +105,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
           )}
         >
           <Icon.doc className="h-3.5 w-3.5 text-manual-200" />
-          <span className="hidden lg:inline">평가 매뉴얼</span>
+          <span className="hidden lg:inline">평가 서류</span>
           <span className="num rounded bg-brand-400 px-1 py-[1px] text-[10.5px] font-extrabold text-hq-900">
             {prep.pct}%
           </span>
@@ -493,7 +493,7 @@ function Shell() {
                 {blockedGroup ? (
                   <ServiceOff label={blockedGroup} />
                 ) : blockedFeature ? (
-                  <ServiceOff label="10-11 평가 매뉴얼" feature />
+                  <ServiceOff label="10-11 평가 서류" feature />
                 ) : !allowed ? (
                   <NoAccess />
                 ) : Page ? (

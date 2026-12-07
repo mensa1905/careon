@@ -41,7 +41,7 @@ type Section = 'dash' | 'members' | 'releases' | 'tickets' | 'audit' | 'control'
 const NAV: { key: Section; no: string; label: string; desc: string }[] = [
   { key: 'dash', no: 'HQ-1', label: '본사 대시보드', desc: '회원사·문의·배포 현황' },
   { key: 'members', no: 'HQ-2', label: '회원사 관리', desc: '가입 승인·정지·요금제·원격 지원' },
-  { key: 'releases', no: 'HQ-3', label: '공통 배포', desc: '공지·평가 매뉴얼·공단 서식' },
+  { key: 'releases', no: 'HQ-3', label: '공통 배포', desc: '공지·평가 서류·공단 서식' },
   { key: 'tickets', no: 'HQ-4', label: '문의 · CS', desc: '회원사 문의 답변·원격 연결' },
   { key: 'audit', no: 'HQ-5', label: '원격 지원 감사로그', desc: '접속·수정·종료·배포 기록' },
   { key: 'control', no: 'HQ-6', label: '서비스 제어', desc: '전 회원사 메뉴·기능 일괄 On/Off' },
@@ -389,7 +389,7 @@ export function HqShell() {
             summary: next.body.slice(0, 80),
             body: next.body.split('\n').filter((x) => x.trim()),
             pinned: next.kind !== '공지',
-            link: next.kind === '매뉴얼' ? { label: '10-11 평가 매뉴얼', to: 'evalPrep' } : undefined,
+            link: next.kind === '매뉴얼' ? { label: '10-11 평가 서류', to: 'evalPrep' } : undefined,
             releaseId: next.id,
             readBy: [],
           })
@@ -418,7 +418,7 @@ export function HqShell() {
           summary: it.body.slice(0, 80),
           body: it.body.split('\n').filter((x) => x.trim()),
           pinned: it.kind !== '공지',
-          link: it.kind === '매뉴얼' ? { label: '10-11 평가 매뉴얼', to: 'evalPrep' } : undefined,
+          link: it.kind === '매뉴얼' ? { label: '10-11 평가 서류', to: 'evalPrep' } : undefined,
           releaseId: it.id,
           readBy: [],
         })
@@ -613,7 +613,7 @@ export function HqShell() {
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
                     <h1 className="text-[20px] font-extrabold tracking-tight text-ink-900">공통 배포</h1>
-                    <p className="mt-0.5 text-[12px] text-ink-500">운영사 공지·평가 매뉴얼 개정판·공단 서식을 한 번 올려 가입한 모든 요양원의 첫 화면 알림센터에 배포합니다.</p>
+                    <p className="mt-0.5 text-[12px] text-ink-500">운영사 공지·평가 서류 개정판·공단 서식을 한 번 올려 가입한 모든 요양원의 첫 화면 알림센터에 배포합니다.</p>
                   </div>
                   <Btn
                     size="sm"
@@ -638,7 +638,7 @@ export function HqShell() {
 
                 <Banner tone="blue">
                   <b>회원사 유형별 평가지표 세트</b> — 회원사마다 기관 유형(시설급여: 공동생활가정 40지표·노인요양시설 45지표 / 재가급여: 주야간보호 36·방문요양 26·방문목욕 25·방문간호 19지표,
-                  병설은 복수)을 두고 있습니다. 10-11 평가 매뉴얼이 회원사 유형에 맞는 세트를 열며, 원격 지원으로 들어가면 그 회원사 유형 세트가 그대로 열립니다.
+                  병설은 복수)을 두고 있습니다. 10-11 평가 서류이 회원사 유형에 맞는 세트를 열며, 원격 지원으로 들어가면 그 회원사 유형 세트가 그대로 열립니다.
                   골라 배포할 수 있게 확장합니다.
                 </Banner>
 
@@ -1096,7 +1096,7 @@ export function HqShell() {
         open={!!releaseForm}
         onClose={() => setReleaseForm(null)}
         title="배포 작성"
-        sub="공지·평가 매뉴얼 개정판·공단 서식을 작성해 전체 회원사에 배포합니다."
+        sub="공지·평가 서류 개정판·공단 서식을 작성해 전체 회원사에 배포합니다."
         size="lg"
         footer={
           releaseForm ? (

@@ -8,6 +8,8 @@ import { orgFormTitle } from '../lib/evalForms'
 import type { EvalFile } from '../lib/types'
 import { previewOf, type PreviewBlock } from '../lib/attachPreview'
 import { AttachPaper, usePreview, fileKindLabel } from './AttachPreview'
+import { checklistRowsOf, kickRowsOf, rowChecked, type ChecklistRow } from '../lib/formChecklist'
+import { resolveKickList } from '../lib/evalKicks'
 
 /* ────────────────────────────────────────────────────────────
  * [결과 보기] — 첨부·체크 중심 서식의 통합 결과 화면
@@ -67,6 +69,20 @@ export function EvalResultViewModal({
 
   const values = (doc?.values ?? {}) as Record<string, string>
 
+  /* ④ 확인 사항 줄 + ⑤ 감점 방지 — 서식이 세운 확인 칸(901·902·915) 또는 그 지표 매뉴얼 ①②③.
+   *  매뉴얼 줄은 지표 패널·[수정] 창과 같은 칸을 읽어 늘 같은 상태로 보인다(2026-12-07). */
+  const checkRows = checklistRowsOf(form, itemNo)
+  const kickRows = kickRowsOf(resolveKickList(state, todayISO(), itemNo))
+  const checkDone = checkRows.filter((r) => rowChecked(state, r, itemNo, values)).length
+  const memoText = (values.memo ?? '').trim()
+  /* 세부 칸 — 파일에 들어 있는 사실값(날짜·구분·장소)만 한 줄씩 */
+  const factRows = form
+    ? form.fields
+        .filter((f) => ['text', 'date', 'radio', 'time'].includes(f.kind ?? 'text'))
+        .map((f) => ({ key: f.key, label: f.label, value: (values[f.key] ?? '').trim() }))
+        .filter((r) => r.value)
+    : []
+
   const groups = SECTIONS.map((s) => ({ ...s, files: files.filter((f) => (f.slot ?? 'report') === s.key) }))
   const totalFiles = files.length
 
@@ -106,8 +122,14 @@ export function EvalResultViewModal({
         itemTitle={itemTitle}
         verdict={verdict}
         orgName={state.orgInfo?.name ?? '아름다운요양원'}
+        state={state}
         doc={doc}
         values={values}
+        checkRows={checkRows}
+        checkDone={checkDone}
+        kickRows={kickRows}
+        factRows={factRows}
+        memoText={memoText}
         groups={groups.map((g) => ({ no: g.no, label: g.label, sub: g.sub, files: resolved.filter((r) => g.files.some((x) => x === r.file)).map((r) => r) }))}
         photos={resolved.filter((r) => photos.includes(r.file))}
       />,
@@ -203,16 +225,34 @@ export function EvalResultViewModal({
           <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-[2px] text-[10.5px] font-extrabold text-ink-700 ring-1 ring-ink-300">
             <span className="grid h-4 w-4 place-items-center rounded-full bg-ink-700 text-[9px] text-white">4</span>
             확인 사항
-            <b className="num">{form.fields.filter((f) => f.kind === 'check' && (values[f.key] ?? '').trim()).length}</b>
+            <b className="num">
+              {checkDone}/{checkRows.length}
+            </b>
           </span>
+          {kickRows.length ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-[2px] text-[10.5px] font-extrabold text-ink-700 ring-1 ring-ink-300">
+              <span className="grid h-4 w-4 place-items-center rounded-full bg-amber-500 text-[9px] text-white">5</span>
+              감점 방지
+              <b className="num">{kickRows.length}</b>
+            </span>
+          ) : null}
         </div>
 
         {groups.map((g) => (
           <ResultSection key={g.key} section={g} />
         ))}
 
-        {/* ④ 확인 사항 — 체크 결과 + 메모 */}
-        <CheckSummary form={form} values={values} hasDoc={!!doc} />
+        {/* ④ 확인 사항 — 체크 결과 + 메모 · ⑤ 감점 방지 */}
+        <ResultChecks
+          rows={checkRows}
+          state={state}
+          itemNo={itemNo}
+          values={values}
+          hasDoc={!!doc}
+          memoText={memoText}
+          factRows={factRows}
+        />
+        <ResultKicks rows={kickRows} />
 
         {/* 붙임 — 증빙 사진 */}
         {photos.length ? (
@@ -296,58 +336,63 @@ function AttachRow({ file, tone }: { file: EvalFile; tone: 'emerald' | 'blue' | 
   return <AttachPaper file={file} block={block} tone={tone} />
 }
 
-/** ④ 확인 사항 — 체크 결과 요약 + 메모 */
-function CheckSummary({ form, values, hasDoc }: { form: EvalFormDef; values: Record<string, string>; hasDoc: boolean }) {
-  const checks = form.fields.filter((f) => f.kind === 'check')
-  const others = form.fields.filter((f) => f.kind === 'radio' || f.kind === 'date' || f.kind === 'text')
-  const memos = form.fields.filter((f) => f.kind === 'multi')
-  const done = checks.filter((f) => (values[f.key] ?? '').trim()).length
-
+/** ④ 확인 사항 — 서식 확인 칸 또는 그 지표 매뉴얼 ①②③ + 메모 + 세부 칸 */
+function ResultChecks({
+  rows,
+  state,
+  itemNo,
+  values,
+  hasDoc,
+  memoText,
+  factRows,
+}: {
+  rows: ChecklistRow[]
+  state: ReturnType<typeof useStore>['state']
+  itemNo: number
+  values: Record<string, string>
+  hasDoc: boolean
+  memoText: string
+  factRows: { key: string; label: string; value: string }[]
+}) {
+  const done = rows.filter((r) => rowChecked(state, r, itemNo, values)).length
   return (
     <section className="overflow-hidden rounded-xl border border-ink-200 bg-white" data-result-section="check">
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 bg-ink-50/80 px-3 py-2">
         <span className="grid h-6 w-6 place-items-center rounded-full bg-ink-700 text-[11px] font-extrabold text-white shadow-sm">④</span>
         <span className="text-[13px] font-extrabold tracking-tight text-ink-900">확인 사항</span>
-        <span className="rounded bg-white px-1.5 py-[1px] text-[9.5px] font-bold text-ink-500 ring-1 ring-ink-200">체크리스트 · 메모</span>
-        {checks.length ? (
+        <span className="rounded bg-white px-1.5 py-[1px] text-[9.5px] font-bold text-ink-500 ring-1 ring-ink-200">
+          {itemNo}번 지표 매뉴얼 · 체크리스트
+        </span>
+        {rows.length ? (
           <span className="num ml-auto rounded-full bg-white px-2 py-[2px] text-[10.5px] font-extrabold text-ink-600 ring-1 ring-ink-300" data-check-summary>
-            {done} / {checks.length} 확인
+            {done} / {rows.length} 확인
           </span>
         ) : null}
       </div>
 
       <div className="p-2.5">
-        {!hasDoc ? (
-          <div className="rounded-lg border border-dashed border-warn-300 bg-warn-50/60 px-3 py-2 text-[11px] font-semibold text-warn-800">
+        {!hasDoc && rows.length ? (
+          <div className="mb-2 rounded-lg border border-dashed border-warn-300 bg-warn-50/60 px-3 py-2 text-[11px] font-semibold text-warn-800">
             아직 확인 사항을 저장하지 않았습니다 — [수정]에서 항목을 확인하고 [저장]을 누르면 여기에 그대로 나옵니다.
           </div>
         ) : null}
 
-        {checks.length ? (
+        {rows.length ? (
           <table className="w-full border-collapse">
             <tbody>
-              {checks.map((f) => {
-                const on = !!(values[f.key] ?? '').trim()
-                const numbered = /^[①-⑳]/.test(f.label)
-                const num = numbered ? f.label.slice(0, 1) : ''
-                const label = numbered ? f.label.slice(1).trim() : f.label
+              {rows.map((row) => {
+                const on = rowChecked(state, row, itemNo, values)
                 return (
-                  <tr key={f.key} className={cn('border-b border-ink-100 last:border-b-0')} data-check-row={f.key}>
+                  <tr key={row.key} className="border-b border-ink-100 last:border-b-0" data-check-row={row.key}>
                     <td className="w-7 py-1.5 align-top">
-                      <span className={cn('num block text-center text-[12px] font-extrabold', on ? 'text-emerald-600' : 'text-ink-300')}>
-                        {num || (on ? '✓' : '·')}
-                      </span>
+                      <span className={cn('num block text-center text-[12px] font-extrabold', on ? 'text-emerald-600' : 'text-ink-300')}>{row.no || (on ? '✓' : '·')}</span>
                     </td>
                     <td className="py-1.5 pr-2 align-top">
-                      <span className={cn('break-keep text-[11.5px] leading-snug', on ? 'font-bold text-ink-800' : 'font-medium text-ink-400')}>{label}</span>
+                      <span className={cn('break-keep text-[11.5px] leading-snug', on ? 'font-bold text-ink-800' : 'font-medium text-ink-400')}>{row.label}</span>
+                      {row.hint ? <span className="mt-[1px] block break-keep text-[10px] font-medium leading-snug text-ink-400">{row.hint}</span> : null}
                     </td>
                     <td className="w-12 py-1.5 text-right align-top">
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-0.5 rounded px-1.5 py-[1px] text-[9.5px] font-extrabold',
-                          on ? 'bg-emerald-600 text-white' : 'bg-ink-100 text-ink-400',
-                        )}
-                      >
+                      <span className={cn('inline-flex items-center gap-0.5 rounded px-1.5 py-[1px] text-[9.5px] font-extrabold', on ? 'bg-emerald-600 text-white' : 'bg-ink-100 text-ink-400')}>
                         {on ? '확인' : '미확인'}
                       </span>
                     </td>
@@ -358,25 +403,57 @@ function CheckSummary({ form, values, hasDoc }: { form: EvalFormDef; values: Rec
           </table>
         ) : null}
 
-        {others.length ? (
-          <div className="mt-2 grid gap-1 sm:grid-cols-2">
-            {others.map((f) => (
-              <div key={f.key} className="flex items-center gap-1.5 rounded-lg border border-ink-100 bg-ink-50/50 px-2 py-1">
-                <span className="text-[10.5px] font-bold text-ink-500">{f.label}</span>
-                <span className="num ml-auto text-[11px] font-bold text-ink-800">{values[f.key] || '—'}</span>
+        {factRows.length ? (
+          <div className="mt-2 grid gap-1 sm:grid-cols-2" data-result-facts>
+            {factRows.map((r) => (
+              <div key={r.key} className="flex items-center gap-1.5 rounded-lg border border-ink-100 bg-ink-50/50 px-2 py-1">
+                <span className="text-[10.5px] font-bold text-ink-500">{r.label}</span>
+                <span className="num ml-auto text-[11px] font-bold text-ink-800">{r.value}</span>
               </div>
             ))}
           </div>
         ) : null}
 
-        {memos.map((f) =>
-          (values[f.key] ?? '').trim() ? (
-            <div key={f.key} className="mt-2 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5" data-check-memo={f.key}>
-              <div className="text-[10px] font-bold text-ink-500">{f.label}</div>
-              <div className="mt-0.5 whitespace-pre-wrap break-keep text-[11.5px] font-semibold leading-relaxed text-ink-800">{values[f.key]}</div>
-            </div>
-          ) : null,
-        )}
+        {memoText ? (
+          <div className="mt-2 rounded-lg border border-ink-200 bg-white px-2.5 py-1.5" data-check-memo="memo">
+            <div className="text-[10px] font-bold text-ink-500">메모</div>
+            <div className="mt-0.5 whitespace-pre-wrap break-keep text-[11.5px] font-semibold leading-relaxed text-ink-800">{memoText}</div>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+/** ⑤ 감점 방지 — 평가위원이 지적하는 함정과 지금 상태(자동 판정 포함) */
+function ResultKicks({ rows }: { rows: ReturnType<typeof kickRowsOf> }) {
+  if (!rows.length) return null
+  return (
+    <section className="overflow-hidden rounded-xl border-2 border-amber-200 bg-white" data-result-section="kick">
+      <div className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-amber-500 text-[11px] font-extrabold text-white shadow-sm">⑤</span>
+        <span className="text-[13px] font-extrabold tracking-tight text-ink-900">감점 방지</span>
+        <span className="rounded bg-white px-1.5 py-[1px] text-[9.5px] font-bold text-ink-500 ring-1 ring-ink-200">평가위원 지적 포인트</span>
+        <span className="num ml-auto text-[10.5px] font-extrabold text-amber-800">{rows.length}항</span>
+      </div>
+      <div className="divide-y divide-amber-100">
+        {rows.map((r) => (
+          <div key={r.id} className="flex items-start gap-2 px-3 py-1.5" data-kick-row={r.id}>
+            <span className={cn('mt-[6px] h-2 w-2 shrink-0 rounded-full', r.done ? 'bg-emerald-500' : r.blocked ? 'bg-danger-500' : 'bg-ink-300')} />
+            <span className="min-w-0 flex-1">
+              <span className="block break-keep text-[11.5px] font-bold leading-snug text-ink-900">{r.label}</span>
+              {r.reason ? <span className={cn('mt-[1px] block break-keep text-[10.5px] font-semibold leading-snug', r.blocked ? 'text-danger-700' : 'text-ink-500')}>{r.reason}</span> : null}
+              {r.basis ? (
+                <span className="mt-[2px] block break-keep text-[10px] font-medium leading-snug text-amber-800/80">
+                  <b className="font-extrabold text-amber-900">감점 포인트</b> · {r.basis}
+                </span>
+              ) : null}
+            </span>
+            <span className={cn('shrink-0 rounded px-1.5 py-[1px] text-[9.5px] font-extrabold', r.done ? 'bg-emerald-100 text-emerald-700' : r.blocked ? 'bg-danger-50 text-danger-700' : 'bg-ink-100 text-ink-500')}>
+              {r.auto ? '자동' : r.done ? '확인' : '미확인'}
+            </span>
+          </div>
+        ))}
       </div>
     </section>
   )
@@ -391,8 +468,14 @@ function ResultPrint({
   itemTitle,
   verdict,
   orgName,
+  state,
   doc,
   values,
+  checkRows,
+  checkDone,
+  kickRows,
+  factRows,
+  memoText,
   groups,
   photos,
 }: {
@@ -402,14 +485,18 @@ function ResultPrint({
   itemTitle: string
   verdict?: string
   orgName: string
+  state: ReturnType<typeof useStore>['state']
   doc?: { at: string; author?: string; status?: string; period?: string }
   values: Record<string, string>
+  checkRows: ChecklistRow[]
+  checkDone: number
+  kickRows: ReturnType<typeof kickRowsOf>
+  factRows: { key: string; label: string; value: string }[]
+  memoText: string
   groups: { no: string; label: string; sub: string; files: { file: EvalFile; block: PreviewBlock }[] }[]
   photos: { file: EvalFile; block: PreviewBlock }[]
 }) {
-  const checks = form.fields.filter((f) => f.kind === 'check')
-  const others = form.fields.filter((f) => f.kind === 'radio' || f.kind === 'date' || f.kind === 'text')
-  const memos = form.fields.filter((f) => f.kind === 'multi')
+  const checks = checkRows
 
   return (
     <div className="text-[11px] text-black">
@@ -453,49 +540,76 @@ function ResultPrint({
         </div>
 
         {checks.length ? (
-          <table className="w-full border-collapse text-[10px]">
-            <tbody>
-              {checks.map((f) => {
-                const on = !!(values[f.key] ?? '').trim()
-                const numbered = /^[①-⑳]/.test(f.label)
-                const num = numbered ? f.label.slice(0, 1) : ''
-                const label = numbered ? f.label.slice(1).trim() : f.label
-                return (
-                  <tr key={f.key}>
-                    <td className="w-7 border border-neutral-400 py-[3px] text-center align-top font-bold">{num}</td>
-                    <td className="border border-neutral-400 px-1.5 py-[3px] align-top">{label}</td>
-                    <td className="w-14 border border-neutral-400 py-[3px] text-center align-top font-bold">{on ? '☑ 확인' : '□'}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          <>
+            <div className="mb-1 text-[9px] text-neutral-600">
+              {itemNo}번 지표 매뉴얼 기준 · {checkDone}/{checks.length} 확인
+            </div>
+            <table className="w-full border-collapse text-[10px]">
+              <tbody>
+                {checks.map((row) => {
+                  const on = rowChecked(state, row, itemNo, values)
+                  return (
+                    <tr key={row.key}>
+                      <td className="w-7 border border-neutral-400 py-[3px] text-center align-top font-bold">{row.no}</td>
+                      <td className="border border-neutral-400 px-1.5 py-[3px] align-top">{row.label}</td>
+                      <td className="w-14 border border-neutral-400 py-[3px] text-center align-top font-bold">{on ? '☑ 확인' : '□'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </>
         ) : null}
 
-        {others.length ? (
+        {factRows.length ? (
           <table className="mt-2 w-full border-collapse text-[10px]">
             <tbody>
-              {others.map((f) => (
-                <tr key={f.key}>
-                  <th className="w-[110px] border border-neutral-400 bg-neutral-100 px-1.5 py-[3px] text-left font-semibold">{f.label}</th>
-                  <td className="border border-neutral-400 px-1.5 py-[3px]">{values[f.key] || ''}</td>
+              {factRows.map((r) => (
+                <tr key={r.key}>
+                  <th className="w-[110px] border border-neutral-400 bg-neutral-100 px-1.5 py-[3px] text-left font-semibold">{r.label}</th>
+                  <td className="border border-neutral-400 px-1.5 py-[3px]">{r.value}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         ) : null}
 
-        {memos.map((f) =>
-          (values[f.key] ?? '').trim() ? (
-            <div key={f.key} className="mt-2 border border-neutral-400">
-              <div className="border-b border-neutral-300 bg-neutral-100 px-1.5 py-[3px] text-[9px] font-bold">{f.label}</div>
-              <div className="whitespace-pre-wrap px-1.5 py-[4px] text-[10px] leading-relaxed">{values[f.key]}</div>
-            </div>
-          ) : null,
-        )}
+        {memoText ? (
+          <div className="mt-2 border border-neutral-400">
+            <div className="border-b border-neutral-300 bg-neutral-100 px-1.5 py-[3px] text-[9px] font-bold">메모</div>
+            <div className="whitespace-pre-wrap px-1.5 py-[4px] text-[10px] leading-relaxed">{memoText}</div>
+          </div>
+        ) : null}
 
         {!doc && !checks.length ? <div className="mt-2 text-[10px] text-neutral-600">확인 사항이 아직 저장되지 않았습니다.</div> : null}
       </div>
+
+      {kickRows.length ? (
+        <div className="print-page bg-white px-1 py-1" data-print-section="kick">
+          <div className="mb-2 flex items-end justify-between border-b-2 border-black pb-1">
+            <div className="text-[15px] font-bold">⑤ 감점 방지 — 평가위원 지적 포인트</div>
+            <div className="text-[9px] text-neutral-600">
+              {itemNo}번 지표 {itemTitle} · {kickRows.length}항 · 출력 {fmtKo(todayISO())}
+            </div>
+          </div>
+          <table className="w-full border-collapse text-[10px]">
+            <tbody>
+              {kickRows.map((r) => (
+                <tr key={r.id}>
+                  <td className="border border-neutral-400 px-1.5 py-[3px] align-top">
+                    <b>{r.label}</b>
+                    {r.reason ? <span className="block text-[9px] text-neutral-600">{r.reason}</span> : null}
+                    {r.basis ? <span className="block text-[9px] text-neutral-500">감점 포인트 · {r.basis}</span> : null}
+                  </td>
+                  <td className="w-16 border border-neutral-400 py-[3px] text-center align-top font-bold">
+                    {r.auto ? '자동' : r.done ? '☑ 확인' : '□'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
 
       {photos.length ? (
         <div className="print-page bg-white px-1 py-1" data-print-section="photos">

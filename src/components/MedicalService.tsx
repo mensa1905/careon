@@ -3,6 +3,7 @@ import { useStore } from '../lib/store'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import { formOf, type EvalFormDef } from '../data/evalForms'
+import { isResultForm } from '../lib/evalForms'
 import { ActBtn, ActRow, PanelHead, latestDoc } from './EvalActRow'
 import { MultiAttach, attachListOf } from './MultiAttach'
 import { Icon } from './ui'
@@ -25,10 +26,12 @@ export function MedicalService({
   itemNo,
   onWrite,
   onIssue,
+  onResult,
 }: {
   itemNo: number
   onWrite: (form: EvalFormDef) => void
   onIssue: (form: EvalFormDef) => void
+  onResult: (form: EvalFormDef) => void
 }) {
   const { state, update, go, setFlash } = useStore()
   const [attachOpen, setAttachOpen] = useState(false)
@@ -165,9 +168,15 @@ export function MedicalService({
                   작성
                 </ActBtn>
               )}
-              <ActBtn tone="print" onClick={() => onIssue(keepForm)}>
-                출력
-              </ActBtn>
+              {isResultForm(keepForm) ? (
+                <ActBtn tone="result" onClick={() => onResult(keepForm)}>
+                  결과 보기
+                </ActBtn>
+              ) : (
+                <ActBtn tone="print" onClick={() => onIssue(keepForm)}>
+                  출력
+                </ActBtn>
+              )}
             </>
           }
         >

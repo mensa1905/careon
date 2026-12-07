@@ -217,7 +217,7 @@ export function computeEvalStatus(
         }
       }
 
-      /* 문서·활동 기록(평가 매뉴얼 [기록 남기기]) — 운영규정·사업계획·생애말기돌봄·수칙·장비점검 등 */
+      /* 문서·활동 기록(평가 서류 [기록 남기기]) — 운영규정·사업계획·생애말기돌봄·수칙·장비점검 등 */
       case 'activity': {
         const kind = item.evidenceKind ?? item.title
         const all = rows(s, 'eval-activity').filter((r) => (val(r, 'kind') || '').includes(kind))
@@ -229,9 +229,9 @@ export function computeEvalStatus(
           need: 1,
           note: inPeriod.length
             ? `${kind} 기록 ${inPeriod.length}건 · 최근 ${dateOf(inPeriod.sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0])}${val(inPeriod[0], 'title') ? ` · ${val(inPeriod[0], 'title').slice(0, 24)}` : ''}`
-            : `${kind} 기록 없음 · 평가 매뉴얼의 [기록 남기기]로 남겨 주세요`,
+            : `${kind} 기록 없음 · 평가 서류의 [기록 남기기]로 남겨 주세요`,
           last,
-          formula: '평가 매뉴얼 활동·문서 기록',
+          formula: '평가 서류 활동·문서 기록',
         }
       }
 

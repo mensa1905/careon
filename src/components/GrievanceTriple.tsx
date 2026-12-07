@@ -3,6 +3,7 @@ import { Icon } from './ui'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import { formOf } from '../data/evalForms'
+import { isResultForm } from '../lib/evalForms'
 import type { EvalFormDef } from '../data/evalForms'
 
 /* ────────────────────────────────────────────────────────────
@@ -18,11 +19,13 @@ export function GrievanceTriple({
   itemNo,
   onWrite,
   onIssue,
+  onResult,
   onLedger,
 }: {
   itemNo: number
   onWrite: (form: EvalFormDef) => void
   onIssue: (form: EvalFormDef) => void
+  onResult: (form: EvalFormDef) => void
   onLedger?: () => void
 }) {
   const { state, update, setFlash } = useStore()
@@ -71,7 +74,7 @@ export function GrievanceTriple({
     </div>
   )
 
-  const Mini = ({ tone, onClick, children, title }: { tone: 'write' | 'edit' | 'print' | 'box'; onClick: () => void; children: React.ReactNode; title?: string }) => (
+  const Mini = ({ tone, onClick, children, title }: { tone: 'write' | 'edit' | 'print' | 'box' | 'result'; onClick: () => void; children: React.ReactNode; title?: string }) => (
     <button
       type="button"
       onClick={onClick}
@@ -81,6 +84,7 @@ export function GrievanceTriple({
         tone === 'write' && 'bg-brand-600 text-white hover:bg-brand-700',
         tone === 'edit' && 'bg-blue-600 text-white hover:bg-blue-700',
         tone === 'print' && 'bg-hq-800 text-white hover:bg-hq-900',
+        tone === 'result' && 'bg-teal-700 text-white hover:bg-teal-800',
         tone === 'box' && 'border border-ink-300 bg-white text-ink-600 hover:border-brand-400',
       )}
     >
@@ -118,9 +122,15 @@ export function GrievanceTriple({
                   <Icon.plus className="h-3 w-3" /> 작성
                 </Mini>
               )}
-              <Mini tone="print" onClick={() => onIssue(guide)}>
-                <Icon.print className="h-3 w-3" /> 출력
-              </Mini>
+              {isResultForm(guide) ? (
+                <Mini tone="result" onClick={() => onResult(guide)}>
+                  <Icon.doc className="h-3 w-3" /> 결과 보기
+                </Mini>
+              ) : (
+                <Mini tone="print" onClick={() => onIssue(guide)}>
+                  <Icon.print className="h-3 w-3" /> 출력
+                </Mini>
+              )}
             </>
           }
         />
@@ -144,9 +154,15 @@ export function GrievanceTriple({
                   <Icon.plus className="h-3 w-3" /> 작성
                 </Mini>
               )}
-              <Mini tone="print" onClick={() => onIssue(ledger)}>
-                <Icon.print className="h-3 w-3" /> 출력
-              </Mini>
+              {isResultForm(ledger) ? (
+                <Mini tone="result" onClick={() => onResult(ledger)}>
+                  <Icon.doc className="h-3 w-3" /> 결과 보기
+                </Mini>
+              ) : (
+                <Mini tone="print" onClick={() => onIssue(ledger)}>
+                  <Icon.print className="h-3 w-3" /> 출력
+                </Mini>
+              )}
             </>
           }
         />

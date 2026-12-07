@@ -88,7 +88,7 @@ export const SERVICE_GROUPS: { id: string; label: string }[] = [
 
 /** 메뉴 단위 기능 스위치 */
 export const SERVICE_FEATURES: { key: string; label: string; desc: string }[] = [
-  { key: 'evalPrep', label: '평가 매뉴얼', desc: '상단·좌측 평가 매뉴얼 버튼' },
+  { key: 'evalPrep', label: '평가 서류', desc: '상단·좌측 평가 서류 버튼' },
   { key: 'sign', label: '전자서명', desc: '서류 결재란 서명·보호자 서명 요청' },
 ]
 
@@ -381,7 +381,7 @@ export function seedHq(today = todayISO()): HqState {
       lastAccess: `${today} 06:50`,
       evalPct: 72,
       remoteConsent: '허용',
-      memo: '베이직 — 주야간보호·방문요양·방문목욕 병설. 평가 매뉴얼·공단 서식 배포 대상.',
+      memo: '베이직 — 주야간보호·방문요양·방문목욕 병설. 평가 서류·공단 서식 배포 대상.',
     },
     {
       id: 'm-hangyeol',
@@ -423,9 +423,9 @@ export function seedHq(today = todayISO()): HqState {
     {
       id: 'rel1',
       kind: '매뉴얼',
-      title: '2025년 평가 매뉴얼 40지표 — 2026년 12월 개정판',
+      title: '2025년 평가 서류 40지표 — 2026년 12월 개정판',
       version: '2026-12',
-      body: '40지표 중 17번(정보제공) 게시 항목과 27번(욕창) 기록 주기를 보완했습니다. 10-11 평가 매뉴얼에 반영되어 지표별 판정 기준이 함께 바뀝니다.',
+      body: '40지표 중 17번(정보제공) 게시 항목과 27번(욕창) 기록 주기를 보완했습니다. 10-11 평가 서류에 반영되어 지표별 판정 기준이 함께 바뀝니다.',
       targets: [],
       status: '배포됨',
       createdAt: addDays(today, -4),
@@ -512,8 +512,8 @@ export function seedHq(today = todayISO()): HqState {
       id: 't4',
       memberId: 'm-haetsal',
       writerName: '정해원',
-      title: '평가 매뉴얼 40지표가 보이지 않습니다',
-      body: '10-11 평가 매뉴얼을 눌러도 목록이 비어 있습니다. 이용 정지와 관계가 있나요?',
+      title: '평가 서류 40지표가 보이지 않습니다',
+      body: '10-11 평가 서류을 눌러도 목록이 비어 있습니다. 이용 정지와 관계가 있나요?',
       screen: '10-11',
       urgency: '보통',
       status: '접수',
@@ -528,7 +528,7 @@ export function seedHq(today = todayISO()): HqState {
       at: addDays(today, -3) + ' 10:12',
       actor: HQ_NAME,
       action: '공지 배포',
-      detail: '평가 매뉴얼 2026-12 개정판을 전체 회원사에 배포했습니다.',
+      detail: '평가 서류 2026-12 개정판을 전체 회원사에 배포했습니다.',
     },
     {
       id: 'a2',

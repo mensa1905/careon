@@ -7,6 +7,7 @@ import type { EvalFormDef, FormField } from '../data/evalForms'
 import type { EvalFile } from '../lib/types'
 import { downloadAttach, putAttach } from '../lib/fileStore'
 import { defaultPeriod, initialValues, isResultForm, orgFormTitle, type FormCtx } from '../lib/evalForms'
+import { FormCheckCard, FormKickCard } from './EvalFormChecks'
 import { CommitteeAttendPicker } from './CommitteeSign'
 import { attendeesOf, attendeeLabel } from '../lib/committee'
 import { EvalPhotoField, toPhotoFiles } from './EvalPhotos'
@@ -19,6 +20,10 @@ import { rolesTextOf } from '../lib/permissions'
  * 서류 쓰기 — 매뉴얼이 요구하는 칸을 「라벨–칸」 표로 세워 둔 양식지
  *  · 필수 칸 *, 앱 기록에서 자동으로 채운 칸은 '자동' 표시(고칠 수 있음)
  *  · 맨 위 파일 첨부는 계획 · 결과 · 보고서 3칸 고정(2026-12-05 사용자 지시)
+ *  · 2026-12-07 — 평가 서류 서식은 모두 901/902 표준 모델로 간다:
+ *    ① 계획·결과·보고서 3단 첨부 → ② 확인 사항(매뉴얼 ①②③) → ③ 감점 방지 → ④ 메모 → [저장]
+ *    긴 본문·표를 앱에서 다시 타이핑하지 않는다(회의록·계획서·일지 원본은 파일로).
+ *    원본 점검표·조사표(930·932·49)만 예전처럼 표를 눌러 채운다(keepFields).
  *  · 현장 사진이 요건인 서식(hasPhotos)은「증빙 사진」 칸을 따로 두고, 사진 칸(kind 'photo')은
  *    서식 표 안에서 바로 여러 장을 받는다 — 사진은 글자로 갈음하지 않는다(2026-12-05 지시).
  *  · 저장하면 서류함에 남고 평가 판정에 바로 반영된다.
@@ -278,7 +283,7 @@ export function EvalFormWriteModal({
       } catch {
         /* 읽지 못한 파일도 이름·형식·크기는 목록에 남긴다 */
       }
-      rows.push({ name: f.name, date: todayISO(), size: f.size, type: f.type, ref, slot })
+      rows.push({ name: f.name, date: todayISO(), size: f.size, type: f.type, ref, slot, formNo: target.form.no })
     }
     setBusy(null)
     if (!rows.length) {
@@ -320,7 +325,11 @@ export function EvalFormWriteModal({
     setDocId(prev?.id ?? null)
   }
 
-  const missing = form ? form.fields.filter((f) => f.required && !values[f.key]?.trim()) : []
+  /* 901/902 표준 모델(2026-12-07) — 긴 본문·표는 첨부 파일이 맡고, 앱에는
+   *  사실 칸(날짜·구분·장소 같은 짧은 칸)과 확인 사항·감점 방지·메모만 남긴다. */
+  const resultForm = form ? isResultForm(form) : false
+  const shortFields = form ? form.fields.filter((f) => ['text', 'date', 'radio', 'time'].includes(f.kind ?? 'text')) : []
+  const missing = form && !resultForm ? form.fields.filter((f) => f.required && !values[f.key]?.trim()) : []
 
   const save = (status: '임시저장' | '승인요청') => {
     if (!form || !target) return
@@ -432,7 +441,13 @@ export function EvalFormWriteModal({
       footer={
         <>
           <span className="mr-auto hidden text-[11.5px] text-ink-400 sm:block">
-            <b className="text-danger-600">*</b> 는 필수 칸입니다. [저장]을 누르면 서류함에 보관되고 판정에 반영됩니다.
+            {resultForm ? (
+              <>계획·결과·보고서 파일을 올리고 확인 사항을 누른 뒤 [저장] — [결과 보기]에서 한 번에 봅니다.</>
+            ) : (
+              <>
+                <b className="text-danger-600">*</b> 는 필수 칸입니다. [저장]을 누르면 서류함에 보관되고 판정에 반영됩니다.
+              </>
+            )}
           </span>
           <button
             type="button"
@@ -758,37 +773,83 @@ export function EvalFormWriteModal({
           ) : null}
 
           {/* 라벨–칸 표 — 「확인」 칸이 두 줄 이상 이어지면 확인 사항 카드로 따로 세운다(2026-12-06 지시) */}
-          {form.no === 49 ? null : segmentsOf(form.fields).map((seg, si) =>
-            seg.kind === 'check' ? (
-              <ChecklistCard
-                key={`chk-${si}`}
-                fields={seg.fields}
-                values={values}
-                onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
-              />
-            ) : (
-              <div key={`tbl-${si}`}>{renderFieldTable(seg.fields)}</div>
-            ),
+          {resultForm ? (            <>
+              {/* ② 확인 사항 — 서식이 직접 세운 확인 칸(901·902·915) 또는 그 지표 매뉴얼 ①②③ */}
+              <FormCheckCard form={form} itemNo={itemNo} values={values} onField={(k, v) => setValues((p) => ({ ...p, [k]: v }))} />
+
+              {/* ③ 감점 방지 — 지표 패널과 같은 칸. 누르면 확인, 다시 누르면 해제 */}
+              <FormKickCard itemNo={itemNo} />
+
+              {/* ④ 메모 — 한두 줄. 긴 내용은 위 첨부 파일에 */}
+              <div className="overflow-hidden rounded-xl border border-ink-200 bg-white">
+                <div className="flex items-center gap-2 border-b border-ink-100 bg-ink-50/70 px-3 py-1.5">
+                  <span className="text-[12px] font-bold text-ink-700">메모</span>
+                  <span className="text-[10.5px] text-ink-400">평가위원에게 한 줄로 덧붙일 말 — 없으면 비워 둡니다</span>
+                </div>
+                <textarea
+                  value={values.memo ?? ''}
+                  onChange={(e) => setValues((p) => ({ ...p, memo: e.target.value }))}
+                  rows={2}
+                  data-form-memo
+                  placeholder="예: 2026년 운영위원회 1~3분기 회의록과 개정 전·후 대조표를 함께 올렸습니다"
+                  className="w-full resize-y border-0 px-3 py-2 text-[12px] leading-relaxed text-ink-800 placeholder:text-ink-300 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                />
+              </div>
+
+              {/* 세부 칸 — 원본 파일에 있는 사실값(날짜·구분·장소 등)만 접어서 남긴다.
+               *  지표 판정(예: 재난훈련 실시 일지)이 읽는 칸도 여기에 있다. */}
+              {shortFields.length ? (
+                <details className="overflow-hidden rounded-xl border border-ink-200 bg-white" data-form-shortfields>
+                  <summary className="flex cursor-pointer items-center gap-2 bg-ink-50/70 px-3 py-1.5 text-[11.5px] font-bold text-ink-600 select-none">
+                    세부 칸 ({shortFields.length}) — 날짜·구분·장소 같은 사실값
+                    <span className="ml-auto text-[10px] font-medium text-ink-400">필요할 때만 펼쳐 적습니다</span>
+                  </summary>
+                  <div className="p-2">{renderFieldTable(shortFields)}</div>
+                </details>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {/* 49 근골격계증상조사표 — 원본 조사표(MsdEditor)가 칸을 맡으므로 라벨–칸 표는 세우지 않는다 */}
+              {form.no === 49 ? null : segmentsOf(form.fields).map((seg, si) =>
+                seg.kind === 'check' ? (
+                  <ChecklistCard
+                    key={`chk-${si}`}
+                    fields={seg.fields}
+                    values={values}
+                    onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
+                  />
+                ) : (
+                  <div key={`tbl-${si}`}>{renderFieldTable(seg.fields)}</div>
+                ),
+              )}
+
+              {/* 원본 양식지의 점검표 — 줄마다 [양호]·[불량]을 눌러 고른다(2026-12-05) */}
+              {form.checkTables?.length ? (
+                <div className="space-y-1.5">
+                  <CheckTableHead tables={form.checkTables} values={values} />
+                  <CheckTableGrid
+                    tables={form.checkTables}
+                    values={values}
+                    onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
+                    onMemo={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
+                  />
+                </div>
+              ) : null}
+
+              {form.attachmentBoard ? (
+                <div className="rounded-lg border border-ink-200 bg-ink-50/70 px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
+                  <b className="text-ink-900">첨부가 본체인 서식입니다.</b> {form.boardHint ?? '원본 서류를 위 세 칸(계획·결과·보고서)에 올리면 됩니다.'}
+                </div>
+              ) : null}
+
+              {/* 원본 점검표·조사표(930·932·49)도 확인 사항·감점 방지는 같은 자리에 둔다(2026-12-07) */}
+              {form.keepFields ? (
+                <FormCheckCard form={form} itemNo={itemNo} values={values} onField={(k, v) => setValues((p) => ({ ...p, [k]: v }))} />
+              ) : null}
+              {form.keepFields ? <FormKickCard itemNo={itemNo} /> : null}
+            </>
           )}
-
-          {/* 원본 양식지의 점검표 — 줄마다 [양호]·[불량]을 눌러 고른다(2026-12-05) */}
-          {form.checkTables?.length ? (
-            <div className="space-y-1.5">
-              <CheckTableHead tables={form.checkTables} values={values} />
-              <CheckTableGrid
-                tables={form.checkTables}
-                values={values}
-                onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
-                onMemo={(k, v) => setValues((p) => ({ ...p, [k]: v }))}
-              />
-            </div>
-          ) : null}
-
-          {form.attachmentBoard ? (
-            <div className="rounded-lg border border-ink-200 bg-ink-50/70 px-3 py-2 text-[11.5px] leading-relaxed text-ink-700">
-              <b className="text-ink-900">첨부가 본체인 서식입니다.</b> {form.boardHint ?? '원본 서류를 위 세 칸(계획·결과·보고서)에 올리면 됩니다.'}
-            </div>
-          ) : null}
 
           {missing.length && tried ? (
             <div className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-[11.5px] font-semibold text-danger-700">

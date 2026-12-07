@@ -389,7 +389,7 @@ export function TherapyRecPage() {
       <div className="mt-3 grid gap-2 text-[11.5px] text-ink-400 sm:grid-cols-3">
         <span>· 일정 요일 기준으로 자동 생성되며, 일정 변경은 4-2에서 합니다.</span>
         <span>· 결재란은 휴대폰에서 손가락 서명으로 받고, 인쇄 서식에 그대로 찍힙니다.</span>
-        <span>· 미기록은 10-11 평가 매뉴얼의 물리(작업)치료 지표에 미작성으로 잡힙니다.</span>
+        <span>· 미기록은 10-11 평가 서류의 물리(작업)치료 지표에 미작성으로 잡힙니다.</span>
       </div>
     </>
   )

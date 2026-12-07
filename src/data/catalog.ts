@@ -138,7 +138,7 @@ export const NAV: NavGroup[] = [
     /* 2026-12-03 사용자 확정 — 6번은 4개만 남긴다.
      *  5-1 직원 정보관리 · 5-2 근무일정표 · 5-3 출퇴근 및 근무관리 · 5-4 직책별 권한 설정
      *  나머지(연간 일정계획·회의록·교육일지·보수교육·연간관리현황·질향상·리포트·연차대장)는
-     *  NAV_RETIRED 로 내려 좌측 메뉴에서 감추고, 평가 매뉴얼의 바로가기·go() 만 남긴다. */
+     *  NAV_RETIRED 로 내려 좌측 메뉴에서 감추고, 평가 서류의 바로가기·go() 만 남긴다. */
     items: [
       { key: 'staff', no: '5-1', label: '직원 정보관리', desc: '직원·초대·복수 직책·근무형태·전자서명', resident: false, section: 'plan' },
       { key: 'shift', no: '5-2', label: '근무일정표', desc: '격일당직 패턴 일괄등록·공단인정시간', resident: false, section: 'plan' },
@@ -202,8 +202,8 @@ export const NAV: NavGroup[] = [
 ]
 
 /** 사용자 지시로 좌측 메뉴에서 내린 대분류 — 화면·go 호환을 위해 목록만 따로 보관한다.
- *  메뉴에는 그리지 않지만, 예전 링크(go('m-3-3') 등)와 평가 매뉴얼의 [메뉴 열기]가 오면 그 화면은 그대로 열린다.
- *  번호는 옮기기 전 번호를 그대로 둔다(인쇄 양식·평가 매뉴얼·스크린샷과 맞추기 위해). */
+ *  메뉴에는 그리지 않지만, 예전 링크(go('m-3-3') 등)와 평가 서류의 [메뉴 열기]가 오면 그 화면은 그대로 열린다.
+ *  번호는 옮기기 전 번호를 그대로 둔다(인쇄 양식·평가 서류·스크린샷과 맞추기 위해). */
 export const NAV_RETIRED: NavGroup[] = [
   {
     id: '5-ret',
@@ -276,7 +276,7 @@ export const NAV_RETIRED: NavGroup[] = [
     label: '안전·시설·운영 점검',
     full: '안전·시설·운영 점검',
     items: [
-      /* 평가 매뉴얼(지표 11·12·15·20)과 겹치는 점검 서식 — 메뉴에서 내리고 평가 매뉴얼에서 연다 */
+      /* 평가 서류(지표 11·12·15·20)과 겹치는 점검 서식 — 메뉴에서 내리고 평가 서류에서 연다 */
       { key: 'm-6-3', no: '7-1', label: '정기점검', desc: '소방·전기·가스·소독 정기점검', resident: false, section: 'run', hidden: true },
       { key: 'm-6-3-1', no: '7-2', label: '감염병 관리', desc: '감염병 예방·관리 기록', resident: false, section: 'run', hidden: true },
       { key: 'm-6-5', no: '7-3', label: '고충처리·노인인권·학대예방', desc: '고충 접수·조사·조치, 인권침해·학대의심 신고', resident: false, section: 'run', hidden: true },
@@ -284,7 +284,7 @@ export const NAV_RETIRED: NavGroup[] = [
     ],
   },
   {
-    /* 2026-12-03 사용자 지시 — 2-2 신체제재 기록을 좌측 메뉴에서 내림(화면·go·평가 매뉴얼 링크는 그대로 동작) */
+    /* 2026-12-03 사용자 지시 — 2-2 신체제재 기록을 좌측 메뉴에서 내림(화면·go·평가 서류 링크는 그대로 동작) */
     id: '2-ret',
     label: '요양급여 기록',
     full: '요양급여 기록',
@@ -315,7 +315,7 @@ export const NAV_RETIRED: NavGroup[] = [
     ],
   },
   {
-    /* 2026-12-03 사용자 확정 — 6.직원관리에서 내린 화면(평가 매뉴얼 바로가기·go() 호환용).
+    /* 2026-12-03 사용자 확정 — 6.직원관리에서 내린 화면(평가 서류 바로가기·go() 호환용).
      *  번호는 옮기기 전 번호를 그대로 두고, 좌측 메뉴에는 그리지 않는다. */
     id: '6-ret',
     label: '직원관리',
@@ -376,8 +376,8 @@ export const NAV_RETIRED: NavGroup[] = [
       { key: 'm-10-3', no: '10-3', label: '보호자 급여기록 열람내역', desc: '보호자 열람 기록', resident: false, section: 'report', hidden: true },
       { key: 'm-10-9', no: '10-9', label: '안내발송내역(문자, 이메일)', desc: '발송 내역', resident: false, section: 'report', hidden: true },
       { key: 'evalItems', no: '10-10', label: '평가항목 및 사전 준비자료 출력', desc: '평가번호·확인내용·작성메뉴·출력', resident: false, section: 'report', hidden: true },
-      /* 상단·좌측 '평가 매뉴얼' 버튼과 겹쳐 좌측 목록에서는 감춘다(키·링크는 유지) */
-      { key: 'evalPrep', no: '10-11', label: '평가 매뉴얼 (기관 유형별)', desc: '40·45·36·26·25·19지표 기준·배점·증빙 + 실시간 판정', resident: false, hidden: true },
+      /* 상단·좌측 '평가 서류' 버튼과 겹쳐 좌측 목록에서는 감춘다(키·링크는 유지) */
+      { key: 'evalPrep', no: '10-11', label: '평가 서류 (기관 유형별)', desc: '40·45·36·26·25·19지표 기준·배점·증빙 + 실시간 판정', resident: false, hidden: true },
       { key: 'sign', no: '10-12', label: '전자서명 · 보호자 서명', desc: '직원 서명·보호자 발송/회수·증빙', resident: false, section: 'sign', hidden: true },
     ],
   },
@@ -385,7 +385,7 @@ export const NAV_RETIRED: NavGroup[] = [
 
 export const ALL_ITEMS: NavItem[] = [...NAV, ...NAV_RETIRED].flatMap((g) => g.items)
 
-/** 평가 매뉴얼 등에 보일 메뉴 이름 — 보관(숨김) 화면은 옛 번호 대신 이름만 보인다 */
+/** 평가 서류 등에 보일 메뉴 이름 — 보관(숨김) 화면은 옛 번호 대신 이름만 보인다 */
 export function menuText(key: ScreenKey | undefined, fallback: string): string {
   if (!key) return fallback
   for (const g of NAV) {

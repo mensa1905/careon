@@ -16,7 +16,7 @@ import { TierDocsCard } from '../components/TierDocs'
  * 7-3 고충처리 · 노인인권 · 학대예방
  *  · 고충 / 인권침해 / 학대의심 / 인권교육 / 예방점검을 한 대장에서
  *  · 접수 → 조사 → 조치 → 통보·종결 단계와 외부 보고를 남긴다
- *  · 7-3 저장 결과가 평가 매뉴얼의 종사자 고충·노인인권 지표에 바로 반영
+ *  · 7-3 저장 결과가 평가 서류의 종사자 고충·노인인권 지표에 바로 반영
  * ──────────────────────────────────────────────────────────── */
 
 const KINDS = ['고충', '인권침해', '학대의심', '인권교육', '예방점검']
@@ -93,7 +93,7 @@ export function RightsPage() {
       else d.rightsCases.unshift(form)
     })
     setForm(null)
-    setFlash(editing ? '고충·인권 기록을 수정했습니다.' : '고충·인권 기록을 저장했습니다. 평가 매뉴얼에 반영됩니다.')
+    setFlash(editing ? '고충·인권 기록을 수정했습니다.' : '고충·인권 기록을 저장했습니다. 평가 서류에 반영됩니다.')
   }
 
   const prev = (kindValue: string) => all.filter((c) => c.kind === kindValue).sort((a, b) => b.date.localeCompare(a.date))[0]
@@ -172,7 +172,7 @@ export function RightsPage() {
       <PageHead
         no="7-3"
         title="고충처리·노인인권·학대예방"
-        desc="고충·인권침해·학대의심 사안을 접수부터 조사·조치·통보까지 기록하고, 인권교육·예방점검 실적을 남깁니다. 저장 결과는 평가 매뉴얼의 고충·인권 지표에 바로 반영됩니다."
+        desc="고충·인권침해·학대의심 사안을 접수부터 조사·조치·통보까지 기록하고, 인권교육·예방점검 실적을 남깁니다. 저장 결과는 평가 서류의 고충·인권 지표에 바로 반영됩니다."
         actions={
           <>
             <Btn onClick={() => setPreview(docs())}>

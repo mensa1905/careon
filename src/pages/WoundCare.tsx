@@ -374,7 +374,7 @@ export function WoundCarePage() {
         )}
         <div className="border-t border-ink-100 px-3 py-2 text-[11px] leading-relaxed text-ink-400">
           · 원본 T181의 깊이(①~④)·배액(①~③)·냄새(①~③)·처치(①~⑦+기타) 항목을 그대로 따릅니다. 처치는 여러 개를 함께 고를 수 있습니다.
-          <br />· 사진은 IndexedDB에 보관되고, 출력물에는 사진 장수를 적습니다. 이 기록이 평가 매뉴얼 「욕창 예방 및 관리」 지표의 증빙입니다.
+          <br />· 사진은 IndexedDB에 보관되고, 출력물에는 사진 장수를 적습니다. 이 기록이 평가 서류 「욕창 예방 및 관리」 지표의 증빙입니다.
           <br />· <b className="text-ink-600">치유(마감)일</b>은 화면 기록에만 두고, 평가 37번 「욕창 치유율 산출표」가 이 값으로 치유율을 계산해 출력합니다.
         </div>
       </Card>

@@ -279,11 +279,14 @@ function judge(state: AppState, today: string, kick: EvalKick): { state: KickSta
     /* ── 11 재난 ── */
     case 'drill.year': {
       const disasterLogs = (s.disasters ?? []).filter((d) => inY(d.date, y) && (d.type === '훈련' || d.type === '발생'))
-      /* 929 재난대응 훈련 계획·실시 일지 + 공단서식 30 소방훈련·교육 결과기록부 */
+      /* 929 재난대응 훈련 계획·실시 일지 + 공단서식 30 소방훈련·교육 결과기록부
+       *  2026-12-07 — 서식이 3단 첨부 중심으로 바뀌어 참가자·훈련내용을 앱에 타이핑하지 않는다.
+       *  → 실시 일지에 파일(계획·결과·보고서)을 올렸거나, 예전처럼 참가자·내용을 적었으면 실시로 센다. */
+      const hasFile = (s.evalAttach?.['11'] ?? []).some((f) => f.slot !== 'photo')
       const formDrill = (s.evalFormDocs ?? []).filter((d) => {
         if (!inY(val(d, 'date'), y)) return false
-        if (d.formNo === 929) return val(d, 'kind') === '실시' && !!val(d, 'attendees') && !!val(d, 'body')
-        if (d.formNo === 30) return !!val(d, 'attendees') && !!val(d, 'body')
+        if (d.formNo === 929) return val(d, 'kind') === '실시' && (hasFile || (!!val(d, 'attendees') && !!val(d, 'body')))
+        if (d.formNo === 30) return hasFile || (!!val(d, 'attendees') && !!val(d, 'body'))
         return false
       })
       const ok = disasterLogs.length > 0 || formDrill.length > 0
@@ -636,7 +639,7 @@ export function kickBlocks(sum: KickItemSummary | undefined): boolean {
   return !!sum && sum.blocked > 0
 }
 
-/* ── 홈 대시보드 → 평가 매뉴얼 해당 지표로 바로 열기 (화면 간 인계) ── */
+/* ── 홈 대시보드 → 평가 서류 해당 지표로 바로 열기 (화면 간 인계) ── */
 const EVAL_OPEN_KEY = 'careon-eval-open'
 
 export function requestEvalOpen(item: number) {

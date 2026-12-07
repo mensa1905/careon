@@ -157,3 +157,27 @@ export const evalViewHash = (id: string) => `#eval-view/${id}`
 export function evalViewHashOn(): boolean {
   return /^#eval-view(\/|$)/.test(window.location.hash)
 }
+
+/* ── 좌측 사이드바 [공단 평가자 열람 모드] → 평가 서류 화면에서 시작 창 열기 ──
+ *  2026-12-07 사용자 지시 — 아래로 스크롤해야 보이던 열람 모드 단추를 사이드바 하단
+ *  「고객지원 · 본사 문의」 바로 위로 올린다. 누르면 평가 서류 화면으로 넘기며
+ *  그 화면의 열람 모드 시작 창을 그대로 연다. */
+const VIEW_START_KEY = 'careon-eval-view-start'
+
+export function requestEvalViewStart() {
+  try {
+    sessionStorage.setItem(VIEW_START_KEY, '1')
+  } catch {
+    /* 저장소를 못 쓰면 창은 열리지 않지만 화면 이동은 그대로 */
+  }
+}
+
+export function takeEvalViewStart(): boolean {
+  try {
+    const v = sessionStorage.getItem(VIEW_START_KEY)
+    if (v) sessionStorage.removeItem(VIEW_START_KEY)
+    return !!v
+  } catch {
+    return false
+  }
+}

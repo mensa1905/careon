@@ -9,7 +9,7 @@ import { fmtKo, fmtKoFull, nowStamp, todayISO } from '../lib/date'
 import { PrintPage, PrintSection, PrintTable } from '../components/PrintDocs'
 import { cn } from '../lib/cn'
 import { PageHead } from '../components/PageHead'
-import { EVAL_VIEW_EVENT, evalTermOf, evalViewHash, evalViewUntilLabel, startEvalView, termText } from '../lib/evalView'
+import { EVAL_VIEW_EVENT, evalTermOf, evalViewHash, evalViewUntilLabel, startEvalView, takeEvalViewStart, termText } from '../lib/evalView'
 import { hasRole, meOf } from '../lib/permissions'
 import { manualFallback, manualOf, type ManualItem } from '../data/evalManual'
 import { formOf, selfFormOf, type EvalFormDef } from '../data/evalForms'
@@ -24,7 +24,7 @@ import type { EvalKick } from '../data/evalKicks'
 import { staffName } from '../lib/office'
 
 /* ────────────────────────────────────────────────────────────
- * 10-11 평가 매뉴얼 — 실버케어투데이 '평가 준비'와 같은 양식지 구조
+ * 10-11 평가 서류 — 실버케어투데이 '평가 준비'와 같은 양식지 구조
  *   목록(부족 우선) → 그 줄 아래 펼침 패널 → 클릭·클릭·클릭으로 확인·작성·출력
  *   · 지표 정의·하위 점검·서류는 data/evalManual.ts(공동생활가정 40지표)
  *   · 서식(42종 + 자체 서식)은 data/evalForms.ts
@@ -97,6 +97,11 @@ export function EvalPrepPage() {
     }
   }, [])
 
+  /* 좌측 사이드바 [공단 평가자 열람 모드]로 들어오면 시작 창을 바로 연다(2026-12-07 지시) */
+  useEffect(() => {
+    if (takeEvalViewStart()) setStartOpen(true)
+  }, [])
+
   /* 서류 쓰기 · 공단서식 양식 출력 */
   const [writeTarget, setWriteTarget] = useState<WriteTarget | null>(null)
   const [issueTarget, setIssueTarget] = useState<{ form: EvalFormDef; itemNo: number } | null>(null)
@@ -104,7 +109,7 @@ export function EvalPrepPage() {
   const [issueSeq, setIssueSeq] = useState(0)
   /* [결과 보기] — 첨부·체크 중심 서식의 통합 미리보기(계획 → 결과 → 보고서 → 확인 사항) */
   const [resultTarget, setResultTarget] = useState<{ form: EvalFormDef; itemNo: number; title: string; verdict: string } | null>(null)
-  /* 열람 및 서명 요청 — 평가 매뉴얼 서류(49 근골격계·50 교육·8 운영위원회)에서 바로 */
+  /* 열람 및 서명 요청 — 평가 서류(49 근골격계·50 교육·8 운영위원회)에서 바로 */
   const [reqTask, setReqTask] = useState<SignTaskDoc | null>(null)
 
   /* 자가 점검 */
@@ -178,7 +183,7 @@ export function EvalPrepPage() {
     })
     printDoc(
       <PrintPage
-        title="2025년 장기요양기관 평가 매뉴얼 확인표"
+        title="평가 서류 확인표"
         sub={`아름다운요양원(${set.label}) · ${items.length}지표 ${sum.pointTotal}점 · 출력일 ${fmtKoFull(today)} · ${kind === '증빙 묶음' ? '증빙 목록 포함' : '확인표'}`}
       >
         <PrintSection title="준비 현황">
@@ -280,7 +285,7 @@ export function EvalPrepPage() {
     <>
       <PageHead
         no="10-11"
-        title="평가 매뉴얼"
+        title="평가 서류"
         desc={
           <>
             {set.source} <b className="num text-ink-700">{items.length}지표·{sum.pointTotal}점</b>
@@ -375,7 +380,7 @@ export function EvalPrepPage() {
           <span>
             ‘진행 중’은 이번 기간이 남은 지표, 끝나기 7일 전부터 <b className="text-warn-600">주의</b>
           </span>
-          <span className="ml-auto rounded bg-white px-1.5 py-[1px] font-bold text-ink-500 ring-1 ring-ink-200">2025년 평가 매뉴얼</span>
+          <span className="ml-auto rounded bg-white px-1.5 py-[1px] font-bold text-ink-500 ring-1 ring-ink-200">2025년 평가 기준</span>
         </div>
       </Card>
 
@@ -627,14 +632,12 @@ export function EvalPrepPage() {
           <span className="text-[11px] font-bold text-ink-700">평가 대상 기간</span>
           <span className="num rounded bg-white px-1.5 py-[2px] text-[10.5px] font-bold text-ink-700 ring-1 ring-ink-200">{termText(term)}</span>
           <span className="text-[10.5px] text-ink-400">고정 기간 · 2026-01-01 ~ 2027-12-31 · 확정된 지표만 열람 화면에 나옵니다</span>
+          {/* 공단 평가자 열람 모드는 좌측 사이드바 하단(고객지원 바로 위)으로 옮겼다 — 2026-12-07 지시.
+           *  여기서는 대표가 아닌 계정에만 짧은 안내를 남긴다. */}
           {isRep ? (
-            <button
-              type="button"
-              onClick={() => setStartOpen(true)}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-[#1F3A5F] px-2.5 py-1 text-[11.5px] font-bold text-white shadow-sm transition hover:bg-[#172d4b]"
-            >
-              <Icon.user className="h-3.5 w-3.5" /> 공단 평가자 열람 모드
-            </button>
+            <span className="ml-auto rounded bg-manual-50 px-2 py-[3px] text-[10.5px] font-semibold text-manual-700 ring-1 ring-manual-200">
+              열람 모드 — 왼쪽 아래「공단 평가자 열람 모드」
+            </span>
           ) : (
             <span className="ml-auto text-[10px] text-ink-400">열람 모드는 대표(원장) 계정에서 시작합니다</span>
           )}
@@ -1005,7 +1008,7 @@ function StatTile({
 }
 
 
-/* ───────── 열람 및 서명 요청 문서 — 평가 매뉴얼 서류에서 바로 보낸다 ─────────
+/* ───────── 열람 및 서명 요청 문서 — 평가 서류에서 바로 보낸다 ─────────
  *  49 근골격계 증상조사표 → 전 직원 양식 작성·서명
  *  50 교육 이수 확인 → 전 직원 열람 후 서명
  *  8  운영위원회 회의록 → 운영위원 열람 후 서명

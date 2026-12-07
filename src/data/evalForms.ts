@@ -111,6 +111,13 @@ export interface EvalFormDef {
   attachmentBoard?: boolean
   /** 게시판형 서식에 붙는 안내 */
   boardHint?: string
+  /**
+   * [작성] 창에서 원본 표(점검표·조사표)를 그대로 눌러 채우는 서식.
+   *  930 월간 소방설비 점검표 · 932 월간 전기·가스 자체점검표 · 49 근골격계증상조사표.
+   *  이 셋만 예전처럼 표를 직접 쓰고 [출력]을 함께 두며, 나머지 서식은 모두
+   *  901/902 표준 모델(계획·결과·보고서 3단 첨부 + 매뉴얼 확인 사항 → [결과 보기])로 간다.
+   *  (2026-12-07 사용자 지시 — "나머지 모든 것들을 그렇게 바꿉시다") */
+  keepFields?: boolean
 }
 
 const f = (
@@ -413,6 +420,9 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
   {
     no: 49,
     title: '근골격계증상조사표',
+    /* 2026-12-07 — 원본 서식(1쪽 인적·작업 + 2쪽 6부위×6질문)을 눌러 채우는 전용 조사표라
+     *  표 입력과 [출력]을 그대로 둔다(930·932와 같은 예외). */
+    keepFields: true,
     target: '직원별',
     period: 'year',
     fields: [
@@ -1337,6 +1347,9 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'month',
     self: true,
+    /* 2026-12-05 사용자 지시로 MYBOX 원본 점검표를 그대로 옮긴 표 — 2026-12-07 일괄 개편에서도
+     *  점검표 입력만은 예외로 유지한다(첨부 3단·확인 사항은 위에 함께 붙는다). */
+    keepFields: true,
     /* 2026-12-05 사용자 지시 — MYBOX `12 시설안전_소방시설/12-1 소방 자체점검/…/소방설비(자체, 월간).hwp`
      *  원본 표를 그대로 옮겼다. 작성 창에서는 줄마다 [양호]·[불량]을 눌러 고르고, 인쇄는 □ 네모 칸으로 나간다. */
     fields: [
@@ -1419,6 +1432,8 @@ export const EVAL_FORM_CATALOG: EvalFormDef[] = [
     target: '기관',
     period: 'month',
     self: true,
+    /* 930과 같은 이유로 점검표 입력을 유지한다(2026-12-07). */
+    keepFields: true,
     /* 2026-12-05 사용자 지시 — MYBOX `12-3 전기가스설비/…/가스+전기점검(자체, 월간).hwp`
      *  원본 두 장(가스 안전 자체 점검표 · 전기 안전 자체 점검표)을 그대로 옮겼다. */
     fields: [

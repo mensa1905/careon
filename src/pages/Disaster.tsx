@@ -83,7 +83,7 @@ export function DisasterPage() {
       else d.disasters.unshift(form)
     })
     setForm(null)
-    setFlash(editing ? '재해재난 기록을 수정했습니다.' : '재해재난 기록을 저장했습니다. 평가 매뉴얼의 재난 대응 지표에 반영됩니다.')
+    setFlash(editing ? '재해재난 기록을 수정했습니다.' : '재해재난 기록을 저장했습니다. 평가 서류의 재난 대응 지표에 반영됩니다.')
   }
 
   const saveContact = () => {

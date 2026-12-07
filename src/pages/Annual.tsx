@@ -148,7 +148,7 @@ export function AnnualPage() {
       <PrintPage title={title} sub={`${state.orgInfo.name} · ${year}년`} wide seal={['org']}>
         <PrintTable head={head} rows={body} />
         <div className="mt-1.5 text-[8.4px] leading-relaxed">
-          · 모든 값은 시제품의 가상 데이터입니다. 검진 결과지·접종 확인서는 10-11 평가 매뉴얼 증빙 보관함에 함께 올려 두면 평가 때 바로 제출할 수 있습니다.
+          · 모든 값은 시제품의 가상 데이터입니다. 검진 결과지·접종 확인서는 10-11 평가 서류 증빙 보관함에 함께 올려 두면 평가 때 바로 제출할 수 있습니다.
         </div>
       </PrintPage>,
     )
@@ -549,7 +549,7 @@ export function AnnualPage() {
 
       <div className="mt-3">
         <Banner tone="blue" icon={<Icon.alert className="mt-0.5 h-4 w-4" />}>
-          수급자·검진기관은 모두 가상(김영수 등 9명, 한빛요양병원)입니다. 실제 운영에서는 검진 결과지를 스캔해 10-11 평가 매뉴얼의 증빙 보관함에 함께
+          수급자·검진기관은 모두 가상(김영수 등 9명, 한빛요양병원)입니다. 실제 운영에서는 검진 결과지를 스캔해 10-11 평가 서류의 증빙 보관함에 함께
           올려 두면 평가 때 바로 제출할 수 있습니다.
         </Banner>
       </div>
@@ -1039,7 +1039,7 @@ function PreadmScreen({ tab, setTab }: { tab: 'annual' | 'preadm' | 'recovery'; 
             <Btn onClick={() => go('binder')} title="1-1 개인 편철 — 검진 결과지·인권보호지침 교부 확인서 보관">
               <Icon.doc className="h-4 w-4" /> 1-1 개인 편철
             </Btn>
-            <Btn onClick={() => go('evalPrep')} title="10-11 평가 매뉴얼 — 지표별 준비자료">
+            <Btn onClick={() => go('evalPrep')} title="10-11 평가 서류 — 지표별 준비자료">
               <Icon.check className="h-4 w-4" /> 10-11 평가
             </Btn>
             <Btn variant="primary" onClick={print}>

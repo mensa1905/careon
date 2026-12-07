@@ -52,9 +52,17 @@ export function FacilitySafety({
           결과 보기
         </ActBtn>
       ) : (
-        <ActBtn tone="print" onClick={() => onIssue(form)}>
-          출력
-        </ActBtn>
+        <>
+          <ActBtn tone="print" onClick={() => onIssue(form)}>
+            출력
+          </ActBtn>
+          {/* 원본 점검표(930·932)는 표 입력을 지키되 [결과 보기]도 함께 준다(2026-12-07) */}
+          {form.keepFields ? (
+            <ActBtn tone="result" onClick={() => onResult(form)}>
+              결과 보기
+            </ActBtn>
+          ) : null}
+        </>
       )}
     </>
   )

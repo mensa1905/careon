@@ -1458,7 +1458,7 @@ export interface MemberOrg {
   residents: number
   staffCount: number
   lastAccess: string
-  /** 평가 매뉴얼 달성률 — primary는 실시간 계산 */
+  /** 평가 서류 달성률 — primary는 실시간 계산 */
   evalPct: number
   /** 본사 원격 지원 동의 — 회원사가 정한다 */
   remoteConsent: '허용' | '요청 시 허용' | '중지'
@@ -1554,7 +1554,7 @@ export interface HqAudit {
   screen?: string
 }
 
-/** 본사가 회원사 전체에 배포하는 공지·평가 매뉴얼 개정판·공단 서식 */
+/** 본사가 회원사 전체에 배포하는 공지·평가 서류 개정판·공단 서식 */
 export interface HqRelease {
   id: string
   kind: '공지' | '매뉴얼' | '서식'
@@ -1609,7 +1609,7 @@ export interface ServiceSwitch {
 export interface ServiceControl {
   /** 좌측 메뉴 대분류('1'~'12') 스위치 */
   groups: Record<string, ServiceSwitch>
-  /** 메뉴 단위 기능 스위치 — 'evalPrep'(평가 매뉴얼) · 'sign'(전자서명) */
+  /** 메뉴 단위 기능 스위치 — 'evalPrep'(평가 서류) · 'sign'(전자서명) */
   features: Record<string, ServiceSwitch>
   /** 회원사 첫 화면 위 공지 띠 */
   banner: { on: boolean; text: string }

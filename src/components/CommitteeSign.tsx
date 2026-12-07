@@ -369,7 +369,7 @@ export function CommitteeSigDialog({
         )}
 
         <div className="rounded-lg bg-ink-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-ink-500">
-          등록한 서명은 <b>평가 매뉴얼 3번 운영위원회 회의록(공단서식 8)</b>의 참석 위원 서명란과 인쇄물에 그대로 찍힙니다. 서명한
+          등록한 서명은 <b>평가 서류 3번 운영위원회 회의록(공단서식 8)</b>의 참석 위원 서명란과 인쇄물에 그대로 찍힙니다. 서명한
           일시·방법은 증빙으로 함께 저장됩니다.
         </div>
       </div>

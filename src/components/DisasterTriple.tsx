@@ -2,6 +2,7 @@ import { useStore } from '../lib/store'
 import { cn } from '../lib/cn'
 import { fmtKo, todayISO } from '../lib/date'
 import { formOf, type EvalFormDef } from '../data/evalForms'
+import { isResultForm } from '../lib/evalForms'
 import { ActBtn, ActRow, PanelHead, latestDoc } from './EvalActRow'
 
 /* ────────────────────────────────────────────────────────────
@@ -23,10 +24,12 @@ export function DisasterTriple({
   itemNo,
   onWrite,
   onIssue,
+  onResult,
 }: {
   itemNo: number
   onWrite: (form: EvalFormDef) => void
   onIssue: (form: EvalFormDef) => void
+  onResult: (form: EvalFormDef) => void
 }) {
   const { state, update, setFlash } = useStore()
   const manualForm = formOf(928)
@@ -83,9 +86,15 @@ export function DisasterTriple({
                   작성
                 </ActBtn>
               )}
-              <ActBtn tone="print" onClick={() => onIssue(manualForm)}>
-                출력
-              </ActBtn>
+              {isResultForm(manualForm) ? (
+                <ActBtn tone="result" onClick={() => onResult(manualForm)}>
+                  결과 보기
+                </ActBtn>
+              ) : (
+                <ActBtn tone="print" onClick={() => onIssue(manualForm)}>
+                  출력
+                </ActBtn>
+              )}
               <ActBtn
                 tone="check"
                 onClick={() => mark('disaster.manual.check', '매뉴얼 비치·안전관리 책임자 지정')}
@@ -120,9 +129,15 @@ export function DisasterTriple({
                   작성
                 </ActBtn>
               )}
-              <ActBtn tone="print" onClick={() => onIssue(drillForm)}>
-                출력
-              </ActBtn>
+              {isResultForm(drillForm) ? (
+                <ActBtn tone="result" onClick={() => onResult(drillForm)}>
+                  결과 보기
+                </ActBtn>
+              ) : (
+                <ActBtn tone="print" onClick={() => onIssue(drillForm)}>
+                  출력
+                </ActBtn>
+              )}
             </>
           }
         >

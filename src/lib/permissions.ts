@@ -164,7 +164,7 @@ export const DOCS: DocDef[] = [
   { key: 'm-10-4', no: '7-8', label: '공지사항·자료실', group: '부가서비스' },
   { key: 'm-10-7', no: '10-7', label: '면회예약', group: '부가서비스' },
   { key: 'evalItems', no: '10-10', label: '평가항목·증빙 출력', group: '평가' },
-  { key: 'evalPrep', no: '10-11', label: '평가 매뉴얼(40지표)', group: '평가' },
+  { key: 'evalPrep', no: '10-11', label: '평가 서류(40지표)', group: '평가' },
   { key: 'sign', no: '10-12', label: '전자서명·보호자 서명', group: '전자서명' },
   { key: 'perms', no: '5-4', label: '직책별 권한 설정', group: '권한' },
   { key: 'approval', no: '7-9', label: '전자결재·결재선', group: '전자결재' },

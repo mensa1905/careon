@@ -599,7 +599,7 @@ export function HomePage() {
           <span className="rounded bg-ink-100 px-1.5 py-[1px] text-[10.5px] font-bold text-ink-600">{evalSet.label} {evalItems.length}지표</span>
           <span className="text-[11.5px] text-ink-500">필수 요소가 하나라도 빠지면 그 지표는 충족이 아닙니다.</span>
           <button onClick={() => go('evalPrep')} className="ml-auto rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11.5px] font-bold text-brand-700 hover:bg-brand-100">
-            평가 매뉴얼 열기
+            평가 서류 열기
           </button>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -642,7 +642,7 @@ export function HomePage() {
                 <Icon.chevron className="mt-1 h-3.5 w-3.5 shrink-0 text-ink-300" />
               </button>
             ))}
-            {kicks.top.length > 3 ? <div className="text-[10.5px] text-ink-400">외 {kicks.top.length - 3}지표 — 평가 매뉴얼에서 확인</div> : null}
+            {kicks.top.length > 3 ? <div className="text-[10.5px] text-ink-400">외 {kicks.top.length - 3}지표 — 평가 서류에서 확인</div> : null}
           </div>
         ) : (
           <div className="mt-2 rounded-lg border border-brand-100 bg-brand-50/40 px-2.5 py-1.5 text-[11.5px] font-semibold text-brand-700">
