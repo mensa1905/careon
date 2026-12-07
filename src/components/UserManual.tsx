@@ -153,11 +153,11 @@ function ClosingTab({ jump }: { jump: (s: ScreenKey) => void }) {
 function StartTab({ jump }: { jump: (s: ScreenKey) => void }) {
   return (
     <div className="space-y-3">
-      <h4 className="text-[14px] font-extrabold text-ink-900">처음 시작 — 성함으로 들어오기</h4>
+      <h4 className="text-[14px] font-extrabold text-ink-900">처음 시작 — 아이디로 들어오기</h4>
       <Step n={1} title="로그인">
-        대표(원장)가 <Jump to="staff" label="5-1 직원 정보관리" jump={jump} />에 직원을 등록하면, 직원은 <b>본인 성함</b>과 비밀번호(또는 등록된 휴대폰 번호)로
-        로그인합니다. 아이디는 성함 그대로 쓰면 되고(예: 김미숙), 따로 만든 아이디가 있어도 그것으로 들어올 수 있습니다. 같은 성함이 두 명이면 아이디나
-        휴대폰 번호로 로그인합니다.
+        대표(원장)가 <Jump to="staff" label="5-1 직원 정보관리" jump={jump} />에 직원을 등록하면, 직원은 <b>본인이 정한 아이디</b>(한글·영문·숫자 2자 이상)와
+        비밀번호(4자리 이상 아무거나, 또는 등록된 휴대폰 번호)로 로그인합니다. 아이디를 정하기 번거로우면 5-1의 [성함과 같게]로 성함을 그대로 쓸 수 있습니다.
+        동명이인이 있어도 아이디는 사람마다 다르므로, 성함이 아니라 아이디로 들어옵니다.
       </Step>
       <Step n={2} title="첫 화면 = 일일현황판">
         <Jump to="home" label="홈" jump={jump} />에서 오늘 입소 인원·근무자·식단·프로그램·누락 기록·인수인계를 한 장으로 봅니다. 오른쪽 위

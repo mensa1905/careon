@@ -13,6 +13,20 @@ import { todayISO } from './date'
 /** 시제품 기본 비밀번호 — 직원을 새로 만들면 이 값으로 시작한다 */
 export const DEFAULT_PASSWORD = '0000'
 
+/* ───────── 비밀번호 규칙 — "4자리 이상 아무거나" ─────────
+ * 2026-12-08 사용자 확정: 영문·숫자·특수기호를 섞으라는 조건 없이, 4글자 이상이면 그대로 쓴다.
+ * 가입 신청·회원사 가입·비밀번호 변경이 모두 이 한 곳을 거친다. */
+export const PW_MIN = 4
+/** 화면에 그대로 쓰는 안내 문구 */
+export const PW_HINT = `${PW_MIN}자리 이상 — 숫자나 글자 아무거나`
+
+/** 비밀번호로 쓸 수 없는 이유 — 쓸 수 있으면 빈 문자열 */
+export function pwProblem(v: string): string {
+  if (!v) return '비밀번호를 적어 주세요.'
+  if (v.trim().length < PW_MIN) return `비밀번호는 ${PW_MIN}자리 이상이어야 합니다. (숫자나 글자 아무거나)`
+  return ''
+}
+
 /** 간단 해시(FNV-1a 32bit + 고정 salt) — 저장본에 평문을 남기지 않는다 */
 export function hashPw(pw: string): string {
   const s = `areumdaun-care:${pw}`
@@ -36,7 +50,7 @@ export const digitsOf = (v: string) => v.replace(/[^0-9]/g, '')
 export const LOGIN_ID_MIN = 2
 
 /** 화면에 그대로 쓰는 안내 문구 */
-export const LOGIN_ID_HINT = '성함 그대로 2자 이상 (예: 김미숙, 이산) — 영문 아이디를 따로 만들 필요 없습니다'
+export const LOGIN_ID_HINT = '원하는 아이디를 직접 정하세요 (한글·영문·숫자 2자 이상)'
 
 /** 아이디에 쓸 수 있는 글자 — 한글·영문·숫자(빈칸·특수문자 없이) */
 const ID_OK = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9]+$/
@@ -124,22 +138,16 @@ export function loginIdTaken(state: AppState, loginId: string, ignoreReqId?: str
   )
 }
 
-/** 그 성함으로 등록된 직원 — 성함 로그인·동명이인 판정에 쓴다(빈칸 무시) */
+/** 그 성함으로 등록된 직원 — 명부에서 사람을 찾을 때 쓴다(로그인 판정에는 쓰지 않는다) */
 export function staffNamed(state: AppState, name: string): Staff[] {
   const key = nameKey(name)
   if (!key) return []
   return (state.staff ?? []).filter((s) => nameKey(s.name) === key)
 }
 
-/**
- * 아이디가 '다른 직원의 성함'과 겹치는가 — 겹치면 그 성함으로 들어올 때
- * 엉뚱한 계정이 열릴 수 있어(성함 로그인) 미리 막는다.
- */
-export function loginIdNameClash(state: AppState, loginId: string, ignoreStaffId?: string): Staff | undefined {
-  const key = nameKey(loginId)
-  if (!key) return undefined
-  return (state.staff ?? []).find((s) => s.id !== ignoreStaffId && nameKey(s.name) === key)
-}
+/* 2026-12-08 사용자 확정 — 동명이인 때문에 성함만으로는 로그인할 수 없다.
+ * 그래서 '아이디 = 다른 직원의 성함'을 막던 제약(loginIdNameClash)은 없앴다.
+ * 아이디는 본인이 정하고, 겹치는지만 본다(loginIdTaken). */
 
 export function nextStaffId(state: AppState): string {
   let n = (state.staff?.length ?? 0) + 1
@@ -151,35 +159,24 @@ export function nextStaffId(state: AppState): string {
 /* ───────── 로그인 판정 ───────── */
 
 /**
- * 입력한 값(아이디 또는 성함)으로 직원 찾기
- *  · 아이디와 글자가 같으면 아이디를 먼저 본다.
- *  · 아이디에 없으면 성함으로 본다 — 성함은 '재직 중인 한 사람'일 때만 인정한다.
- *  · 같은 성함이 두 명 이상이면 어느 계정인지 알 수 없으므로 ambiguous로 돌려준다.
+ * 입력한 아이디로 직원 찾기 — 아이디만 본다(2026-12-08 사용자 확정).
+ *  · 동명이인이 있어도 아이디는 사람마다 다르므로, 성함으로는 찾지 않는다.
+ *  · 예전 시제품 아이디(staff01~07)는 legacyStaffOf가 받아 준다.
  */
 export function resolveStaff(
   state: AppState,
   input: string,
-):
-  | { kind: 'staff'; staff: Staff; via: '아이디' | '성함' }
-  | { kind: 'ambiguous'; staff: Staff[] }
-  | { kind: 'none' } {
+): { kind: 'staff'; staff: Staff; via: '아이디' } | { kind: 'none' } {
   const key = nameKey(input)
   if (!key) return { kind: 'none' }
   const byId = (state.staff ?? []).filter((s) => nameKey(s.loginId) === key)
-  if (byId.length) return { kind: 'staff', staff: byId.find((s) => !s.locked) ?? byId[0], via: '아이디' }
-  const named = staffNamed(state, key)
-  if (!named.length) return { kind: 'none' }
-  const active = named.filter((s) => !s.locked)
-  if (active.length === 1) return { kind: 'staff', staff: active[0], via: '성함' }
-  if (active.length > 1) return { kind: 'ambiguous', staff: active }
-  /* 모두 퇴사·잠금 — 잠금 사유를 그대로 안내한다 */
-  return { kind: 'staff', staff: named[0], via: '성함' }
+  if (!byId.length) return { kind: 'none' }
+  return { kind: 'staff', staff: byId.find((s) => !s.locked) ?? byId[0], via: '아이디' }
 }
 
-/**
- * 예전 시제품 계정 별칭 — 시드 직원의 아이디가 staff01~07이던 시절에서
- * 성함 아이디(김병조…)로 바뀌었다. 오래 써서 staff01을 외운 직원도
- * 그대로 들어올 수 있게 성함으로 이어 준다.
+/** 예전 시제품 계정 별칭 — 시드 직원의 아이디가 staff01~07이던 시절에서
+ * 본인이 정한 아이디로 바뀌었다. 오래 써서 staff01을 외운 직원도
+ * 그대로 들어올 수 있게 지금 아이디로 이어 준다.
  */
 const LEGACY_DEMO_ID: Record<string, string> = {
   staff01: '김병조',
@@ -220,33 +217,22 @@ export function signIn(
   | { ok: true; staff: Staff }
   | { ok: false; reason: string; pending?: JoinRequest } {
   const id = cleanLoginId(loginId)
-  if (!id || !password) return { ok: false, reason: '성함(아이디)과 비밀번호를 모두 입력해 주세요.' }
+  if (!id || !password) return { ok: false, reason: '아이디와 비밀번호를 모두 입력해 주세요.' }
 
   const hit = resolveStaff(state, id)
-  const staff = hit.kind === 'staff' ? hit.staff : hit.kind === 'none' ? legacyStaffOf(state, id) : undefined
-  if (hit.kind === 'ambiguous') {
-    return {
-      ok: false,
-      reason: `같은 성함이 ${hit.staff.length}명 있어요. 아이디 또는 휴대폰 번호로 로그인해 주세요. (${hit.staff
-        .map((s) => s.loginId)
-        .join(' · ')})`,
-    }
-  }
+  const staff = hit.kind === 'staff' ? hit.staff : legacyStaffOf(state, id)
   if (staff) {
     const issue = loginIssue(staff)
     if (issue) return { ok: false, reason: issue }
     /* 비밀번호 해시가 없는 예전 저장본은 기본 비밀번호로 한 번 열어 준다 */
     const expected = staff.pwHash ?? hashPw(DEFAULT_PASSWORD)
     if (hashPw(password) !== expected) {
-      return {
-        ok: false,
-        reason: `${hit.kind === 'staff' && hit.via === '성함' ? `${staff.name} 님 성함은 맞습니다. ` : ''}비밀번호가 맞지 않습니다. 다시 한 번 확인해 주세요.`,
-      }
+      return { ok: false, reason: '비밀번호가 맞지 않습니다. 다시 한 번 확인해 주세요.' }
     }
     return { ok: true, staff }
   }
 
-  const pending = pendingJoinOfLogin(state, id) ?? pendingJoinOfName(state, id)
+  const pending = pendingJoinOfLogin(state, id)
   if (pending) {
     return {
       ok: false,
@@ -254,15 +240,13 @@ export function signIn(
       pending,
     }
   }
-  const rejected = (state.joinReqs ?? []).find(
-    (r) => r.status === '반려' && (nameKey(r.loginId) === nameKey(id) || nameKey(r.name) === nameKey(id)),
-  )
+  const rejected = (state.joinReqs ?? []).find((r) => r.status === '반려' && nameKey(r.loginId) === nameKey(id))
   if (rejected) {
     return { ok: false, reason: `가입 신청이 반려되었습니다.${rejected.reason ? ` 사유: ${rejected.reason}` : ''}` }
   }
   return {
     ok: false,
-    reason: '등록되지 않은 성함(아이디)입니다. 성함을 그대로 한 번 더 확인해 주세요. 그래도 안 되면 초대 코드로 가입 신청하거나 대표(원장)에게 문의하세요.',
+    reason: '등록되지 않은 아이디입니다. 본인이 정한 아이디를 한 번 더 확인해 주세요. 그래도 안 되면 초대 코드로 가입 신청하거나 대표(원장)에게 문의하세요.',
   }
 }
 

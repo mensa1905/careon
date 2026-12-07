@@ -148,7 +148,7 @@ export function InvitePanel({ pending, decided }: { pending: JoinRequest[]; deci
         inv.usedName = inv.usedName ?? req.name
       }
     })
-    setFlash(`${r.name} 님 가입을 승인했습니다 — 5-1 직원 정보에 ${newId}로 등록됐고, 이제 성함(${r.name})과 비밀번호로 로그인합니다.`)
+    setFlash(`${r.name} 님 가입을 승인했습니다 — 5-1 직원 정보에 ${newId}로 등록됐고, 이제 본인이 정한 아이디(${r.loginId})와 비밀번호로 로그인합니다.`)
   }
 
   const rejectNow = () => {

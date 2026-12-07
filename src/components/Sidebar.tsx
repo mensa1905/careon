@@ -10,6 +10,7 @@ import { Icon, Modal, Btn } from './ui'
 import { access, hasRole, isCeoLogin, meOf, roleLabel } from '../lib/permissions'
 import { activeOrgOf, orgCodeText, orgTypeShort } from '../lib/orgs'
 import { featureOn, groupOn } from '../lib/service'
+import { menuOn, groupMenuOn, featureMenuOn } from '../config/appMode'
 import { requestEvalViewStart } from '../lib/evalView'
 import { SupportPanel } from './Accounts'
 
@@ -43,7 +44,8 @@ export function Sidebar({
     return () => mq.removeEventListener('change', on)
   }, [])
   const org = activeOrgOf(state)
-  const evalMenuOn = featureOn(state, 'evalPrep')
+  /* 간략판(careon-lite)에서는 평가 서류를 아예 그리지 않는다 — src/config/appMode.ts */
+  const evalMenuOn = featureOn(state, 'evalPrep') && featureMenuOn('evalPrep')
   const query = q.trim()
 
   /* 화면이 바뀌면 그 대분류는 항상 펼쳐 둔다 */
@@ -70,6 +72,10 @@ export function Sidebar({
     const base = NAV.map((g) => ({ ...g, items: g.items.filter((it) => !it.hidden && allowed(it.key)) }))
       .filter((g) => g.items.length > 0)
       .filter((g) => manager || g.id !== '7')
+      /* 간략판 — 켜 둔 대분류·화면만 남긴다(본진 full 모드에서는 그대로 통과) */
+      .filter((g) => groupMenuOn(g.id))
+      .map((g) => ({ ...g, items: g.items.filter((it) => menuOn(it.key)) }))
+      .filter((g) => g.items.length > 0)
       /* 본사가 서비스 제어에서 끈 대분류는 회원사 화면에서 통째로 감춘다 */
       .filter((g) => groupOn(state, g.id))
     if (!query) return base
@@ -123,7 +129,7 @@ export function Sidebar({
     </button>
   )
 
-  const total = ALL_ITEMS.filter((i) => !i.hidden).length
+  const total = ALL_ITEMS.filter((i) => !i.hidden && menuOn(i.key)).length
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
   /* 공단 평가자 열람 모드 — 대표(원장)만 시작할 수 있다. 사이드바 하단 고객지원 바로 위에 고정(2026-12-07 지시). */
   const canStartView = evalMenuOn && hasRole(meOf(state), '대표')

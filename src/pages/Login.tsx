@@ -8,6 +8,7 @@ import { deviceSummary } from '../components/Signature'
 import { DEFAULT_PASSWORD, digitsOf, nameKey, signIn, signInPhone } from '../lib/accounts'
 import { JoinForm } from './Join'
 import { HqLoginModal, HqLoginPage } from '../components/HqLogin'
+import { IS_LITE_MODE } from '../config/appMode'
 
 /* ────────────────────────────────────────────────────────────
  * 로그인 — 운영 흐름 그대로
@@ -109,7 +110,7 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
           {mode === 'id' ? (
             <div className="grid gap-2.5">
               <label className="block">
-                <span className="mb-1 block text-[13.5px] font-bold text-ink-700">아이디 (본인 성함)</span>
+                <span className="mb-1 block text-[13.5px] font-bold text-ink-700">아이디 (본인이 만든 아이디)</span>
                 <input
                   value={loginId}
                   onChange={(e) => {
@@ -128,7 +129,7 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
                   className="field text-[17px] py-2.5"
                 />
                 <span className="mt-1 block text-[11.5px] leading-relaxed text-ink-500">
-                  성함만 넣어도 됩니다 — 따로 만든 아이디가 있으면 그것을 넣어도 됩니다.
+                  본인이 만든 아이디를 넣으세요 — 한글·영문·숫자 2자 이상. 아이디를 잊었으면 휴대폰 번호로 들어올 수 있습니다.
                 </span>
               </label>
               <label className="block">
@@ -166,8 +167,8 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
                 </div>
               </label>
               <p className="text-[11.5px] leading-relaxed text-ink-500">
-                시제품 기본 계정 — 성함 <b className="text-ink-800">김병조·이상훈·김미숙·이영자·박선미·최은정·한정희</b>, 비밀번호{' '}
-                <b className="text-ink-800">{DEFAULT_PASSWORD}</b> (대표는 이상훈). 5-1 직원 정보에서 바꿀 수 있습니다.
+                시제품 기본 아이디 — <b className="text-ink-800">김병조·이상훈·김미숙·이영자·박선미·최은정·한정희</b>(처음에는 성함을 아이디로 씀), 비밀번호{' '}
+                <b className="text-ink-800">{DEFAULT_PASSWORD}</b> (대표는 이상훈). 아이디는 5-1 직원 정보에서 본인 마음대로 바꿀 수 있습니다.
               </p>
             </div>
           ) : (
@@ -268,6 +269,8 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
           </p>
         </div>
 
+        {IS_LITE_MODE ? null : (
+        <>
         {/* 운영사(본사)와 새 회원사 — 요양원 직원 로그인과 다른 입구 */}
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <button
@@ -288,8 +291,10 @@ export function LoginPage({ hqMode }: { hqMode?: boolean }) {
           </button>
         </div>
         <p className="mt-2 text-center text-[10px] leading-relaxed text-ink-400">
-          본사 운영자는 가입한 요양원 전체를 관리하고, 요양원 직원·권한은 각 기관의 5-1 직원 정보 · 5-4 권한 설정에서 관리합니다.
+          본사 운영자는 가입한 요양원 전부를 관리하고, 요양원 직원·권한은 각 기관의 5-1 직원 정보 · 5-4 권한 설정에서 관리합니다.
         </p>
+        </>
+        )}
 
         <p className="mt-3 text-center text-[10.5px] text-ink-400">
           접속 기기 {deviceSummary()} · 데이터는 이 브라우저에만 저장됩니다

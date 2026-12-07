@@ -19,6 +19,7 @@ import { medDoseDue } from '../lib/medPlan'
 import { activeEvalSet, computeEvalStatus, summarize } from '../lib/evalStatus'
 import { kickBoard, requestEvalOpen } from '../lib/evalKicks'
 import { mySignTasks, SIGN_TASK_KIND_LABEL } from '../lib/signTask'
+import { IS_LITE_MODE, menuOn } from '../config/appMode'
 
 /* ────────────────────────────────────────────────────────────
    첫 화면(홈) — 케어포 일일현황판과 같은 구성
@@ -220,8 +221,9 @@ export function HomePage() {
   /* ── 오늘의 누락·미작성 — 급여제공 시간대(아침 09:30·점심 13:30·저녁 19:00·마감 21:00)를
    *    반영해, 아직 시각이 오지 않은 기록은 누락으로 세지 않고 '예정'으로 나눈다. ── */
   const dayRec = useMemo(() => dayMissing(state, date, today, now), [state, date, today, now])
-  const missing = dayRec.missing
-  const upcoming = dayRec.upcoming
+  /* 간략판 — 켜 두지 않은 화면(상담·외출 등)의 누락은 세지 않는다 */
+  const missing = IS_LITE_MODE ? dayRec.missing.filter((m) => menuOn(m.screen)) : dayRec.missing
+  const upcoming = IS_LITE_MODE ? dayRec.upcoming.filter((m) => menuOn(m.screen)) : dayRec.upcoming
   const missingChips = useMemo(() => missingSummary(missing), [missing])
 
   /* ── 입소일 역전(3-2·3-4-1~4·1-1-4) — 시설장이 먼저 봐야 하는 날짜 경고(누락 건수와 따로 센다) ── */
@@ -432,6 +434,8 @@ export function HomePage() {
 
   const dayEvents = eventsOn(date)
   const dayCounsels = dayEvents.filter((e) => e.tag === '상담').length
+  /* 간략판(careon-lite) — 켜 두지 않은 화면(프로그램·면회·상담 등)으로 가는 일정 줄은 목록에서 뺀다 */
+  const shownEvents = IS_LITE_MODE ? dayEvents.filter((e) => menuOn(e.to)) : dayEvents
 
   const moveMonth = (n: number) => {
     const d = new Date(cursor.y, cursor.m - 1 + n, 1)
@@ -465,7 +469,7 @@ export function HomePage() {
   return (
     <div className="animate-in space-y-3">
       <FirstRunNote />
-      <SignTaskBanner staffId={me} />
+      {IS_LITE_MODE ? null : <SignTaskBanner staffId={me} />}
       {/* ── 머리: 일일 현황 · 날짜 이동 · 기준시각 ── */}
       <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="min-w-0">
@@ -556,6 +560,7 @@ export function HomePage() {
             { key: 'unclosed', label: '어제 마감 남음', value: myWork.unclosed, unit: '명', to: 'closing', tone: myWork.unclosed ? 'danger' : 'ink' },
           ]
             .filter((t) => (t.key === 'unclosed' ? canClose : true))
+            .filter((t) => menuOn(t.to))
             .map((t) => (
             <button
               key={t.key}
@@ -590,7 +595,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ── 평가 감점 방지(킥) — 충족을 막는 누락 요소를 홈에서 바로 ── */}
+      {/* ── 평가 감점 방지(킥) — 충족을 막는 누락 요소를 홈에서 바로 (간략판에는 평가 서류가 없다) ── */}
+      {IS_LITE_MODE ? null : (
       <section className="rounded-2xl border border-ink-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="flex items-center gap-1.5 text-[14.5px] font-bold tracking-tight text-ink-900">
@@ -650,6 +656,7 @@ export function HomePage() {
           </div>
         )}
       </section>
+      )}
 
       {/* ── 누락·미작성 — 내 업무 바로 아래에서 가장 먼저 확인 ── */}
       <section
@@ -806,6 +813,7 @@ export function HomePage() {
                   <span className="ml-0.5 text-[12px] font-bold text-ink-500">건</span>
                 </span>
               </button>
+              {menuOn('facility') ? (
               <button
                 onClick={() => go('facility')}
                 className="rounded-lg border border-ink-200/70 bg-white px-2 py-2 text-center transition hover:border-brand-300 hover:bg-brand-50/40"
@@ -816,10 +824,12 @@ export function HomePage() {
                   <span className="ml-0.5 text-[12px] font-bold text-ink-500">건</span>
                 </span>
               </button>
+              ) : null}
             </div>
           </div>
 
           {/* 면회일정 */}
+          {menuOn('m-10-7') ? (
           <div className="flex flex-col rounded-xl border border-ink-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="flex items-center justify-between">
               <h2 className="text-[13.5px] font-bold text-ink-800">면회일정</h2>
@@ -853,8 +863,10 @@ export function HomePage() {
               )}
             </div>
           </div>
+          ) : null}
 
             {/* 프로그램급여 제공일정 */}
+            {menuOn('progRec') ? (
             <div className="flex flex-col rounded-xl border border-ink-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <h2 className="text-[13.5px] font-bold tracking-tight text-ink-900">프로그램급여 제공일정</h2>
@@ -912,6 +924,7 @@ export function HomePage() {
                 })}
               </div>
             </div>
+            ) : null}
           </div>
         </div>
       </section>
@@ -922,7 +935,7 @@ export function HomePage() {
         <div className="flex flex-col rounded-xl border border-ink-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-2">
             <h2 className="text-[16.5px] font-bold tracking-tight text-ink-900">일정 계획</h2>
-            <MoveBtn onClick={() => go('progPlan')} />
+            {menuOn('progPlan') ? <MoveBtn onClick={() => go('progPlan')} /> : null}
           </div>
           <div className="mt-2 flex items-center justify-center gap-3">
             <button
@@ -1001,11 +1014,12 @@ export function HomePage() {
           <div className="mt-2 flex-1 border-t border-ink-100 pt-2">
             <div className="flex items-center justify-between">
               <span className="text-[11.5px] font-bold text-ink-600">
-                {fmtShort(date)} 일정 <span className="num text-brand-700">{dayEvents.length}</span>건
+                {fmtShort(date)} 일정 <span className="num text-brand-700">{shownEvents.length}</span>건
                 {dayCounsels ? (
                   <span className="ml-1.5 font-medium text-ink-500">상담 <b className="num font-bold text-accent-700">{dayCounsels}</b>건</span>
                 ) : null}
               </span>
+              {menuOn('counsel') ? (
               <button
                 onClick={() => go('counsel')}
                 title="1-4 상담일지로 이동"
@@ -1013,10 +1027,11 @@ export function HomePage() {
               >
                 상담일지 <span className="text-[9.5px]">↗</span>
               </button>
+              ) : null}
             </div>
             <div className="mt-1.5 max-h-[132px] space-y-[3px] overflow-y-auto">
-              {dayEvents.length ? (
-                dayEvents.slice(0, 6).map((e, i) => (
+              {shownEvents.length ? (
+                shownEvents.slice(0, 6).map((e, i) => (
                   <button
                     key={i}
                     onClick={() => go(e.to)}
@@ -1059,8 +1074,8 @@ export function HomePage() {
               ) : null}
             </div>
             <div className="mt-2 space-y-1.5">
-              {handoverRows.length ? (
-                handoverRows.map((h, i) => (
+              {handoverRows.filter((h) => menuOn(h.screen)).length ? (
+                handoverRows.filter((h) => menuOn(h.screen)).map((h, i) => (
                   <button
                     key={i}
                     onClick={() => {

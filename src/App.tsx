@@ -23,6 +23,7 @@ import { HqShell } from './pages/Hq'
 import { OrgSwitcher } from './components/OrgSwitcher'
 import { activeOrgOf } from './lib/orgs'
 import { featureOn, groupOn } from './lib/service'
+import { IS_LITE_MODE, menuOn, featureMenuOn } from './config/appMode'
 import { useBackClose } from './lib/historyNav'
 import { getSignTarget, parseSignTarget, setSignTarget } from './lib/signSlot'
 import type { ScreenKey } from './lib/types'
@@ -36,7 +37,7 @@ import { ReasonDialog } from './components/ReasonDialog'
 import { StorageDialog } from './components/StorageTools'
 import { StaffPickerButton } from './components/StaffPicker'
 
-const VISIBLE_COUNT = ALL_ITEMS.filter((i) => !i.hidden).length
+const VISIBLE_COUNT = ALL_ITEMS.filter((i) => !i.hidden && menuOn(i.key)).length
 
 /* ───────── 상단 얇은 헤더: 로고·시설명·현황·계정 ───────── */
 function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail: () => void }) {
@@ -45,7 +46,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
   const out = state.residents.filter((r) => r.status === '외출중').length
   const prep = useMemo(() => summarize(computeEvalStatus(state), activeEvalItems(state)), [state])
   const org = activeOrgOf(state)
-  const evalMenuOn = featureOn(state, 'evalPrep')
+  const evalMenuOn = featureOn(state, 'evalPrep') && featureMenuOn('evalPrep')
   return (
     <header className="z-30 flex h-[46px] shrink-0 items-center gap-1 border-b border-hq-900 bg-hq-900 px-2 text-white sm:gap-2 sm:px-4">
       <button
@@ -72,7 +73,7 @@ function Header({ onOpenMenu, onOpenRail }: { onOpenMenu: () => void; onOpenRail
             </span>
           </span>
           <span className="hidden whitespace-nowrap text-[10.5px] font-medium text-hq-300 transition group-hover:text-hq-200 2xl:block">
-            기록·평가 통합 플랫폼 · 시제품
+            {IS_LITE_MODE ? '실무 간략판 · careon-lite' : '기록·평가 통합 플랫폼 · 시제품'}
           </span>
         </span>
       </button>
@@ -224,6 +225,29 @@ function ServiceOff({ label, feature }: { label: string; feature?: boolean }) {
       <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
         운영사 케어온이 이 회원사 요금제에서 <b className="text-ink-800">{label}</b> 메뉴를 잠시 닫았습니다. 필요하시면 아래
         <b className="text-ink-800"> 7-1 시설정보 → 본사 지원·문의</b>로 요청해 주세요. 본사에서 켜면 이 화면이 바로 열립니다.
+      </p>
+      <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
+        일일 현황으로
+      </button>
+    </div>
+  )
+}
+
+/* ───────── 간략판(careon-lite)이 켜 두지 않은 화면 ───────── */
+function LiteOff({ label, no }: { label?: string; no?: string }) {
+  const { go } = useStore()
+  return (
+    <div className="mx-auto mt-10 max-w-[520px] rounded-xl border border-ink-200 bg-white p-6 text-center shadow-card">
+      <Icon.alert className="mx-auto h-8 w-8 text-ink-300" />
+      <h2 className="mt-2 text-[16px] font-bold text-ink-900">간략판에서는 열지 않는 화면입니다</h2>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
+        지금 보고 계신 곳은 실무 간략판(careon-lite)입니다.{' '}
+        {label ? (
+          <>
+            <b className="text-ink-800">{no ? `${no} ` : ''}{label}</b> 화면은 본진 케어온(careon)에 있습니다.
+          </>
+        ) : null}
+        {' '}여기에는 수급자·요양급여·간호급여·직원/근무일정 기록만 올려 두었습니다.
       </p>
       <button onClick={() => go('home')} className="mt-3 rounded-lg border border-ink-200 px-3 py-1.5 text-[12px] font-semibold text-ink-600 hover:bg-ink-50">
         일일 현황으로
@@ -440,6 +464,8 @@ function Shell() {
   const nav = screen === 'home' ? null : navOf(screen)
   const blockedGroup = nav && !groupOn(state, nav.group.id) ? nav.group.full : undefined
   const blockedFeature = screen === 'evalPrep' && !featureOn(state, 'evalPrep')
+  /* 간략판(careon-lite) — 켜 두지 않은 화면은 홈 링크·옛 탭으로 들어와도 열지 않는다 */
+  const liteOff = IS_LITE_MODE && screen !== 'home' && !menuOn(screen)
 
   /* PC 결재란의 QR(#doc/…)로 휴대폰에서 들어온 경우 — 그 문서가 있는 화면·어르신으로 이동 */
   useEffect(() => {
@@ -490,7 +516,9 @@ function Shell() {
           <div className="flex min-h-0 flex-1">
             <main className="min-w-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full px-4 py-4 sm:px-5">
-                {blockedGroup ? (
+                {liteOff ? (
+                  <LiteOff label={nav?.item.label} no={nav?.item.no} />
+                ) : blockedGroup ? (
                   <ServiceOff label={blockedGroup} />
                 ) : blockedFeature ? (
                   <ServiceOff label="10-11 평가 서류" feature />
@@ -603,8 +631,10 @@ function readApply() {
   return window.location.hash === '#apply' || window.location.hash === '#join-org'
 }
 
-/** 본사 운영자 전용 입구 — #hq 로 들어오면 요양원 로그인과 섞이지 않게 본사 로그인만 연다 */
+/** 본사 운영자 전용 입구 — #hq 로 들어오면 요양원 로그인과 섞이지 않게 본사 로그인만 연다.
+ *  간략판(careon-lite)에는 본사(슈퍼어드민)를 두지 않는다. */
 function readHqEntry() {
+  if (IS_LITE_MODE) return false
   return window.location.hash === '#hq'
 }
 
@@ -612,11 +642,14 @@ function readHqEntry() {
  * 본사 운영자 로그인(hq.session)은 요양원 로그인과 별개로 먼저 판단한다. */
 function Root({ hqEntry, evalOpen, onEvalEnd }: { hqEntry?: boolean; evalOpen?: boolean; onEvalEnd?: () => void }) {
   const { state } = useStore()
-  /* 열람 모드는 로그인·본사 화면보다 먼저 — 로그아웃 상태에서도 이 화면만 남는다 */
-  if (evalOpen) return <EvalViewer onEnd={onEvalEnd ?? (() => undefined)} />
+  /* 열람 모드는 로그인·본사 화면보다 먼저 — 로그아웃 상태에서도 이 화면만 남는다.
+   * 간략판(careon-lite)에는 공단 평가자 열람 모드를 두지 않는다. */
+  if (evalOpen && !IS_LITE_MODE) return <EvalViewer onEnd={onEvalEnd ?? (() => undefined)} />
   const me = state.staff.find((s) => s.id === state.session?.userId)
-  const hqSession = state.hq?.session
-  const remote = state.hq?.remote
+  /* 간략판은 같은 주소(깃허브 페이지) 아래라 브라우저 저장본을 본진과 함께 쓴다 —
+   * 본진에서 남은 본사 로그인·원격 지원 상태가 간략판 화면을 가로막지 않게 여기서 무시한다. */
+  const hqSession = IS_LITE_MODE ? undefined : state.hq?.session
+  const remote = IS_LITE_MODE ? undefined : state.hq?.remote
   /* #hq — 본사 운영자 전용 입구(요양원 직원 로그인과 완전히 분리) */
   if (hqEntry && !hqSession) return <LoginPage hqMode />
   if (hqSession && !remote) return <HqShell />

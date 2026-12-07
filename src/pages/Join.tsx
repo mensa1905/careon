@@ -3,14 +3,15 @@ import { useStore } from '../lib/store'
 import { Banner, Badge, Btn, Field, Icon, Inp, PwInp } from '../components/ui'
 import {
   LOGIN_ID_HINT,
+  PW_HINT,
   cleanLoginId,
   digitsOf,
   findInvite,
   hashPw,
   inviteState,
-  loginIdNameClash,
   loginIdProblem,
   loginIdTaken,
+  pwProblem,
 } from '../lib/accounts'
 import { roleLabel } from '../lib/permissions'
 import { cn } from '../lib/cn'
@@ -36,8 +37,6 @@ export function JoinForm({ code: initialCode, onDone }: { code?: string; onDone?
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [loginId, setLoginId] = useState('')
-  /** 아이디를 손으로 고쳤는가 — 고치기 전에는 성함을 따라간다(50~70대는 영문 아이디를 새로 외우지 않게) */
-  const [idManual, setIdManual] = useState(false)
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
   const [birth, setBirth] = useState('')
@@ -50,19 +49,11 @@ export function JoinForm({ code: initialCode, onDone }: { code?: string; onDone?
   const usable = !!inv && invStatus === '사용 가능'
   const idSame = !!name.trim() && cleanLoginId(name) === cleanLoginId(loginId)
 
-  /* 성함을 적으면 아이디도 같은 글자로 따라간다 — 아이디를 직접 고친 뒤에는 건드리지 않는다 */
-  const onName = (v: string) => {
-    setName(v)
-    if (!idManual) setLoginId(v)
-  }
-  const onId = (v: string) => {
-    setLoginId(v)
-    setIdManual(cleanLoginId(v) !== '')
-  }
-  const matchName = () => {
-    setLoginId(name)
-    setIdManual(false)
-  }
+  /* 2026-12-08 사용자 확정 — 아이디는 본인이 직접 정한다.
+   * 성함을 적어도 아이디를 자동으로 채우지 않고, 번거로운 분만 [성함과 같게]를 누른다. */
+  const onName = (v: string) => setName(v)
+  const onId = (v: string) => setLoginId(v)
+  const matchName = () => setLoginId(name)
 
   const submit = () => {
     setError('')
@@ -72,11 +63,10 @@ export function JoinForm({ code: initialCode, onDone }: { code?: string; onDone?
     if (digitsOf(phone).length < 10) return setError('휴대폰 번호를 정확히 적어 주세요. (예: 010-0000-0000)')
     const idBad = loginIdProblem(loginId)
     if (idBad) return setError(idBad)
-    if (loginIdTaken(state, loginId)) return setError('이미 쓰고 있는 아이디입니다. 뒤에 숫자를 붙여 보세요. (예: 김미숙2)')
-    const clash = loginIdNameClash(state, loginId)
-    if (clash) return setError(`이미 '${clash.name}' 성함으로 등록된 직원이 있어 이 아이디로는 들어올 때 엉킬 수 있습니다. 뒤에 숫자를 붙여 주세요. (예: ${cleanLoginId(loginId)}2)`)
+    if (loginIdTaken(state, loginId)) return setError('이미 쓰고 있는 아이디입니다. 다른 아이디를 지어 보세요. (예: 김미숙2)')
     if (state.staff.some((s) => digitsOf(s.phone) === digitsOf(phone))) return setError('이미 등록된 휴대폰 번호입니다. 대표에게 문의하세요.')
-    if (!pw) return setError('비밀번호를 적어 주세요.')
+    const pwBad = pwProblem(pw)
+    if (pwBad) return setError(pwBad)
     if (pw !== pw2) return setError('비밀번호가 서로 다릅니다. 두 칸을 똑같이 적어 주세요.')
 
     const req: JoinRequest = {
@@ -115,7 +105,7 @@ export function JoinForm({ code: initialCode, onDone }: { code?: string; onDone?
         <p className="mt-1 text-[13px] leading-relaxed text-ink-600">
           {done.name} 님 · {done.roles.map(roleLabel).join('·')} · 아이디 <b className="text-[14px] text-ink-900">{done.loginId}</b>
           <br />
-          대표(원장)가 <b>승인</b>하면 <b>성함({done.name})</b>과 비밀번호로 로그인하실 수 있습니다. 승인 전에는 “승인 대기 중”으로 안내됩니다.
+          대표(원장)가 <b>승인</b>하면 <b>아이디({done.loginId})</b>와 비밀번호로 로그인하실 수 있습니다. 승인 전에는 “승인 대기 중”으로 안내됩니다.
         </p>
         <div className="mt-3 flex justify-center gap-1.5">
           <Btn size="sm" onClick={() => (onDone ? onDone() : (window.location.hash = ''))}>
@@ -150,9 +140,9 @@ export function JoinForm({ code: initialCode, onDone }: { code?: string; onDone?
             <Inp value={phone} onChange={(v) => setPhone(fmtPhone(v))} placeholder="010-0000-0000" className="num text-[16px] py-2" inputMode="numeric" autoComplete="tel" ariaLabel="가입 휴대폰" />
           </Field>
         </div>
-        <Field label="아이디 (본인 성함)" required labelClassName="text-[13.5px]" hint={LOGIN_ID_HINT}>
+        <Field label="아이디" required labelClassName="text-[13.5px]" hint={LOGIN_ID_HINT}>
           <div className="flex gap-1.5">
-            <Inp value={loginId} onChange={onId} placeholder="예) 김미숙" className="text-[16px] py-2" autoComplete="username" ariaLabel="가입 아이디" />
+            <Inp value={loginId} onChange={onId} placeholder="원하는 아이디 (예) 김미숙" className="text-[16px] py-2" autoComplete="username" ariaLabel="가입 아이디" />
             <Btn size="sm" onClick={matchName} disabled={!name.trim()} className="shrink-0 whitespace-nowrap">
               성함과 같게
             </Btn>
@@ -164,14 +154,14 @@ export function JoinForm({ code: initialCode, onDone }: { code?: string; onDone?
             )}
           >
             {idSame
-              ? `성명 ${name.trim()} · 아이디 ${cleanLoginId(loginId)} — 같습니다 ✓ 이 성함으로 그대로 로그인하시면 됩니다.`
+              ? `성명 ${name.trim()} · 아이디 ${cleanLoginId(loginId)} — 같습니다 ✓ 이 아이디로 로그인하시면 됩니다.`
               : name.trim()
-                ? `성명과 아이디가 달라도 괜찮습니다. 로그인할 때 성함(${name.trim()})으로도 들어올 수 있습니다.`
-                : '성함을 적으면 아이디도 같은 글자로 채워집니다 — 따로 만들 필요 없습니다.'}
+                ? `아이디는 본인이 정한 ${cleanLoginId(loginId) || '—'}(으)로 로그인합니다. 성함 ${name.trim()}은 명부에만 남습니다.`
+                : '아이디를 직접 정하세요. 번거로우면 [성함과 같게]를 한 번 누르면 성함이 그대로 들어갑니다.'}
           </div>
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="비밀번호" required labelClassName="text-[13.5px]" hint="자릿수 제한 없음 — 기억하기 쉬운 것으로 정하세요">
+          <Field label="비밀번호" required labelClassName="text-[13.5px]" hint={PW_HINT}>
             <PwInp value={pw} onChange={setPw} placeholder="예) 1234" className="text-[16px] py-2" ariaLabel="가입 비밀번호" autoComplete="new-password" />
           </Field>
           <Field label="비밀번호 한 번 더" required labelClassName="text-[13.5px]" hint="두 칸이 같아야 신청됩니다">

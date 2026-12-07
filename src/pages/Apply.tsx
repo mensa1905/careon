@@ -4,7 +4,7 @@ import { Btn, Field, Icon, Inp, Area, Pick } from '../components/ui'
 import { addDays, todayISO } from '../lib/date'
 import { cn } from '../lib/cn'
 import { FACILITY_TYPES, facilityText, evalSetOf } from '../data/hq'
-import { hashPw } from '../lib/accounts'
+import { PW_HINT, hashPw, pwProblem } from '../lib/accounts'
 import { orgCodeText } from '../lib/orgs'
 import { CareOnTile } from '../components/CareOnLogo'
 import type { FacilityType, MemberOrg, OrgUnit } from '../lib/types'
@@ -85,7 +85,12 @@ export function ApplyPage() {
       return
     }
     if (!form.adminId.trim() || !form.adminPw) {
-      setFlash('관리자 로그인 아이디와 비밀번호를 정해 주세요. (아이디는 성함 그대로도 됩니다, 비밀번호 자릿수 제한 없음)')
+      setFlash('관리자 로그인 아이디와 비밀번호를 정해 주세요. (아이디는 한글·영문·숫자 2자 이상, 비밀번호는 4자리 이상)')
+      return
+    }
+    const pwBad = pwProblem(form.adminPw)
+    if (pwBad) {
+      setFlash(pwBad)
       return
     }
     for (const [i, u] of units.entries()) {
@@ -272,10 +277,10 @@ export function ApplyPage() {
               <Field label="이메일" required>
                 <Inp value={form.email} onChange={(v) => patch({ email: v })} placeholder="example@example.kr" />
               </Field>
-              <Field label="관리자 로그인 아이디" required hint="승인 후 이 아이디로 로그인합니다 — 대표자 성함 그대로도 됩니다">
+              <Field label="관리자 로그인 아이디" required hint="승인 후 이 아이디로 로그인합니다 — 한글·영문·숫자 2자 이상">
                 <Inp value={form.adminId} onChange={(v) => patch({ adminId: v })} placeholder="예) 홍길동" />
               </Field>
-              <Field label="관리자 비밀번호" required hint="자릿수 제한 없음 — 기억하기 쉬운 것으로">
+              <Field label="관리자 비밀번호" required hint={PW_HINT}>
                 <Inp type="password" value={form.adminPw} onChange={(v) => patch({ adminPw: v })} placeholder="비밀번호" />
               </Field>
               <Field label="희망 요금제">
