@@ -6,7 +6,7 @@ const SHOT = process.env.SHOT ?? '/workspace/downloads'
 const CHROME = '/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome'
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const out = { base: BASE }
-for (const [vw, vh] of [[1440, 900], [390, 844]]) {
+for (const [vw, vh] of [[1440, 900], [390, 844], [360, 780]]) {
   const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2 })
   const errs = []
   page.on('pageerror', (e) => errs.push(String(e).slice(0, 120)))
